@@ -455,6 +455,135 @@ details.paste .btn{margin-top:var(--f2)}
 #boot .core .lion{position:absolute;inset:24px;width:132px;height:132px;border-radius:50%;object-fit:cover;box-shadow:0 0 34px 6px rgba(92,225,255,.55);animation:ignite 1.2s .35s ease-out both}
 @media (min-width:900px){.logo{width:55px;height:55px;margin-right:var(--f3)}}
 
+/* ===== Compact Today: the whole day on one screen =====
+   Research: Google Calendar folds empty night hours away; calendar users ask for "fit to screen" rows; Structured and
+   Couchday label free time between tasks; Tiimo's "right now" card is its best-loved feature; Stephen Few: a glance
+   view should fit on one screen. So: only waking hours, scaled to fit; one-line blocks when short; habits as chips;
+   a Now / Next line; unscheduled tasks folded into a bar on phones. */
+.day{grid-template-rows:auto auto minmax(0,1fr) auto}
+.tlcol{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.tlwrap{border-top:0}
+.tl{margin:10px var(--f3) 10px 0}
+.hr.nol span{display:none}
+.tl.tight .hr span{font-size:12px;top:-8px}
+.hr:first-child{border-top-color:rgba(255,255,255,.06)}
+.hr:first-child span{top:-9px}
+/* blocks: capsule · title/time · tick, shrinking to one line when short */
+.blk{grid-template-columns:34px minmax(0,1fr) auto;column-gap:var(--f2);align-items:stretch;border-radius:17px}
+.blk .cap{min-height:0;border-radius:17px;padding-top:7px}
+.blk .cap svg.i{width:18px;height:18px}
+.blk .bt{min-height:0;padding-top:4px;overflow:hidden}
+.blk .ti{line-height:1.2}
+.blk .tick{width:38px;height:auto;max-height:44px;align-self:start}
+.blk .tick i{width:24px;height:24px}
+.blk.sm,.blk.xs{align-items:center}
+.blk.sm .cap,.blk.xs .cap{padding-top:0;align-items:center}
+.blk.sm .bt,.blk.xs .bt{flex-direction:row;align-items:baseline;gap:var(--f2);padding-top:0}
+.blk.sm .ti,.blk.xs .ti{-webkit-line-clamp:1;white-space:nowrap;display:block;flex:0 1 auto}
+.blk.sm .tm,.blk.xs .tm{flex:none}
+.blk.sm .tick,.blk.xs .tick{align-self:center;height:100%}
+.blk.xs{grid-template-columns:28px minmax(0,1fr) auto;border-radius:14px}
+.blk.xs .cap{border-radius:14px}
+.blk.xs .cap svg.i{width:14px;height:14px}
+.blk.xs .ti{font-size:var(--t1)}
+.blk.xs .tm{font-size:12px}
+.blk.xs .tick{width:32px}
+.blk.xs .tick i{width:20px;height:20px}
+.blk.xs .tick i svg{width:12px;height:12px}
+.blk .rz{width:34px;height:10px}
+.blk.sm .rz::after,.blk.xs .rz::after{display:none}
+.ph{border-radius:17px;padding:4px var(--f3)}
+/* free time between tasks */
+.gap{position:absolute;left:calc(var(--g) + 42px);right:var(--f2);display:flex;align-items:center;pointer-events:none;z-index:1}
+.gap span{font-size:12px;color:var(--dim);padding:2px var(--f2);border-radius:10px;background:rgba(255,255,255,.035);letter-spacing:.02em}
+/* Now / Next */
+.nn{display:flex;gap:var(--f2);padding:0 var(--f3) var(--f2);min-width:0}
+.nnb{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--f3) 0 4px;border-radius:18px;background:var(--tb,rgba(255,255,255,.05));border:1px solid var(--tl,rgba(255,255,255,.1));font-size:var(--t1);white-space:nowrap;min-width:0;flex:0 1 auto;text-align:left}
+.nnb .nl{flex:none;padding:3px 8px;border-radius:13px;background:rgba(0,0,0,.35);color:var(--tc,var(--mut));font:700 11px/1.2 Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.nnb svg.i{width:16px;height:16px;color:var(--tc)}
+.nnb b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.nnb .num{color:var(--mut)}
+.nnb.quiet{color:var(--mut);padding-right:var(--f3)}
+/* habits as chips */
+.hstrip{padding:0 var(--f3) var(--f2)}
+.hstrip .hbs{margin:0 calc(-1 * var(--f3));padding:2px var(--f3)}
+.hbs{gap:6px;align-items:center}
+.hb{min-height:40px;padding:4px var(--f3) 4px 4px;border-radius:20px;gap:6px;background:rgba(255,255,255,.055);border:var(--edge);max-width:200px}
+.hb .cap{width:30px;height:30px;min-height:30px}
+.hb .cap svg.i{width:16px;height:16px}
+.hb.on .cap svg.i,.hb.done .cap svg.i{stroke-width:2.6}
+.hbt b{font-size:14px}
+.hbt small{font-size:11px}
+.hb.mini{padding:0 var(--f3);color:var(--mut);font-weight:700;font-size:var(--t1);gap:4px;justify-content:center}
+.hb.mini svg.i{width:16px;height:16px;color:#6FD6B4}
+.hb.mini.add{border:1.5px dashed rgba(92,225,255,.4);color:var(--acc)}
+.hb.done .cap{background:var(--tc);color:var(--on)}
+.hb.leave{animation:leave .42s ease-in forwards}
+.hbs .hdone{margin:0 var(--f1);white-space:nowrap}
+.hbs .hadd{display:flex;gap:4px;margin:0;flex:none}
+.hbs .hadd input{width:220px;height:40px;font-size:15px}
+.hbs .hadd .pill{height:40px}
+/* unscheduled: a bar on phones that opens upwards */
+.uns{padding:0 var(--f3);max-height:none;overflow:hidden;display:flex;flex-direction:column}
+.uns-h{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;text-align:left}
+.uns-h h2{margin:0}
+.uns-h svg{transition:transform .2s;transform:rotate(-90deg);color:var(--mut)}
+.uns.open .uns-h svg{transform:rotate(90deg)}
+.uns-b{overflow-y:auto;overscroll-behavior:contain;max-height:42vh;padding-bottom:var(--f2)}
+.uns:not(.open) .uns-b{display:none}
+.uns .row{min-height:46px;grid-template-columns:30px minmax(0,1fr) 40px;column-gap:var(--f2)}
+.uns .row .cap{width:30px;height:30px;min-height:30px}
+.uns .row .cap svg.i{width:16px;height:16px}
+.uns .rt{padding:4px 0;min-height:40px}
+.uns .row .ti{font-size:15px}
+.uns .tick{width:40px}
+.uns .tick i{width:24px;height:24px}
+/* tighter header and week strip on phones */
+.sd{min-height:0;padding:2px 0 4px}
+.sdn{width:30px;height:30px}
+.strip{padding-bottom:4px}
+@media (max-width:899px){
+  .top{padding:var(--f2) var(--f2) 4px var(--f3)}
+  .ttl h1{font-size:32px}
+  .logo{width:38px;height:38px}
+  .qa{padding:4px var(--f3)}
+  .qa-bar input{height:46px}
+  .tabs button{height:54px}
+}
+@media (min-width:900px){
+  .day{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1.618fr) minmax(0,1fr)}
+  .tlcol{grid-column:1;padding-left:var(--f4)}
+  .nn{padding:0 0 var(--f2) var(--f2)}
+  .tlwrap{padding-left:0}
+  .uns{grid-column:2;overflow-y:auto;padding:var(--f3) var(--f4);display:block;margin-bottom:var(--f3)}
+  .uns-h{pointer-events:none;min-height:36px}
+  .uns-h svg{display:none}
+  .uns-b,.uns:not(.open) .uns-b{display:block;max-height:none;overflow:visible}
+  .hab .hbs{margin:var(--f1) 0 0}
+  .hab{padding-bottom:var(--f3);margin-bottom:var(--f2)}
+  .sd{flex-direction:row;justify-content:center;gap:6px;padding:4px 0}
+  .sdots{flex-direction:column;height:auto;width:5px}
+  .strip{padding-bottom:var(--f2)}
+}
+
+.nnb .num{flex:none}
+.nnb b{flex:0 1 auto}
+@media (max-width:899px){
+  .nnb{flex:1 1 auto;max-width:100%}
+  .ttl p{flex-wrap:nowrap;white-space:nowrap}
+  .ttl h1{font-size:30px}
+  .tabs button{height:50px}
+  .qa-bar input{height:44px}
+}
+.sd{flex-direction:row;justify-content:center;gap:5px;padding:3px 0}
+.sdots{flex-direction:column;height:auto;width:5px;gap:2px}
+.sdw{font-size:12px}
+.sd{position:relative;padding:3px 0 7px}
+.sdots{position:absolute;left:50%;bottom:1px;transform:translateX(calc(-50% + 9px));flex-direction:row;width:auto;height:4px;gap:2px}
+.sdots i{width:4px;height:4px}
+.blk.sm .ti,.blk.xs .ti{flex:0 1 auto;min-width:44px}
+.blk.sm .tm,.blk.xs .tm{flex:0 1000 auto;overflow:hidden;text-overflow:clip;min-width:0}
+
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
 .gbtn{display:inline-flex;align-items:center;gap:var(--f3);min-height:55px;padding:0 var(--f5);border-radius:28px;background:var(--acc);color:var(--on);font-weight:800;font-size:var(--t2);box-shadow:var(--glow)}
@@ -503,6 +632,6 @@ details.paste .btn{margin-top:var(--f2)}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612071457"></script>
+<script type="module" src="shell.js?v=202612071836"></script>
 </body>
 </html>

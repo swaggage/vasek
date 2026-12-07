@@ -293,7 +293,7 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const isTouch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
 const snap15 = m => Math.round(m / 15) * 15;
-const MINH = 44;
+const MINH = 22; // smallest block height on the timeline (px)
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const I = {
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -354,10 +354,16 @@ function look(t) {
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const tone = c => `--tc:${c};--tb:${rgba(c, .16)};--tl:${rgba(c, .55)}`;
 const ico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.spark}"/></svg>`;
-const PX = 1.2; // timeline: pixels per minute (an hour is 72px)
+/* Today's timeline fits the screen: it shows only the waking hours (07:00–23:00 by default, stretched to
+   include any task and the current time) and scales them to the space available, so the whole day is
+   visible without scrolling (Google Calendar's "hide morning and night", fit-to-screen scaling). */
+const TL = { a: 420, b: 1380, ppm: 0.6 }; // visible range in minutes, pixels per minute
+const MINPPM = 0.36; // below this (about 22px an hour) the timeline scrolls instead of shrinking further
+const Y = m => (m - TL.a) * TL.ppm;
+window.__vasekTL = TL; // read by the automated layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10 },
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false,
   view: 'day', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -407,7 +413,7 @@ async function connect() {
   }, () => { clearTimeout(timer); setStatus('error'); });
   store.planner.onSnapshot(snap => {
     const x = snap.data();
-    if (x && x.settings) S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10 }, x.settings);
+    if (x && x.settings) S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, x.settings);
     if (!snap.metadata.fromCache || x) { if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   }, () => {});
   store.habits.onSnapshot(snap => {
@@ -551,33 +557,76 @@ function layout(L) {
   if (group.length) flush();
   return L;
 }
+const isWide = () => !!(window.matchMedia && matchMedia('(min-width: 900px)').matches);
+function dayRange(d, timed) {
+  let a = V.toMin(S.settings.dayStart || '07:00'), b = V.toMin(S.settings.dayEnd || '23:00');
+  if (!(b > a)) { a = 420; b = 1380; }
+  for (const x of timed) { a = Math.min(a, Math.floor(x.s / 60) * 60); b = Math.max(b, Math.ceil(x.e / 60) * 60); }
+  if (d === todayStr()) { const n = nowMin(); a = Math.min(a, Math.floor(n / 60) * 60); b = Math.max(b, Math.ceil((n + 1) / 60) * 60); }
+  return [Math.max(0, a), Math.min(1440, b)];
+}
+// Free stretches of an hour or more between timed tasks (from now on, for today), like Structured's "free time".
+function freeGaps(d, timed) {
+  const td = todayStr(); if (d < td) return [];
+  let from = d === td ? Math.max(TL.a, Math.ceil(nowMin() / 5) * 5) : TL.a;
+  const busy = timed.filter(x => !x.o.done || x.e > from).map(x => [x.s, x.e]).sort((p, q) => p[0] - q[0]), out = [];
+  for (const [s, e] of busy) { if (s - from >= 60) out.push([from, s]); from = Math.max(from, e); }
+  if (TL.b - from >= 60) out.push([from, TL.b]);
+  return out;
+}
+// One line above the timeline: what's happening now and what's next (Tiimo's "right now").
+function nowNext(d, timed) {
+  if (d !== todayStr()) return '';
+  const n = nowMin(), live = timed.filter(x => !x.o.done);
+  const cur = live.find(x => x.s <= n && x.e > n), nxt = live.filter(x => x.s > n).sort((p, q) => p.s - q.s)[0];
+  const bit = (lbl, x, rest) => { const L = look(x.o.t); return `<button class="nnb" data-act="edit" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
+  let h = '';
+  if (cur) h += bit('Now', cur, 'until ' + V.fromMin(cur.e));
+  if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, V.fromMin(nxt.s) + ' · in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
+  if (!h) h = '<span class="nnb quiet"><span class="nl">Next</span>Nothing else with a time today</span>';
+  return `<div class="nn">${h}</div>`;
+}
 function dayHTML() {
   const d = S.day, td = todayStr(), items = itemsOn(d);
-  const timed = layout(items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e, ve: Math.max(e, s + MINH / PX) }; }));
+  const timed0 = items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e }; });
+  [TL.a, TL.b] = dayRange(d, timed0);
+  const timed = layout(timed0.map(x => Object.assign(x, { ve: Math.max(x.e, x.s + (MINH - 3) / TL.ppm) })));
   const untimed = items.filter(o => !o.start), tray = trayFor(V.mondayOf(d)), nd = noDate(), nm = nowMin();
-  let h = '<section class="day">' + stripHTML() + `<div class="tlwrap" id="tlwrap" data-keep><div class="tl" id="tl" style="height:${1440 * PX}px">`;
-  for (let i = 0; i < 24; i++) h += `<div class="hr" style="top:${i * 60 * PX}px"><span>${V.pad(i)}:00</span></div>`;
+  const hrPx = 60 * TL.ppm, every = hrPx < 30 ? 2 : 1;
+  const wide = isWide();
+  let h = '<section class="day">' + stripHTML() + (wide ? '' : `<div class="hstrip">${habitChips(d)}</div>`) + `<div class="tlcol">${nowNext(d, timed)}` +
+    `<div class="tlwrap" id="tlwrap" data-keep><div class="tl${hrPx < 40 ? ' tight' : ''}" id="tl" style="height:${Math.round((TL.b - TL.a) * TL.ppm)}px">`;
+  for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
+  for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
-    const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * PX);
+    const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * TL.ppm);
     const tm = o.start + (o.dur ? '–' + V.fromMin(x.e) : '');
     const past = d < td || (d === td && x.e <= nm);
-    const pop = S.pop === t.id + '|' + d ? ' pop' : '';
-    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${ht < 60 ? ' short' : ''}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${x.s * PX}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}">` +
+    const pop = S.pop === t.id + '|' + d ? ' pop' : '', sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
+    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
-      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="tm">${tm}${t.priority === 'high' ? ' · High' : ''}</span><span class="ti">${esc(t.title)}</span></div>` +
+      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${t.priority === 'high' ? ' · High' : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
       `<div class="rz" data-drag="resize" data-act="edit" title="Drag to change length"></div></div>`;
   }
-  if (d === td) h += `<div class="now" id="nowl" style="top:${nm * PX}px"><b>${V.fromMin(nm)}</b></div>`;
-  h += '</div></div>';
+  if (d === td) h += `<div class="now" id="nowl" style="top:${Y(nm)}px"><b>${V.fromMin(nm)}</b></div>`;
+  h += '</div></div></div>';
   const n = untimed.length + tray.length;
-  h += `<aside class="uns" id="uns" data-keep>${habitsHTML(d)}<h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${n || ''}</span></h2>`;
+  h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? habitsBlock(d) : ''}` +
+    `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${n || ''}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
   if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   h += untimed.map(o => rowHTML(o, { drag: true })).join('');
   h += tray.map(o => rowHTML(o, { drag: true, tag: whenLabel(null, o.t.week) })).join('');
   if (n) h += `<p class="hint">${isTouch ? 'Press and hold a task, then drag it onto the timeline.' : 'Drag a task onto the timeline to give it a time.'}</p>`;
   if (nd.length) h += `<details class="nd"${S.ndOpen ? ' open' : ''}><summary>${I.chev}No date <span class="n">${nd.length}</span></summary>${nd.map(o => rowHTML(o, { drag: true })).join('')}</details>`;
-  return h + '</aside></section>';
+  return h + '</div></aside></section>';
+}
+// After drawing Today, measure the space and rescale so the visible hours fill it exactly.
+function fitDay() {
+  const w = $('#tlwrap'); if (!w || S.view !== 'day') return false;
+  const want = Math.min(2.4, Math.max(MINPPM, (w.clientHeight - 22) / Math.max(60, TL.b - TL.a)));
+  if (Math.abs(want - TL.ppm) < 0.004) return false;
+  TL.ppm = want; return true;
 }
 /* ---------- habits ----------
    Daily habits sit at the top of Today until ticked, then tuck away. The first time Vasek opens each day,
@@ -600,14 +649,23 @@ function habitRow(x, d, act) {
     `<span class="rt"><span class="ti">${esc(x.name)}</span><span class="meta"><span>${streakText(streaks(x, todayStr()))}</span></span></span>` +
     `<button class="tick" data-act="${act}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${d > todayStr() ? ' disabled' : ''}><i>${I.check}</i></button></div>`;
 }
-function habitsHTML(d) {
+// Habits as one row of tap-to-tick chips (phone: under the week strip; laptop: top of the side panel).
+function habitChips(d) {
   const list = habitList(), open = list.filter(x => !(x.doneDates || {})[d]), done = list.filter(x => (x.doneDates || {})[d]);
-  let h = `<div class="hab"><div class="hab-h"><h2>Habits${list.length ? ` <span class="n">${done.length}/${list.length}</span>` : ''}</h2>${list.length ? '<button class="lnk" data-act="habits">Edit</button>' : ''}</div>`;
-  h += open.map(x => habitRow(x, d, 'habit')).join('');
-  if (list.length && !open.length) h += `<p class="hdone">${CHECK}All habits done${d === todayStr() ? ' for today' : ''}</p>`;
-  if (done.length) h += `<details class="nd hd"${S.hdOpen ? ' open' : ''}><summary>${I.chev}Done <span class="n">${done.length}</span></summary>${done.map(x => habitRow(x, d, 'habit')).join('')}</details>`;
-  h += '<div class="hadd"><input id="h-inline" placeholder="Add a daily habit, e.g. drink creatine" aria-label="Add a daily habit" enterkeyhint="done"><button class="pill" data-act="h-inline">Add</button></div>';
+  const td = todayStr(), off = d > td ? ' disabled' : '';
+  const chip = (x, on) => { const L = look({ title: x.name, color: x.color, icon: x.icon }), st = streaks(x, td);
+    return `<button class="hb${on ? ' on' : ''}" data-act="habit" data-hid="${esc(x.id)}" style="${tone(L.c)}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${off}><span class="cap">${on ? CHECK : ico(L.icon)}</span><span class="hbt"><b>${esc(x.name)}</b><small>${st.cur ? '🔥 ' + days(st.cur) : st.best ? 'Best ' + days(st.best) : 'New'}</small></span></button>`; };
+  let h = '<div class="hbs" role="group" aria-label="Habits">';
+  h += open.map(x => chip(x, false)).join('');
+  if (list.length && !open.length) h += `<span class="hdone">${CHECK}All habits done</span>`;
+  if (done.length) h += S.hdOpen ? done.map(x => chip(x, true)).join('') + '<button class="hb mini" data-act="hd">Hide</button>' : `<button class="hb mini" data-act="hd" aria-label="Show ticked habits">${CHECK}${done.length}</button>`;
+  h += S.hAdd ? '<span class="hadd"><input id="h-inline" placeholder="Daily habit, e.g. drink creatine" aria-label="Add a daily habit" enterkeyhint="done"><button class="pill" data-act="h-inline">Add</button></span>'
+    : `<button class="hb mini add" data-act="h-new" aria-label="Add a daily habit">+${list.length ? '' : ' Daily habit'}</button>`;
   return h + '</div>';
+}
+function habitsBlock(d) {
+  const list = habitList(), done = list.filter(x => (x.doneDates || {})[d]).length;
+  return `<div class="hab"><div class="hab-h"><h2>Habits${list.length ? ` <span class="n">${done}/${list.length}</span>` : ''}</h2>${list.length ? '<button class="lnk" data-act="habits">Edit</button>' : ''}</div>${habitChips(d)}</div>`;
 }
 function toggleHabit(id, d, el) {
   const x0 = S.habits.get(id); if (!x0 || d > todayStr()) return;
@@ -790,9 +848,9 @@ function focusAct(a, b) {
 }
 
 function initialScroll() {
-  if (S.day === todayStr()) return Math.max(0, nowMin() - 90) * PX;
+  if (S.day === todayStr()) return Math.max(0, Y(nowMin() - 90));
   const f = itemsOn(S.day).find(o => o.start);
-  return (f ? Math.max(0, V.toMin(f.start) - 45) : 7 * 60) * PX;
+  return f ? Math.max(0, Y(V.toMin(f.start) - 45)) : 0;
 }
 function stripHTML() {
   const mon = V.mondayOf(S.day), td = todayStr();
@@ -843,7 +901,7 @@ function renderHeader() {
   const td = todayStr(); let h1, sub, here, jl;
   if (S.view === 'day') {
     const d = S.day, rel = d === td ? 'Today' : d === V.addDays(td, 1) ? 'Tomorrow' : d === V.addDays(td, -1) ? 'Yesterday' : null;
-    h1 = rel || V.DAY_LONG[V.weekday(d)]; sub = rel ? V.DAY_LONG[V.weekday(d)] + ' ' + V.ddmm(d) : V.ddmm(d) + '/' + d.slice(0, 4);
+    h1 = rel || V.DAY_LONG[V.weekday(d)]; sub = rel ? (isWide() ? V.DAY_LONG : V.DAY_SHORT)[V.weekday(d)] + ' ' + V.ddmm(d) : V.ddmm(d) + '/' + d.slice(0, 4);
     here = d === td; jl = 'Today';
   } else if (S.view === 'week') {
     const cur = curWeek(), w = S.week;
@@ -875,7 +933,11 @@ function render() {
   renderHeader();
   const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.month);
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
+  const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
   main.innerHTML = S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : monthHTML();
+  if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
+  S.drawnAt = Date.now();
+  if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
   const els = [...main.querySelectorAll('[data-keep]')];
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
   else if (S.view === 'day') $('#tlwrap').scrollTop = initialScroll();
@@ -1163,7 +1225,7 @@ async function importGo() {
     if (++n % 20 === 0) toast('Importing… ' + n + ' of ' + tasks.length);
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
-  if (d.settings) { for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}); S.flog = { days }; if (store.flog) queue('flog', () => store.flog.set({ days })); }
   S.imp = null; scheduleRender();
   toast('Imported ' + plural(n, 'task') + ' and ' + plural(habits.length, 'habit') + '.');
@@ -1233,6 +1295,9 @@ function settingsHTML() {
   return `<div class="sh-h"><h2 id="shTitle">Settings</h2>${xBtn}</div>` +
     `<div class="fld"><label for="s-rev">Evening review starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
     '<p class="note-s">From this time, Vasek asks what to do with today’s unfinished tasks. If you miss it, it asks the next time you open the app.</p></div>' +
+    `<div class="fld"><span class="lb">Today’s timeline shows</span><div class="line"><select class="sel num" id="s-ds" aria-label="Timeline starts at">${Array.from({ length: 13 }, (_, i) => V.pad(i) + ':00').map(o => `<option${o === (S.settings.dayStart || '07:00') ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
+    `<span style="color:var(--mut)">to</span><select class="sel num" id="s-de" aria-label="Timeline ends at">${Array.from({ length: 10 }, (_, i) => V.pad(15 + i) + ':00').map(o => `<option${o === (S.settings.dayEnd || '23:00') ? ' selected' : ''}>${o}</option>`).join('')}</select></div>` +
+    '<p class="note-s">Hours outside this are hidden so your whole day fits on the screen. If a task is earlier or later, the timeline stretches to show it.</p></div>' +
     `<div class="fld"><span class="lb">Focus timer</span><div class="line"><label for="s-fw" style="font-size:var(--t1);color:var(--mut)">Focus</label><select class="sel num" id="s-fw">${[15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90].map(n => `<option value="${n}"${n === (S.settings.focusWork || 25) ? ' selected' : ''}>${n} min</option>`).join('')}</select>` +
     `<label for="s-fb" style="font-size:var(--t1);color:var(--mut)">Break</label><select class="sel num" id="s-fb">${[1, 2, 3, 5, 10, 15, 20, 30].map(n => `<option value="${n}"${n === (S.settings.focusBreak || 5) ? ' selected' : ''}>${n} min</option>`).join('')}</select></div>` +
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
@@ -1310,9 +1375,12 @@ document.addEventListener('click', e => {
     case 'rm-ok': $('#remind').hidden = true; break;
     case 'rm-focus': { const id2 = $('#remind').dataset.id; $('#remind').hidden = true; focusOpen(id2); break; }
     case 'habit': { const r = b.closest('[data-hid]'); toggleHabit(r.dataset.hid, S.sheet === 'habits-today' ? todayStr() : S.day, r); if (S.sheet === 'habits-today') setTimeout(() => { renderSheet(); if (!habitList().some(x => !(x.doneDates || {})[todayStr()])) setTimeout(() => { if (S.sheet === 'habits-today') closeSheet(); }, 1300); }, 450); break; }
-    case 'h-inline': { const el = $('#h-inline'); addHabitNamed(el && el.value); break; }
+    case 'h-inline': { const el = $('#h-inline'); if (addHabitNamed(el && el.value)) { S.hAdd = false; render(); } break; }
     case 'qa-habit': if (S.qa && addHabitNamed(S.qa.title)) clearQA(); break;
     case 'habits': openSheet('habits'); break;
+    case 'hd': S.hdOpen = !S.hdOpen; render(); break;
+    case 'h-new': S.hAdd = true; render(); { const n = $('#h-inline'); if (n) n.focus(); } break;
+    case 'uns': S.unsOpen = !S.unsOpen; try { localStorage.setItem('vasek.uns', S.unsOpen ? '1' : '0'); } catch (_) {} render(); break;
     case 'h-add': addHabit(); break;
     case 'h-del': { const hid = b.closest('[data-hid]').dataset.hid, x0 = S.habits.get(hid); removeHabit(hid); renderSheet(); if (x0) toast('Habit deleted', () => { putHabit(clone(x0)); if (S.sheet === 'habits') renderSheet(); }); break; }
     case 'focus-open': { const fid = F && F.id; closeSheet(); if (fid) focusOpen(fid); break; }
@@ -1371,6 +1439,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); return; }
+  if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
   if (t.id === 's-fw' || t.id === 's-fb') { S.settings[t.id === 's-fw' ? 'focusWork' : 'focusBreak'] = +t.value; saveSettings(); return; }
   if (t.classList && t.classList.contains('hin')) { const x0 = S.habits.get(t.dataset.hid), v = t.value.trim(); if (x0 && v && v !== x0.name) putHabit(Object.assign(clone(x0), { name: v })); return; }
@@ -1395,7 +1464,7 @@ $('#qaform').addEventListener('submit', e => {
 /* ---------- dragging on the timeline ----------
    Mouse: press and move. Touch: press and hold ~0.35s, then drag (so normal scrolling still works). */
 let P = null;
-const minuteAt = y => (y - $('#tl').getBoundingClientRect().top) / PX;
+const minuteAt = y => TL.a + (y - $('#tl').getBoundingClientRect().top) / TL.ppm;
 function pending(el, x, y, src) {
   const host = el.closest('[data-id]');
   if (!host || !$('#tl')) return null;
@@ -1424,19 +1493,19 @@ function apply() {
   const m = minuteAt(P.y);
   if (P.kind === 'move') {
     const len = P.dur || 30;
-    P.s = Math.max(0, Math.min(1440 - len, snap15(m - P.grab)));
-    P.host.style.top = P.s * PX + 'px'; label(P.s, P.dur);
+    P.s = Math.max(TL.a, Math.min(TL.b - len, snap15(m - P.grab)));
+    P.host.style.top = Y(P.s) + 'px'; label(P.s, P.dur);
   } else if (P.kind === 'resize') {
-    P.dur = Math.max(15, Math.min(1440 - P.s0, snap15(m) - P.s0));
-    P.host.style.height = Math.max(MINH, P.dur * PX) + 'px'; label(P.s0, P.dur);
+    P.dur = Math.max(15, Math.min(TL.b - P.s0, snap15(m) - P.s0));
+    P.host.style.height = Math.max(MINH, P.dur * TL.ppm) + 'px'; label(P.s0, P.dur);
   } else {
     P.ghost.style.transform = P.src === 'touch' ? `translate(${P.x - 40}px,${P.y - 64}px)` : `translate(${P.x + 14}px,${P.y + 10}px)`;
     const r = $('#tlwrap').getBoundingClientRect();
     const inside = P.x >= r.left && P.x <= r.right && P.y >= r.top && P.y <= r.bottom;
     if (inside) {
       if (!P.inAt) P.inAt = Date.now();
-      P.s = Math.max(0, Math.min(1440 - P.dur, snap15(m - 15)));
-      P.ph.hidden = false; P.ph.style.top = P.s * PX + 'px'; P.ph.style.height = Math.max(MINH, P.dur * PX) + 'px';
+      P.s = Math.max(TL.a, Math.min(TL.b - P.dur, snap15(m - 15)));
+      P.ph.hidden = false; P.ph.style.top = Y(P.s) + 'px'; P.ph.style.height = Math.max(MINH, P.dur * TL.ppm) + 'px';
       P.ph.textContent = V.fromMin(P.s) + '–' + V.fromMin(Math.min(1440, P.s + P.dur));
     } else { P.ph.hidden = true; P.s = null; P.inAt = 0; }
   }
@@ -1505,7 +1574,9 @@ function tick() {
     if (S.view === 'day' && S.day === S.lastToday) S.day = td;
     S.lastToday = td; S.habitsChecked = false; render(); setTimeout(maybeHabits, 500);
   }
-  const n = $('#nowl'); if (n) { n.style.top = nowMin() * PX + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
+  const n = $('#nowl'); if (n) { n.style.top = Y(nowMin()) + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
+  // keep Today's "Now / Next" line and free time fresh (each few minutes, never while typing or dragging)
+  if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Date.now() - (S.drawnAt || 0) > 150000) render();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
@@ -1534,7 +1605,11 @@ boot();
 
 /* ---------- start ---------- */
 S.week = curWeek();
-try { S.ndOpen = localStorage.getItem('vasek.nd') === '1'; } catch (_) {}
+try { S.ndOpen = localStorage.getItem('vasek.nd') === '1'; S.unsOpen = localStorage.getItem('vasek.uns') === '1'; } catch (_) {}
+// refit Today when the window changes size (rotating the phone, resizing the laptop window)
+let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!S.dragging && !S.sheet) render(); }, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!S.dragging) render(); });
+document.addEventListener('focusout', e => { if (e.target.id === 'h-inline' && !e.target.value.trim()) setTimeout(() => { if (S.hAdd && !(document.activeElement && document.activeElement.id === 'h-inline')) { S.hAdd = false; render(); } }, 200); });
 render();
 setStatus('loading');
 connect();
