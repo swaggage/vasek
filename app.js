@@ -660,8 +660,8 @@ function nowNext(d, timed) {
   const cur = live.find(x => x.s <= n && x.e > n), nxt = live.filter(x => x.s > n).sort((p, q) => p.s - q.s)[0];
   const bit = (lbl, x, rest, pct) => { const L = look(x.o.t); return `<button class="nnb${pct != null ? ' live' : ''}" data-act="edit" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}${pct != null ? ';--p:' + pct + '%' : ''}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
   let h = '';
-  if (cur) { const left = cur.e - n; h += bit('Now', cur, `<em>${left < 60 ? left + ' min' : V.fmtDur(left)} left</em> · until ${V.fromMin(cur.e)}`, Math.round((n - cur.s) / Math.max(1, cur.e - cur.s) * 100)); }
-  if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, V.fromMin(nxt.s) + ' · in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
+  if (cur) { const left = cur.e - n; h += bit('Now', cur, `<em>${left < 60 ? left + ' min' : V.fmtDur(left)} left</em>${isWide() ? ' · until ' + V.fromMin(cur.e) : ''}`, Math.round((n - cur.s) / Math.max(1, cur.e - cur.s) * 100)); }
+  if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, (isWide() ? V.fromMin(nxt.s) + ' · ' : '') + 'in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
   if (!h) h = '<span class="nnb quiet"><span class="nl">Next</span>Nothing else with a time today</span>';
   if (!isWide()) h += dueSoon().slice(0, 4).map(dueTile).join('');
   return `<div class="nn">${h}</div>`;
@@ -676,7 +676,8 @@ function dayHTML() {
   const wide = isWide();
   let h = '<section class="day">' + stripHTML() + (wide ? '' : `<div class="hstrip">${habitChips(d)}</div>`) + `<div class="tlcol">${nowNext(d, timed)}` +
     `<div class="tlwrap" id="tlwrap" data-keep><div class="tl${hrPx < 40 ? ' tight' : ''}" id="tl" style="height:${Math.round((TL.b - TL.a) * TL.ppm)}px">`;
-  for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
+  const near = m => d === td && Math.abs(Y(m) - Y(nm)) < 16; // the "now" badge sits there instead
+  for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
     const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * TL.ppm);
@@ -685,7 +686,7 @@ function dayHTML() {
     const pop = S.pop === t.id + '|' + d ? ' pop' : '', sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
     const live = d === td && !o.done && x.s <= nm && x.e > nm, pct = live ? Math.round((nm - x.s) / Math.max(1, x.e - x.s) * 100) : 0;
     const steps = t.subtasks && t.subtasks.length ? ` · ${t.subtasks.filter(z => z.done).length}/${t.subtasks.length}` : '';
-    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
+    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
       `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}${t.deadline && !o.done ? ' · ' + esc(dueText(t.deadline)) : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
@@ -693,9 +694,9 @@ function dayHTML() {
   }
   if (d === td) h += `<div class="now" id="nowl" style="top:${Y(nm)}px"><b>${V.fromMin(nm)}</b></div>`;
   h += '</div></div></div>';
-  const n = untimed.length + tray.length;
+  const n = untimed.length + tray.length, left = untimed.concat(tray).filter(o => !o.done).length;
   h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + habitsBlock(d) + routineChips(d) : ''}` +
-    `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${n || ''}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
+    `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${!n ? '' : left ? left : '<span class="alld">' + CHECK + 'all done</span>'}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
   if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   const eve = untimed.filter(o => o.t.evening), day = untimed.filter(o => !o.t.evening);
   h += day.map(o => rowHTML(o, { drag: true })).join('');
@@ -1124,6 +1125,8 @@ function renderHeader() {
     h1 = V.MONTH_LONG[m - 1]; sub = String(y); here = S.month === td.slice(0, 7); jl = 'This month';
   }
   $('#h1').textContent = h1; $('#sub').textContent = sub;
+  const qi = $('#qain'), ph = isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…';
+  if (qi && qi.placeholder !== ph) qi.placeholder = ph;
   document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = S.view === 'focus'; });
   const pg = $('#prog'); pg.innerHTML = '';
   if (S.view === 'day') {
@@ -1133,7 +1136,7 @@ function renderHeader() {
       pg.innerHTML = `<span class="pgi"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n} done</span>`;
     }
     const e = S.day === td && eta();
-    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, done around ' : 'done ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
+    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
   document.querySelectorAll('[data-act=tab]').forEach(b => {
@@ -1960,7 +1963,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612072001'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612072055'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }

@@ -835,7 +835,45 @@ button.yd:hover{outline:2px solid var(--ink);outline-offset:1px}
 .toast{width:max-content;max-width:min(calc(100% - 26px),540px);border-radius:18px;padding:8px 8px 8px 18px}
 .toast span{white-space:normal;line-height:1.3}
 
-:root{--build:"202612072001"}
+/* ---- polish pass: no overlaps ---- */
+.prog,.pgi,.eta,.ttl p>span#sub{flex:none}
+.prog{flex-wrap:wrap;row-gap:3px}
+.ttl h1{font-variation-settings:"wdth" 88,"opsz" 96;letter-spacing:-.015em}
+/* the live task stands out by its fill alone; no outer ring spilling onto the hour labels */
+.blk.live{box-shadow:inset 0 0 0 2px rgba(0,0,0,.18),0 8px 22px rgba(0,0,0,.35)}
+.blk.past:not(.live){opacity:.72;filter:saturate(.55)}
+.now b{z-index:8}
+.hr span{z-index:1}
+/* Now / Next chip: the task name gets the room, times never cover it */
+.nnb{overflow:hidden}
+.nnb b{flex:1 1 auto;min-width:3.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nnb .num{flex:none;white-space:nowrap}
+.nn>.nnb{flex:0 1 auto;max-width:100%}
+.nn>.nnb:only-child{flex:0 1 auto}
+.nn .due{flex:none}
+@media (max-width:899px){ .nn>.nnb{min-width:62%} .nn>.nnb:last-child{min-width:0} }
+.alld{display:inline-flex;align-items:center;gap:3px;font-size:14px;color:#6FD6B4;font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif;font-weight:700}
+.alld svg.i{width:16px;height:16px;color:#6FD6B4}
+/* phone tab bar: kitten icon the same height as the others so labels line up */
+.tabs button .ticon{width:30px;height:30px}
+.hb.mini.hplus{min-height:36px}
+.uns-h .alld svg{transform:none!important;color:#6FD6B4}
+/* side-by-side tasks on a phone: the name matters more than the time */
+@media (max-width:899px){
+  .blk.cols .tm{display:none}
+  .blk.cols{column-gap:6px}
+  .blk.cols .tick{width:30px}
+  .nn>.nnb{flex:0 0 auto;min-width:0;max-width:100%}
+}
+/* very narrow phones: smaller header so the title never gets cut */
+@media (max-width:379px){
+  .top .ib{width:38px;height:40px}
+  .ttl h1{font-size:28px}
+  .logo{width:34px;height:34px;margin-right:4px}
+  .top{padding-left:var(--f2)}
+}
+
+:root{--build:"202612072055"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -887,6 +925,6 @@ button.yd:hover{outline:2px solid var(--ink);outline-offset:1px}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612072001"></script>
+<script type="module" src="shell.js?v=202612072055"></script>
 </body>
 </html>
