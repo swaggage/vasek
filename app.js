@@ -1956,6 +1956,19 @@ function boot() {
 }
 boot();
 
+/* ---------- stale copy check (stand-alone app only) ----------
+   The page's look and this code are built together and share a build number. If a saved copy of the page is older
+   than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
+(function freshen() {
+  const want = '202612072001'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
+  if (have === want) return;
+  try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
+  const sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))) : Promise.resolve();
+  const cs = window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve();
+  Promise.all([sw, cs]).catch(() => {}).then(() => location.reload());
+})();
+
 /* ---------- start ---------- */
 // Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week
 const LAUNCH = (() => { try { return new URLSearchParams(location.search).get('a'); } catch (_) { return null; } })();
