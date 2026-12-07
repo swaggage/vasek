@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const APP_VERSION = '202612071936';
+const APP_VERSION = '202612071945';
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let fs;
@@ -65,6 +65,7 @@ function start(user) {
   if (started) return; started = true;
   const b = box(); if (b) b.innerHTML = '';
   window.VASEK_HOST = {
+    version: APP_VERSION,
     email: user.email || '', syncText: 'Saved to your own Firebase database. Your phone and laptop show the same tasks, and it works offline.',
     signOut: () => signOut(auth).then(() => location.reload()),
   };
@@ -74,4 +75,4 @@ function start(user) {
 }
 getRedirectResult(auth).catch(() => {});
 onAuthStateChanged(auth, u => { if (u) start(u); else if (!started) showSignIn(); });
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {}));
