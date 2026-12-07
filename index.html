@@ -516,7 +516,7 @@ details.paste .btn{margin-top:var(--f2)}
 .hbt small{font-size:11px}
 .hb.mini{padding:0 var(--f3);color:var(--mut);font-weight:700;font-size:var(--t1);gap:4px;justify-content:center}
 .hb.mini svg.i{width:16px;height:16px;color:#6FD6B4}
-.hb.mini.add{border:1.5px dashed rgba(92,225,255,.4);color:var(--acc)}
+.hb.mini.hplus{border:1.5px dashed rgba(92,225,255,.4);color:var(--acc)}
 .hb.done .cap{background:var(--tc);color:var(--on)}
 .hb.leave{animation:leave .42s ease-in forwards}
 .hbs .hdone{margin:0 var(--f1);white-space:nowrap}
@@ -584,6 +584,26 @@ details.paste .btn{margin-top:var(--f2)}
 .blk.sm .ti,.blk.xs .ti{flex:0 1 auto;min-width:44px}
 .blk.sm .tm,.blk.xs .tm{flex:0 1000 auto;overflow:hidden;text-overflow:clip;min-width:0}
 
+/* time left on the current task */
+.nnb.live{background:linear-gradient(90deg,var(--tb) var(--p),rgba(255,255,255,.03) var(--p))}
+.nnb em{font-style:normal;font-weight:700;color:var(--tc)}
+.blk.live .cap{background:linear-gradient(180deg,var(--tl) var(--p),var(--tb) var(--p))}
+.blk.live{background:rgba(255,255,255,.03)}
+/* routines */
+.rout{padding-bottom:var(--f3);margin-bottom:var(--f2);border-bottom:1px solid var(--line)}
+.rout .hbs{flex-wrap:wrap;overflow:visible;margin:var(--f1) 0 0;padding:2px 0}
+.rchip small{color:var(--tc)}
+.rrow{grid-template-columns:36px minmax(0,1fr) auto}
+.rgo{color:var(--on);background:var(--acc);box-shadow:var(--glow)}
+.rgo:hover{background:var(--acc)}
+.stepn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);font-size:var(--t1);font-weight:700;color:var(--mut);justify-self:center}
+.mkr{margin-top:var(--f2);display:inline-flex;align-items:center;gap:6px;background:var(--accbg);color:var(--acc)}
+.mkr svg.i{width:16px;height:16px}
+.rnote{display:flex;align-items:center;gap:6px;margin:0 0 var(--f2);color:var(--acc);font-size:var(--t1);font-weight:700}
+.rnote svg.i{width:16px;height:16px;flex:none}
+@media (max-width:899px){.qa-bar .ib{width:38px}}
+.subs .row.srow{grid-template-columns:44px minmax(0,1fr) auto auto}
+
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
 .gbtn{display:inline-flex;align-items:center;gap:var(--f3);min-height:55px;padding:0 var(--f5);border-radius:28px;background:var(--acc);color:var(--on);font-weight:800;font-size:var(--t2);box-shadow:var(--glow)}
@@ -617,6 +637,7 @@ details.paste .btn{margin-top:var(--f2)}
     <button class="fbar" id="fbar" data-act="focus-show" hidden></button>
     <form class="qa-bar" id="qaform" autocomplete="off">
       <input id="qain" type="text" enterkeyhint="done" placeholder="Add a task… e.g. gym mon 18:00 1h every week" aria-label="Quick add a task">
+      <button type="button" class="ib" data-act="routines" aria-label="Routines" title="Routines"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9.5l1.5 1.5L12 8.5M8 15l1.5 1.5L12 14M14.5 10h2M14.5 15.5h2"/></svg></button>
       <button type="button" class="ib" data-act="newform" aria-label="Add with the full form"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
       <button type="submit" class="add" id="qaadd" disabled>Add</button>
     </form>
@@ -632,6 +653,6 @@ details.paste .btn{margin-top:var(--f2)}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612071836"></script>
+<script type="module" src="shell.js?v=202612071915"></script>
 </body>
 </html>

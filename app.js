@@ -283,7 +283,10 @@ const V = (() => {
    data/users/<uid>/planner/tasks/<id> { title, notes, date:"YYYY-MM-DD"|null, week:"YYYY-MM-DD"(Monday)|null,
        start:"HH:MM"|null, duration:minutes|null, repeat:null|{type:"daily"|"weekly"|"weekdays"|"monthly", days?:[1-7], day?:1-31},
        priority:"high"|"medium"|"low", subtasks:[{id,text,done}], done, doneAt, doneDates:{date:true}, overrides:{date:{start,duration}},
-       createdAt, updatedAt }                                                                       */
+       createdAt, updatedAt }
+   data/users/<uid>/planner/habits/<id>   { name, color, icon, order, doneDates:{date:true}, createdAt, updatedAt }
+   data/users/<uid>/planner/routines/<id> { name, steps:[{id,text}], start:"HH:MM"|null, duration|null, color, icon, order, createdAt, updatedAt }
+       A routine is a saved checklist (e.g. "Morning routine": shower, creatine, skincare). Adding it to a day makes one task with those steps. */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -305,6 +308,7 @@ const I = {
   flag: '<svg class="i" viewBox="0 0 24 24"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>',
   chev: '<svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   left: '<svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  up: '<svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   ok: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
 };
@@ -363,7 +367,7 @@ const Y = m => (m - TL.a) * TL.ppm;
 window.__vasekTL = TL; // read by the automated layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false,
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(),
   view: 'day', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -371,7 +375,7 @@ const S = {
 let F = null; // form draft
 
 /* ---------- storage ---------- */
-const store = { tasks: null, planner: null, habits: null, focus: null, flog: null, dl: null };
+const store = { tasks: null, planner: null, habits: null, routines: null, focus: null, flog: null, dl: null };
 const NOTE = {
   loading: 'Loading your planner…',
   slow: 'Still connecting to your saved tasks…',
@@ -397,7 +401,7 @@ async function connect() {
   if (!uid) return setStatus('nodb');
   try {
     store.planner = db.doc('data/users/' + uid + '/planner'); store.tasks = store.planner.collection('tasks');
-    store.habits = store.planner.collection('habits'); store.focus = db.doc('data/users/' + uid + '/focus'); store.flog = db.doc('data/users/' + uid + '/focuslog');
+    store.habits = store.planner.collection('habits'); store.routines = store.planner.collection('routines'); store.focus = db.doc('data/users/' + uid + '/focus'); store.flog = db.doc('data/users/' + uid + '/focuslog');
   }
   catch (_) { return setStatus('nodb'); }
   renderPreview();
@@ -421,6 +425,11 @@ async function connect() {
     for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
     S.habits = m; S.habitsLoaded = true; scheduleRender();
     if (S.opened) setTimeout(maybeHabits, 400);
+  }, () => {});
+  store.routines.onSnapshot(snap => {
+    const m = new Map();
+    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
+    S.routines = m; scheduleRender(); if (S.sheet === 'routines') renderSheet();
   }, () => {});
   store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
   store.focus.onSnapshot(snap => { // a focus session started on one device shows on the other
@@ -477,6 +486,18 @@ function putHabit(x) {
 function removeHabit(id) {
   S.habits.delete(id); scheduleRender();
   if (store.habits) queue('h' + id, () => store.habits.doc(id).delete());
+}
+function putRoutine(x) {
+  const b = { name: String(x.name || 'Routine').trim() || 'Routine', steps: (x.steps || []).filter(st => st && st.text).map(st => ({ id: st.id || newId(), text: String(st.text) })),
+    start: x.start || null, duration: x.duration || null, color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null,
+    order: x.order || Date.now(), createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
+  S.routines.set(x.id, Object.assign({}, b, { id: x.id }));
+  scheduleRender();
+  if (store.routines) queue('r' + x.id, () => store.routines.doc(x.id).set(b));
+}
+function removeRoutine(id) {
+  S.routines.delete(id); scheduleRender();
+  if (store.routines) queue('r' + id, () => store.routines.doc(id).delete());
 }
 function saveFocus() {
   const f = S.focus ? clone(S.focus) : null;
@@ -579,9 +600,9 @@ function nowNext(d, timed) {
   if (d !== todayStr()) return '';
   const n = nowMin(), live = timed.filter(x => !x.o.done);
   const cur = live.find(x => x.s <= n && x.e > n), nxt = live.filter(x => x.s > n).sort((p, q) => p.s - q.s)[0];
-  const bit = (lbl, x, rest) => { const L = look(x.o.t); return `<button class="nnb" data-act="edit" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
+  const bit = (lbl, x, rest, pct) => { const L = look(x.o.t); return `<button class="nnb${pct != null ? ' live' : ''}" data-act="edit" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}${pct != null ? ';--p:' + pct + '%' : ''}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
   let h = '';
-  if (cur) h += bit('Now', cur, 'until ' + V.fromMin(cur.e));
+  if (cur) { const left = cur.e - n; h += bit('Now', cur, `<em>${left < 60 ? left + ' min' : V.fmtDur(left)} left</em> · until ${V.fromMin(cur.e)}`, Math.round((n - cur.s) / Math.max(1, cur.e - cur.s) * 100)); }
   if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, V.fromMin(nxt.s) + ' · in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
   if (!h) h = '<span class="nnb quiet"><span class="nl">Next</span>Nothing else with a time today</span>';
   return `<div class="nn">${h}</div>`;
@@ -603,16 +624,18 @@ function dayHTML() {
     const tm = o.start + (o.dur ? '–' + V.fromMin(x.e) : '');
     const past = d < td || (d === td && x.e <= nm);
     const pop = S.pop === t.id + '|' + d ? ' pop' : '', sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
-    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}" title="${esc(t.title)} · ${tm}">` +
+    const live = d === td && !o.done && x.s <= nm && x.e > nm, pct = live ? Math.round((nm - x.s) / Math.max(1, x.e - x.s) * 100) : 0;
+    const steps = t.subtasks && t.subtasks.length ? ` · ${t.subtasks.filter(z => z.done).length}/${t.subtasks.length}` : '';
+    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
-      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${t.priority === 'high' ? ' · High' : ''}</span></div>` +
+      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
       `<div class="rz" data-drag="resize" data-act="edit" title="Drag to change length"></div></div>`;
   }
   if (d === td) h += `<div class="now" id="nowl" style="top:${Y(nm)}px"><b>${V.fromMin(nm)}</b></div>`;
   h += '</div></div></div>';
   const n = untimed.length + tray.length;
-  h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? habitsBlock(d) : ''}` +
+  h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${n || ''}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
   if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   h += untimed.map(o => rowHTML(o, { drag: true })).join('');
@@ -660,7 +683,7 @@ function habitChips(d) {
   if (list.length && !open.length) h += `<span class="hdone">${CHECK}All habits done</span>`;
   if (done.length) h += S.hdOpen ? done.map(x => chip(x, true)).join('') + '<button class="hb mini" data-act="hd">Hide</button>' : `<button class="hb mini" data-act="hd" aria-label="Show ticked habits">${CHECK}${done.length}</button>`;
   h += S.hAdd ? '<span class="hadd"><input id="h-inline" placeholder="Daily habit, e.g. drink creatine" aria-label="Add a daily habit" enterkeyhint="done"><button class="pill" data-act="h-inline">Add</button></span>'
-    : `<button class="hb mini add" data-act="h-new" aria-label="Add a daily habit">+${list.length ? '' : ' Daily habit'}</button>`;
+    : `<button class="hb mini hplus" data-act="h-new" aria-label="Add a daily habit">+${list.length ? '' : ' Daily habit'}</button>`;
   return h + '</div>';
 }
 function habitsBlock(d) {
@@ -953,6 +976,91 @@ function scheduleRender() {
   rq = requestAnimationFrame(() => { rq = 0; render(); if (S.sheet === 'review') renderSheet(); });
 }
 
+/* ---------- routines ----------
+   Structured / Tiimo-style routines: a named set of steps saved once and dropped onto any day in one tap.
+   Each use creates its own task (so ticking steps today doesn't tick them tomorrow). */
+const routineList = () => [...S.routines.values()].sort((a, b) => (a.order || 0) - (b.order || 0));
+const routineFor = title => { const k = String(title || '').trim().toLowerCase(); return k ? routineList().find(r => r.name.trim().toLowerCase() === k) || null : null; };
+function routineMeta(r) {
+  const bits = [plural((r.steps || []).length, 'step')];
+  if (r.start) bits.push(r.start); if (r.duration) bits.push(V.fmtDur(r.duration));
+  return bits.join(' · ');
+}
+function routineTask(r, d, over = {}) {
+  return newTask({ title: r.name, date: d, week: null, start: over.start !== undefined ? over.start : r.start || null, duration: over.duration || r.duration || null,
+    repeat: null, priority: over.priority || 'medium', color: r.color || null, icon: r.icon || null,
+    subtasks: (r.steps || []).map(st => ({ id: 's' + Math.random().toString(36).slice(2, 8), text: st.text, done: false })) });
+}
+function useRoutine(id, d) {
+  const r = S.routines.get(id); if (!r || !store.tasks) return;
+  const t = routineTask(r, d); putTask(t); addedToast(t);
+}
+const routineDay = () => S.view === 'day' ? S.day : todayStr();
+function routinesHTML() {
+  const d = routineDay(), list = routineList(), lbl = d === todayStr() ? 'Today' : whenLabel(d, null);
+  let h = `<div class="sh-h"><h2 id="shTitle">Routines</h2>${xBtn}</div><p class="sub">A routine is a set of steps you add to a day in one tap, like a morning routine. Each time you add it, you get a fresh checklist.</p>`;
+  if (!list.length) h += '<div class="alldone"><b>No routines yet</b>Make one below, or open a task with steps and tap “Save as routine”.</div>';
+  h += list.map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon });
+    return `<div class="row rrow" data-rid="${esc(r.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
+      `<button class="rt" data-act="r-edit"><span class="ti">${esc(r.name)}</span><span class="meta"><span>${esc(routineMeta(r))}</span></span></button>` +
+      `<button class="pill rgo" data-act="r-use">+ ${esc(lbl)}</button></div>`; }).join('');
+  return h + '<div class="sh-f"><button class="btn" data-act="r-new">New routine</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>';
+}
+let R = null; // routine being edited
+function openRoutine(r) {
+  r = r || {};
+  R = { id: r.id || null, name: r.name || '', steps: clone(r.steps || []), timed: !!r.start, start: r.start || '07:30', duration: r.duration || null, color: r.color || null, icon: r.icon || null, order: r.order, createdAt: r.createdAt };
+  openSheet('routine');
+  if (!R.name) setTimeout(() => { const el = $('#r-name'); if (el) el.focus(); }, 60);
+}
+function routineHTML() {
+  const f = R, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(l)}</button>`;
+  let h = `<div class="sh-h"><button class="ib" data-act="r-back" aria-label="Back to routines">${I.left}</button><h2 id="shTitle">${f.id ? 'Edit routine' : 'New routine'}</h2>${xBtn}</div>`;
+  h += `<div class="fld"><input class="tin" id="r-name" placeholder="Name, e.g. Morning routine" value="${esc(f.name)}" aria-label="Routine name" enterkeyhint="next"></div>`;
+  h += '<div class="fld subs"><span class="lb">Steps</span>' + f.steps.map((st, i) =>
+    `<div class="row srow"><span class="stepn">${i + 1}</span><span class="rt"><span class="ti">${esc(st.text)}</span></span>` +
+    (i ? `<button class="x" data-act="r-up" data-i="${i}" aria-label="Move step up">${I.up}</button>` : '') +
+    `<button class="x" data-act="r-del" data-i="${i}" aria-label="Remove step">${I.x}</button></div>`).join('') +
+    '<div class="sub-in"><input id="r-step" placeholder="Add a step, e.g. drink creatine" aria-label="New step" enterkeyhint="done"><button class="btn" data-act="r-add">Add</button></div></div>';
+  const [hh, mm] = f.start.split(':');
+  const hours = Array.from({ length: 24 }, (_, i) => V.pad(i)).map(x => `<option${x === hh ? ' selected' : ''}>${x}</option>`).join('');
+  const mins = [...new Set(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', mm])].sort().map(x => `<option${x === mm ? ' selected' : ''}>${x}</option>`).join('');
+  h += `<div class="fld"><span class="lb">Usual time</span><div class="line"><div class="seg">${seg('r-timed', '0', 'Any time', !f.timed)}${seg('r-timed', '1', 'At a time', f.timed)}</div>` +
+    (f.timed ? `<span class="line"><select class="sel num" id="r-h" aria-label="Hour">${hours}</select><b>:</b><select class="sel num" id="r-m" aria-label="Minutes">${mins}</select></span>` : '') + '</div>';
+  const durs = [5, 10, 15, 20, 30, 45, 60, 90, 120]; if (f.duration && !durs.includes(f.duration)) durs.push(f.duration), durs.sort((a, b) => a - b);
+  h += `<div class="line" style="margin-top:10px"><label for="r-dur" style="color:var(--mut);font-size:14px;min-width:52px">Length</label><select class="sel" id="r-dur"><option value="">Not set</option>` +
+    durs.map(n => `<option value="${n}"${n === f.duration ? ' selected' : ''}>${V.fmtDur(n)}</option>`).join('') + '</select></div>' +
+    '<p class="note-s">You can still drag it to another time after adding it.</p></div>';
+  h += `<div class="sh-f">${f.id ? '<button class="btn del" data-act="r-delete">Delete</button>' : ''}<span class="sp"></span><button class="btn" data-act="r-back">Cancel</button><button class="btn pri" data-act="r-save">Save</button></div>`;
+  return h;
+}
+function addStep() {
+  const el = $('#r-step'), v = el && el.value.trim(); if (!v) return;
+  R.steps.push({ id: newId(), text: v }); renderSheet(); const n = $('#r-step'); if (n) n.focus();
+}
+function saveRoutine() {
+  const el = $('#r-step'); if (el && el.value.trim()) R.steps.push({ id: newId(), text: el.value.trim() }); // a typed step that wasn't added yet
+  const name = R.name.trim();
+  if (!name) { const n = $('#r-name'); n.focus(); n.placeholder = 'Give the routine a name first'; return; }
+  const id = R.id || newId();
+  putRoutine({ id, name, steps: R.steps, start: R.timed ? R.start : null, duration: R.duration, color: R.color, icon: R.icon, order: R.order, createdAt: R.createdAt });
+  R = null; openSheet('routines'); toast('Routine saved');
+}
+function routineFromForm() {
+  const f = F, name = f.title.trim();
+  if (!name || !f.subtasks.length) return;
+  const ex = routineFor(name), id = ex ? ex.id : newId();
+  putRoutine({ id, name, steps: f.subtasks.map(st => ({ id: newId(), text: st.text })), start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration, color: f.color, icon: f.icon, order: ex && ex.order, createdAt: ex && ex.createdAt });
+  toast(ex ? 'Routine updated: ' + name : 'Saved as a routine: ' + name);
+}
+function routineChips(d) {
+  const list = routineList(); if (!list.length) return '';
+  const lbl = d === todayStr() ? 'today' : whenLabel(d, null);
+  return `<div class="rout"><div class="hab-h"><h2>Routines</h2><button class="lnk" data-act="routines">Edit</button></div><div class="hbs">` +
+    list.map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon });
+      return `<button class="hb rchip" data-act="r-use" data-rid="${esc(r.id)}" style="${tone(L.c)}" aria-label="Add ${esc(r.name)} to ${esc(lbl)}"><span class="cap">${ico(L.icon)}</span><span class="hbt"><b>${esc(r.name)}</b><small>+ ${esc(routineMeta(r))}</small></span></button>`; }).join('') + '</div></div>';
+}
+
 /* ---------- quick add ---------- */
 function renderPreview() {
   const pv = $('#pv'), q = S.qa;
@@ -965,14 +1073,18 @@ function renderPreview() {
     [I.rep, q.repeat ? V.repeatLabel(q.repeat, q.date) : "Doesn't repeat", !q.repeat],
     [I.flag, cap(q.priority) + ' priority', !q.priorityGiven],
   ];
-  const L = look({ title: q.title });
-  pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(q.title) : 'Type a name for the task'}</b></div><div class="chips">` +
+  const r = !q.repeat && routineFor(q.title), L = r ? look({ title: r.name, color: r.color, icon: r.icon }) : look({ title: q.title });
+  if (r && !q.start && r.start && (q.date || !q.week)) chips[1] = [I.clock, r.start + (r.duration ? ' · ' + V.fmtDur(r.duration) : ''), false];
+  if (r && !q.date && !q.week) chips[0] = [I.cal, 'Today', false];
+  pv.innerHTML = (r ? `<p class="rnote">${I.list}Your routine · ${esc(plural(r.steps.length, 'step'))}: ${esc(r.steps.map(x => x.text).join(', '))}</p>` : '') + `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(r ? r.name : q.title) : 'Type a name for the task'}</b></div><div class="chips">` +
     chips.map(([ic, l, dim]) => `<button type="button" class="chip${dim ? ' dim' : ''}" data-act="qaedit">${ic}<span>${esc(l)}</span></button>`).join('') +
     '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + '<p>Tap a detail to change it, or press Add.</p>';
   pv.hidden = false;
 }
 function clearQA() { $('#qain').value = ''; S.qa = null; renderPreview(); }
 function fromParse(q) {
+  const r = routineFor(q.title);
+  if (r && !q.repeat) { const t = routineTask(r, q.date || (q.week ? null : todayStr()), { start: q.start || undefined, duration: q.duration, priority: q.priority }); if (q.week) { t.date = null; t.week = q.week; t.start = null; } return t; }
   return { title: q.title, notes: '', date: q.date, week: q.week, start: q.start, duration: q.duration, repeat: q.repeat, priority: q.priority, subtasks: [] };
 }
 function newTask(fields) {
@@ -986,7 +1098,7 @@ function openSheet(kind) {
 }
 function closeSheet() {
   const was = S.sheet;
-  S.sheet = null; F = null; S.rvPick = null;
+  S.sheet = null; F = null; R = null; S.rvPick = null;
   $('#scrim').hidden = true; $('#sheet').innerHTML = '';
   fUpdate();
   if (was !== 'review') setTimeout(maybeReview, 300);
@@ -996,6 +1108,7 @@ function renderSheet() {
   const sh = $('#sheet'), top = sh.scrollTop;
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
+    : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML()
     : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : '';
   sh.scrollTop = top;
 }
@@ -1079,7 +1192,8 @@ function formHTML() {
   h += '<div class="fld subs"><span class="lb">Subtasks</span>' + f.subtasks.map((s, i) =>
     `<div class="row${s.done ? ' done' : ''}"><button class="tick sm" data-act="f-subtick" data-i="${i}" aria-label="${s.done ? 'Mark step not done' : 'Mark step done'}"><i>${I.check}</i></button>` +
     `<span class="rt"><span class="ti">${esc(s.text)}</span></span><button class="x" data-act="f-subdel" data-i="${i}" aria-label="Remove step">${I.x}</button></div>`).join('') +
-    '<div class="sub-in"><input id="f-sub" placeholder="Add a step" aria-label="New subtask" enterkeyhint="done"><button class="btn" data-act="f-subadd">Add</button></div></div>';
+    '<div class="sub-in"><input id="f-sub" placeholder="Add a step" aria-label="New subtask" enterkeyhint="done"><button class="btn" data-act="f-subadd">Add</button></div>' +
+    (f.subtasks.length && f.title.trim() ? `<button class="pill mkr" data-act="f-routine">${I.list}${routineFor(f.title) ? 'Update routine “' + esc(f.title.trim()) + '”' : 'Save as routine'}</button>` : '') + '</div>';
   h += `<div class="fld"><label for="f-notes">Notes</label><textarea class="tin" id="f-notes" rows="3">${esc(f.notes)}</textarea></div>`;
   h += `<div class="sh-f">${f.id ? '<button class="btn del" data-act="f-del">Delete</button>' : ''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="f-save">Save</button></div>`;
   return h;
@@ -1196,7 +1310,7 @@ setInterval(checkReminders, 15000);
 /* ---------- backup: export all / import ---------- */
 function exportAll() {
   const strip = m => [...m.values()].map(x => { const y = clone(x); return y; });
-  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), focusLog: (S.flog && S.flog.days) || {} };
+  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {} };
   saveFile('vasek-backup-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'Your backup');
 }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -1225,6 +1339,7 @@ async function importGo() {
     if (++n % 20 === 0) toast('Importing… ' + n + ' of ' + tasks.length);
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
+  for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
   if (d.settings) { for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}); S.flog = { days }; if (store.flog) queue('flog', () => store.flog.set({ days })); }
   S.imp = null; scheduleRender();
@@ -1378,6 +1493,18 @@ document.addEventListener('click', e => {
     case 'h-inline': { const el = $('#h-inline'); if (addHabitNamed(el && el.value)) { S.hAdd = false; render(); } break; }
     case 'qa-habit': if (S.qa && addHabitNamed(S.qa.title)) clearQA(); break;
     case 'habits': openSheet('habits'); break;
+    case 'routines': openSheet('routines'); break;
+    case 'r-new': openRoutine(null); break;
+    case 'r-edit': { const r = S.routines.get(b.closest('[data-rid]').dataset.rid); if (r) openRoutine(r); break; }
+    case 'r-use': { useRoutine(b.closest('[data-rid]').dataset.rid, routineDay()); if (S.sheet === 'routines') closeSheet(); break; }
+    case 'r-back': R = null; openSheet('routines'); break;
+    case 'r-save': saveRoutine(); break;
+    case 'r-delete': { const r0 = R && R.id && S.routines.get(R.id); if (r0) { removeRoutine(r0.id); R = null; openSheet('routines'); toast('Routine deleted', () => putRoutine(clone(r0))); } break; }
+    case 'r-add': addStep(); break;
+    case 'r-del': R.steps.splice(+b.dataset.i, 1); renderSheet(); break;
+    case 'r-up': { const i = +b.dataset.i; [R.steps[i - 1], R.steps[i]] = [R.steps[i], R.steps[i - 1]]; renderSheet(); break; }
+    case 'r-timed': R.timed = b.dataset.v === '1'; renderSheet(); break;
+    case 'f-routine': routineFromForm(); renderSheet(); break;
     case 'hd': S.hdOpen = !S.hdOpen; render(); break;
     case 'h-new': S.hAdd = true; render(); { const n = $('#h-inline'); if (n) n.focus(); } break;
     case 'uns': S.unsOpen = !S.unsOpen; try { localStorage.setItem('vasek.uns', S.unsOpen ? '1' : '0'); } catch (_) {} render(); break;
@@ -1422,6 +1549,8 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain') clearQA(); return; }
   if (e.key === 'Enter' && t.id === 'f-sub') { e.preventDefault(); addSub(); return; }
+  if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }
+  if (e.key === 'Enter' && t.id === 'r-name') { e.preventDefault(); const n = $('#r-step'); if (n) n.focus(); return; }
   if (e.key === 'Enter' && t.id === 'h-new') { e.preventDefault(); addHabit(); return; }
   if (e.key === 'Enter' && t.id === 'h-inline') { e.preventDefault(); if (addHabitNamed(t.value)) { t.value = ''; render(); const n = $('#h-inline'); if (n) n.focus(); } return; }
   if (e.key === 'Enter' && t.classList && t.classList.contains('hin')) { e.preventDefault(); t.blur(); return; }
@@ -1432,6 +1561,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? V.parse(v, new Date()) : null; renderPreview(); }
+  if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (!F) return;
   if (t.id === 'f-title') F.title = t.value;
   if (t.id === 'f-notes') F.notes = t.value;
@@ -1443,6 +1573,8 @@ document.addEventListener('change', e => {
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
   if (t.id === 's-fw' || t.id === 's-fb') { S.settings[t.id === 's-fw' ? 'focusWork' : 'focusBreak'] = +t.value; saveSettings(); return; }
   if (t.classList && t.classList.contains('hin')) { const x0 = S.habits.get(t.dataset.hid), v = t.value.trim(); if (x0 && v && v !== x0.name) putHabit(Object.assign(clone(x0), { name: v })); return; }
+  if ((t.id === 'r-h' || t.id === 'r-m') && R) { R.start = $('#r-h').value + ':' + $('#r-m').value; return; }
+  if (t.id === 'r-dur' && R) { R.duration = t.value ? +t.value : null; return; }
   if (t.id === 's-rev') { S.settings.reviewTime = t.value; S.wasAfter = afterReview(); if (S.wasAfter) S.reviewDue = true; saveSettings(); return; }
   if (!F) return;
   if (t.id === 'f-h' || t.id === 'f-m') F.start = $('#f-h').value + ':' + $('#f-m').value;
@@ -1576,13 +1708,13 @@ function tick() {
   }
   const n = $('#nowl'); if (n) { n.style.top = Y(nowMin()) + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
   // keep Today's "Now / Next" line and free time fresh (each few minutes, never while typing or dragging)
-  if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Date.now() - (S.drawnAt || 0) > 150000) render();
+  if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000)) render();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
   maybeReview();
 }
-setInterval(tick, 30000);
+setInterval(tick, 15000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { S.hiddenAt = Date.now(); return; }
   if (S.hiddenAt && Date.now() - S.hiddenAt > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
