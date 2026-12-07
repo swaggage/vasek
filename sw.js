@@ -1,6 +1,6 @@
 /* Keeps Vasek working offline: the app's own files, fonts and the Firebase code are kept on the phone.
    Shows the saved copy at once and fetches any update in the background for next time. */
-const CACHE = 'vasek-202612071915';
+const CACHE = 'vasek-202612071936';
 const SHELL = ['./', 'index.html', 'app.js', 'shell.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

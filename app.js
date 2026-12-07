@@ -105,7 +105,7 @@ const V = (() => {
     const raw = text.trim().split(/\s+/).filter(Boolean);
     const t = raw.map(norm);
     const used = new Array(t.length).fill(false);
-    const r = { date: null, week: null, start: null, duration: null, repeat: null, priority: null };
+    const r = { date: null, week: null, start: null, duration: null, repeat: null, priority: null, deadline: null, evening: false };
     const take = (i, n) => { for (let k = i; k < i + n; k++) used[k] = true; };
     const nextOn = (dow, from) => { for (let k = 0; k < 7; k++) { const s = addDays(from, k); if (weekday(s) === dow) return s; } };
     const nextDom = d => { let s = today; for (let k = 0; k < 62; k++, s = addDays(s, 1)) if (+s.slice(8) === d) return s; return null; };
@@ -119,6 +119,17 @@ const V = (() => {
     };
     const setRepeatDays = days => { r.repeat = days.length === 1 ? { type: 'weekly', _dow: days[0] } : { type: 'weekdays', days }; };
 
+    // Pass 0: a deadline ("essay due fri", "deadline 12/12", "due on the 15th") is read with the same date rules
+    for (let i = 0; i < t.length - 1; i++) {
+      if (t[i] !== 'due' && t[i] !== 'deadline') continue;
+      let k = i + 1; if ((t[k] === 'on' || t[k] === 'by') && t[k + 1]) k++;
+      for (let n = Math.min(3, t.length - k); n >= 1; n--) {
+        const sub = parse(raw.slice(k, k + n).join(' '), now);
+        if (sub.date && !sub.title && !sub.start && !sub.repeat && !sub.priorityGiven && !sub.duration && !sub.evening) { r.deadline = sub.date; take(i, k - i + n); break; }
+        if (sub.week && !sub.title && !sub.priorityGiven && !sub.duration) { r.deadline = addDays(sub.week, 4); take(i, k - i + n); break; } // "due this week" → Friday
+      }
+      if (r.deadline) break;
+    }
     // Pass 1: unambiguous patterns
     for (let i = 0; i < t.length; i++) {
       if (used[i]) continue;
@@ -194,6 +205,7 @@ const V = (() => {
         }
       }
       // dates
+      if (w === 'tonight' || ((w === 'this' || w === 'in') && n1 === 'evening' && !(i > 0 && t[i - 1] === 'every'))) { r.date = r.date || today; r.evening = true; take(i, w === 'tonight' ? 1 : 2); if (i > 0 && !used[i - 1] && t[i - 1] === 'the' ) used[i - 1] = true; continue; }
       if (TODAY.has(w)) { r.date = today; take(i, 1); continue; }
       if (TOMORROW.has(w)) { r.date = addDays(today, 1); take(i, 1); continue; }
       if (w === 'day' && n1 === 'after' && n2 === 'tomorrow') { r.date = addDays(today, 2); take(i, 3); continue; }
@@ -260,6 +272,7 @@ const V = (() => {
     }
     if (r.date) r.week = null;
     if (r.start != null && !r.date && !r.week) r.date = r.start > nowMin ? today : addDays(today, 1);
+    if (r.deadline && !r.date && !r.week && !r.repeat) r.date = r.deadline < today ? today : r.deadline; // "essay due fri" sits on Friday until you plan it earlier
 
     // Title: what's left, minus dangling joiners at either end
     let words = raw.filter((_, i) => !used[i]);
@@ -271,6 +284,7 @@ const V = (() => {
       start: r.start == null ? null : fromMin(r.start),
       duration: r.duration, repeat: r.repeat,
       priority: r.priority || 'medium', priorityGiven: !!r.priority,
+      deadline: r.deadline, evening: !!(r.evening && r.start == null && !r.repeat),
     };
   }
 
@@ -283,6 +297,7 @@ const V = (() => {
    data/users/<uid>/planner/tasks/<id> { title, notes, date:"YYYY-MM-DD"|null, week:"YYYY-MM-DD"(Monday)|null,
        start:"HH:MM"|null, duration:minutes|null, repeat:null|{type:"daily"|"weekly"|"weekdays"|"monthly", days?:[1-7], day?:1-31},
        priority:"high"|"medium"|"low", subtasks:[{id,text,done}], done, doneAt, doneDates:{date:true}, overrides:{date:{start,duration}},
+       deadline:"YYYY-MM-DD"|null (due date, separate from the planned day), evening:true|false (untimed, for this evening),
        createdAt, updatedAt }
    data/users/<uid>/planner/habits/<id>   { name, color, icon, order, doneDates:{date:true}, createdAt, updatedAt }
    data/users/<uid>/planner/routines/<id> { name, steps:[{id,text}], start:"HH:MM"|null, duration|null, color, icon, order, createdAt, updatedAt }
@@ -311,10 +326,13 @@ const I = {
   up: '<svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   ok: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  due: '<svg class="i" viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+  search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
 };
 
-/* Task colours (desaturated pastels: calmer on dark backgrounds) and icons, picked from the title unless chosen */
-const COLORS = { peri: '#8EA8FF', sky: '#6CC4F0', mint: '#6FD6B4', sage: '#A9CB8C', butter: '#EFD27C', peach: '#FFA58C', rose: '#F59AC0', lav: '#B9A2FF' };
+/* Task colours (bright enough to read as solid slabs on the dark ground) and icons, picked from the title unless chosen */
+const COLORS = { peri: '#8FA3FF', sky: '#5EC4FF', mint: '#4FE0A8', sage: '#B9DD6A', butter: '#FFD35C', peach: '#FF8F5C', rose: '#FF7DB2', lav: '#B996FF' };
 const ICONS = {
   gym: 'M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12',
   move: 'M3 12h4l3 7 4-14 3 7h4',
@@ -367,7 +385,7 @@ const Y = m => (m - TL.a) * TL.ppm;
 window.__vasekTL = TL; // read by the automated layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(),
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
   view: 'day', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -417,7 +435,7 @@ async function connect() {
   }, () => { clearTimeout(timer); setStatus('error'); });
   store.planner.onSnapshot(snap => {
     const x = snap.data();
-    if (x && x.settings) S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, x.settings);
+    if (x && x.settings) { S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, x.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
     if (!snap.metadata.fromCache || x) { if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   }, () => {});
   store.habits.onSnapshot(snap => {
@@ -459,6 +477,7 @@ function body(t) {
     subtasks: (t.subtasks || []).map(s => ({ id: s.id, text: s.text, done: !!s.done })),
     done: !!t.done, doneAt: t.doneAt || null, doneDates: t.doneDates || {}, overrides: t.overrides || {},
     color: COLORS[t.color] ? t.color : null, icon: ICONS[t.icon] ? t.icon : null,
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : null, evening: !!(t.evening && !t.start),
     createdAt: t.createdAt || Date.now(), updatedAt: Date.now(),
   };
 }
@@ -531,6 +550,43 @@ function whenLabel(date, week) {
   if (week) return week === curWeek() ? 'This week' : 'Week of ' + V.ddmm(week);
   return 'No date';
 }
+/* ---------- deadlines ----------
+   A deadline is when something is due; the planned day is when you'll do it (Things 3 / Todoist idea).
+   Countdowns stay calm: a missed deadline just says "Was due Mon", never red. */
+const dayDiff = (a, b) => Math.round((V.toDate(b) - V.toDate(a)) / 864e5);
+const shortDay = d => { const n = dayDiff(todayStr(), d); return n >= 0 && n < 7 ? V.DAY_SHORT[V.weekday(d)] : V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d); };
+function dueText(dl) {
+  const n = dayDiff(todayStr(), dl);
+  return n < 0 ? 'Was due ' + shortDay(dl) : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + shortDay(dl) + ', in ' + n + ' days';
+}
+function dueSoon() {
+  const td = todayStr();
+  return [...S.tasks.values()].filter(t => t.deadline && !t.repeat && !t.done && t.deadline >= V.addDays(td, -3) && t.deadline <= V.addDays(td, 30))
+    .sort((a, b) => a.deadline.localeCompare(b.deadline) || (RANK[a.priority] ?? 1) - (RANK[b.priority] ?? 1));
+}
+function dueTile(t) {
+  const n = dayDiff(todayStr(), t.deadline), L = look(t);
+  const big = n < 0 ? '–' : n === 0 ? '!' : n, small = n < 0 ? 'Was due ' + shortDay(t.deadline) : n === 0 ? 'Due today' : n === 1 ? 'day left' : 'days left';
+  return `<button class="due${n <= 1 ? ' hot' : ''}${n < 0 ? ' gone' : ''}" data-act="edit" data-id="${esc(t.id)}" style="${tone(L.c)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(t.title)}</span></span></button>`;
+}
+function deadlinesBlock() {
+  const L = dueSoon(); if (!L.length) return '';
+  return `<div class="dues"><div class="hab-h"><h2>Deadlines <span class="n">${L.length}</span></h2></div><div class="due-l">${L.map(dueTile).join('')}</div></div>`;
+}
+// Rough finish time for today: timed tasks stay put, untimed tasks with a length fill the free gaps (Llama Life's "end time")
+function eta() {
+  const n = nowMin(), items = itemsOn(todayStr()).filter(o => !o.done);
+  let left = 0, last = n, rem = 0; const busy = [];
+  for (const o of items) {
+    if (o.start) { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); if (e > n) { left += e - Math.max(s, n); last = Math.max(last, e); busy.push([s, e]); } }
+    else if (o.dur) rem += o.dur;
+  }
+  left += rem; if (!left) return null;
+  let t = n, fin = last;
+  for (const [s, e] of busy.sort((a, b) => a[0] - b[0])) { if (rem > 0 && s > t) { const use = Math.min(s - t, rem); rem -= use; if (!rem) fin = Math.max(fin, t + use); } t = Math.max(t, e); }
+  if (rem > 0) fin = Math.max(fin, t) + rem;
+  return { left, fin: Math.ceil(fin / 5) * 5 };
+}
 function toggleDone(id, d) {
   const t0 = S.tasks.get(id); if (!t0) return;
   const t = clone(t0);
@@ -554,6 +610,8 @@ function rowHTML(o, opt = {}) {
   if (o.start && opt.time !== false) bits.push(`<span class="num">${o.start}${o.dur ? '–' + V.fromMin(Math.min(1440, V.toMin(o.start) + o.dur)) : ''}</span>`);
   else if (o.dur) bits.push(`<span class="num">${V.fmtDur(o.dur)}</span>`);
   if (opt.tag) bits.push(`<span class="tag">${esc(opt.tag)}</span>`);
+  if (t.evening && !o.start && !opt.noEve) bits.push(`<span>${I.moon}Evening</span>`);
+  if (t.deadline && !o.done) bits.push(`<span class="dmeta">${I.due}${esc(dueText(t.deadline))}</span>`);
   if (t.repeat) bits.push(`<span>${I.rep}${esc(V.repeatLabel(t.repeat, t.date))}</span>`);
   if (t.subtasks && t.subtasks.length) bits.push(`<span class="num">${I.list}${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}</span>`);
   if (t.notes) bits.push(`<span aria-label="Has notes">${I.note}</span>`);
@@ -605,6 +663,7 @@ function nowNext(d, timed) {
   if (cur) { const left = cur.e - n; h += bit('Now', cur, `<em>${left < 60 ? left + ' min' : V.fmtDur(left)} left</em> · until ${V.fromMin(cur.e)}`, Math.round((n - cur.s) / Math.max(1, cur.e - cur.s) * 100)); }
   if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, V.fromMin(nxt.s) + ' · in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
   if (!h) h = '<span class="nnb quiet"><span class="nl">Next</span>Nothing else with a time today</span>';
+  if (!isWide()) h += dueSoon().slice(0, 4).map(dueTile).join('');
   return `<div class="nn">${h}</div>`;
 }
 function dayHTML() {
@@ -628,17 +687,19 @@ function dayHTML() {
     const steps = t.subtasks && t.subtasks.length ? ` · ${t.subtasks.filter(z => z.done).length}/${t.subtasks.length}` : '';
     h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
-      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}</span></div>` +
+      `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}${t.deadline && !o.done ? ' · ' + esc(dueText(t.deadline)) : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
       `<div class="rz" data-drag="resize" data-act="edit" title="Drag to change length"></div></div>`;
   }
   if (d === td) h += `<div class="now" id="nowl" style="top:${Y(nm)}px"><b>${V.fromMin(nm)}</b></div>`;
   h += '</div></div></div>';
   const n = untimed.length + tray.length;
-  h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? habitsBlock(d) + routineChips(d) : ''}` +
+  h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${n || ''}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
   if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
-  h += untimed.map(o => rowHTML(o, { drag: true })).join('');
+  const eve = untimed.filter(o => o.t.evening), day = untimed.filter(o => !o.t.evening);
+  h += day.map(o => rowHTML(o, { drag: true })).join('');
+  if (eve.length) h += `<h3 class="eveh">${I.moon}This evening <span class="n">${eve.length}</span></h3>` + eve.map(o => rowHTML(o, { drag: true, noEve: true })).join('');
   h += tray.map(o => rowHTML(o, { drag: true, tag: whenLabel(null, o.t.week) })).join('');
   if (n) h += `<p class="hint">${isTouch ? 'Press and hold a task, then drag it onto the timeline.' : 'Drag a task onto the timeline to give it a time.'}</p>`;
   if (nd.length) h += `<details class="nd"${S.ndOpen ? ' open' : ''}><summary>${I.chev}No date <span class="n">${nd.length}</span></summary>${nd.map(o => rowHTML(o, { drag: true })).join('')}</details>`;
@@ -760,7 +821,7 @@ const hm = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' +
 const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
 function draft() {
-  if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5 };
+  if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId() };
   return S.fdraft;
 }
 // focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } } — one entry per session, so two devices can't count it twice
@@ -768,7 +829,7 @@ function logFocus(f, mins) {
   if (!f || mins < 1) return;
   const td = todayStr(), days = clone((S.flog && S.flog.days) || {});
   days[td] = Object.assign({}, days[td], { [f.id || String(f.startedAt)]: Math.round(mins) });
-  for (const k of Object.keys(days)) if (k < V.addDays(td, -90)) delete days[k];
+  for (const k of Object.keys(days)) if (k < V.addDays(td, -1100)) delete days[k]; // about 3 years
   S.flog = { days };
   if (store.flog) queue('flog', () => store.flog.set({ days }));
 }
@@ -777,6 +838,77 @@ function focusStats() {
   const t = Object.values(D[td] || {}), w = Object.keys(D).filter(k => k >= mon && k <= td).flatMap(k => Object.values(D[k]));
   return { n: t.length, mins: t.reduce((a, b) => a + b, 0), week: w.reduce((a, b) => a + b, 0) };
 }
+/* ---------- focus creatures ----------
+   Forest grows a tree while you focus; Vasek raises a creature instead: a chonky cat with something odd about it
+   (a third eye, horns, tentacles, a lion's mane...). It grows during the focus part of a session and moves into
+   your den once a session reaches 10 minutes. Nothing dies if you stop early, it just stays smaller.
+   Each creature comes from its session id, so the same session always makes the same creature on every device. */
+function hash32(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = hash32(seed); return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const FUR = [['ginger', '#F59A4C', '#C2611F', '#FFE4C6', 4], ['cream', '#F2D6AA', '#C49B66', '#FFF5E3', 1], ['smoke', '#9DA9C9', '#5F6B94', '#E6EAF6', 1],
+  ['cosmic', '#B79BFF', '#7652D6', '#EFE7FF', 1], ['midnight', '#3D3754', '#211D35', '#7D76A3', 1], ['slime', '#8EE5BE', '#3FA47C', '#E2FFF2', 1]];
+const TRAITS = ['eye3', 'horns', 'antenna', 'wings', 'tentacles', 'mane', 'spots', 'hat', 'blep', 'eyes4', 'stalks', 'legs', 'fishtail', 'tache'];
+const TAILS = ['tentacles', 'fishtail'], EYES = ['eye3', 'eyes4', 'stalks'];
+const NAME1 = ['Sir', 'Lord', 'Big', 'Little', 'Professor', 'Captain', 'Baron', 'Duchess', 'Mega', 'Saint', 'Doctor', 'Auntie'];
+const NAME2 = ['Chonk', 'Biscuit', 'Gerald', 'Noodle', 'Meatball', 'Waffle', 'Pudding', 'Gremlin', 'Loaf', 'Bean', 'Nugget', 'Dumpling', 'Kevin', 'Mochi', 'Crumpet', 'Brian'];
+const NAME3 = ['the Yawning', 'of Reading', 'the Eternal', 'Jr.', 'the Unbothered', 'III', 'the Round', 'of the Void', 'the Sleepy', 'the Magnificent', 'the Damp', 'of Many Snacks'];
+function beastOf(seed) {
+  const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
+  let x = r() * FUR.reduce((a, f) => a + f[4], 0), fur = FUR[0];
+  for (const f of FUR) if ((x -= f[4]) < 0) { fur = f; break; }
+  const traits = [pick(TRAITS)], clash = (a, b) => a === b || (TAILS.includes(a) && TAILS.includes(b)) || (EYES.includes(a) && EYES.includes(b));
+  for (const chance of [0.8, 0.3]) if (r() < chance) { const t = pick(TRAITS); if (!traits.some(x => clash(x, t))) traits.push(t); }
+  return { seed: String(seed), fur, traits, open: r() < 0.5, name: pick(NAME1) + ' ' + pick(NAME2) + ' ' + pick(NAME3) };
+}
+function beastSVG(b, cls = '') {
+  const [kind, c, st, belly] = b.fur, has = t => b.traits.includes(t), dark = kind === 'midnight';
+  const eye = dark ? '#FFD45C' : '#2A1714', ink = dark ? '#E9E4FF' : '#3A1E16', pink = '#F29AA6';
+  let back = '', top = '', face = '';
+  if (has('wings')) back += `<g class="tr"><path d="M26 72C6 56 2 38 9 30c3 11 8 14 12 10 0 11 4 15 9 17z" fill="${st}"/><path d="M94 72c20-16 24-34 17-42-3 11-8 14-12 10 0 11-4 15-9 17z" fill="${st}"/></g>`;
+  if (has('mane')) { let m = ''; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; m += `<circle cx="${(60 + 37 * Math.cos(a)).toFixed(1)}" cy="${(70 + 33 * Math.sin(a)).toFixed(1)}" r="11" fill="${st}"/>`; } back += `<g class="tr">${m}</g>`; }
+  back += has('tentacles')
+    ? `<g class="tr" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"><path d="M100 100c16 2 20-12 12-18"/><path d="M102 106c18 8 24-8 16-12"/><path d="M94 111c10 12 24 8 20 0"/></g>`
+    : has('fishtail') ? `<g class="tr"><path d="M100 100c10-2 14-8 14-14" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M112 88l8-14-2 13 2 13z" fill="${st}"/></g>`
+    : `<path d="M97 101c21-1 22-27 7-31" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/><path d="M110 82l7-3M109 92l7 1" stroke="${st}" stroke-width="3" stroke-linecap="round"/>`;
+  if (has('horns')) top += `<g class="tr" fill="#F4E3C3"><path d="M43 48c-7-10 0-20 4-22-1 8 2 14 6 18z"/><path d="M77 48c7-10 0-20-4-22 1 8-2 14-6 18z"/></g>`;
+  if (has('antenna')) top += `<g class="tr"><path d="M60 47c-5-12 3-20 6-25" fill="none" stroke="${st}" stroke-width="2.5" stroke-linecap="round"/><circle class="glow" cx="66" cy="21" r="5.5" fill="#FFD25A"/></g>`;
+  if (has('stalks')) top += `<g class="tr"><path d="M50 50c-6-12-10-20-12-30M70 50c6-12 10-20 12-30" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="18" r="7" fill="#FFF8EE"/><circle cx="82" cy="18" r="7" fill="#FFF8EE"/><circle cx="39" cy="19" r="3" fill="${eye}"/><circle cx="81" cy="19" r="3" fill="${eye}"/></g>`;
+  if (has('hat')) top += `<g class="tr"><path d="M47 47L60 13l13 34z" fill="#FF6FA8"/><path d="M51 37h18M55 27h10" stroke="#FFD25A" stroke-width="2.5"/><circle cx="60" cy="13" r="4.5" fill="#FFD25A"/></g>`;
+  const eyePair = b.open
+    ? `<circle cx="47" cy="66" r="6" fill="#FFF8EE"/><circle cx="73" cy="66" r="6" fill="#FFF8EE"/><ellipse cx="47" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/><ellipse cx="73" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/>`
+    : `<path d="M41 67q6-6 12 0M67 67q6-6 12 0" fill="none" stroke="${dark ? eye : ink}" stroke-width="3" stroke-linecap="round"/>`;
+  face += eyePair;
+  if (has('eye3')) face += `<g class="tr"><circle cx="60" cy="57" r="5.5" fill="#FFF8EE"/><ellipse cx="60" cy="57.5" rx="2" ry="4" fill="${eye}"/></g>`;
+  if (has('eyes4')) face += `<g class="tr"><circle cx="45" cy="56" r="3.6" fill="#FFF8EE"/><circle cx="75" cy="56" r="3.6" fill="#FFF8EE"/><circle cx="45" cy="56.4" r="1.7" fill="${eye}"/><circle cx="75" cy="56.4" r="1.7" fill="${eye}"/></g>`;
+  const legs = has('legs') ? `<g class="tr" fill="${belly}"><ellipse cx="24" cy="110" rx="6" ry="4"/><ellipse cx="34" cy="114" rx="6" ry="4"/><ellipse cx="96" cy="110" rx="6" ry="4"/><ellipse cx="86" cy="114" rx="6" ry="4"/><ellipse cx="60" cy="116" rx="6" ry="4"/></g>` : '';
+  const tache = has('tache') ? `<path class="tr" d="M60 76c-6-4-14-4-19 2 5-2 10-1 13 2 3 1 5 0 6-4 1 4 3 5 6 4 3-3 8-4 13-2-5-6-13-6-19-2z" fill="${dark ? '#E9E4FF' : '#3A1E16'}"/>` : '';
+  const spots = has('spots') ? `<g class="tr" fill="${st}" opacity=".7"><circle cx="33" cy="90" r="4.5"/><circle cx="88" cy="96" r="3.5"/><circle cx="38" cy="78" r="2.8"/><circle cx="84" cy="82" r="4"/><circle cx="27" cy="99" r="2.5"/></g>` : '';
+  return `<svg class="beast ${cls}" viewBox="0 0 120 124" aria-hidden="true"><g class="bd">${back}` +
+    `<path d="M13 106C6 80 20 48 60 46c40 2 54 34 47 60-5 13-89 13-94 0z" fill="${c}"/>` +
+    `<path d="M29 61l5-33 20 19zM91 61l-5-33-20 19z" fill="${c}"/><path d="M34 53l2-17 11 11zM86 53l-2-17-11 11z" fill="${pink}" opacity=".85"/>${top}` +
+    `<path d="M54 50q2.5 5 0 9.5M60 48.5v10.5M66 50q-2.5 5 0 9.5M22 84q8 1 13-3M21 94q8 1 12-2M98 84q-8 1-13-3M99 94q-8 1-12-2" fill="none" stroke="${st}" stroke-width="3" stroke-linecap="round"/>` +
+    `<ellipse cx="60" cy="96" rx="33" ry="18" fill="${belly}"/>${spots}${legs}<ellipse cx="42" cy="113" rx="9" ry="5" fill="${belly}"/><ellipse cx="78" cy="113" rx="9" ry="5" fill="${belly}"/>` +
+    `<ellipse cx="60" cy="77" rx="14" ry="9" fill="${belly}"/>${face}<path d="M56.5 72h7l-3.5 4z" fill="${pink}"/>${tache}` +
+    `<path class="mc" d="M54 78q3 3 6 0q3 3 6 0" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>` +
+    `<g class="mo"><ellipse cx="60" cy="82" rx="6.5" ry="5.8" fill="#4A1424"/><ellipse cx="60" cy="85" rx="4" ry="2.3" fill="${pink}"/></g>` +
+    (has('blep') ? `<path class="tr" d="M58.3 79q1.7 6 3.4 0z" fill="${pink}"/>` : '') +
+    `<path d="M41 75l-19-4M41 79l-20 1M79 75l19-4M79 79l20 1" stroke="${dark ? '#9C95C2' : '#FFF4E6'}" stroke-width="1.3" stroke-linecap="round" opacity=".85"/></g></svg>`;
+}
+// The den: every session of 10+ minutes in the focus log (bigger sessions, bigger creatures)
+function den() {
+  const D = (S.flog && S.flog.days) || {}, out = [];
+  for (const day of Object.keys(D).sort().reverse()) for (const [id, m] of Object.entries(D[day])) if (m >= 10) out.push({ id, m, day });
+  return out;
+}
+function denHTML() {
+  const L = den();
+  let h = `<div class="den"><div class="den-h"><h2>Your den</h2>${L.length ? `<span class="n">${L.length} ${L.length === 1 ? 'creature' : 'creatures'}</span>` : ''}</div>`;
+  if (!L.length) return h + '<p class="empty">Finish a focus session of 10 minutes or more and its creature moves in here.</p></div>';
+  h += '<div class="den-g">' + L.slice(0, 48).map(x => { const b = beastOf(x.id);
+    return `<button class="dc ${x.m >= 50 ? 'z3' : x.m >= 25 ? 'z2' : 'z1'}" data-act="beast" data-seed="${esc(x.id)}" data-m="${x.m}" data-d="${x.day}" aria-label="${esc(b.name)}" title="${esc(b.name)}">${beastSVG(b)}</button>`; }).join('');
+  return h + `</div>${L.length > 48 ? `<p class="empty">And ${L.length - 48} more, the den is getting crowded.</p>` : ''}</div>`;
+}
+
 function focusViewHTML() {
   const f = S.focus, st = fstate(f), d = draft();
   const t = S.tasks.get(f ? f.taskId : d.taskId), label = f ? f.label : d.label;
@@ -789,7 +921,7 @@ function focusViewHTML() {
     `<circle class="spin" cx="110" cy="110" r="80" fill="none" stroke="var(--tl)" stroke-width="1.2" stroke-dasharray="2 7"/>` +
     `<circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>` +
     `<circle id="fring" cx="110" cy="110" r="92" fill="none" stroke="var(--tc)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - frac)).toFixed(1)}" transform="rotate(-90 110 110)"/></svg>` +
-    `<div class="tt"><img class="ficon" src="${FICON}" alt=""><span id="ftime" class="num">${time}</span><small id="fmode">${mode}</small></div></div>`;
+    `<div class="tt"><div class="bw${bstate(st)}" id="bw" style="--g:${bgrow(st).toFixed(3)}">${beastSVG(beastOf(f ? f.id : d.next))}${f ? '' : '<i class="zz">z<b>z</b></i>'}</div><span id="ftime" class="num">${time}</span><small id="fmode">${mode}</small></div></div>`;
   const stepper = (k, name, val) => `<div class="step"><span>${name}</span><div class="line"><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="-1" aria-label="Less ${name.toLowerCase()} time">−</button><b class="num">${val} min</b><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="1" aria-label="More ${name.toLowerCase()} time">+</button></div></div>`;
   const taskDone = t && isDone(t, t.repeat ? todayStr() : null);
   const doneBtn = t && !taskDone ? '<button class="btn" data-act="fo-done">Mark task done</button>' : '';
@@ -810,14 +942,19 @@ function focusViewHTML() {
         `<button class="btn" data-act="fo-skip">${brk ? 'End break' : 'Skip to break'}</button>${brk ? doneBtn : ''}<button class="btn del" data-act="fo-stop">Stop</button></div>`;
     }
   }
+  const bn = beastOf(f ? f.id : d.next);
+  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b></p>`;
   const s = focusStats();
   h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? "session" : "sessions"} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
-  return h + '</div></section>';
+  return h + denHTML() + '</div></section>';
 }
+// how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
+function bgrow(st) { return !st ? 0.62 : st.phase === 'work' ? 0.55 + 0.45 * Math.min(1, st.done / st.total) : 1; }
+function bstate(st) { const g = bgrow(st); return (g >= 0.78 ? ' grown' : '') + (st && st.phase !== 'work' ? ' yawn' : '') + (!st ? ' idle' : ''); }
 function fUpdate() {
   const f = S.focus, st = fstate(f), bar = $('#fbar'), onView = S.view === 'focus';
   if (st && S.fphase && st.phase !== S.fphase) { // the clock moved on: focus → break → done
-    if (S.fphase === 'work') { chime('work'); toast('Focus done. Time for a ' + f.brk + '-minute break.'); logFocus(f, f.work); }
+    if (S.fphase === 'work') { chime('work'); logFocus(f, f.work); toast((f.work >= 10 ? beastOf(f.id).name + ' moved into your den. ' : 'Focus done. ') + 'Time for a ' + f.brk + '-minute break.'); }
     else if (S.fphase === 'break') { chime('break'); toast('Break over.'); }
     S.fphase = st.phase;
     if (onView) render();
@@ -826,6 +963,7 @@ function fUpdate() {
     const tm = $('#ftime'), rg = $('#fring');
     if (tm) tm.textContent = mmss(st.left);
     if (rg) rg.setAttribute('stroke-dashoffset', (RING * (1 - st.left / st.total)).toFixed(1));
+    const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
   if (!bar) return;
   if (!st || onView) { bar.hidden = true; return; }
@@ -851,7 +989,8 @@ function focusAct(a, b) {
   if (a === 'fo-start' || a === 'fo-again') {
     audio(); // unlock sound on this tap so the chime can play later
     const src = a === 'fo-start' ? d : f;
-    S.focus = { id: newId(), label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: src.brk, startedAt: now, pausedAt: null };
+    S.focus = { id: a === 'fo-start' ? d.next || newId() : newId(), label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: src.brk, startedAt: now, pausedAt: null };
+    d.next = newId();
     S.fphase = 'work'; saveFocus();
   }
   if (a === 'fo-pause' && f) { f.pausedAt = now; saveFocus(); }
@@ -896,7 +1035,8 @@ function weekHTML() {
   for (let i = 0; i < 7; i++) {
     const d = V.addDays(mon, i), items = itemsOn(d);
     h += `<div class="wday${d === td ? ' today' : ''}"><button class="wd-h" data-act="openday" data-d="${d}" aria-label="Open ${V.DAY_LONG[i + 1]} ${V.ddmm(d)}"><b>${V.DAY_SHORT[i + 1]}</b><span>${V.ddmm(d)}</span><em>${I.chev}</em></button>`;
-    h += items.length ? items.map(o => rowHTML(o)).join('') : '<p class="empty">Nothing planned</p>';
+    const dues = [...S.tasks.values()].filter(t => t.deadline === d && !t.done && !t.repeat && !items.some(o => o.t.id === t.id));
+    h += items.length || dues.length ? items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
     h += '</div>';
   }
   h += '</div>';
@@ -908,15 +1048,60 @@ function weekHTML() {
 function monthHTML() {
   const [y, m] = S.month.split('-').map(Number), first = S.month + '-01', start = V.mondayOf(first), td = todayStr();
   const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
-  let h = '<section class="month" data-keep><div class="mgrid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="mh">${x}</div>`).join('');
+  let h = '<section class="month" data-keep>' + mseg('month') + '<div class="mgrid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="mh">${x}</div>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i), items = itemsOn(d), open = items.filter(o => !o.done).length;
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
     const md = '<span class="mdots">' + items.filter(o => !o.done).slice(0, 4).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
-    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}`;
-    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}</button>`;
+    const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
+    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
+    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
   }
   return h + '</div></section>';
+}
+
+/* ---------- Year: a heatmap of what got done (TickTick's year view) ---------- */
+function doneByDay() {
+  const out = {}, add = d => { if (d) out[d] = (out[d] || 0) + 1; };
+  for (const t of S.tasks.values()) {
+    if (t.repeat) Object.keys(t.doneDates || {}).forEach(add);
+    else if (t.done) add(t.date || (t.doneAt ? V.ymd(new Date(t.doneAt)) : null));
+  }
+  for (const x of S.habits.values()) Object.keys(x.doneDates || {}).forEach(add);
+  return out;
+}
+function yearHTML() {
+  const y = S.year, td = todayStr(), D = doneByDay(), lvl = n => !n ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4;
+  let total = 0, best = null;
+  for (const [d, n] of Object.entries(D)) if (d.startsWith(y + '-')) { total += n; if (!best || n > D[best]) best = d; }
+  let h = `<section class="year" data-keep>${mseg('year')}<p class="ysum">${total ? `<b class="num">${total}</b> tasks and habits ticked in ${y}${best ? `. Best day: ${V.fmtDay(best)}, with ${D[best]}.` : '.'}` : `Nothing ticked in ${y} yet. Every task or habit you tick lights up its day here.`}</p><div class="ygrid">`;
+  for (let m = 1; m <= 12; m++) {
+    const first = y + '-' + V.pad(m) + '-01', off = V.weekday(first) - 1, n = V.dim(y, m);
+    h += `<div class="ym"><button class="ymh" data-act="ymonth" data-v="${y}-${V.pad(m)}">${V.MONTH_LONG[m - 1].slice(0, 3)}</button><div class="ymg">` + '<i></i>'.repeat(off);
+    for (let d = 1; d <= n; d++) { const ds = y + '-' + V.pad(m) + '-' + V.pad(d), c = D[ds] || 0;
+      h += `<button class="yd l${lvl(c)}${ds === td ? ' td' : ''}${ds > td ? ' fut' : ''}" data-act="openday" data-d="${ds}" aria-label="${V.fmtDay(ds)}: ${c} done" title="${V.fmtDay(ds)}: ${c} done"></button>`; }
+    h += '</div></div>';
+  }
+  return h + '</div><div class="ylegend"><span>Less</span><i class="yd l0"></i><i class="yd l1"></i><i class="yd l2"></i><i class="yd l3"></i><i class="yd l4"></i><span>More</span></div></section>';
+}
+const mseg = v => `<div class="seg mseg" role="group" aria-label="Month or year"><button data-act="mview" data-v="month" aria-pressed="${v === 'month'}">Month</button><button data-act="mview" data-v="year" aria-pressed="${v === 'year'}">Year</button></div>`;
+
+/* ---------- search (TickTick's quick search) ---------- */
+function searchHTML() {
+  return `<div class="sh-h"><h2 id="shTitle">Search</h2>${xBtn}</div><div class="fld"><input class="tin" id="s-q" type="search" placeholder="Find a task, a note or a step" value="${esc(S.q || '')}" aria-label="Search your tasks" enterkeyhint="search"></div><div id="s-res">${searchResults()}</div>`;
+}
+function searchResults() {
+  const raw = (S.q || '').trim(), q = raw.toLowerCase(), td = todayStr();
+  if (!q) return '<p class="empty">Type part of a task’s name, a note or a step. Done and past tasks are included.</p>';
+  const hits = [...S.tasks.values()].filter(t => [t.title, t.notes, ...(t.subtasks || []).map(x => x.text)].join('\n').toLowerCase().includes(q));
+  if (!hits.length) return `<p class="empty">No tasks match “${esc(raw)}”. Try a shorter word.</p>`;
+  const when = t => t.repeat ? (V.occursOn(t, td) ? td : V.nextOccurrence(t, td)) : t.date;
+  const up = [], none = [], past = [];
+  for (const t of hits) { const d = when(t); if (!t.repeat && t.done) past.push(t); else if (d && d < td) past.push(t); else if (d || t.week) up.push(t); else none.push(t); }
+  up.sort((a, b) => (when(a) || a.week).localeCompare(when(b) || b.week));
+  past.sort((a, b) => (when(b) || '').localeCompare(when(a) || ''));
+  const grp = (title, L) => L.length ? `<h3 class="sgh">${title} <span class="n">${L.length}</span></h3>` + L.slice(0, 40).map(t => rowHTML(occ(t, t.repeat ? when(t) : null), { tag: whenLabel(t.repeat ? when(t) : t.date, t.week) })).join('') : '';
+  return grp('Coming up', up) + grp('No date', none) + grp('Done or past', past);
 }
 
 /* ---------- header + render ---------- */
@@ -932,6 +1117,8 @@ function renderHeader() {
     sub = V.ddmm(w) + ' – ' + V.ddmm(V.addDays(w, 6)); here = w === cur; jl = 'This week';
   } else if (S.view === 'focus') {
     const st = focusStats(); h1 = 'Focus'; sub = st.n ? `${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today` : 'No sessions yet today'; here = true; jl = '';
+  } else if (S.view === 'year') {
+    h1 = String(S.year); sub = 'Every square is a day'; here = S.year === +td.slice(0, 4); jl = 'This year';
   } else {
     const [y, m] = S.month.split('-').map(Number);
     h1 = V.MONTH_LONG[m - 1]; sub = String(y); here = S.month === td.slice(0, 7); jl = 'This month';
@@ -943,21 +1130,23 @@ function renderHeader() {
     const items = itemsOn(S.day), n = items.length, k = items.filter(o => o.done).length;
     if (n) {
       const C = 2 * Math.PI * 6.5;
-      pg.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k} of ${n} done`;
+      pg.innerHTML = `<span class="pgi"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n} done</span>`;
     }
+    const e = S.day === td && eta();
+    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, done around ' : 'done ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
   document.querySelectorAll('[data-act=tab]').forEach(b => {
-    if (b.dataset.v === S.view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.v === S.view || (S.view === 'year' && b.dataset.v === 'month')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
 }
 function render() {
   if (S.dragging) return;
   renderHeader();
-  const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.month);
+  const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'year' ? S.year : S.month);
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
   const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
-  main.innerHTML = S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : monthHTML();
+  main.innerHTML = S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'year' ? yearHTML() : monthHTML();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
@@ -1066,13 +1255,14 @@ function renderPreview() {
   const pv = $('#pv'), q = S.qa;
   $('#qaadd').disabled = !q || !q.title || !store.tasks;
   if (!q) { pv.hidden = true; pv.innerHTML = ''; return; }
-  const tm = q.start ? q.start + (q.duration ? ' · ' + V.fmtDur(q.duration) : '') : q.duration ? V.fmtDur(q.duration) : 'No time';
+  const tm = q.start ? q.start + (q.duration ? ' · ' + V.fmtDur(q.duration) : '') : (q.evening ? 'This evening' + (q.duration ? ', ' + V.fmtDur(q.duration) : '') : q.duration ? V.fmtDur(q.duration) : 'No time');
   const chips = [
     [I.cal, whenLabel(q.date, q.week), !q.date && !q.week],
     [I.clock, tm, !q.start && !q.duration],
     [I.rep, q.repeat ? V.repeatLabel(q.repeat, q.date) : "Doesn't repeat", !q.repeat],
     [I.flag, cap(q.priority) + ' priority', !q.priorityGiven],
   ];
+  if (q.deadline) chips.splice(1, 0, [I.due, dueText(q.deadline), false]);
   const r = !q.repeat && routineFor(q.title), L = r ? look({ title: r.name, color: r.color, icon: r.icon }) : look({ title: q.title });
   if (r && !q.start && r.start && (q.date || !q.week)) chips[1] = [I.clock, r.start + (r.duration ? ' · ' + V.fmtDur(r.duration) : ''), false];
   if (r && !q.date && !q.week) chips[0] = [I.cal, 'Today', false];
@@ -1084,8 +1274,8 @@ function renderPreview() {
 function clearQA() { $('#qain').value = ''; S.qa = null; renderPreview(); }
 function fromParse(q) {
   const r = routineFor(q.title);
-  if (r && !q.repeat) { const t = routineTask(r, q.date || (q.week ? null : todayStr()), { start: q.start || undefined, duration: q.duration, priority: q.priority }); if (q.week) { t.date = null; t.week = q.week; t.start = null; } return t; }
-  return { title: q.title, notes: '', date: q.date, week: q.week, start: q.start, duration: q.duration, repeat: q.repeat, priority: q.priority, subtasks: [] };
+  if (r && !q.repeat) { const t = routineTask(r, q.date || (q.week ? null : todayStr()), { start: q.start || undefined, duration: q.duration, priority: q.priority }); if (q.week) { t.date = null; t.week = q.week; t.start = null; } t.deadline = q.deadline || null; t.evening = !!q.evening && !t.start; return t; }
+  return { title: q.title, notes: '', date: q.date, week: q.week, start: q.start, duration: q.duration, repeat: q.repeat, priority: q.priority, subtasks: [], deadline: q.deadline || null, evening: !!q.evening };
 }
 function newTask(fields) {
   return Object.assign({ id: newId(), createdAt: Date.now(), done: false, doneAt: null, doneDates: {}, overrides: {}, subtasks: [], notes: '' }, fields);
@@ -1108,7 +1298,7 @@ function renderSheet() {
   const sh = $('#sheet'), top = sh.scrollTop;
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
-    : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML()
+    : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML()
     : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : '';
   sh.scrollTop = top;
 }
@@ -1139,6 +1329,7 @@ function openForm(t, fromQA) {
     repeat: t.repeat ? clone(t.repeat) : null, priority: t.priority || 'medium',
     subtasks: clone(t.subtasks || []), notes: t.notes || '', cal: false, calYm: (t.date || base).slice(0, 7),
     color: COLORS[t.color] ? t.color : null, icon: ICONS[t.icon] ? t.icon : null,
+    deadline: t.deadline || null, evening: !!t.evening && !t.start, dlCal: false, dlYm: (t.deadline || base).slice(0, 7),
   };
   openSheet('form');
 }
@@ -1159,13 +1350,18 @@ function formHTML() {
     const [hh, mm] = f.start.split(':');
     const hours = Array.from({ length: 24 }, (_, i) => V.pad(i)).map(x => `<option${x === hh ? ' selected' : ''}>${x}</option>`).join('');
     const mins = [...new Set(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', mm])].sort().map(x => `<option${x === mm ? ' selected' : ''}>${x}</option>`).join('');
-    h += `<div class="line"><div class="seg">${seg('f-timed', '0', 'Any time', !f.timed)}${seg('f-timed', '1', 'At a time', f.timed)}</div>` +
+    h += `<div class="line"><div class="seg">${seg('f-timed', '0', 'Any time', !f.timed && !f.evening)}${seg('f-timed', 'e', 'This evening', !f.timed && f.evening)}${seg('f-timed', '1', 'At a time', f.timed)}</div>` +
       (f.timed ? `<span class="line"><select class="sel num" id="f-h" aria-label="Hour">${hours}</select><b>:</b><select class="sel num" id="f-m" aria-label="Minutes">${mins}</select></span>` : '') + '</div>';
   } else h += '<p class="note-s" style="margin:0 0 6px">Choose “On a day” to give it a time or make it repeat.</p>';
   const durs = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
   if (f.duration && !durs.includes(f.duration)) durs.push(f.duration), durs.sort((a, b) => a - b);
   h += `<div class="line" style="margin-top:10px"><label for="f-dur" style="color:var(--mut);font-size:14px;min-width:52px">Length</label><select class="sel" id="f-dur"><option value="">Not set</option>` +
     durs.map(n => `<option value="${n}"${n === f.duration ? ' selected' : ''}>${V.fmtDur(n)}</option>`).join('') + '</select></div></div>';
+  // deadline
+  h += `<div class="fld"><span class="lb">Deadline</span><div class="line"><div class="seg">${seg('f-dl', 'none', 'None', !f.deadline)}</div>` +
+    `<button class="datebtn${f.deadline ? ' on' : ''}" data-act="f-dl" data-v="pick" aria-expanded="${f.dlCal}">${I.due}<span>${f.deadline ? esc(V.fmtDay(f.deadline)) : 'Pick a date'}</span></button></div>`;
+  if (f.dlCal) h += calHTML(f.dlYm, f.deadline, 'f-dlpick').replace(/data-act="calnav"/g, 'data-act="dlnav"');
+  h += `<p class="note-s">${f.deadline ? esc(dueText(f.deadline)) + '. ' : ''}A deadline counts down on Today, separate from the day you plan to do it.</p></div>`;
   // repeat
   if (f.when === 'date') {
     const wd = V.weekday(f.date), dom = +f.date.slice(8), cur = f.repeat ? f.repeat.type : 'none';
@@ -1216,6 +1412,7 @@ function saveForm() {
     date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
     start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || null, repeat: rep,
     color: f.color || null, icon: f.icon || null,
+    deadline: f.deadline || null, evening: !!(f.evening && !f.timed && f.when === 'date'),
   });
   putTask(t);
   const wasQA = f.fromQA;
@@ -1340,7 +1537,7 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}); S.flog = { days }; if (store.flog) queue('flog', () => store.flog.set({ days })); }
   S.imp = null; scheduleRender();
   toast('Imported ' + plural(n, 'task') + ' and ' + plural(habits.length, 'habit') + '.');
@@ -1401,13 +1598,26 @@ function reviewApply(id, v, date) {
   S.rvPick = null; renderSheet();
 }
 
+/* ---------- colour themes (personal style, per Google's Material 3 Expressive research) ---------- */
+const THEMES = [['garnet', 'Garnet', '#2B111C', '#FFC23D'], ['ginger', 'Ginger', '#2A170D', '#FF8A3D'], ['arc', 'Arc', '#0D1A2E', '#5CE1FF'], ['grape', 'Grape', '#21143A', '#C8EB5A'], ['forest', 'Forest', '#0F2620', '#FFB48A']];
+function applyTheme(t) {
+  if (!THEMES.some(x => x[0] === t)) t = 'garnet';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('vasek.theme', t); } catch (_) {}
+  const m = document.querySelector('meta[name=theme-color]'), bg = THEMES.find(x => x[0] === t)[2];
+  if (m) m.setAttribute('content', bg);
+}
+try { applyTheme(localStorage.getItem('vasek.theme') || 'garnet'); } catch (_) { applyTheme('garnet'); }
+
 /* ---------- settings ---------- */
 function settingsHTML() {
   const opts = []; for (let m = 16 * 60; m <= 23 * 60 + 30; m += 30) opts.push(V.fromMin(m));
   if (!opts.includes(S.settings.reviewTime)) opts.push(S.settings.reviewTime);
   const H = window.VASEK_HOST || {}; // set by the stand-alone app (Google sign-in); absent inside Claude
   const sync = S.status === 'ready' ? (H.syncText || 'Saved to your Claude account. Your phone and laptop show the same tasks.') : (NOTE[S.status] || '');
+  const th = S.settings.theme || 'garnet';
   return `<div class="sh-h"><h2 id="shTitle">Settings</h2>${xBtn}</div>` +
+    `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>` +
     `<div class="fld"><label for="s-rev">Evening review starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
     '<p class="note-s">From this time, Vasek asks what to do with today’s unfinished tasks. If you miss it, it asks the next time you open the app.</p></div>' +
     `<div class="fld"><span class="lb">Today’s timeline shows</span><div class="line"><select class="sel num" id="s-ds" aria-label="Timeline starts at">${Array.from({ length: 13 }, (_, i) => V.pad(i) + ':00').map(o => `<option${o === (S.settings.dayStart || '07:00') ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
@@ -1460,6 +1670,7 @@ function go(view, d) {
   if (view === 'focus') d = todayStr();
   if (view === 'week') S.week = d === todayStr() ? curWeek() : V.mondayOf(d);
   if (view === 'month') S.month = d.slice(0, 7);
+  if (view === 'year') S.year = +d.slice(0, 4);
   S.view = view; render();
 }
 function shiftMonth(ym, n) { let [y, m] = ym.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + V.pad(m); }
@@ -1472,11 +1683,15 @@ document.addEventListener('click', e => {
     case 'tab': if (v === 'focus') go('focus'); else go(v, v === 'day' ? todayStr() : focusDate()); break;
     case 'prev': case 'next': {
       const n = act === 'prev' ? -1 : 1;
-      if (S.view === 'day') S.day = V.addDays(S.day, n); else if (S.view === 'week') S.week = V.addDays(S.week, 7 * n); else S.month = shiftMonth(S.month, n);
+      if (S.view === 'day') S.day = V.addDays(S.day, n); else if (S.view === 'week') S.week = V.addDays(S.week, 7 * n); else if (S.view === 'year') S.year += n; else S.month = shiftMonth(S.month, n);
       render(); break;
     }
     case 'jump': go(S.view, todayStr()); break;
     case 'openday': go('day', b.dataset.d); break;
+    case 'mview': if (v === 'year') go('year', (S.month || todayStr()) + '-01'); else { S.month = S.view === 'year' ? (S.year === +todayStr().slice(0, 4) ? todayStr().slice(0, 7) : S.year + '-01') : S.month; S.view = 'month'; render(); } break;
+    case 'ymonth': S.month = v; S.view = 'month'; render(); break;
+    case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
+    case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
     case 'tick': if (id) toggleDone(id, hd); break;
     case 'edit': if (id && S.tasks.get(id)) openForm(S.tasks.get(id)); break;
     case 'settings': openSheet('settings'); break;
@@ -1494,6 +1709,7 @@ document.addEventListener('click', e => {
     case 'qa-habit': if (S.qa && addHabitNamed(S.qa.title)) clearQA(); break;
     case 'habits': openSheet('habits'); break;
     case 'routines': openSheet('routines'); break;
+    case 'beast': { const bn = beastOf(b.dataset.seed); toast(bn.name + ', raised ' + V.fmtDay(b.dataset.d) + ' in ' + hm(+b.dataset.m) + ' of focus'); break; }
     case 'r-new': openRoutine(null); break;
     case 'r-edit': { const r = S.routines.get(b.closest('[data-rid]').dataset.rid); if (r) openRoutine(r); break; }
     case 'r-use': { useRoutine(b.closest('[data-rid]').dataset.rid, routineDay()); if (S.sheet === 'routines') closeSheet(); break; }
@@ -1515,13 +1731,16 @@ document.addEventListener('click', e => {
     case 'fo-step': case 'fo-start': case 'fo-again': case 'fo-pause': case 'fo-resume': case 'fo-skip': case 'fo-stop': case 'fo-done': case 'fo-preset': case 'fo-unlink': focusAct(act, b); break;
     case 'close': closeSheet(); break;
     case 'newform': openForm(null); break;
-    case 'qaedit': if (S.qa) openForm(fromParse(S.qa), true); break;
+    case 'qaedit': if (S.qa) openForm(Object.assign(fromParse(S.qa), { id: null }), true); break;
     case 'calnav': if (S.sheet === 'form') F.calYm = b.dataset.ym; else S.rvYm = b.dataset.ym; renderSheet(); break;
     // form
     case 'f-when': F.when = v; if (v !== 'date') F.repeat = null; renderSheet(); break;
     case 'f-cal': F.cal = !F.cal; F.calYm = F.date.slice(0, 7); renderSheet(); break;
     case 'f-quick': case 'f-pick': F.date = b.dataset.d; F.cal = false; renderSheet(); break;
-    case 'f-timed': F.timed = v === '1'; renderSheet(); break;
+    case 'f-timed': F.timed = v === '1'; F.evening = v === 'e'; renderSheet(); break;
+    case 'f-dl': if (v === 'none') { F.deadline = null; F.dlCal = false; } else if (v === 'pick') { F.dlCal = !F.dlCal; F.dlYm = (F.deadline || F.date || todayStr()).slice(0, 7); } renderSheet(); break;
+    case 'f-dlpick': F.deadline = b.dataset.d; F.dlCal = false; renderSheet(); break;
+    case 'dlnav': F.dlYm = b.dataset.ym; renderSheet(); break;
     case 'f-wd': { const d = +v, ds = F.repeat.days; const k = ds.indexOf(d); if (k >= 0) { if (ds.length > 1) ds.splice(k, 1); } else ds.push(d); renderSheet(); break; }
     case 'f-pr': F.priority = v; renderSheet(); break;
     case 'f-col': F.color = v || null; renderSheet(); break;
@@ -1562,6 +1781,7 @@ document.addEventListener('input', e => {
   if (t.id === 'fo-label') { draft().label = t.value; return; }
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? V.parse(v, new Date()) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
+  if (t.id === 's-q') { S.q = t.value; const r = $('#s-res'); if (r) r.innerHTML = searchResults(); return; }
   if (!F) return;
   if (t.id === 'f-title') F.title = t.value;
   if (t.id === 'f-notes') F.notes = t.value;
@@ -1736,6 +1956,9 @@ function boot() {
 boot();
 
 /* ---------- start ---------- */
+// Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week
+const LAUNCH = (() => { try { return new URLSearchParams(location.search).get('a'); } catch (_) { return null; } })();
+if (LAUNCH) { try { history.replaceState(null, '', location.pathname); } catch (_) {} }
 S.week = curWeek();
 try { S.ndOpen = localStorage.getItem('vasek.nd') === '1'; S.unsOpen = localStorage.getItem('vasek.uns') === '1'; } catch (_) {}
 // refit Today when the window changes size (rotating the phone, resizing the laptop window)
@@ -1745,5 +1968,8 @@ document.addEventListener('focusout', e => { if (e.target.id === 'h-inline' && !
 render();
 setStatus('loading');
 connect();
+if (LAUNCH === 'focus') go('focus');
+else if (LAUNCH === 'week') go('week', todayStr());
+else if (LAUNCH === 'add') { const q = () => { const el = $('#qain'); if (el) el.focus(); }; setTimeout(q, document.getElementById('boot') ? 2500 : 50); }
 
 }
