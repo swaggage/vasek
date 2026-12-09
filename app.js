@@ -449,7 +449,7 @@ async function connect() {
     for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
     S.routines = m; scheduleRender(); if (S.sheet === 'routines') renderSheet();
   }, () => {});
-  store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
+  store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days, tags: x.tags || {} } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
   store.focus.onSnapshot(snap => { // a focus session started on one device shows on the other
     const x = snap.data();
     S.focus = x && x.startedAt ? Object.assign({}, x) : null;
@@ -794,8 +794,11 @@ function maybeHabits() {
 }
 
 /* ---------- focus timer (its own tab; a task is optional) ----------
-   A session is { id, label, taskId, work, brk (minutes), startedAt, pausedAt }. Where it is (focus, break, done) is worked
-   out from the clock, so it stays right if the phone sleeps and shows the same on every device. */
+   A session is { id, label, taskId, work, brk (minutes), startedAt, pausedAt, mode:"timer"|"flow", round, long }.
+   Where it is (focus, break, done) is worked out from the clock, so it stays right if the phone sleeps and shows the
+   same on every device. Copied from the popular timers: long breaks every 4 sessions and auto-start (Pomofocus),
+   a stopwatch with a break sized to the work (the Flowtime technique), ambient sounds and tags (Forest), a daily goal
+   and per-subject totals (YPT and study timers), a full-screen clock, and a countdown in the window title. */
 const FICON = 'data:image/jpeg;base64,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'; // the user's own focus picture
 const PLAY = '<svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 let ac = null;
@@ -810,9 +813,12 @@ function chime(kind) { // soft bell: three rising notes after focus, two falling
   });
   try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (_) {}
 }
+const LAP = 25 * 60000; // the stopwatch ring fills once every 25 minutes
+const flowBreak = m => m <= 25 ? 5 : m <= 50 ? 8 : m <= 90 ? 10 : 15; // Flowtime: a break sized to the work
 function fstate(f, now = Date.now()) {
   if (!f) return null;
   const t = (f.pausedAt || now) - f.startedAt, w = f.work * 60000, b = f.brk * 60000;
+  if (f.mode === 'flow') return { phase: 'work', flow: true, left: t, total: LAP, done: t };
   if (t < w) return { phase: 'work', left: w - t, total: w, done: t };
   if (t < w + b) return { phase: 'break', left: w + b - t, total: b, done: w };
   return { phase: 'done', left: 0, total: b, done: w };
@@ -821,23 +827,103 @@ const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s /
 const hm = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
 const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
+const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: true, focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.5 }, S.settings);
 function draft() {
-  if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId() };
+  if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId(), mode: S.settings.focusMode === 'flow' ? 'flow' : 'timer' };
   return S.fdraft;
+}
+function newSession(src, round) {
+  const o = FSET(), every = Math.max(2, o.focusEvery || 4), long = src.mode !== 'flow' && round % every === 0;
+  return { label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: long ? o.focusLong : src.brk, mode: src.mode === 'flow' ? 'flow' : 'timer', round, long, startedAt: Date.now(), pausedAt: null };
 }
 // focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } } — one entry per session, so two devices can't count it twice
 function logFocus(f, mins) {
   if (!f || mins < 1) return;
-  const td = todayStr(), days = clone((S.flog && S.flog.days) || {});
-  days[td] = Object.assign({}, days[td], { [f.id || String(f.startedAt)]: Math.round(mins) });
+  const td = todayStr(), days = clone((S.flog && S.flog.days) || {}), tags = clone((S.flog && S.flog.tags) || {}), sid = f.id || String(f.startedAt);
+  days[td] = Object.assign({}, days[td], { [sid]: Math.round(mins) });
   for (const k of Object.keys(days)) if (k < V.addDays(td, -1100)) delete days[k]; // about 3 years
-  S.flog = { days };
-  if (store.flog) queue('flog', () => store.flog.set({ days }));
+  if (f.label) tags[sid] = f.label.slice(0, 60);
+  S.flog = { days, tags };
+  if (store.flog) queue('flog', () => store.flog.set({ days, tags }));
 }
 function focusStats() {
-  const td = todayStr(), mon = V.mondayOf(td), D = (S.flog && S.flog.days) || {};
+  const td = todayStr(), mon = V.mondayOf(td), D = (S.flog && S.flog.days) || {}, T = (S.flog && S.flog.tags) || {};
   const t = Object.values(D[td] || {}), w = Object.keys(D).filter(k => k >= mon && k <= td).flatMap(k => Object.values(D[k]));
-  return { n: t.length, mins: t.reduce((a, b) => a + b, 0), week: w.reduce((a, b) => a + b, 0) };
+  const days = Array.from({ length: 7 }, (_, i) => { const d = V.addDays(mon, i); return { d, m: Object.values(D[d] || {}).reduce((a, b) => a + b, 0) }; });
+  const by = {};
+  for (const d of Object.keys(D)) if (d >= mon && d <= td) for (const [id, m] of Object.entries(D[d])) { const k = T[id] || 'No label'; by[k] = (by[k] || 0) + m; }
+  const recent = [...new Set(Object.entries(T).reverse().map(x => x[1]))].slice(0, 6);
+  return { n: t.length, mins: t.reduce((a, b) => a + b, 0), week: w.reduce((a, b) => a + b, 0), days, by: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5), recent };
+}
+
+/* ambient sounds, made live by the browser (no files): rain, waves, fire, brown noise */
+const SOUNDS = [['off', 'Off'], ['rain', 'Rain'], ['waves', 'Waves'], ['fire', 'Fire'], ['brown', 'Brown noise']];
+const SND = { kind: null, nodes: [], timers: [], master: null };
+function noiseBuf(c, type, secs = 4) {
+  const n = Math.floor(c.sampleRate * secs), buf = c.createBuffer(2, n, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (type === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+      else if (type === 'pink') { b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; }
+      else d[i] = w;
+    }
+  }
+  return buf;
+}
+function soundStop() {
+  for (const t of SND.timers) clearInterval(t);
+  for (const n of SND.nodes) { try { n.stop && n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} }
+  SND.nodes = []; SND.timers = []; SND.kind = null; SND.master = null;
+}
+function soundPlay(kind) {
+  if (SND.kind === kind) { if (SND.master) SND.master.gain.value = FSET().focusVol * 0.9; return; }
+  soundStop(); if (!kind || kind === 'off') return;
+  const c = audio(); if (!c) return;
+  const master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
+  master.gain.linearRampToValueAtTime(FSET().focusVol * 0.9, c.currentTime + 1.5);
+  SND.master = master; SND.kind = kind; SND.nodes.push(master);
+  const src = (type, ...chain) => { const s = c.createBufferSource(); s.buffer = noiseBuf(c, type); s.loop = true; let n = s; for (const x of chain) { n.connect(x); n = x; } n.connect(master); s.start(); SND.nodes.push(s, ...chain); return s; };
+  const filt = (type, f, q = 0.7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
+  const gain = v => { const g = c.createGain(); g.gain.value = v; return g; };
+  if (kind === 'brown') src('brown', filt('lowpass', 600), gain(0.9));
+  if (kind === 'rain') {
+    src('pink', filt('highpass', 400), filt('lowpass', 7000), gain(0.75));
+    const pat = gain(0.25); src('white', filt('bandpass', 2600, 0.8), pat);
+    SND.timers.push(setInterval(() => pat.gain.setTargetAtTime(0.12 + Math.random() * 0.3, c.currentTime, 0.03), 90));
+  }
+  if (kind === 'waves') {
+    const lp = filt('lowpass', 700), g = gain(0.5); src('pink', lp, g);
+    let ph = 0; SND.timers.push(setInterval(() => { ph += 0.05; const s = (Math.sin(ph * 0.75) + 1) / 2; lp.frequency.setTargetAtTime(350 + 1300 * s, c.currentTime, 0.4); g.gain.setTargetAtTime(0.25 + 0.65 * s, c.currentTime, 0.4); }, 100));
+  }
+  if (kind === 'fire') {
+    src('brown', filt('lowpass', 900), gain(0.8));
+    const crack = c.createBuffer(1, Math.floor(c.sampleRate * 0.03), c.sampleRate), cd = crack.getChannelData(0);
+    for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / cd.length, 4);
+    const hp = filt('highpass', 1400); hp.connect(master); SND.nodes.push(hp);
+    SND.timers.push(setInterval(() => { if (Math.random() < 0.55) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = crack; g.gain.value = 0.15 + Math.random() * 0.6; s.connect(g); g.connect(hp); s.start(c.currentTime + Math.random() * 0.15); } }, 120));
+  }
+}
+function soundSync() { // plays during the focus part only, never during breaks or pauses
+  const f = S.focus, st = fstate(f), want = f && st && st.phase === 'work' && !f.pausedAt ? FSET().focusSound : 'off';
+  if (S.fpreview) return;
+  if ((want || 'off') !== (SND.kind || 'off')) soundPlay(want);
+}
+/* keep the screen on while a session runs (Wake Lock) */
+let wake = null;
+async function wakeSync() {
+  const f = S.focus, st = fstate(f), want = FSET().focusAwake && f && st && st.phase !== 'done' && !f.pausedAt && document.visibilityState === 'visible';
+  try {
+    if (want && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    if (!want && wake) { const w = wake; wake = null; await w.release(); }
+  } catch (_) { wake = null; }
+}
+document.addEventListener('visibilitychange', () => { wake = null; wakeSync(); });
+function notify(title, body) {
+  if (!FSET().focusNotify || !('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+  const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'vasek-focus' };
+  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => {}); else new Notification(title, opts); } catch (_) {}
 }
 /* ---------- focus creatures ----------
    Forest grows a tree while you focus; Vasek raises a creature instead: a chonky cat with something odd about it
@@ -911,67 +997,112 @@ function denHTML() {
 }
 
 function focusViewHTML() {
-  const f = S.focus, st = fstate(f), d = draft();
-  const t = S.tasks.get(f ? f.taskId : d.taskId), label = f ? f.label : d.label;
-  const L = look(t || { title: label || 'focus study' }), brk = st && st.phase !== 'work', col = brk ? COLORS.mint : L.c;
-  let h = `<section class="focusv" data-keep><div class="fx" style="${tone(col)}">`;
+  const f = S.focus, st = fstate(f), d = draft(), o = FSET();
+  const t = S.tasks.get(f ? f.taskId : d.taskId), label = f ? f.label : d.label, flow = f ? f.mode === 'flow' : d.mode === 'flow';
+  const L = look(t || { title: label || 'focus study' }), brk = st && st.phase !== 'work', col = brk ? (f.long ? COLORS.sky : COLORS.mint) : L.c;
   const running = f && st && st.phase !== 'done' && !f.pausedAt;
-  const ticks = Array.from({ length: 60 }, (_, i) => { const a = i * Math.PI / 30, r1 = i % 5 ? 103 : 100, r2 = 108;
-    return `<line x1="${(110 + r1 * Math.sin(a)).toFixed(1)}" y1="${(110 - r1 * Math.cos(a)).toFixed(1)}" x2="${(110 + r2 * Math.sin(a)).toFixed(1)}" y2="${(110 - r2 * Math.cos(a)).toFixed(1)}"/>`; }).join('');
-  const ring = (frac, time, mode) => `<div class="ring hud${running ? ' run' : ''}"><svg viewBox="0 0 220 220" aria-hidden="true"><g class="tk">${ticks}</g>` +
-    `<circle class="spin" cx="110" cy="110" r="80" fill="none" stroke="var(--tl)" stroke-width="1.2" stroke-dasharray="2 7"/>` +
-    `<circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>` +
-    `<circle id="fring" cx="110" cy="110" r="92" fill="none" stroke="var(--tc)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - frac)).toFixed(1)}" transform="rotate(-90 110 110)"/></svg>` +
+  let h = `<section class="focusv${brk ? ' brk' : ''}${S.zen ? ' zen' : ''}" data-keep style="${tone(col)}"><div class="fx">`;
+  const ring = (frac, time, mode) => `<div class="ring${running ? ' run' : ''}"><svg viewBox="0 0 220 220" aria-hidden="true">` +
+    `<circle cx="110" cy="110" r="92" fill="none" stroke="color-mix(in srgb,var(--tc) 18%,transparent)" stroke-width="12"/>` +
+    `<circle id="fring" cx="110" cy="110" r="92" fill="none" stroke="var(--tc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - frac)).toFixed(1)}" transform="rotate(-90 110 110)"/></svg>` +
     `<div class="tt"><div class="bw${bstate(st)}" id="bw" style="--g:${bgrow(st).toFixed(3)}">${beastSVG(beastOf(f ? f.id : d.next))}${f ? '' : '<i class="zz">z<b>z</b></i>'}</div><span id="ftime" class="num">${time}</span><small id="fmode">${mode}</small></div></div>`;
-  const stepper = (k, name, val) => `<div class="step"><span>${name}</span><div class="line"><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="-1" aria-label="Less ${name.toLowerCase()} time">−</button><b class="num">${val} min</b><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="1" aria-label="More ${name.toLowerCase()} time">+</button></div></div>`;
+  const stepper = (k, name, val) => `<div class="step"><span>${name}</span><div class="line"><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="-1" aria-label="Less ${name.toLowerCase()} time"${val <= 1 ? ' disabled' : ''}>−</button><b class="num">${val} min</b><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="1" aria-label="More ${name.toLowerCase()} time">+</button></div></div>`;
   const taskDone = t && isDone(t, t.repeat ? todayStr() : null);
   const doneBtn = t && !taskDone ? '<button class="btn" data-act="fo-done">Mark task done</button>' : '';
+  const every = Math.max(2, o.focusEvery || 4);
+  const dots = (round, doneNow) => { const k = ((round - 1) % every) + (doneNow ? 1 : 0); return `<div class="fdots" aria-label="Session ${((round - 1) % every) + 1} of ${every} before a long break">${Array.from({ length: every }, (_, i) => `<i class="${i < k ? 'on' : ''}${i === ((round - 1) % every) && !doneNow ? ' cur' : ''}"></i>`).join('')}</div>`; };
+  const zenBtn = `<button class="ib zbtn" data-act="fo-zen" aria-label="${S.zen ? 'Leave full screen' : 'Full screen'}" title="${S.zen ? 'Leave full screen' : 'Full screen'}"><svg class="i" viewBox="0 0 24 24">${S.zen ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'}</svg></button>`;
   if (!f) {
-    h += `<div class="flabel"><input id="fo-label" value="${esc(label)}" placeholder="What are you focusing on? (optional)" aria-label="What are you focusing on (optional)">${d.taskId ? `<button class="x" data-act="fo-unlink" aria-label="Clear">${I.x}</button>` : ''}</div>`;
-    h += '<div class="seg fpre">' + PRESETS.map(([w, b]) => `<button data-act="fo-preset" data-w="${w}" data-b="${b}" aria-pressed="${d.work === w && d.brk === b}">${w} / ${b}</button>`).join('') + '</div>';
-    h += ring(1, V.pad(d.work) + ':00', 'Ready') + '<div class="steps">' + stepper('work', 'Focus', d.work) + stepper('brk', 'Break', d.brk) + '</div>';
-    h += `<div class="fbtns"><button class="btn pri big" data-act="fo-start">${PLAY}Start focus</button></div>`;
+    h += `<div class="seg fmode" role="group" aria-label="Timer or stopwatch"><button data-act="fo-mode" data-v="timer" aria-pressed="${!flow}">Timer</button><button data-act="fo-mode" data-v="flow" aria-pressed="${flow}">Stopwatch</button></div>`;
+    h += `<div class="flabel"><input id="fo-label" value="${esc(label)}" placeholder="What are you focusing on? (optional)" aria-label="What are you focusing on (optional)">${d.taskId || label ? `<button class="x" data-act="fo-unlink" aria-label="Clear">${I.x}</button>` : ''}</div>`;
+    const rec = focusStats().recent.filter(x => x !== label);
+    if (rec.length) h += `<div class="frec">${rec.map(x => `<button class="chip" data-act="fo-tag" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    if (!flow) h += '<div class="seg fpre">' + PRESETS.map(([w, b]) => `<button data-act="fo-preset" data-w="${w}" data-b="${b}" aria-pressed="${d.work === w && d.brk === b}">${w} / ${b}</button>`).join('') + '</div>';
+    h += ring(flow ? 0 : 1, flow ? '00:00' : V.pad(d.work) + ':00', flow ? 'Counts up' : 'Ready');
+    h += flow ? '<p class="fmsg">Work until your focus fades, then tap “Take a break”. The break is sized to how long you worked: 5 min after up to 25, up to 15 min after 90+.</p>'
+      : '<div class="steps">' + stepper('work', 'Focus', d.work) + stepper('brk', 'Break', d.brk) + '</div>';
+    h += `<div class="fbtns"><button class="btn pri big" data-act="fo-start">${PLAY}${flow ? 'Start stopwatch' : 'Start focus'}</button></div>`;
   } else {
     if (label) h += `<div class="ftask" style="${tone(L.c)}">${t ? `<span class="cap">${ico(L.icon)}</span>` : ''}<b>${esc(label)}</b></div>`;
     if (st.phase === 'done') {
-      h += ring(1, 'Done', 'Session complete') + `<p class="fmsg">Nice work: ${f.work} minutes of focus.</p>`;
+      h += ring(1, 'Done', 'Session complete') + (f.mode !== 'flow' ? dots(f.round || 1, true) : '') + `<p class="fmsg">Nice work: ${hm(Math.round(f.work))} of focus.</p>`;
       h += `<div class="fbtns">${doneBtn}<button class="btn pri" data-act="fo-again">${PLAY}Start another</button><button class="btn" data-act="fo-stop">Finish</button></div>`;
     } else {
-      h += ring(st.left / st.total, mmss(st.left), (brk ? 'Break' : 'Focus') + (f.pausedAt ? ' · paused' : ''));
-      if (brk) h += '<p class="fmsg">Focus done. Stand up, stretch, get some water.</p>';
+      const frac = st.flow ? (st.done % LAP) / LAP : st.left / st.total;
+      const mode = st.flow ? 'Stopwatch' : brk ? (f.long ? 'Long break' : 'Break') : 'Focus';
+      h += ring(frac, mmss(st.flow ? st.done : st.left), mode + (f.pausedAt ? ' · paused' : '')) + (f.mode !== 'flow' ? dots(f.round || 1, brk) : '');
+      if (brk) h += `<p class="fmsg">${f.long ? 'Long break. Get away from the screen for a bit: a walk, a snack, some water.' : 'Focus done. Stand up, stretch, get some water.'}</p>`;
       h += '<div class="fbtns">' + (f.pausedAt ? `<button class="btn pri" data-act="fo-resume">${PLAY}Resume</button>` : '<button class="btn pri" data-act="fo-pause">Pause</button>') +
-        `<button class="btn" data-act="fo-skip">${brk ? 'End break' : 'Skip to break'}</button>${brk ? doneBtn : ''}<button class="btn del" data-act="fo-stop">Stop</button></div>`;
+        (st.flow ? '<button class="btn" data-act="fo-skip">Take a break</button>' : `<button class="btn" data-act="fo-skip">${brk ? 'End break' : 'Skip to break'}</button>`) +
+        (!brk && !st.flow ? '<button class="btn" data-act="fo-plus">+5 min</button>' : '') + `${brk ? doneBtn : ''}<button class="btn del" data-act="fo-stop">Stop</button></div>`;
     }
   }
-  const bn = beastOf(f ? f.id : d.next);
-  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b></p>`;
-  const s = focusStats();
-  h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? "session" : "sessions"} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
-  return h + denHTML() + '</div></section>';
+  // ambient sound
+  h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
+    (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.05" max="1" step="0.05" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
+  const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
+  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
+  const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
+  h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? 'session' : 'sessions'} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
+  if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="width:${pct}%"></i></div></div>`;
+  const mx = Math.max(30, ...s.days.map(x => x.m)), td = todayStr();
+  h += `<div class="fweek"><div class="fw-b">${s.days.map(x => `<div class="fwd${x.d === td ? ' td' : ''}${x.d > td ? ' fut' : ''}" title="${V.fmtDay(x.d)}: ${hm(x.m)}"><i style="height:${Math.round(x.m / mx * 100)}%"></i><span>${V.DAY_SHORT[V.weekday(x.d)][0]}</span></div>`).join('')}</div>` +
+    (s.by.length ? `<div class="fw-t">${s.by.map(([k, m]) => `<span><b>${esc(k)}</b> ${hm(m)}</span>`).join('')}</div>` : '') + '</div>';
+  h += `<div class="fopts"><button class="btn" data-act="fo-opts">Timer settings</button></div>`;
+  return h + denHTML() + '</div>' + zenBtn + '</section>';
+}
+function focusOptsHTML() {
+  const o = FSET(), sw = (id, on, label, note) => `<label class="tog"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span></label>`;
+  const opt = (vals, cur, fmt) => vals.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${fmt(v)}</option>`).join('');
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  return `<div class="sh-h"><h2 id="shTitle">Timer settings</h2>${xBtn}</div>` +
+    `<div class="fld"><span class="lb">Long break</span><div class="line"><select class="sel" id="fs-long" aria-label="Long break length">${opt([10, 15, 20, 25, 30], o.focusLong, v => v + ' min')}</select><span style="color:var(--mut)">after every</span><select class="sel" id="fs-every" aria-label="Sessions before a long break">${opt([2, 3, 4, 5, 6], o.focusEvery, v => v + ' sessions')}</select></div>` +
+    '<p class="note-s">The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.</p></div>' +
+    `<div class="fld"><span class="lb">Daily focus goal</span><select class="sel" id="fs-goal" aria-label="Daily focus goal">${opt([0, 30, 60, 90, 120, 180, 240, 300], o.focusGoal, v => v ? hm(v) : 'No goal')}</select></div>` +
+    '<div class="fld">' + sw('fs-auto', o.focusAuto, 'Start the next focus automatically', 'When a break ends, the next session begins by itself.') +
+    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Vasek is open.') +
+    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Vasek in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Vasek is open but in the background, e.g. on the laptop.') + '</div>' +
+    `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
 }
 // how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
-function bgrow(st) { return !st ? 0.62 : st.phase === 'work' ? 0.55 + 0.45 * Math.min(1, st.done / st.total) : 1; }
+function bgrow(st) { return !st ? 0.62 : st.phase === 'work' ? 0.55 + 0.45 * Math.min(1, st.done / (st.flow ? LAP : st.total)) : 1; }
 function bstate(st) { const g = bgrow(st); return (g >= 0.78 ? ' grown' : '') + (st && st.phase !== 'work' ? ' yawn' : '') + (!st ? ' idle' : ''); }
 function fUpdate() {
   const f = S.focus, st = fstate(f), bar = $('#fbar'), onView = S.view === 'focus';
   if (st && S.fphase && st.phase !== S.fphase) { // the clock moved on: focus → break → done
-    if (S.fphase === 'work') { chime('work'); logFocus(f, f.work); toast((f.work >= 10 ? beastOf(f.id).name + ' moved into your den. ' : 'Focus done. ') + 'Time for a ' + f.brk + '-minute break.'); }
-    else if (S.fphase === 'break') { chime('break'); toast('Break over.'); }
+    if (S.fphase === 'work') {
+      chime('work'); logFocus(f, f.work);
+      const msg = (f.work >= 10 ? beastOf(f.id).name + ' moved into your den. ' : 'Focus done. ') + 'Time for a ' + (f.long ? 'long ' : '') + f.brk + '-minute break.';
+      toast(msg); notify('Focus done', msg);
+      goalCheck();
+    } else if (S.fphase === 'break') {
+      chime('break'); notify('Break over', 'Ready for the next session?');
+      if (FSET().focusAuto && st.phase === 'done' && Date.now() - (f.startedAt + (f.work + f.brk) * 60000) < 120000) { focusAct('fo-again'); return; }
+      toast('Break over.');
+    }
     S.fphase = st.phase;
     if (onView) render();
   }
   if (st && onView && st.phase !== 'done') {
     const tm = $('#ftime'), rg = $('#fring');
-    if (tm) tm.textContent = mmss(st.left);
-    if (rg) rg.setAttribute('stroke-dashoffset', (RING * (1 - st.left / st.total)).toFixed(1));
+    if (tm) tm.textContent = mmss(st.flow ? st.done : st.left);
+    if (rg) rg.setAttribute('stroke-dashoffset', (RING * (1 - (st.flow ? (st.done % LAP) / LAP : st.left / st.total))).toFixed(1));
     const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
+  // countdown in the window title (laptop taskbar), like most web timers
+  const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Vasek` : 'Vasek';
+  if (document.title !== ttl) document.title = ttl;
+  soundSync(); wakeSync();
   if (!bar) return;
   if (!st || onView) { bar.hidden = true; return; }
   const t = S.tasks.get(f.taskId), L = look(t || { title: f.label || 'study' }), col = st.phase === 'work' ? L.c : COLORS.mint;
   bar.hidden = false; bar.setAttribute('style', tone(col));
-  bar.innerHTML = `<img class="fdot" src="${FICON}" alt=""><b>${st.phase === 'work' ? 'Focus' : st.phase === 'break' ? 'Break' : 'Focus done'}</b><span class="ft">${esc(f.label || '')}</span>` +
-    `<span class="num">${st.phase === 'done' ? '' : mmss(st.left) + (f.pausedAt ? ' · paused' : '')}</span>`;
+  bar.innerHTML = `<img class="fdot" src="${FICON}" alt=""><b>${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : st.phase === 'break' ? 'Break' : 'Focus done'}</b><span class="ft">${esc(f.label || '')}</span>` +
+    `<span class="num">${st.phase === 'done' ? '' : mmss(st.flow ? st.done : st.left) + (f.pausedAt ? ' · paused' : '')}</span>`;
+}
+function goalCheck() {
+  const g = FSET().focusGoal, s = focusStats(), td = todayStr();
+  if (g && s.mins >= g && S.settings.goalHit !== td) { S.settings.goalHit = td; saveSettings(); setTimeout(() => toast('Daily focus goal reached: ' + hm(s.mins) + ' today.'), 2500); }
 }
 setInterval(fUpdate, 1000);
 function focusOpen(taskId) { // from a task: link it, unless a session is already running
@@ -981,34 +1112,58 @@ function focusOpen(taskId) { // from a task: link it, unless a session is alread
 function focusAct(a, b) {
   const f = S.focus, now = Date.now(), d = draft();
   if (a === 'fo-step') {
-    const k = b.dataset.k, n = +b.dataset.v;
-    d[k] = k === 'work' ? Math.max(5, Math.min(120, d[k] + 5 * n)) : Math.max(1, Math.min(30, d[k] + n));
+    const k = b.dataset.k, n = +b.dataset.v, v = d[k], step = n > 0 ? (v < 10 ? 1 : 5) : (v <= 10 ? 1 : 5);
+    d[k] = k === 'work' ? Math.max(1, Math.min(180, v + step * n)) : Math.max(1, Math.min(60, v + step * n));
+    if (v > 10 && d[k] < 10 && n < 0) d[k] = 10; // 15 → 10, then minute by minute
     S.settings[k === 'work' ? 'focusWork' : 'focusBreak'] = d[k]; saveSettings();
   }
   if (a === 'fo-preset') { d.work = +b.dataset.w; d.brk = +b.dataset.b; S.settings.focusWork = d.work; S.settings.focusBreak = d.brk; saveSettings(); }
+  if (a === 'fo-mode') { d.mode = b.dataset.v === 'flow' ? 'flow' : 'timer'; S.settings.focusMode = d.mode; saveSettings(); }
+  if (a === 'fo-tag') { d.label = b.dataset.v; d.taskId = null; }
   if (a === 'fo-unlink') { d.taskId = null; d.label = ''; }
   if (a === 'fo-start' || a === 'fo-again') {
     audio(); // unlock sound on this tap so the chime can play later
-    const src = a === 'fo-start' ? d : f;
-    S.focus = { id: a === 'fo-start' ? d.next || newId() : newId(), label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: src.brk, startedAt: now, pausedAt: null };
+    const src = a === 'fo-start' || !f ? d : { label: f.label, taskId: f.taskId, mode: f.flowed ? 'flow' : f.mode, work: f.origWork || d.work, brk: d.brk };
+    S.focus = Object.assign(newSession(src, a === 'fo-again' && f ? (f.round || 1) + 1 : 1), { id: a === 'fo-start' ? d.next || newId() : newId() });
+    S.focus.origWork = S.focus.work;
     d.next = newId();
     S.fphase = 'work'; saveFocus();
   }
   if (a === 'fo-pause' && f) { f.pausedAt = now; saveFocus(); }
   if (a === 'fo-resume' && f) { audio(); f.startedAt += now - f.pausedAt; f.pausedAt = null; saveFocus(); }
+  if (a === 'fo-plus' && f) { f.work += 5; saveFocus(); toast('5 more minutes'); }
   if (a === 'fo-skip' && f) {
     const st = fstate(f);
-    if (st.phase === 'work') logFocus(f, st.done / 60000);
-    f.startedAt = now - (st.phase === 'work' ? f.work : f.work + f.brk) * 60000; f.pausedAt = null;
+    if (f.mode === 'flow') { // stopwatch → a break sized to the work (Flowtime)
+      const mins = Math.max(1 / 60, st.done / 60000);
+      f.mode = 'timer'; f.flowed = true; f.work = Math.round(mins * 100) / 100; f.brk = flowBreak(mins); f.startedAt = now - f.work * 60000; f.pausedAt = null;
+      logFocus(f, mins); chime('work');
+      toast((mins >= 10 ? beastOf(f.id).name + ' moved into your den. ' : '') + `You focused ${hm(Math.round(mins))}. Take ${f.brk} minutes.`); goalCheck();
+    } else {
+      if (st.phase === 'work') { logFocus(f, st.done / 60000); goalCheck(); }
+      f.startedAt = now - (st.phase === 'work' ? f.work : f.work + f.brk) * 60000; f.pausedAt = null;
+    }
     S.fphase = fstate(f).phase; saveFocus();
   }
   if (a === 'fo-stop' && f) {
     const st = fstate(f); if (st.phase === 'work') logFocus(f, st.done / 60000);
-    d.label = f.label; d.taskId = f.taskId; S.focus = null; S.fphase = null; saveFocus();
+    d.label = f.label; d.taskId = f.taskId; S.focus = null; S.fphase = null; S.zen = false; saveFocus();
   }
   if (a === 'fo-done' && f) { const t = S.tasks.get(f.taskId), td = t && t.repeat ? todayStr() : null; if (t && !isDone(t, td)) toggleDone(t.id, td); toast('Marked done'); }
+  if (a === 'fo-sound') {
+    audio(); S.settings.focusSound = b.dataset.v; saveSettings();
+    const live = S.focus && fstate(S.focus).phase === 'work' && !S.focus.pausedAt;
+    if (!live && b.dataset.v !== 'off') { S.fpreview = true; soundPlay(b.dataset.v); clearTimeout(S.fpt); S.fpt = setTimeout(() => { S.fpreview = false; soundSync(); }, 4000); } // a 4-second taste
+    else { S.fpreview = false; soundPlay(live ? b.dataset.v : 'off'); }
+  }
+  if (a === 'fo-zen') {
+    S.zen = !S.zen; document.body.classList.toggle('zen', S.zen);
+    try { if (S.zen && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); if (!S.zen && document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+  }
+  if (a === 'fo-opts') { openSheet('focusopts'); return; }
   render(); fUpdate();
 }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.zen) { S.zen = false; document.body.classList.remove('zen'); render(); } });
 
 function initialScroll() {
   if (S.day === todayStr()) return Math.max(0, Y(nowMin() - 90));
@@ -1301,7 +1456,7 @@ function renderSheet() {
   const sh = $('#sheet'), top = sh.scrollTop;
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
-    : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML()
+    : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
     : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : '';
   sh.scrollTop = top;
 }
@@ -1510,7 +1665,7 @@ setInterval(checkReminders, 15000);
 /* ---------- backup: export all / import ---------- */
 function exportAll() {
   const strip = m => [...m.values()].map(x => { const y = clone(x); return y; });
-  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {} };
+  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {}, focusTags: (S.flog && S.flog.tags) || {} };
   saveFile('vasek-backup-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'Your backup');
 }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -1540,8 +1695,8 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
-  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}); S.flog = { days }; if (store.flog) queue('flog', () => store.flog.set({ days })); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); S.flog = { days, tags }; if (store.flog) queue('flog', () => store.flog.set({ days, tags })); }
   S.imp = null; scheduleRender();
   toast('Imported ' + plural(n, 'task') + ' and ' + plural(habits.length, 'habit') + '.');
 }
@@ -1732,7 +1887,8 @@ document.addEventListener('click', e => {
     case 'h-del': { const hid = b.closest('[data-hid]').dataset.hid, x0 = S.habits.get(hid); removeHabit(hid); renderSheet(); if (x0) toast('Habit deleted', () => { putHabit(clone(x0)); if (S.sheet === 'habits') renderSheet(); }); break; }
     case 'focus-open': { const fid = F && F.id; closeSheet(); if (fid) focusOpen(fid); break; }
     case 'focus-show': go('focus'); break;
-    case 'fo-step': case 'fo-start': case 'fo-again': case 'fo-pause': case 'fo-resume': case 'fo-skip': case 'fo-stop': case 'fo-done': case 'fo-preset': case 'fo-unlink': focusAct(act, b); break;
+    case 'fo-step': case 'fo-start': case 'fo-again': case 'fo-pause': case 'fo-resume': case 'fo-skip': case 'fo-stop': case 'fo-done': case 'fo-preset': case 'fo-unlink':
+    case 'fo-mode': case 'fo-tag': case 'fo-plus': case 'fo-sound': case 'fo-zen': case 'fo-opts': focusAct(act, b); break;
     case 'close': closeSheet(); break;
     case 'newform': openForm(null); break;
     case 'qaedit': if (S.qa) openForm(Object.assign(fromParse(S.qa), { id: null }), true); break;
@@ -1785,6 +1941,7 @@ document.addEventListener('input', e => {
   if (t.id === 'fo-label') { draft().label = t.value; return; }
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? V.parse(v, new Date()) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
+  if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master) SND.master.gain.value = S.settings.focusVol * 0.9; clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
   if (t.id === 's-q') { S.q = t.value; const r = $('#s-res'); if (r) r.innerHTML = searchResults(); return; }
   if (!F) return;
   if (t.id === 'f-title') F.title = t.value;
@@ -1797,6 +1954,14 @@ document.addEventListener('change', e => {
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
   if (t.id === 's-fw' || t.id === 's-fb') { S.settings[t.id === 's-fw' ? 'focusWork' : 'focusBreak'] = +t.value; saveSettings(); return; }
   if (t.classList && t.classList.contains('hin')) { const x0 = S.habits.get(t.dataset.hid), v = t.value.trim(); if (x0 && v && v !== x0.name) putHabit(Object.assign(clone(x0), { name: v })); return; }
+  if (t.id === 'fs-long' || t.id === 'fs-every' || t.id === 'fs-goal') { S.settings[{ 'fs-long': 'focusLong', 'fs-every': 'focusEvery', 'fs-goal': 'focusGoal' }[t.id]] = +t.value; saveSettings(); render(); return; }
+  if (t.id === 'fs-auto' || t.id === 'fs-awake') { S.settings[t.id === 'fs-auto' ? 'focusAuto' : 'focusAwake'] = t.checked; saveSettings(); wakeSync(); return; }
+  if (t.id === 'fs-notify') {
+    if (t.checked && 'Notification' in window && Notification.permission !== 'granted') {
+      Notification.requestPermission().then(p => { S.settings.focusNotify = p === 'granted'; saveSettings(); renderSheet(); if (p !== 'granted') toast('Notifications weren’t allowed'); });
+    } else { S.settings.focusNotify = t.checked; saveSettings(); }
+    return;
+  }
   if ((t.id === 'r-h' || t.id === 'r-m') && R) { R.start = $('#r-h').value + ':' + $('#r-m').value; return; }
   if (t.id === 'r-dur' && R) { R.duration = t.value ? +t.value : null; return; }
   if (t.id === 's-rev') { S.settings.reviewTime = t.value; S.wasAfter = afterReview(); if (S.wasAfter) S.reviewDue = true; saveSettings(); return; }
@@ -1963,7 +2128,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612072113'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612091554'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
