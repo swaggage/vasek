@@ -2,8 +2,8 @@
    - The page itself (index.html): always asks GitHub for the newest copy first; the saved copy is only used offline.
    - app.js / shell.js carry a version number in their address, so a new version is a new file and is fetched fresh.
    - Fonts and the Firebase code: the saved copy is shown at once and refreshed in the background. */
-const CACHE = 'vasek-202612091702';
-const SHELL = ['./', 'index.html', 'app.js?v=202612091702', 'shell.js?v=202612091702', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'vasek-202612091714';
+const SHELL = ['./', 'index.html', 'app.js?v=202612091714', 'shell.js?v=202612091714', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
 });

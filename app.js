@@ -2175,7 +2175,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612091702'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612091714'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2750,7 +2750,7 @@ function workouts() {
 const exHistory = x => workouts().map(w => ({ w, e: (w.ex || []).find(e => e.x === x) })).filter(o => o.e && o.e.sets && o.e.sets.length);
 function exBest(x) { let b = 0, set = null; for (const o of exHistory(x)) for (const z of o.e.sets) { const v = e1(z.w, z.r); if (v > b) { b = v; set = z; } } return { b, set }; }
 const prevSets = x => { const h = exHistory(x)[0]; return h ? h.e.sets : []; };
-function gymWeek() { const mon = V.toDate(V.mondayOf(todayStr())).getTime(), L = workouts().filter(w => w.s >= mon); return { n: L.length, mins: L.reduce((a, w) => a + Math.round(((w.e || w.s) - w.s) / 60000), 0) }; }
+function gymWeek() { const mon = V.toDate(V.mondayOf(todayStr())).getTime(), L = workouts().filter(w => w.s >= mon); return { n: L.length, mins: L.reduce((a, w) => a + Math.max(1, Math.round(((w.e || w.s) - w.s) / 60000)), 0) }; }
 const gymWeekText = () => { const g = gymWeek(); return g.n ? plural(g.n, 'workout') + ' this week · ' + hm(g.mins) : 'No workouts yet this week'; };
 const planList = () => kept(S.gym && S.gym.plans).map(([id, p]) => Object.assign({}, p, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
 function saveGym(part) { S.gym = deep(S.gym || { plans: {}, custom: {} }, part); mergeTo(LS.gym, 'gym', part); scheduleRender(); }
@@ -2785,7 +2785,7 @@ function gymHomeHTML() {
   if (W.length) {
     h += '<div class="card"><h2 class="ch">Recent</h2>' + W.slice(0, 8).map(w => {
       const sets = (w.ex || []).reduce((a, e) => a + e.sets.length, 0);
-      return `<button class="mrow" data-act="g-view" data-wid="${esc(w.id)}" data-m="${esc(w.m)}" style="${tone(COLORS.sky)}"><span class="cap">${lico('gym')}</span><span class="rt"><b>${esc(w.n || 'Workout')}</b><small>${V.fmtDay(V.ymd(new Date(w.s)))} · ${hm(Math.max(1, Math.round((w.e - w.s) / 60000)))} · ${plural(sets, 'set')}</small></span>${w.pr ? `<span class="prb">${w.pr} PR${w.pr > 1 ? 's' : ''}</span>` : ''}</button>`;
+      return `<button class="mrow" data-act="g-view" data-wid="${esc(w.id)}" data-m="${esc(w.m)}" style="${tone(COLORS.sky)}"><span class="cap">${lico('gym')}</span><span class="rt"><b>${esc(w.n || 'Workout')}</b><small>${V.fmtDay(V.ymd(new Date(w.s)))} · ${hm(Math.max(1, Math.round((w.e - w.s) / 60000)))} · ${sets ? plural(sets, 'set') : 'no sets logged'}</small></span>${w.pr ? `<span class="prb">${w.pr} PR${w.pr > 1 ? 's' : ''}</span>` : ''}</button>`;
     }).join('') + '</div>';
     const best = [...new Set(W.flatMap(w => (w.ex || []).map(e => e.x)))].map(x => ({ x, b: exBest(x) })).filter(o => o.b.set).slice(0, 6);
     if (best.length) h += '<div class="card"><h2 class="ch">Best sets</h2>' + best.map(o => `<div class="brow"><span>${esc(exDef(o.x).n)}</span><b class="num">${esc(fmtSet(o.x, o.b.set))}</b></div>`).join('') + '<p class="muted">Ranked by estimated one-rep max.</p></div>';
@@ -2847,21 +2847,23 @@ function gymTick() {
     }
   }
 }
+const gNum = v => +String(v ?? '').replace(',', '.') || 0;
+const keepSet = z => z.ok || gNum(z.r) > 0; // ticked, or reps typed in but not ticked
+function gExSaved(L) { return L.ex.map(e => ({ x: e.x, sets: e.sets.filter(keepSet).map(z => ({ w: gNum(z.w), r: Math.round(gNum(z.r)) })) })); }
 function gFinishHTML() {
-  const L = S.glive, done = L.ex.map(e => e.sets.filter(z => z.ok)), sets = done.reduce((a, s) => a + s.length, 0);
-  const vol = L.ex.reduce((a, e) => a + e.sets.filter(z => z.ok).reduce((b, z) => b + (+z.w || 0) * (+z.r || 0), 0), 0), prs = L.ex.reduce((a, e) => a + e.sets.filter(z => z.ok && z.pr).length, 0);
+  const L = S.glive, ex = gExSaved(L), sets = ex.reduce((a, e) => a + e.sets.length, 0);
+  const vol = ex.reduce((a, e) => a + e.sets.reduce((b, z) => b + z.w * z.r, 0), 0), prs = L.ex.reduce((a, e) => a + e.sets.filter(z => z.ok && z.pr).length, 0);
   const mins = Math.max(1, Math.round((Date.now() - L.s) / 60000));
   return `<div class="sh-h"><h2>Finish workout?</h2>${xBtn}</div>` +
     `<div class="gsum"><div><b class="num">${hm(mins)}</b><span>time</span></div><div><b class="num">${sets}</b><span>sets</span></div><div><b class="num">${Math.round(vol).toLocaleString('en-GB')}</b><span>kg lifted</span></div><div><b class="num">${prs}</b><span>${prs === 1 ? 'new best' : 'new bests'}</span></div></div>` +
-    (sets ? '' : '<p class="sub">No sets are ticked yet, so there’s nothing to save. Tick each set as you finish it.</p>') +
+    (sets ? '' : '<p class="sub">No sets logged, but you can still save it and it counts as a workout.</p>') +
     (!L.plan && L.ex.length ? `<label class="tog"><input type="checkbox" id="gd-plan"${S.lsh.saveAs ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Save as a workout</b><small>Start the same exercises next time in one tap.</small></span></label>` +
       (S.lsh.saveAs ? `<div class="fld"><label for="gd-name">Name</label><input id="gd-name" class="tin tsm" maxlength="40" value="${esc(S.lsh.name)}"></div>` : '') : '') +
-    `<div class="sh-f"><button class="btn" data-act="close">Keep going</button><span class="sp"></span><button class="btn pri" data-act="gd-save"${sets ? '' : ' disabled'}>Save workout</button></div>`;
+    `<div class="sh-f"><button class="btn" data-act="close">Keep going</button><span class="sp"></span><button class="btn pri" data-act="gd-save">Save workout</button></div>`;
 }
 function gSave() {
   const L = S.glive; if (!L) return;
-  const ex = L.ex.map(e => ({ x: e.x, sets: e.sets.filter(z => z.ok).map(z => ({ w: +z.w || 0, r: +z.r || 0 })) })).filter(e => e.sets.length);
-  if (!ex.length) return;
+  const ex = gExSaved(L).filter(e => e.sets.length || !L.ex.some(y => y.sets.some(keepSet))); // keep the exercises' names even if nothing was logged
   const v = Math.round(ex.reduce((a, e) => a + e.sets.reduce((b, z) => b + z.w * z.r, 0), 0)), pr = L.ex.reduce((a, e) => a + e.sets.filter(z => z.ok && z.pr).length, 0);
   const W = { n: L.n || 'Workout', s: L.s, e: Date.now(), ex, v, pr, plan: L.plan || null }, m = ymOf(V.ymd(new Date(L.s)));
   S.gwk[m] = Object.assign({}, S.gwk[m], { [L.id]: W });
@@ -2871,7 +2873,8 @@ function gSave() {
   // tick off a gym task on today's plan, if there is one
   const td = todayStr(), t = itemsOn(td).find(o => !o.done && /\b(gym|workout|lift|lifting|weights|training|push day|pull day|leg day|legs)\b/i.test(o.t.title));
   if (t) toggleDone(t.t.id, td);
-  toast('Saved: ' + plural(ex.reduce((a, e) => a + e.sets.length, 0), 'set') + (pr ? ', ' + pr + ' new best' + (pr > 1 ? 's' : '') : '') + (t ? '. Ticked off “' + t.t.title + '”.' : '.'));
+  const nset = ex.reduce((a, e) => a + e.sets.length, 0);
+  toast('Saved' + (nset ? ': ' + plural(nset, 'set') : ' your workout (' + hm(Math.max(1, Math.round((W.e - W.s) / 60000))) + ')') + (pr ? ', ' + pr + ' new best' + (pr > 1 ? 's' : '') : '') + (t ? '. Ticked off “' + t.t.title + '”.' : '.'));
   lifeGo('gym');
 }
 function openPlan(p) {
@@ -2918,7 +2921,7 @@ function exmHTML() {
 function wviewHTML() {
   const w = S.gwk[S.lsh.m] && S.gwk[S.lsh.m][S.lsh.wid]; if (!w) return `<div class="sh-h"><h2>Workout</h2>${xBtn}</div><p class="muted">This workout was deleted.</p>`;
   return `<div class="sh-h"><h2>${esc(w.n || 'Workout')}</h2>${xBtn}</div><p class="sub">${V.fmtDay(V.ymd(new Date(w.s)))}, ${V.fromMin(new Date(w.s).getHours() * 60 + new Date(w.s).getMinutes())} · ${hm(Math.max(1, Math.round((w.e - w.s) / 60000)))} · ${Math.round(w.v || 0).toLocaleString('en-GB')} kg lifted</p>` +
-    (w.ex || []).map(e => `<div class="fld"><span class="lb">${esc(exDef(e.x).n)}</span><p class="num">${e.sets.map(z => esc(fmtSet(e.x, z))).join(' · ')}</p></div>`).join('') +
+    ((w.ex || []).map(e => `<div class="fld"><span class="lb">${esc(exDef(e.x).n)}</span><p class="num">${e.sets.length ? e.sets.map(z => esc(fmtSet(e.x, z))).join(' · ') : '<span class="muted">No sets logged</span>'}</p></div>`).join('') || '<p class="muted">No sets logged.</p>') +
     '<div class="sh-f"><button class="btn del" data-act="wv-del">Delete workout</button><span class="sp"></span><button class="btn" data-act="close">Close</button></div>';
 }
 
