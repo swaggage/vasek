@@ -1,7 +1,7 @@
 {
   "name": "Vasek",
   "short_name": "Vasek",
-  "description": "My planner: tasks, habits and focus.",
+  "description": "My planner: tasks, habits, focus, money, shopping, gym and sleep.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -26,6 +26,15 @@
       "purpose": "maskable"
     }
   ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "st",
+      "text": "sx",
+      "url": "su"
+    }
+  },
   "shortcuts": [
     {
       "name": "Add a task",
@@ -34,6 +43,30 @@
       "icons": [
         {
           "src": "sc-add.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Log spending",
+      "short_name": "Spend",
+      "url": "./?a=spend",
+      "icons": [
+        {
+          "src": "sc-spend.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Shopping list",
+      "short_name": "Shopping",
+      "url": "./?a=shop",
+      "icons": [
+        {
+          "src": "sc-shop.png",
           "sizes": "96x96",
           "type": "image/png"
         }

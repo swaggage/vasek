@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const APP_VERSION = '202612091601';
+const APP_VERSION = '202612091702';
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let fs;
@@ -21,7 +21,7 @@ function dref(r) {
   return {
     id: r.id, path: r.path,
     get: async () => wrapDoc(await getDoc(r)),
-    set: d => fire(setDoc(r, d)), update: d => fire(updateDoc(r, d)), delete: () => fire(deleteDoc(r)),
+    set: d => fire(setDoc(r, d)), update: d => fire(updateDoc(r, d)), delete: () => fire(deleteDoc(r)), merge: d => fire(setDoc(r, d, { merge: true })),
     onSnapshot: (next, bad) => onSnapshot(r, { includeMetadataChanges: true }, s => next(wrapDoc(s)), e => bad && bad(err(e))),
     collection: c => cref(collection(r, c)),
   };
