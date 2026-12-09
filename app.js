@@ -383,6 +383,7 @@ const TL = { a: 420, b: 1380, ppm: 0.6 }; // visible range in minutes, pixels pe
 const MINPPM = 0.36; // below this (about 22px an hour) the timeline scrolls instead of shrinking further
 const Y = m => (m - TL.a) * TL.ppm;
 window.__vasekTL = TL; // read by the automated layout tests
+window.__vasekT = { get S() { return S; }, sound: k => soundPlay(k), stop: () => soundStop(true), useCtx: x => { ac = x; } }; // and by the sound tests
 
 const S = {
   tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
@@ -827,7 +828,7 @@ const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s /
 const hm = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
 const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
-const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: true, focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.5 }, S.settings);
+const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: true, focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
 function draft() {
   if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId(), mode: S.settings.focusMode === 'flow' ? 'flow' : 'timer' };
   return S.fdraft;
@@ -859,50 +860,80 @@ function focusStats() {
 /* ambient sounds, made live by the browser (no files): rain, waves, fire, brown noise */
 const SOUNDS = [['off', 'Off'], ['rain', 'Rain'], ['waves', 'Waves'], ['fire', 'Fire'], ['brown', 'Brown noise']];
 const SND = { kind: null, nodes: [], timers: [], master: null };
-function noiseBuf(c, type, secs = 4) {
-  const n = Math.floor(c.sampleRate * secs), buf = c.createBuffer(2, n, c.sampleRate);
+/* Each sound is a long, seamless loop (the end blended into the start, so there's no click when it repeats), made once
+   and then played by the browser's audio engine with no timers, so it keeps sounding smooth when Vasek is in the background. */
+const SBUF = {};
+function loopBuf(c, key, secs, fill) {
+  if (SBUF[key] && SBUF[key].sampleRate === c.sampleRate) return SBUF[key];
+  const sr = c.sampleRate, n = Math.floor(sr * secs), x = Math.floor(sr * 0.75), buf = c.createBuffer(2, n - x, sr);
   for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
-    for (let i = 0; i < n; i++) {
-      const w = Math.random() * 2 - 1;
-      if (type === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-      else if (type === 'pink') { b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; }
-      else d[i] = w;
+    const t = new Float32Array(n); fill(t, sr, ch);
+    let rms = 0, pk = 0; for (let i = 0; i < n; i++) { rms += t[i] * t[i]; if (Math.abs(t[i]) > pk) pk = Math.abs(t[i]); } rms = Math.sqrt(rms / n) || 1;
+    const out = buf.getChannelData(ch), k = Math.min(0.2 / rms, 0.45 / (pk || 1)); // same loudness for all, but sparse crackles never get blown up
+    for (let i = 0; i < n - x; i++) out[i] = t[i] * k;
+    for (let i = 0; i < x; i++) { const f = i / x; out[i] = (t[i] * Math.sqrt(f) + t[n - x + i] * Math.sqrt(1 - f)) * k; } // equal-power blend
+  }
+  return (SBUF[key] = buf);
+}
+const fillWhite = t => { for (let i = 0; i < t.length; i++) t[i] = Math.random() * 2 - 1; };
+const fillPink = t => { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; for (let i = 0; i < t.length; i++) { const w = Math.random() * 2 - 1;
+  b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+  t[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; } };
+const fillBrown = t => { let v = 0; for (let i = 0; i < t.length; i++) { v = v * 0.998 + (Math.random() * 2 - 1) * 0.04; t[i] = v; } };
+function fillDrops(t, sr) { // rain on a window: lots of tiny soft ticks plus the odd "plip"
+  const n = t.length;
+  for (let k = 0, cnt = Math.floor(n / sr * 150); k < cnt; k++) {
+    const at = Math.floor(Math.random() * n), big = Math.random() < 0.05, len = Math.floor(sr * (big ? 0.018 : 0.005 + Math.random() * 0.007)), amp = (big ? 0.3 : 0.14) * (0.5 + Math.random() * 0.5);
+    const fq = 1800 + Math.random() * 3500;
+    for (let i = 0; i < len && at + i < n; i++) { const e = Math.exp(-i / (len * 0.25)); t[at + i] += amp * e * (big ? Math.sin(2 * Math.PI * fq * (1 - i / len * 0.3) * i / sr) : Math.random() * 2 - 1); }
+  }
+}
+function fillCrackle(t, sr) { // wood fire: clusters of short pops, a few big ones
+  const n = t.length; let at = 0;
+  while (at < n) {
+    at += Math.floor(sr * (0.05 + -Math.log(Math.random()) * 0.22));
+    for (let j = 0, m = 1 + Math.floor(Math.random() * 4); j < m; j++) {
+      const p = at + Math.floor(Math.random() * sr * 0.06), len = Math.floor(sr * (0.002 + Math.random() * 0.012)), amp = Math.pow(Math.random(), 2.5) * 0.9 + 0.05;
+      for (let i = 0; i < len && p + i < n; i++) t[p + i] += amp * Math.exp(-i / (len * 0.2)) * (Math.random() * 2 - 1);
     }
   }
-  return buf;
 }
-function soundStop() {
-  for (const t of SND.timers) clearInterval(t);
-  for (const n of SND.nodes) { try { n.stop && n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} }
-  SND.nodes = []; SND.timers = []; SND.kind = null; SND.master = null;
+function soundStop(fast) {
+  const old = SND; SND.kind = null;
+  const kill = () => { for (const n of old.nodes || []) { try { n.stop && n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} } };
+  if (old.master && ac && !fast) { try { old.master.gain.setTargetAtTime(0, ac.currentTime, 0.15); } catch (_) {} const nodes = old.nodes; setTimeout(() => { for (const n of nodes) { try { n.stop && n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} } }, 900); }
+  else kill();
+  SND.nodes = []; SND.master = null;
 }
+const volGain = v => 0.32 * v * v; // the slider follows how loud it sounds, not raw power: the low end is really quiet
 function soundPlay(kind) {
-  if (SND.kind === kind) { if (SND.master) SND.master.gain.value = FSET().focusVol * 0.9; return; }
+  if (SND.kind === kind) { if (SND.master && ac) SND.master.gain.setTargetAtTime(volGain(FSET().focusVol), ac.currentTime, 0.1); return; }
   soundStop(); if (!kind || kind === 'off') return;
   const c = audio(); if (!c) return;
-  const master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
-  master.gain.linearRampToValueAtTime(FSET().focusVol * 0.9, c.currentTime + 1.5);
-  SND.master = master; SND.kind = kind; SND.nodes.push(master);
-  const src = (type, ...chain) => { const s = c.createBufferSource(); s.buffer = noiseBuf(c, type); s.loop = true; let n = s; for (const x of chain) { n.connect(x); n = x; } n.connect(master); s.start(); SND.nodes.push(s, ...chain); return s; };
+  const master = c.createGain(), lim = c.createDynamicsCompressor(); master.gain.value = 0; // a limiter so a loud crackle can never distort
+  lim.threshold.value = -18; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.15;
+  master.connect(lim); lim.connect(c.destination);
+  master.gain.setTargetAtTime(volGain(FSET().focusVol), c.currentTime, 0.6); // gentle fade in
+  SND.master = master; SND.kind = kind; SND.nodes = [master, lim];
+  const loop = (buf, ...chain) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.loopEnd = buf.duration; let n = s; for (const x of chain) { n.connect(x); n = x; } n.connect(master); s.start(0, Math.random() * buf.duration); SND.nodes.push(s, ...chain); return s; };
   const filt = (type, f, q = 0.7) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
   const gain = v => { const g = c.createGain(); g.gain.value = v; return g; };
-  if (kind === 'brown') src('brown', filt('lowpass', 600), gain(0.9));
+  const lfo = (hz, depth, param) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); SND.nodes.push(o, g); };
+  if (kind === 'brown') loop(loopBuf(c, 'brown', 14, fillBrown), filt('lowpass', 420), filt('highpass', 30), gain(1));
   if (kind === 'rain') {
-    src('pink', filt('highpass', 400), filt('lowpass', 7000), gain(0.75));
-    const pat = gain(0.25); src('white', filt('bandpass', 2600, 0.8), pat);
-    SND.timers.push(setInterval(() => pat.gain.setTargetAtTime(0.12 + Math.random() * 0.3, c.currentTime, 0.03), 90));
+    loop(loopBuf(c, 'pink', 12, fillPink), filt('highpass', 300), filt('lowpass', 3200), gain(0.75)); // the steady wash
+    loop(loopBuf(c, 'drops', 11, fillDrops), filt('highpass', 900), filt('lowpass', 6500), gain(0.85)); // the patter
   }
   if (kind === 'waves') {
-    const lp = filt('lowpass', 700), g = gain(0.5); src('pink', lp, g);
-    let ph = 0; SND.timers.push(setInterval(() => { ph += 0.05; const s = (Math.sin(ph * 0.75) + 1) / 2; lp.frequency.setTargetAtTime(350 + 1300 * s, c.currentTime, 0.4); g.gain.setTargetAtTime(0.25 + 0.65 * s, c.currentTime, 0.4); }, 100));
+    const lp = filt('lowpass', 650), g = gain(0.55);
+    loop(loopBuf(c, 'pink', 12, fillPink), lp, g);
+    lfo(1 / 11, 480, lp.frequency); lfo(1 / 11, 0.42, g.gain); // a wave rolls in and out about every 11 seconds
+    loop(loopBuf(c, 'brown', 14, fillBrown), filt('lowpass', 250), gain(0.5)); // the deep sea underneath
   }
   if (kind === 'fire') {
-    src('brown', filt('lowpass', 900), gain(0.8));
-    const crack = c.createBuffer(1, Math.floor(c.sampleRate * 0.03), c.sampleRate), cd = crack.getChannelData(0);
-    for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / cd.length, 4);
-    const hp = filt('highpass', 1400); hp.connect(master); SND.nodes.push(hp);
-    SND.timers.push(setInterval(() => { if (Math.random() < 0.55) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = crack; g.gain.value = 0.15 + Math.random() * 0.6; s.connect(g); g.connect(hp); s.start(c.currentTime + Math.random() * 0.15); } }, 120));
+    loop(loopBuf(c, 'brown', 14, fillBrown), filt('lowpass', 300), gain(0.7)); // low roar
+    const hiss = gain(0.12); loop(loopBuf(c, 'pink', 12, fillPink), filt('bandpass', 1400, 0.6), hiss); lfo(0.23, 0.06, hiss.gain); // flicker
+    loop(loopBuf(c, 'crackle', 13, fillCrackle), filt('highpass', 700), filt('lowpass', 5500), gain(0.5)); // the crackles
   }
 }
 function soundSync() { // plays during the focus part only, never during breaks or pauses
@@ -1039,7 +1070,7 @@ function focusViewHTML() {
   }
   // ambient sound
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
-    (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.05" max="1" step="0.05" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
+    (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
   const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
   h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
@@ -1941,7 +1972,7 @@ document.addEventListener('input', e => {
   if (t.id === 'fo-label') { draft().label = t.value; return; }
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? V.parse(v, new Date()) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
-  if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master) SND.master.gain.value = S.settings.focusVol * 0.9; clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
+  if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
   if (t.id === 's-q') { S.q = t.value; const r = $('#s-res'); if (r) r.innerHTML = searchResults(); return; }
   if (!F) return;
   if (t.id === 'f-title') F.title = t.value;
@@ -2128,7 +2159,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612091554'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612091601'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
