@@ -383,11 +383,11 @@ const TL = { a: 420, b: 1380, ppm: 0.6 }; // visible range in minutes, pixels pe
 const MINPPM = 0.36; // below this (about 22px an hour) the timeline scrolls instead of shrinking further
 const Y = m => (m - TL.a) * TL.ppm;
 window.__vasekTL = TL; // read by the automated layout tests
-window.__vasekT = { get S() { return S; }, get SND() { return SND; }, sound: (k, v) => soundPlay(k, v), stop: () => soundStop(true), useCtx: x => { ac = x; } }; // and by the sound tests
+window.__vasekT = { get S() { return S; }, get SND() { return SND; }, sound: (k, v) => soundPlay(k, v), stop: () => soundStop(true), useCtx: x => { ac = x; }, add: () => openAdd(), go: v => v === 'home' ? tabGo('home') : v === 'focus' ? go('focus') : v === 'life' ? lifeGo(null) : go(v, todayStr()) }; // and by the sound and layout tests
 
 const S = {
   tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
-  view: 'day', day: todayStr(), week: null, month: todayStr().slice(0, 7),
+  view: window.__VASEK_START || 'home', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
 };
@@ -458,7 +458,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     fUpdate();
   }, () => {});
-  lifeConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid);
 }
 const queues = new Map();
 function queue(key, fn) {
@@ -789,6 +789,7 @@ function maybeHabits() {
   const td = todayStr();
   if (S.habitsChecked || !S.loaded || !S.habitsLoaded || !S.settingsLoaded || S.sheet || S.dragging) return;
   S.habitsChecked = true; // only when the app opens (or a new day starts), not after adding a habit
+  if (S.view === 'home') return; // Home already shows today's habits
   if (S.settings.habitsPrompted === td) return;
   if (!habitList().some(x => !(x.doneDates || {})[td])) return;
   S.settings.habitsPrompted = td; saveSettings();
@@ -1238,7 +1239,7 @@ function weekHTML() {
 function monthHTML() {
   const [y, m] = S.month.split('-').map(Number), first = S.month + '-01', start = V.mondayOf(first), td = todayStr();
   const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
-  let h = '<section class="month" data-keep>' + mseg('month') + '<div class="mgrid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="mh">${x}</div>`).join('');
+  let h = '<section class="month" data-keep><div class="mgrid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="mh">${x}</div>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i), items = itemsOn(d), open = items.filter(o => !o.done).length;
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
@@ -1261,15 +1262,15 @@ function doneByDay() {
   return out;
 }
 function yearHTML() {
-  const y = S.year, td = todayStr(), D = doneByDay(), lvl = n => !n ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4;
-  let total = 0, best = null;
-  for (const [d, n] of Object.entries(D)) if (d.startsWith(y + '-')) { total += n; if (!best || n > D[best]) best = d; }
-  let h = `<section class="year" data-keep>${mseg('year')}<p class="ysum">${total ? `<b class="num">${total}</b> tasks and habits ticked in ${y}${best ? `. Best day: ${V.fmtDay(best)}, with ${D[best]}.` : '.'}` : `Nothing ticked in ${y} yet. Every task or habit you tick lights up its day here.`}</p><div class="ygrid">`;
+  const y = S.year, td = todayStr(), M = yearMetric(S.ymet), D = M.D;
+  let total = 0, cnt = 0, best = null;
+  for (const [d, n] of Object.entries(D)) if (d.startsWith(y + '-') && n > 0) { total += n; cnt++; if (!best || n > D[best]) best = d; }
+  let h = `<section class="year" data-keep style="--yc:${M.col}">${ymetSeg(M.k)}<p class="ysum">${M.sum(y, total, cnt, best)}</p><div class="ygrid">`;
   for (let m = 1; m <= 12; m++) {
     const first = y + '-' + V.pad(m) + '-01', off = V.weekday(first) - 1, n = V.dim(y, m);
     h += `<div class="ym"><button class="ymh" data-act="ymonth" data-v="${y}-${V.pad(m)}">${V.MONTH_LONG[m - 1].slice(0, 3)}</button><div class="ymg">` + '<i></i>'.repeat(off);
-    for (let d = 1; d <= n; d++) { const ds = y + '-' + V.pad(m) + '-' + V.pad(d), c = D[ds] || 0;
-      h += `<button class="yd l${lvl(c)}${ds === td ? ' td' : ''}${ds > td ? ' fut' : ''}" data-act="openday" data-d="${ds}" aria-label="${V.fmtDay(ds)}: ${c} done" title="${V.fmtDay(ds)}: ${c} done"></button>`; }
+    for (let d = 1; d <= n; d++) { const ds = y + '-' + V.pad(m) + '-' + V.pad(d), c = D[ds] || 0, lb = V.fmtDay(ds) + ': ' + (c ? M.say(c) : 'nothing');
+      h += `<button class="yd l${M.lvl(c)}${ds === td ? ' td' : ''}${ds > td ? ' fut' : ''}" data-act="openday" data-d="${ds}" aria-label="${esc(lb)}" title="${esc(lb)}"></button>`; }
     h += '</div></div>';
   }
   return h + '</div><div class="ylegend"><span>Less</span><i class="yd l0"></i><i class="yd l1"></i><i class="yd l2"></i><i class="yd l3"></i><i class="yd l4"></i><span>More</span></div></section>';
@@ -1278,20 +1279,20 @@ const mseg = v => `<div class="seg mseg" role="group" aria-label="Month or year"
 
 /* ---------- search (TickTick's quick search) ---------- */
 function searchHTML() {
-  return `<div class="sh-h"><h2 id="shTitle">Search</h2>${xBtn}</div><div class="fld"><input class="tin" id="s-q" type="search" placeholder="Find a task, a note or a step" value="${esc(S.q || '')}" aria-label="Search your tasks" enterkeyhint="search"></div><div id="s-res">${searchResults()}</div>`;
+  return `<div class="sh-h"><h2 id="shTitle">Search</h2>${xBtn}</div><div class="fld"><input class="tin" id="s-q" type="search" placeholder="Search everything" value="${esc(S.q || '')}" aria-label="Search everything" enterkeyhint="search"></div><div id="s-res">${searchResults()}</div>`;
 }
 function searchResults() {
   const raw = (S.q || '').trim(), q = raw.toLowerCase(), td = todayStr();
-  if (!q) return '<p class="empty">Type part of a task’s name, a note or a step. Done and past tasks are included.</p>';
-  const hits = [...S.tasks.values()].filter(t => [t.title, t.notes, ...(t.subtasks || []).map(x => x.text)].join('\n').toLowerCase().includes(q));
-  if (!hits.length) return `<p class="empty">No tasks match “${esc(raw)}”. Try a shorter word.</p>`;
+  if (!q) return searchHint();
+  const hits = [...S.tasks.values()].filter(t => [t.title, t.notes, ...(t.subtasks || []).map(x => x.text)].join('\n').toLowerCase().includes(q)), [nav, more] = searchMore(raw);
+  if (!hits.length) return nav || more ? nav + more : `<p class="empty">Nothing matches “${esc(raw)}”. Try a shorter word.</p>`;
   const when = t => t.repeat ? (V.occursOn(t, td) ? td : V.nextOccurrence(t, td)) : t.date;
   const up = [], none = [], past = [];
   for (const t of hits) { const d = when(t); if (!t.repeat && t.done) past.push(t); else if (d && d < td) past.push(t); else if (d || t.week) up.push(t); else none.push(t); }
   up.sort((a, b) => (when(a) || a.week).localeCompare(when(b) || b.week));
   past.sort((a, b) => (when(b) || '').localeCompare(when(a) || ''));
   const grp = (title, L) => L.length ? `<h3 class="sgh">${title} <span class="n">${L.length}</span></h3>` + L.slice(0, 40).map(t => rowHTML(occ(t, t.repeat ? when(t) : null), { tag: whenLabel(t.repeat ? when(t) : t.date, t.week) })).join('') : '';
-  return grp('Coming up', up) + grp('No date', none) + grp('Done or past', past);
+  return nav + grp('Coming up', up) + grp('No date', none) + grp('Done or past', past) + more;
 }
 
 /* ---------- header + render ---------- */
@@ -1309,6 +1310,8 @@ function renderHeader() {
     const st = focusStats(); h1 = 'Focus'; sub = st.n ? `${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today` : 'No sessions yet today'; here = true; jl = '';
   } else if (S.view === 'life') {
     const L = lifeHead(); h1 = L.h1; sub = L.sub; here = true; jl = '';
+  } else if (S.view === 'home') {
+    const L = homeHead(); h1 = L.h1; sub = L.sub; here = true; jl = '';
   } else if (S.view === 'year') {
     h1 = String(S.year); sub = 'Every square is a day'; here = S.year === +td.slice(0, 4); jl = 'This year';
   } else {
@@ -1316,9 +1319,8 @@ function renderHeader() {
     h1 = V.MONTH_LONG[m - 1]; sub = String(y); here = S.month === td.slice(0, 7); jl = 'This month';
   }
   $('#h1').textContent = h1; $('#sub').textContent = sub;
-  const qi = $('#qain'), ph = lifePlaceholder() || (isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…');
-  if (qi && qi.placeholder !== ph) qi.placeholder = ph;
-  document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = S.view === 'focus' || S.view === 'life'; });
+  document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = !isCal(S.view); });
+  const cs = $('#cseg'); if (cs) { cs.hidden = !isCal(S.view); const ch = isCal(S.view) ? calSegHTML() : ''; if (cs.innerHTML !== ch) cs.innerHTML = ch; }
   const bk = $('#back'); if (bk) { bk.hidden = !(S.view === 'life' && S.life); $('.top').classList.toggle('subv', !bk.hidden); }
   const pg = $('#prog'); pg.innerHTML = '';
   if (S.view === 'day') {
@@ -1332,17 +1334,19 @@ function renderHeader() {
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
   document.querySelectorAll('[data-act=tab]').forEach(b => {
-    if (b.dataset.v === S.view || (S.view === 'year' && b.dataset.v === 'month')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.v === (isCal(S.view) ? 'cal' : S.view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
+  qaSync();
 }
 function render() {
   if (S.dragging) return;
+  homeFresh();
   renderHeader();
-  const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'life' ? (S.life || '') : S.view === 'year' ? S.year : S.month);
+  const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'life' ? (S.life || '') : S.view === 'home' ? '' : S.view === 'year' ? S.year + S.ymet : S.month);
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
   const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
-  main.innerHTML = S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
+  main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
@@ -1449,6 +1453,7 @@ function routineChips(d) {
 /* ---------- quick add ---------- */
 function renderPreview() {
   const pv = $('#pv'), q = S.qa;
+  if (q && q.habit) return homePreview(q, pv);
   if (q && q.life) return lifePreview(q, pv);
   $('#qaadd').disabled = !q || !q.title || !store.tasks;
   if (!q) { pv.hidden = true; pv.innerHTML = ''; return; }
@@ -1493,10 +1498,11 @@ function closeSheet() {
 }
 function renderSheet() {
   const sh = $('#sheet'), top = sh.scrollTop;
+  homeFresh();
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : lifeSheet(S.sheet);
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : lifeSheet(S.sheet);
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1704,7 +1710,7 @@ setInterval(checkReminders, 15000);
 /* ---------- backup: export all / import ---------- */
 function exportAll() {
   const strip = m => [...m.values()].map(x => { const y = clone(x); return y; });
-  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {}, focusTags: (S.flog && S.flog.tags) || {}, life: lifeExport() };
+  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {}, focusTags: (S.flog && S.flog.tags) || {}, life: lifeExport(), me: S.me };
   saveFile('vasek-backup-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'Your backup');
 }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -1734,9 +1740,10 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); S.flog = { days, tags }; if (store.flog) queue('flog', () => store.flog.set({ days, tags })); }
   lifeImport(d.life);
+  if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {} });
   S.imp = null; scheduleRender();
   toast('Imported ' + plural(n, 'task') + ' and ' + plural(habits.length, 'habit') + '.');
 }
@@ -1756,15 +1763,12 @@ function reviewRepeats() {
 }
 // Opens on app open and when the clock passes the review time; waits if another sheet is open.
 function maybeReview(due) {
-  if (due) S.reviewDue = true;
-  if (!S.reviewDue || !S.loaded || S.sheet || S.dragging) return;
-  S.reviewDue = false;
-  if (reviewCandidates().length) openSheet('review');
+  if (due) S.reviewDue = true; // the evening card on Home replaces the pop-up; "Choose for each" opens the list
 }
 function reviewHTML() {
   const list = reviewCandidates(), reps = reviewRepeats(), td = todayStr();
   const wk = V.weekday(td) === 7 ? 'Next week' : 'Later this week';
-  let h = `<div class="sh-h"><h2 id="shTitle">Evening review</h2>${xBtn}</div>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">Left to do</h2>${xBtn}</div>`;
   if (list.length) {
     h += '<p class="sub">Choose where each unfinished task goes.</p>';
     h += list.map(t => {
@@ -1816,8 +1820,9 @@ function settingsHTML() {
   const th = S.settings.theme || 'garnet';
   return `<div class="sh-h"><h2 id="shTitle">Settings</h2>${xBtn}</div>` +
     `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>` +
-    `<div class="fld"><label for="s-rev">Evening review starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
-    '<p class="note-s">From this time, Vasek asks what to do with today’s unfinished tasks. If you miss it, it asks the next time you open the app.</p></div>' +
+    `<div class="fld"><label for="s-rev">Evening starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
+    '<p class="note-s">From this time, Home switches to evening: what got done, moving what’s left, tomorrow and winding down. Anything you miss shows up the next morning.</p></div>' +
+    '<div class="fld"><span class="lb">Home</span><button class="btn" data-act="h-edit">Edit Home</button><p class="note-s">Hide or reorder cards, choose the numbers at the top, turn off areas you don’t use, and name your companion.</p></div>' +
     `<div class="fld"><span class="lb">Today’s timeline shows</span><div class="line"><select class="sel num" id="s-ds" aria-label="Timeline starts at">${Array.from({ length: 13 }, (_, i) => V.pad(i) + ':00').map(o => `<option${o === (S.settings.dayStart || '07:00') ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
     `<span style="color:var(--mut)">to</span><select class="sel num" id="s-de" aria-label="Timeline ends at">${Array.from({ length: 10 }, (_, i) => V.pad(15 + i) + ':00').map(o => `<option${o === (S.settings.dayEnd || '23:00') ? ' selected' : ''}>${o}</option>`).join('')}</select></div>` +
     '<p class="note-s">Hours outside this are hidden so your whole day fits on the screen. If a task is earlier or later, the timeline stretches to show it.</p></div>' +
@@ -1871,6 +1876,7 @@ function go(view, d) {
   if (view === 'month') S.month = d.slice(0, 7);
   if (view === 'year') S.year = +d.slice(0, 4);
   if (view === 'life') return lifeGo(d);
+  if (isCal(view)) setCalv(view);
   S.view = view; render();
 }
 function shiftMonth(ym, n) { let [y, m] = ym.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + V.pad(m); }
@@ -1880,7 +1886,7 @@ document.addEventListener('click', e => {
   if (!b) { if (e.target.id === 'scrim' && S.sheet !== 'form') closeSheet(); return; }
   const act = b.dataset.act, host = b.closest('[data-id]'), id = host ? host.dataset.id : null, hd = host ? host.dataset.date || null : null, v = b.dataset.v;
   switch (act) {
-    case 'tab': if (v === 'focus') go('focus'); else if (v === 'life') lifeGo(S.view === 'life' ? null : S.life); else go(v, v === 'day' ? todayStr() : focusDate()); break;
+    case 'tab': tabGo(v); break;
     case 'prev': case 'next': {
       const n = act === 'prev' ? -1 : 1;
       if (S.view === 'day') S.day = V.addDays(S.day, n); else if (S.view === 'week') S.week = V.addDays(S.week, 7 * n); else if (S.view === 'year') S.year += n; else S.month = shiftMonth(S.month, n);
@@ -1889,7 +1895,7 @@ document.addEventListener('click', e => {
     case 'jump': go(S.view, todayStr()); break;
     case 'openday': go('day', b.dataset.d); break;
     case 'mview': if (v === 'year') go('year', (S.month || todayStr()) + '-01'); else { S.month = S.view === 'year' ? (S.year === +todayStr().slice(0, 4) ? todayStr().slice(0, 7) : S.year + '-01') : S.month; S.view = 'month'; render(); } break;
-    case 'ymonth': S.month = v; S.view = 'month'; render(); break;
+    case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
     case 'tick': if (id) toggleDone(id, hd); break;
@@ -1904,7 +1910,7 @@ document.addEventListener('click', e => {
     case 't-copy': { const ta = $('#t-out'); try { navigator.clipboard.writeText(ta.value).then(() => toast('Copied'), () => { ta.select(); toast('Select all and copy'); }); } catch (_) { ta.select(); } break; }
     case 'rm-ok': $('#remind').hidden = true; break;
     case 'rm-focus': { const id2 = $('#remind').dataset.id; $('#remind').hidden = true; focusOpen(id2); break; }
-    case 'habit': { const r = b.closest('[data-hid]'); toggleHabit(r.dataset.hid, S.sheet === 'habits-today' ? todayStr() : S.day, r); if (S.sheet === 'habits-today') setTimeout(() => { renderSheet(); if (!habitList().some(x => !(x.doneDates || {})[todayStr()])) setTimeout(() => { if (S.sheet === 'habits-today') closeSheet(); }, 1300); }, 450); break; }
+    case 'habit': { const r = b.closest('[data-hid]'); toggleHabit(r.dataset.hid, S.sheet === 'habits-today' || S.view === 'home' ? todayStr() : S.day, r); if (S.sheet === 'habits-today') setTimeout(() => { renderSheet(); if (!habitList().some(x => !(x.doneDates || {})[todayStr()])) setTimeout(() => { if (S.sheet === 'habits-today') closeSheet(); }, 1300); }, 450); break; }
     case 'h-inline': { const el = $('#h-inline'); if (addHabitNamed(el && el.value)) { S.hAdd = false; render(); } break; }
     case 'qa-habit': if (S.qa && addHabitNamed(S.qa.title)) clearQA(); break;
     case 'habits': openSheet('habits'); break;
@@ -1963,12 +1969,12 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: lifeAct(act, b, e);
+    default: if (!homeAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain') clearQA(); return; }
+  if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain' && t.value) clearQA(); else if (S.adding) closeAdd(); return; }
   if (lifeKey(e)) return;
   if (e.key === 'Enter' && t.id === 'f-sub') { e.preventDefault(); addSub(); return; }
   if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }
@@ -1982,8 +1988,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (lifeInput(e)) return;
-  if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? (lifeParse(v) || V.parse(v, new Date())) : null; renderPreview(); }
+  if (homeInput(e) || lifeInput(e)) return;
+  if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
   if (t.id === 's-q') { S.q = t.value; const r = $('#s-res'); if (r) r.innerHTML = searchResults(); return; }
@@ -1993,7 +1999,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (lifeChange(e)) return;
+  if (homeChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -2021,7 +2027,8 @@ document.addEventListener('change', e => {
 });
 $('#qaform').addEventListener('submit', e => {
   e.preventDefault();
-  const q = S.qa; if (q && q.life) { if (lifeSubmit(q)) clearQA(); return; }
+  const q = S.qa; if (q && q.habit) { if (homeSubmit(q)) clearQA(); return; }
+  if (q && q.life) { if (lifeSubmit(q)) clearQA(); return; }
   if (!q || !q.title || !store.tasks) return;
   const t = newTask(fromParse(q));
   putTask(t); clearQA();
@@ -2144,7 +2151,7 @@ function tick() {
   const n = $('#nowl'); if (n) { n.style.top = Y(nowMin()) + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
   // keep Today's "Now / Next" line and free time fresh (each few minutes, never while typing or dragging)
   if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000)) render();
-  lifeDaily();
+  lifeDaily(); homeTick();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
@@ -2175,7 +2182,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612091714'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612092245'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2203,7 +2210,7 @@ function startApp() { // called at the very end, once every part of Vasek is def
   const later = f => setTimeout(f, document.getElementById('boot') ? 2500 : 50);
   if (LAUNCH === 'focus') go('focus');
   else if (LAUNCH === 'week') go('week', todayStr());
-  else if (LAUNCH === 'add') later(() => { const el = $('#qain'); if (el) el.focus(); });
+  else if (LAUNCH === 'add') later(() => openAdd());
   else if (LAUNCH === 'spend') { lifeGo('money'); later(() => lifeAct('m-new')); }
   else if (LAUNCH === 'shop') { lifeGo('shop'); later(() => { const el = $('#qain'); if (el) el.focus(); }); }
   lifeShared();
@@ -2280,7 +2287,7 @@ function lifeConnect(db, uid) {
     LS.shop = db.doc('data/users/' + uid + '/shop');
     LS.gym = db.doc('data/users/' + uid + '/gym'); LS.gmonths = LS.gym.collection('months');
   } catch (_) { return; }
-  const redraw = () => { if (S.view === 'life' || S.view === 'day') scheduleRender(); };
+  const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   LS.money.onSnapshot(s => {
     const x = s.data() || {};
     S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {} };
@@ -2314,7 +2321,9 @@ function lifeHead() {
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
   if (L === 'sleep') { const t = sleepTimes(); return { h1: 'Sleep', sub: 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
-  return { h1: 'Life', sub: 'Money, shopping, gym and sleep' };
+  if (L === 'insights') return { h1: 'Insights', sub: 'How your areas link up' };
+  if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
+  return { h1: 'Life', sub: 'Your areas, insights and companion' };
 }
 function lifePlaceholder() {
   if (S.view !== 'life') return null;
@@ -2323,26 +2332,29 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHTML() : hubHTML();
+  const body = S.life === 'insights' ? insightsHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHTML() : hubHTML();
   return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
 }
-function hubHTML() {
-  const sf = safe(), wk = weekSpent(), todo = shopItems().filter(i => !i.done), G = S.glive, t = sleepTimes(), last = workouts()[0];
-  const tile = (k, icon, big, label, sub, extra = '') => `<button class="ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
+function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
+  const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
     `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep' }[k]}</b>${extra}</span>` +
     `<span class="ht-n num">${big}</span><span class="ht-l">${label}</span><span class="ht-s">${sub}</span></button>`;
-  const A = subAlerts();
-  let h = '<div class="hub">';
-  h += sf && sf.pay ? tile('money', 'pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
-    : tile('money', 'pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your next payment date to see a daily amount' : 'Set up your balance for a daily amount');
-  h += tile('shop', 'cart', todo.length, todo.length === 1 ? 'thing to buy' : 'things to buy', todo.length ? esc(todo.slice(0, 3).map(i => i.n).join(', ') + (todo.length > 3 ? '…' : '')) : 'Your list is empty');
-  h += G ? tile('gym', 'gym', `<span id="hub-gel">${mmss(Date.now() - G.s)}</span>`, 'workout in progress', esc(G.n || 'Workout'), '<i class="ht-live"></i>')
-    : tile('gym', 'gym', gymWeek().n, gymWeek().n === 1 ? 'workout this week' : 'workouts this week', last ? esc((last.n || 'Workout') + ' · ' + shortDay(V.ymd(new Date(last.s)))) : 'No workouts logged yet');
-  h += S.ssnd ? tile('sleep', 'rest', soundLabel(S.ssnd.kind), S.ssnd.end ? 'fading out in ' + Math.max(1, Math.ceil((S.ssnd.end - Date.now()) / 60000)) + ' min' : 'playing', 'Tap to stop or change', '<i class="ht-live"></i>')
-    : tile('sleep', 'rest', V.fromMin(t.lo), 'lights out', esc(windText()));
-  h += '</div>';
+  if (k === 'money') { const sf = safe(), wk = weekSpent();
+    return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
+      : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your next payment date to see a daily amount' : 'Set up your balance for a daily amount'); }
+  if (k === 'shop') { const todo = shopItems().filter(i => !i.done); return tile('cart', todo.length, todo.length === 1 ? 'thing to buy' : 'things to buy', todo.length ? esc(todo.slice(0, 3).map(i => i.n).join(', ') + (todo.length > 3 ? '…' : '')) : 'Your list is empty'); }
+  if (k === 'gym') { const G = S.glive, last = workouts()[0];
+    return G ? tile('gym', `<span id="hub-gel">${mmss(Date.now() - G.s)}</span>`, 'workout in progress', esc(G.n || 'Workout'), '<i class="ht-live"></i>')
+      : tile('gym', gymWeek().n, gymWeek().n === 1 ? 'workout this week' : 'workouts this week', last ? esc((last.n || 'Workout') + ' · ' + shortDay(V.ymd(new Date(last.s)))) : 'No workouts logged yet'); }
+  const t = sleepTimes();
+  return S.ssnd ? tile('rest', soundLabel(S.ssnd.kind), S.ssnd.end ? 'fading out in ' + Math.max(1, Math.ceil((S.ssnd.end - Date.now()) / 60000)) + ' min' : 'playing', 'Tap to stop or change', '<i class="ht-live"></i>')
+    : tile('rest', V.fromMin(t.lo), 'lights out', esc(windText()));
+}
+function hubHTML() {
+  const on = AREAS.map(a => a[0]).filter(areaOn), A = areaOn('money') ? subAlerts() : [];
+  let h = on.length ? '<div class="hub">' + on.map(k => areaTile(k)).join('') + '</div>' : '';
   if (A.length) h += `<div class="card"><h2 class="ch">Payments coming up</h2>${A.map(x => subRow(x.s)).join('')}</div>`;
-  return h;
+  return h + hubMore();
 }
 
 /* =====================================================================================================
@@ -2945,7 +2957,7 @@ function sleepPlay() {
   const s = SLP(); S.fpreview = false;
   soundStop(true);
   S.ssnd = { kind: s.sound, start: Date.now(), end: s.timer ? Date.now() + s.timer * 60000 : null };
-  soundPlay(s.sound, s.vol); sleepFade();
+  soundPlay(s.sound, s.vol); sleepFade(); homeLog('br');
   if (!S.settings.sleep) setSleep({});
   render();
 }
@@ -3008,7 +3020,7 @@ function brStep() {
   const R = S.br; if (!R || S.sheet !== 'breathe') return;
   const B = BREATH[R.k], c = $('#br-c'), l = $('#br-l'), left = $('#br-left');
   R.i = (R.i + 1) % B.ph.length;
-  if (R.i === 0 && Date.now() >= R.end) { R.done = true; renderSheet(); return; }
+  if (R.i === 0 && Date.now() >= R.end) { R.done = true; homeLog('br'); renderSheet(); return; }
   const [kind, secs, label] = B.ph[R.i];
   if (c) { c.style.transitionDuration = secs + 's'; c.dataset.k = kind; }
   if (l) l.textContent = label;
@@ -3027,7 +3039,8 @@ function breatheHTML() {
    ===================================================================================================== */
 function lifeParse(v) {
   if (S.qaTask === v) return null; // "add as a task instead" was chosen for this text
-  const ctx = S.view === 'life' ? S.life : null;
+  const ctx = qctx();
+  if (ctx !== 'shop' && ctx !== 'money' && !areaOn('money')) return null;
   if (ctx === 'shop') { const items = splitItems(v); return items.length ? { life: 'shop', items, title: v } : null; }
   const AM = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,7}(?:[.,]\\d{1,2})?)';
   let m = v.match(new RegExp('^(\\+)?\\s*£\\s*' + AM + '\\s*(.*)$')), k, amt, note;
@@ -3062,7 +3075,7 @@ function lifePreview(q, pv) {
   pv.hidden = false;
 }
 function lifeTaskChip(q) {
-  if (!q || !q.title || !/^(buy|get|pick up)\s+\S/i.test(q.title) || q.start || q.repeat) return '';
+  if (!q || !q.title || !areaOn('shop') || !/^(buy|get|pick up)\s+\S/i.test(q.title) || q.start || q.repeat) return '';
   return '<button type="button" class="chip mkh" data-act="qa-shop">' + lico('cart') + 'Put it on the shopping list instead</button>';
 }
 function lifeSubmit(q) {
@@ -3087,8 +3100,8 @@ function alertTile(x) {
   const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : 'Renews tomorrow';
   return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)} · ${gbp(s.p)}</span></span></button>`;
 }
-function lifeTiles() { return subAlerts().slice(0, 3).map(alertTile).join(''); }
-function lifeBlock() { const A = subAlerts(); return A.length ? `<div class="dues"><div class="hab-h"><h2>Payments <span class="n">${A.length}</span></h2></div><div class="due-l">${A.map(alertTile).join('')}</div></div>` : ''; }
+function lifeTiles() { return !areaOn('money') ? '' : subAlerts().slice(0, 3).map(alertTile).join(''); }
+function lifeBlock() { const A = areaOn('money') ? subAlerts() : []; return A.length ? `<div class="dues"><div class="hab-h"><h2>Payments <span class="n">${A.length}</span></h2></div><div class="due-l">${A.map(alertTile).join('')}</div></div>` : ''; }
 function lifeBar(bar) { // the slim bar above the add box: a workout or sleep sound in progress, or wind-down time
   const onLife = S.view === 'life', L = S.glive, x = S.ssnd;
   let html = null, v = null, col = null;
@@ -3098,7 +3111,7 @@ function lifeBar(bar) { // the slim bar above the add box: a workout or sleep so
   } else if (x && !(onLife && S.life === 'sleep')) {
     v = 'sleep'; col = COLORS.lav;
     html = `<span class="fdot"></span><b>${soundLabel(x.kind)}</b><span class="ft">${x.end ? 'fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'playing'}</span><span class="num">${x.end ? mmss(Math.max(0, x.end - Date.now())) : ''}</span>`;
-  } else if (S.settings.sleep && windState() === 'wind' && !(onLife && S.life === 'sleep') && S.view !== 'focus') {
+  } else if (S.settings.sleep && areaOn('sleep') && windState() === 'wind' && !(onLife && S.life === 'sleep') && S.view !== 'focus') {
     v = 'sleep'; col = COLORS.lav;
     html = `<span class="fdot"></span><b>Wind-down time</b><span class="ft">Lights out ${V.fromMin(sleepTimes().lo)}</span><span class="num">${untilMin(sleepTimes().lo)}</span>`;
   }
@@ -3312,6 +3325,724 @@ function lifeImport(d) {
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {} });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });
   if (obj(d.gymMonths)) for (const m in d.gymMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.gymMonths[m])) { S.gwk[m] = Object.assign({}, S.gwk[m], d.gymMonths[m]); mergeTo(LS.gmonths && LS.gmonths.doc(m), 'gm' + m, { w: d.gymMonths[m] }); }
+}
+
+/* =====================================================================================================
+   HOME: the first screen, and the parts that tie Vasek's areas together.
+   Research behind the design (December 2026):
+   - Home is a feed of cards you can hide and reorder, like Samsung Health's Home tab ("Edit home": add, remove and
+     move trackers, with the edit button at the bottom). Phone: one column, with small area tiles side by side.
+     Laptop: the cards spread over two or three columns.
+   - Navigation: Day, Week, Month and Year become one Calendar place with a switch at the top, so the bottom bar keeps
+     five places: Home, Calendar, +, Focus, Life. On a laptop the same places sit in a rail down the left edge with the
+     + at the top (Material 3: a navigation rail holds 3 to 7 places plus an optional add button).
+   - The + opens the add box with a row of types (Task, Spending, Shopping, Workout, Habit). Google Calendar moved its
+     Event / Task choice out of a pop-up menu and into the add screen, so you can start typing straight away.
+   - Morning and evening: Samsung's Now Brief gives a morning brief (sleep, schedule) and an evening one. Morning here:
+     what's left over, today's plan, when you'll finish, tonight's lights out. Evening (from the time in Settings):
+     what got done, moving what's left, tomorrow and wind-down, then "Done for the day" (a daily shutdown).
+   - Weekly review: GTD's Get Clear / Get Current / Get Creative, made short: the week in numbers, what's left over,
+     next week and up to three goals that then sit on Home. Offered on Sunday from 16:00 and on Monday.
+   - Insights: Exist finds links between areas of life ("most tasks done on days you work out"). Here they're shown
+     as patterns, never causes, from the last 8 weeks, and only once there's enough data. No mood tracking.
+   - Companion: one creature for all of life that grows from energy you earn by looking after yourself (like Finch).
+     It never gets sad, hungry or ill and never shrinks: energy only adds up.
+   - Year in pixels: a square per day for everything, or for one area at a time.
+   - Search: one box for everything, like Things' Quick Find: tasks, spending, subscriptions, shopping, workouts,
+     habits, and the screens themselves, so typing "sleep" also offers to jump to Sleep.
+   Data: data/users/<uid>/me { days:{date:{plan:ms, close:ms, br:count}}, weeks:{monday:{done:ms, goals:[{t,done}]}} }.
+   Home's layout, glance chips, hidden areas and the companion's name live in settings (home, areas, comp).
+   ===================================================================================================== */
+Object.assign(S, { me: { days: {}, weeks: {} }, uid: null, adding: false, addCtx: null, wr: null, calv: 'day', ymet: 'all' });
+try { S.calv = localStorage.getItem('vasek.calv') || 'day'; S.ymet = localStorage.getItem('vasek.ymet') || 'all'; } catch (_) {}
+const HS = { me: null };
+const CALV = ['day', 'week', 'month', 'year'];
+const isCal = v => CALV.includes(v);
+if (!isCal(S.calv)) S.calv = 'day';
+function setCalv(v) { if (!isCal(v)) return; S.calv = v; try { localStorage.setItem('vasek.calv', v); } catch (_) {} }
+const HP = {
+  home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+  pix: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4z',
+  review: 'M4 6h12M4 12h8M4 18h6M14 17l2.5 2.5L21 15',
+  paw: 'M8 7.5a1.6 2 0 1 0 0 .1zM16 7.5a1.6 2 0 1 0 0 .1zM4.8 12a1.5 1.8 0 1 0 0 .1zM19.2 12a1.5 1.8 0 1 0 0 .1zM12 12c-3 0-5 3.4-5 5.4 0 1.6 1.4 2.1 2.6 1.7 1.1-.4 1.6-.6 2.4-.6s1.3.2 2.4.6c1.2.4 2.6-.1 2.6-1.7 0-2-2-5.4-5-5.4z',
+  timer: 'M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM12 10v4l2.5 1.5M10 2.5h4',
+  up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  go: 'M5 12h14M13 6l6 6-6 6',
+};
+const hico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${HP[k] || LP[k] || ICONS[k] || LP.dots}"/></svg>`;
+
+/* ---------- connecting ---------- */
+function homeConnect(db, uid) {
+  S.uid = uid;
+  try { HS.me = db.doc('data/users/' + uid + '/me'); } catch (_) { return; }
+  HS.me.onSnapshot(s => {
+    const x = s.data() || {};
+    S.me = { days: x.days || {}, weeks: x.weeks || {} };
+    if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
+  }, () => {});
+}
+function saveMe(part) { S.me = deep(S.me, part); mergeTo(HS.me, 'me', part); XPC = null; scheduleRender(); }
+const meDay = (d = todayStr()) => (S.me.days || {})[d] || {};
+function homeLog(k) { const td = todayStr(); saveMe({ days: { [td]: { [k]: (meDay(td)[k] || 0) + 1 } } }); }
+
+/* ---------- areas and Home's layout (Settings: home, areas, comp) ---------- */
+const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep']];
+const areaOn = k => (S.settings.areas || {})[k] !== false;
+const HCARDS = [['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['week', 'This week'], ['insight', 'Insight']];
+const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'bed'];
+function homeCfg() {
+  const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
+  for (const k of all) if (!order.includes(k)) order.push(k);
+  return { order, hide: Object.assign({}, h.hide || {}), chips: Array.isArray(h.chips) ? h.chips.filter(k => GLANCE[k]) : DEFCHIPS.slice() };
+}
+const cardArea = k => { const c = HCARDS.find(x => x[0] === k); return c && c[2]; };
+const cardOn = (k, C) => !C.hide[k] && !(cardArea(k) && !areaOn(cardArea(k)));
+function setHome(part) { S.settings.home = Object.assign(homeCfg(), part); saveSettings(); render(); if (S.sheet === 'hedit') renderSheet(); }
+
+/* ---------- navigation: tabs, Calendar's switch, the + ---------- */
+function tabGo(v) {
+  closeAdd();
+  if (v === 'home') {
+    const was = S.view === 'home'; S.view = 'home'; render();
+    const h = $('#main .home'); if (was && h) h.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (v === 'cal') return go(isCal(S.view) ? S.view : S.calv, todayStr());
+  if (v === 'focus') return go('focus');
+  if (v === 'life') return lifeGo(S.view === 'life' ? null : S.life);
+  go(v, v === 'day' ? todayStr() : focusDate());
+}
+function calGo(v) {
+  const td = todayStr(); let d = td;
+  if (S.view === 'day') d = S.day;
+  else if (S.view === 'week') d = S.week <= td && td <= V.addDays(S.week, 6) ? td : S.week;
+  else if (S.view === 'month') d = S.month === td.slice(0, 7) ? td : S.month + '-01';
+  else if (S.view === 'year') d = S.year === +td.slice(0, 4) ? td : S.year + '-01-01';
+  go(v, d);
+}
+const calSegHTML = () => [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => `<button data-act="calv" data-v="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('');
+function homeHead() {
+  const n = nowMin(), td = todayStr();
+  return { h1: n >= 300 && n < 720 ? 'Good morning' : n >= 720 && n < 1080 ? 'Good afternoon' : 'Good evening', sub: (isWide() ? V.DAY_LONG : V.DAY_SHORT)[V.weekday(td)] + ' ' + V.ddmm(td) + ' · Week ' + isoWeek(td) };
+}
+function isoWeek(d) {
+  const t = V.toDate(d), day = (t.getDay() + 6) % 7; t.setDate(t.getDate() - day + 3);
+  const first = new Date(t.getFullYear(), 0, 4);
+  return 1 + Math.round(((t - first) / 864e5 - 3 + ((first.getDay() + 6) % 7)) / 7);
+}
+
+// The add box. Phone: hidden until + is tapped (or on Money and Shopping, where it adds there). Laptop: always shown.
+const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage']];
+const ctxScreen = () => S.view === 'life' && (S.life === 'money' || S.life === 'shop');
+const qctx = () => S.addCtx === 'task' ? null : S.addCtx || (ctxScreen() ? S.life : null);
+function qtypesHTML() {
+  const cur = qctx() || 'task';
+  return QT.filter(([k]) => !['money', 'shop', 'gym'].includes(k) || areaOn(k)).map(([k, l, ic, c]) =>
+    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : lico(ic)}<span>${l}</span></button>`).join('');
+}
+function homePlaceholder() {
+  const c = S.addCtx;
+  if (c === 'task') return isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…';
+  if (c === 'money') return isWide() ? 'Log spending… e.g. £4.50 meal deal, or +£20 from mum' : 'e.g. 4.50 lunch';
+  if (c === 'shop') return isWide() ? 'Add to the shopping list… e.g. milk, 2 bread, eggs' : 'Add milk, eggs…';
+  if (c === 'habit') return 'New daily habit, e.g. drink water';
+  return null;
+}
+function qaSync() {
+  const b = document.body, qt = $('#qtypes');
+  b.classList.toggle('adding', !!S.adding); b.classList.toggle('qctx', ctxScreen());
+  if (qt) { const h = S.adding ? qtypesHTML() : ''; qt.hidden = !S.adding; if (qt.innerHTML !== h) qt.innerHTML = h; }
+  document.querySelectorAll('[data-act=plus]').forEach(x => { x.setAttribute('aria-expanded', S.adding ? 'true' : 'false'); x.setAttribute('aria-label', S.adding ? 'Close the add box' : 'Add'); });
+  const qi = $('#qain'), ph = homePlaceholder() || lifePlaceholder() || (isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…');
+  if (qi && qi.placeholder !== ph) qi.placeholder = ph;
+}
+const parseQA = v => homeParse(v) || lifeParse(v) || V.parse(v, new Date());
+function reparse() { const qi = $('#qain'), v = qi ? qi.value.trim() : ''; S.qa = v ? parseQA(v) : null; renderPreview(); }
+function openAdd(ctx) {
+  S.adding = true; S.addCtx = ctx || null; qaSync(); reparse();
+  const qi = $('#qain'); if (qi && !qi.disabled) qi.focus();
+}
+function closeAdd() {
+  if (!S.adding && !S.addCtx) return;
+  S.adding = false; S.addCtx = null;
+  const qi = $('#qain'), wide = isWide();
+  if (qi && qi.value && !wide && !ctxScreen()) clearQA(); // the box hides on a phone, so don't leave half-typed text in it
+  if (qi && document.activeElement === qi && !wide && !ctxScreen()) qi.blur();
+  reparse(); qaSync();
+}
+function qtPick(v) {
+  if (v === 'gym') { closeAdd(); if (S.glive || planList().length) lifeGo('gym'); else gStart(null); return; }
+  S.addCtx = v; S.adding = true; S.qaTask = null; qaSync(); reparse();
+  const qi = $('#qain'); if (qi) qi.focus();
+}
+function homeParse(v) { return S.addCtx === 'habit' ? { habit: true, title: cap(v.trim()).slice(0, 60) } : null; }
+function homePreview(q, pv) {
+  $('#qaadd').disabled = !store.habits;
+  pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS.sage)}">${CHECK}</span><b>${esc(q.title)}</b></div><p>A new daily habit. Press Add, then tick it off each day on Home.</p>`;
+  pv.hidden = false;
+}
+function homeSubmit(q) { if (!store.habits) return false; addHabitNamed(q.title); return true; }
+document.addEventListener('focusin', e => { if (e.target && e.target.id === 'qain' && !S.adding) { S.adding = true; qaSync(); } });
+document.addEventListener('focusout', e => {
+  if (!e.target || !e.target.closest || !e.target.closest('.qa')) return;
+  setTimeout(() => {
+    const qa = $('.qa'), qi = $('#qain'), ae = document.activeElement;
+    if (!S.adding || S.sheet || (qa && qa.contains(ae)) || (qi && qi.value.trim())) return;
+    S.adding = false; S.addCtx = null; reparse(); qaSync();
+  }, 180);
+});
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('#qtypes')) e.preventDefault(); }); // keep the keyboard up while switching type
+
+/* ---------- the companion: one creature for all of life ---------- */
+const XPR = [['t', 'Tick off a task', 10], ['h', 'Tick off a habit', 5], ['f', 'Each minute of focus', 1, 180], ['w', 'Finish a workout', 30, 2, 'gym'], ['pr', 'A new personal best', 10, 5, 'gym'],
+  ['m', 'Log spending', 2, 5, 'money'], ['pl', 'Plan your day', 10, 1], ['cl', 'Close the day', 10, 1], ['br', 'Breathing or a sleep sound', 10, 2, 'sleep'], ['wr', 'Weekly review', 50]];
+const xpOf = o => XPR.reduce((s, [k, , p, capN]) => s + Math.min(o[k] || 0, capN || Infinity) * p, 0);
+let XPC = null, XPT = 0;
+function homeFresh() { XPC = null; INC = null; } // called before each redraw, so numbers never lag behind a tick
+function xpDays() { // energy earned on each day, worked out from what's already saved, so it can never go down
+  if (XPC) return XPC; // worked out again on every redraw (see homeFresh)
+  const X = {}, at = d => X[d] || (X[d] = { t: 0, h: 0, f: 0, w: 0, pr: 0, m: 0, pl: 0, cl: 0, br: 0, wr: 0, xp: 0 });
+  for (const t of S.tasks.values()) {
+    if (t.repeat) { for (const d of Object.keys(t.doneDates || {})) at(d).t++; }
+    else if (t.done) { const d = t.doneAt ? V.ymd(new Date(t.doneAt)) : t.date; if (d) at(d).t++; }
+  }
+  for (const x of S.habits.values()) for (const d of Object.keys(x.doneDates || {})) at(d).h++;
+  const F = (S.flog && S.flog.days) || {};
+  for (const d in F) at(d).f += Object.values(F[d] || {}).reduce((a, b) => a + (+b || 0), 0);
+  for (const w of workouts()) { const o = at(V.ymd(new Date(w.s))); o.w++; o.pr += w.pr || 0; }
+  for (const t of allTx()) if (!t.s && !/^p\d{8}$/.test(t.id)) at(t.d).m++;
+  const M = S.me.days || {};
+  for (const d in M) { const x = M[d] || {}; if (!x.plan && !x.close && !x.br) continue; const o = at(d); if (x.plan) o.pl = 1; if (x.close) o.cl = 1; o.br += x.br || 0; }
+  for (const k in S.me.weeks || {}) { const w = S.me.weeks[k]; if (w && w.done) at(V.ymd(new Date(w.done))).wr++; }
+  for (const d in X) X[d].xp = xpOf(X[d]);
+  XPC = X; XPT = Date.now(); return X;
+}
+const STAGES = [[0, 'Baby'], [250, 'Little'], [1000, 'Kid'], [3000, 'Teen'], [7000, 'Grown-up'], [15000, 'Legend']];
+function petInfo() {
+  const X = xpDays(), td = todayStr(); let tot = 0;
+  for (const d in X) tot += X[d].xp;
+  let s = 0; while (s < STAGES.length - 1 && tot >= STAGES[s + 1][0]) s++;
+  const next = STAGES[s + 1];
+  return { tot, s, stage: STAGES[s][1], next: next ? next[1] : null, need: next ? next[0] - tot : 0,
+    frac: next ? (tot - STAGES[s][0]) / (next[0] - STAGES[s][0]) : 1, today: (X[td] || {}).xp || 0, lvl: 1 + Math.floor(Math.sqrt(tot / 20)) };
+}
+const petBeast = () => beastOf('vasek-' + (S.uid || 'me'));
+const petName = () => ((S.settings.comp || {}).name || '').trim() || petBeast().name;
+const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 21L2 6l10 7 8-11 8 11 10-7-2 15z" fill="#FFD25A"/><circle cx="20" cy="3.5" r="2.5" fill="#FF8FB0"/></svg>';
+const petSVG = (P, big) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}" aria-hidden="true"><span class="pw">${beastSVG(petBeast())}</span>` +
+  (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
+const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
+function petCard() {
+  const P = petInfo();
+  return `<button class="hc hpet" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
+}
+function petHTML() {
+  const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
+  let h = `<div class="card pethero">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p></div></div>`;
+  h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
+    (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
+  const got = rules.filter(([k]) => o[k]);
+  h += '<div class="pcols"><div class="card"><h2 class="ch">Today</h2>' + (got.length ? got.map(([k, l, p, capN]) => `<p class="brow"><span>${k === 'f' ? 'Focus, ' + hm(o.f) : l + (o[k] > 1 ? ' × ' + o[k] : '')}</span><b class="num">+${Math.min(o[k], capN || Infinity) * p}</b></p>`).join('') : '<p class="muted">Nothing yet today. Tick off a task or a habit to start.</p>') + '</div>';
+  const last = Array.from({ length: 7 }, (_, i) => V.addDays(td, i - 6)), mx = Math.max(100, ...last.map(d => (X[d] || {}).xp || 0));
+  h += `<div class="card"><h2 class="ch">Last 7 days</h2><div class="iv-d" style="--tc:var(--acc)">${last.map(d => { const v = (X[d] || {}).xp || 0; return `<div class="ivd${d === td ? ' hi' : ''}"><em class="num">${v}</em><i style="height:${Math.max(3, Math.round(v / mx * 56))}px"></i><span>${V.DAY_SHORT[V.weekday(d)].slice(0, 1)}</span></div>`; }).join('')}</div></div></div>`;
+  h += '<div class="card"><h2 class="ch">How it grows</h2>' + rules.map(([, l, p, capN, , ]) => `<p class="brow"><span>${l}${capN && capN > 1 ? ` <span class="muted">(up to ${capN}${l.startsWith('Each minute') ? ' minutes' : ''} a day)</span>` : ''}</span><b class="num">+${p}</b></p>`).join('') +
+    '<p class="muted" style="margin-top:10px">Energy only ever goes up. Days off are fine: it just rests and waits for you.</p></div>';
+  h += `<div class="card"><label class="lbt" for="pet-name" style="margin-top:0">Name</label><input class="tin tsm" id="pet-name" maxlength="40" placeholder="${esc(petBeast().name)}" value="${esc((S.settings.comp || {}).name || '')}"></div>`;
+  return h;
+}
+
+/* ---------- morning and evening ---------- */
+function leftovers() {
+  const td = todayStr(), mon = V.mondayOf(td);
+  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && ((t.date && t.date < td) || (!t.date && t.week && t.week < mon)))
+    .sort((a, b) => (a.date || a.week || '').localeCompare(b.date || b.week || ''));
+}
+function modeNow() {
+  const D = meDay(), n = nowMin();
+  if (afterReview()) return D.close ? null : 'eve';
+  if (D.plan || n < 240) return null;
+  return n < 720 || leftovers().length ? 'morn' : null;
+}
+function moveAll(list, d, msg) {
+  const old = list.map(t => clone(t));
+  for (const t0 of list) putTask(Object.assign(clone(t0), { date: d, week: null }));
+  toast(msg, () => old.forEach(t => putTask(t)));
+}
+const hrow = (ic, b, small, extra = '') => `<div class="hm-r">${ic}<div><b>${b}</b>${small ? `<small>${small}</small>` : ''}${extra}</div></div>`;
+const names = L => esc(L.slice(0, 3).map(t => t.title).join(', ')) + (L.length > 3 ? '…' : '');
+function mornHTML() {
+  const td = todayStr(), L = leftovers(), open = itemsOn(td).filter(o => !o.done), n = nowMin(), e = eta();
+  const first = open.find(o => o.start && V.toMin(o.start) + (o.dur || 30) > n);
+  let h = `<div class="hc hmode" style="${tone(COLORS.butter)}"><div class="hm-h"><span class="cap">${hico('sun')}</span><div><h2>${n < 720 ? 'Plan your day' : 'Catch up'}</h2><p>${V.DAY_LONG[V.weekday(td)]} ${V.ddmm(td)}</p></div></div><div class="hm-l">`;
+  if (L.length) h += hrow(hico('rep'), plural(L.length, 'task') + ' left over from before', names(L),
+    '<div class="row2"><button class="btn" data-act="hm-movetoday">Move all to today</button><button class="btn" data-act="hm-sort">Choose for each</button></div>');
+  h += hrow(I.list, open.length ? plural(open.length, 'task') + ' to do today' : 'Nothing planned for today',
+    (first ? 'Next: ' + first.start + ' ' + esc(first.t.title) : open.length ? 'None at a set time' : 'Tap + to add something') + (e ? ' · finish around ' + (e.fin >= 1440 ? 'midnight' : V.fromMin(e.fin)) : ''));
+  if (areaOn('money')) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
+  if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(I.moon, 'Lights out ' + V.fromMin(t.lo) + ' tonight', 'For ' + hm(t.need) + ' of sleep before ' + V.fromMin(t.w)); }
+  return h + `</div><div class="row2 hm-f"><button class="btn" data-act="hm-openday">Open today</button><button class="btn pri" data-act="hm-plan">${CHECK}Plan done</button></div></div>`;
+}
+function eveHTML() {
+  const td = todayStr(), tm = V.addDays(td, 1), items = itemsOn(td), done = items.filter(o => o.done).length, H = habitList(), hd = H.filter(x => (x.doneDates || {})[td]).length;
+  const st = [[done + '/' + items.length, 'tasks done']];
+  if (H.length) st.push([hd + '/' + H.length, 'habits']);
+  const fm = focusStats().mins; if (fm) st.push([hm(fm), 'focus']);
+  if (areaOn('gym')) { const w = workouts().filter(w => V.ymd(new Date(w.s)) === td).length; if (w) st.push([w === 1 ? 'Done' : w + ' done', 'workout']); }
+  if (areaOn('money')) st.push([gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), 'spent']);
+  const L = reviewCandidates(), tom = itemsOn(tm).filter(o => !o.done), tf = tom.find(o => o.start);
+  let h = `<div class="hc hmode eve" style="${tone(COLORS.lav)}"><div class="hm-h"><span class="cap">${I.moon}</span><div><h2>Close the day</h2><p>${done ? plural(done, 'task') + ' done today' : 'Here’s how today went'}</p></div></div>`;
+  h += `<div class="hstats">${st.map(([v, l]) => `<div class="hst"><b class="num">${esc(v)}</b><small>${l}</small></div>`).join('')}</div><div class="hm-l">`;
+  h += L.length ? hrow(hico('rep'), plural(L.length, 'task') + ' not finished', names(L), '<div class="row2"><button class="btn" data-act="hm-movetom">Move all to tomorrow</button><button class="btn" data-act="hm-sort">Choose for each</button></div>')
+    : hrow(CHECK, 'Nothing left over', 'Everything for today is done or has a new date');
+  h += hrow(I.cal, 'Tomorrow: ' + (tom.length ? plural(tom.length, 'task') : 'nothing planned yet'), tf ? 'First: ' + tf.start + ' ' + esc(tf.t.title) : tom.length ? 'None at a set time' : 'A free day so far', '<div class="row2"><button class="btn" data-act="hm-tomorrow">See tomorrow</button></div>');
+  if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(lico('wind'), 'Lights out ' + V.fromMin(t.lo), esc(windText()), '<div class="row2"><button class="btn" data-act="hm-wind">Wind down</button></div>'); }
+  return h + `</div><div class="row2 hm-f"><button class="btn pri" data-act="hm-close">${CHECK}Done for the day</button></div></div>`;
+}
+
+/* ---------- at a glance ---------- */
+const GLANCE = {
+  next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
+  tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
+  habits: { n: 'Habits', get() { const H = habitList(), td = todayStr(); return H.length ? { v: H.filter(x => (x.doneDates || {})[td]).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
+  focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
+  left: { n: 'Money left today', area: 'money', get() { const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
+  spent: { n: 'Spent today', area: 'money', get() { const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
+  gym: { n: 'Workouts this week', area: 'gym', get() { const g = gymWeek(); return { v: g.n, l: g.n === 1 ? 'workout this week' : 'workouts this week', go: 'gym', c: COLORS.sky }; } },
+  shop: { n: 'Shopping list', area: 'shop', get() { return { v: shopItems().filter(i => !i.done).length, l: 'to buy', go: 'shop', c: COLORS.peach }; } },
+  bed: { n: 'Lights out', area: 'sleep', get() { return { v: V.fromMin(sleepTimes().lo), l: 'lights out', go: 'sleep', c: COLORS.lav }; } },
+  streak: { n: 'Best habit streak', get() { const td = todayStr(); let b = 0; for (const x of habitList()) b = Math.max(b, streaks(x, td).cur); return b ? { v: days(b), l: 'best habit streak', go: 'habits', c: COLORS.sage } : null; } },
+  week: { n: 'Done this week', get() { const X = xpDays(), mon = V.mondayOf(todayStr()); let n = 0; for (let i = 0; i < 7; i++) n += (X[V.addDays(mon, i)] || {}).t || 0; return { v: n, l: 'tasks done this week', go: 'week' }; } },
+  energy: { n: 'Companion energy', get() { const p = petInfo(); return { v: Math.min(100, p.today) + '%', l: 'energy today', go: 'pet', c: COLORS.butter }; } },
+  bill: { n: 'Next payment', area: 'money', get() { const s = subList()[0]; if (!s) return null; const n = dayDiff(todayStr(), s.next); return { v: n <= 0 ? 'Today' : n === 1 ? 'Tmrw' : n + ' days', l: s.n + ' · ' + gbp(s.p), go: 'money', c: COLORS.peri }; } },
+};
+function glanceHTML() {
+  const L = homeCfg().chips.map(k => GLANCE[k]).filter(g => g && (!g.area || areaOn(g.area))).map(g => { try { return g.get(); } catch (_) { return null; } }).filter(Boolean);
+  if (!L.length) return '';
+  return '<div class="hc hgl" role="group" aria-label="At a glance">' + L.map(x => `<button class="gl" data-act="gl" data-v="${x.go}" style="${x.c ? tone(x.c) : '--tc:var(--acc)'}"><b class="num">${esc(String(x.v))}</b><small>${esc(x.l)}</small></button>`).join('') + '</div>';
+}
+function glGo(v) {
+  const td = todayStr();
+  if (v === 'day') go('day', td); else if (v === 'week') go('week', td); else if (v === 'focus') go('focus');
+  else if (v === 'habits') { if (habitList().length) openSheet('habits-today'); }
+  else lifeGo(v);
+}
+
+/* ---------- the cards ---------- */
+function todayCard() {
+  const items = itemsOn(todayStr()), open = items.filter(o => !o.done), done = items.length - open.length;
+  let h = `<div class="hc htoday"><div class="hc-h"><h2>Today</h2><span class="cn">${items.length ? done + ' of ' + items.length + ' done' : ''}</span><button class="lnk" data-act="hm-openday">Open</button></div>`;
+  if (!items.length) h += '<p class="hc-e">Nothing planned. Tap + to add a task.</p>';
+  else if (!open.length) h += '<p class="hc-e">All done for today.</p>';
+  else { h += open.slice(0, 5).map(o => rowHTML(o)).join(''); if (open.length > 5) h += `<button class="lnk hmore" data-act="hm-openday">${open.length - 5} more</button>`; }
+  return h + '</div>';
+}
+function focusTile() {
+  const st = focusStats(), g = FSET().focusGoal || 120, run = !!S.focus;
+  return `<button class="hc half ht" data-act="tab" data-v="focus" style="${tone(COLORS.rose)}"><span class="ht-h"><span class="cap">${hico('timer')}</span><b>Focus</b>${run ? '<i class="ht-live"></i>' : ''}</span>` +
+    `<span class="ht-n num">${hm(st.mins)}</span><span class="ht-l">${run ? 'focusing now' : 'focus today'}</span><span class="ht-s">${Math.min(100, Math.round(st.mins / g * 100))}% of your ${hm(g)} goal · ${hm(st.week)} this week</span></button>`;
+}
+const revWeek = () => { const td = todayStr(); return V.weekday(td) === 1 ? V.addDays(V.mondayOf(td), -7) : V.mondayOf(td); };
+function reviewDueW() { const td = todayStr(), wd = V.weekday(td); return !(S.me.weeks[revWeek()] || {}).done && ((wd === 7 && nowMin() >= 960) || wd === 1); }
+function goalWeek() { const td = todayStr(), nx = V.addDays(V.mondayOf(td), 7); return V.weekday(td) === 7 && ((S.me.weeks[nx] || {}).goals || []).length ? nx : V.mondayOf(td); }
+function weekCard() {
+  const td = todayStr(), mon = V.mondayOf(td), X = xpDays(), D = Array.from({ length: 7 }, (_, i) => { const d = V.addDays(mon, i), o = X[d] || {}; return { d, n: (o.t || 0) + (o.h || 0), t: o.t || 0 }; });
+  const mx = Math.max(1, ...D.map(x => x.n)), tot = D.reduce((a, x) => a + x.t, 0), G = goalWeek(), goals = (S.me.weeks[G] || {}).goals || [];
+  let h = `<div class="hc hweek"><div class="hc-h"><h2>Week ${isoWeek(mon)}</h2><span class="cn">${plural(tot, 'task')} done</span><button class="lnk" data-act="hm-week">Open</button></div>`;
+  h += '<div class="hwb" aria-label="Tasks and habits ticked each day">' + D.map(x => `<div class="hwd${x.d === td ? ' td' : ''}${x.d > td ? ' fut' : ''}" title="${V.fmtDay(x.d)}: ${x.n} ticked"><i style="height:${x.n ? Math.max(6, Math.round(x.n / mx * 52)) : 3}px"></i><span>${V.DAY_SHORT[V.weekday(x.d)].slice(0, 1)}</span></div>`).join('') + '</div>';
+  if (goals.length) h += `<div class="hgo"><h3>${G === mon ? 'Goals this week' : 'Goals for next week'}</h3>` + goals.map((g, i) => `<button class="hg${g.done ? ' on' : ''}" data-act="hg-tick" data-i="${i}" data-w="${G}" aria-pressed="${!!g.done}"><span class="hgb">${g.done ? CHECK : ''}</span><span class="hgt">${esc(g.t)}</span></button>`).join('') + '</div>';
+  if (reviewDueW()) h += `<div class="hrev"><div><b>Weekly review</b><small>Look back at week ${isoWeek(revWeek())}, sort what’s left and set goals. About 5 minutes.</small></div><button class="btn pri" data-act="wr-open">Start</button></div>`;
+  else if (!goals.length) h += '<button class="lnk hlnk" data-act="wr-open">Do a weekly review and set goals</button>';
+  return h + '</div>';
+}
+function insightCard() {
+  const L = insights(), C = L.filter(x => x.cross), pool = C.length ? C : L;
+  if (!pool.length) return '<div class="hc hins"><div class="hc-h"><h2>Insights</h2></div><p class="hc-e">After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.</p></div>';
+  const x = pool[Math.floor(V.toDate(todayStr()) / 864e5) % pool.length];
+  return `<div class="hc hins"><div class="hc-h"><h2>${esc(x.title)}</h2><button class="lnk" data-act="life-go" data-v="insights">All insights</button></div><p class="hi-t">${x.text}</p>${x.viz}</div>`;
+}
+function homeCard(k) {
+  switch (k) {
+    case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() : ''; }
+    case 'glance': return glanceHTML();
+    case 'pet': return petCard();
+    case 'today': return todayCard();
+    case 'habits': return `<div class="hc hhab">${habitsBlock(todayStr())}</div>`;
+    case 'focus': return focusTile();
+    case 'gym': case 'money': case 'shop': case 'sleep': return areaTile(k, 'hc half');
+    case 'week': return weekCard();
+    case 'insight': return insightCard();
+  }
+  return '';
+}
+const EST = { pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, week: 2.4, insight: 2.2 };
+function homeHTML() {
+  const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
+  let h = '<section class="home" data-keep><div class="hx">';
+  if (!isWide()) {
+    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep'].includes(k);
+    let run = 0;
+    const out = parts.map(([k, html], i) => { run = half(k) ? run + 1 : 0; const lone = half(k) && run % 2 === 1 && !(parts[i + 1] && half(parts[i + 1][0])); return lone ? html.replace('class="hc half', 'class="hc half solo') : html; });
+    h += '<div class="hgrid">' + out.join('') + '</div>';
+  }
+  else {
+    const top = parts.filter(([k]) => k === 'mode' || k === 'glance'), rest = parts.filter(([k]) => k !== 'mode' && k !== 'glance');
+    const n = window.innerWidth >= 1400 ? 3 : 2, cols = Array.from({ length: n }, () => ({ h: 0, a: [] }));
+    for (const [k, html] of rest) { const c = cols.reduce((a, b) => b.h < a.h - 0.3 ? b : a); c.a.push(html); c.h += EST[k] || 2; }
+    h += top.map(x => x[1]).join('') + `<div class="hcols c${n}">` + cols.map(c => `<div class="hcol">${c.a.join('')}</div>`).join('') + '</div>';
+  }
+  return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
+}
+function homeTick() {
+  if (S.view !== 'home' || S.sheet || S.dragging || S.adding) return;
+  const ae = document.activeElement; if (ae && ae.closest && ae.closest('main input')) return;
+  if (Math.floor(Date.now() / 300000) !== Math.floor((S.drawnAt || 0) / 300000)) render(); // every 5 minutes: greeting, morning/evening, next up
+}
+
+/* ---------- Edit Home ---------- */
+function heditHTML() {
+  const C = homeCfg();
+  let h = `<div class="sh-h"><h2 id="shTitle">Edit Home</h2>${xBtn}</div>`;
+  h += '<div class="fld"><span class="lb">Areas</span><p class="note-s">Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.</p>' +
+    '<div class="hel">' + AREAS.map(([k, n]) => `<label class="tog"><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${n}</b></span></label>`).join('') + '</div></div>';
+  h += '<div class="fld"><span class="lb">Cards on Home</span><p class="note-s">Switch cards on or off, and use the arrows to change the order.</p><div class="hel">' + C.order.map((k, i) => {
+    const c = HCARDS.find(x => x[0] === k), a = cardArea(k), off = a && !areaOn(a);
+    return `<div class="her${off ? ' off' : ''}"><label class="tog"><input type="checkbox" data-hcard="${k}"${!C.hide[k] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span class="tg"></span><span class="tl"><b>${c[1]}</b>${off ? `<small>${AREAS.find(x => x[0] === a)[1]} is turned off above</small>` : ''}</span></label>` +
+      `<button class="ib" data-act="he-mv" data-v="${k}" data-d="-1" aria-label="Move ${c[1]} up"${i ? '' : ' disabled'}>${hico('up')}</button><button class="ib" data-act="he-mv" data-v="${k}" data-d="1" aria-label="Move ${c[1]} down"${i < C.order.length - 1 ? '' : ' disabled'}>${hico('down')}</button></div>`;
+  }).join('') + '</div></div>';
+  h += `<div class="fld"><span class="lb">At a glance</span><p class="note-s">Choose up to 6 numbers for the row near the top. ${C.chips.length} chosen.</p><div class="chips hechips">` + Object.entries(GLANCE).filter(([, g]) => !g.area || areaOn(g.area))
+    .map(([k, g]) => `<button class="chip" data-act="he-chip" data-v="${k}" aria-pressed="${C.chips.includes(k)}">${C.chips.includes(k) ? CHECK : ''}${g.n}</button>`).join('') + '</div></div>';
+  h += `<div class="fld"><label class="lb" for="pet-name">Companion’s name</label><input class="tin tsm" id="pet-name" maxlength="40" placeholder="${esc(petBeast().name)}" value="${esc((S.settings.comp || {}).name || '')}"></div>`;
+  return h + '<div class="sh-f"><button class="btn" data-act="he-reset">Reset layout</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>';
+}
+
+/* ---------- weekly review ---------- */
+function habitStarts() {
+  const out = {};
+  for (const x of S.habits.values()) {
+    const ks = Object.keys(x.doneDates || {}).sort(), ms = x.createdAt || (x.order > 1e12 ? x.order : 0), c = ms ? V.ymd(new Date(ms)) : null;
+    const s = [c, ks[0]].filter(Boolean).sort()[0]; if (s) out[x.id] = s;
+  }
+  return out;
+}
+function weekStats(mon) {
+  const td = todayStr(), end = V.addDays(mon, 6) < td ? V.addDays(mon, 6) : V.addDays(td, -1) < mon ? mon : td, X = xpDays(), H = habitList(), st = habitStarts();
+  const r = { t: 0, f: 0, w: 0, pr: 0, m: 0, best: null, bestN: 0 }; let hd = 0, hn = 0;
+  for (let d = mon; d <= end; d = V.addDays(d, 1)) {
+    const o = X[d] || {}; r.t += o.t || 0; r.f += o.f || 0; r.w += o.w || 0; r.pr += o.pr || 0; hd += o.h || 0;
+    for (const x of H) if (st[x.id] && st[x.id] <= d) hn++;
+    const n = (o.t || 0) + (o.h || 0); if (n > r.bestN) { r.bestN = n; r.best = d; }
+  }
+  for (const x of allTx()) if (x.k === 'out' && x.d >= mon && x.d <= end) r.m += x.p;
+  r.hp = hn ? Math.round(hd / hn * 100) : null;
+  return r;
+}
+function openWR() {
+  const R = revWeek(), P = V.addDays(R, 7);
+  S.wr = { step: 0, R, P, goals: ((S.me.weeks[P] || {}).goals || []).map(g => g.t).concat(['', '', '']).slice(0, 3) };
+  S.rvPick = null; openSheet('wrev');
+}
+function wrLeft() {
+  const td = todayStr(), W = S.wr;
+  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && ((t.date && t.date < td) || (!t.date && t.week && t.week <= W.R)))
+    .sort((a, b) => (a.date || a.week || '').localeCompare(b.date || b.week || ''));
+}
+const cmpN = (a, b, w) => a === b ? 'Same as the week before' : Math.abs(a - b) + ' ' + (a > b ? 'more' : w || 'fewer') + ' than the week before';
+function wrHTML() {
+  const W = S.wr; if (!W) return '';
+  const td = todayStr(), pl = W.P === V.mondayOf(td) ? 'This week' : 'Next week', steps = ['Your week', 'Leftovers', pl];
+  let h = `<div class="sh-h">${W.step ? `<button class="ib" data-act="wr-back" aria-label="Back">${I.left}</button>` : ''}<h2 id="shTitle">Weekly review</h2>${xBtn}</div>` +
+    `<div class="wr-st" aria-label="Step ${W.step + 1} of 3">${steps.map((s, i) => `<span class="${i === W.step ? 'on' : i < W.step ? 'dn' : ''}">${s}</span>`).join('')}</div>`;
+  if (W.step === 0) {
+    const a = weekStats(W.R), b = weekStats(V.addDays(W.R, -7)), cur = W.R === V.mondayOf(td);
+    h += `<p class="sub">Week ${isoWeek(W.R)}: ${V.ddmm(W.R)} to ${V.ddmm(V.addDays(W.R, 6))}${cur ? ', so far' : ''}.</p><div class="wrs">`;
+    h += `<div><b class="num">${a.t}</b><span>tasks done</span><small>${cmpN(a.t, b.t)}</small></div>`;
+    h += `<div><b class="num">${hm(a.f)}</b><span>of focus</span><small>${a.f === b.f ? 'Same as the week before' : hm(Math.abs(a.f - b.f)) + (a.f > b.f ? ' more' : ' less') + ' than the week before'}</small></div>`;
+    if (a.hp != null) h += `<div><b class="num">${a.hp}%</b><span>of habits ticked</span><small>${b.hp == null || a.hp === b.hp ? 'Same as the week before' : Math.abs(a.hp - b.hp) + ' points ' + (a.hp > b.hp ? 'higher' : 'lower') + ' than the week before'}</small></div>`;
+    if (areaOn('gym')) h += `<div><b class="num">${a.w}</b><span>${a.w === 1 ? 'workout' : 'workouts'}</span><small>${cmpN(a.w, b.w)}</small></div>`;
+    if (areaOn('money')) h += `<div><b class="num">${gbp(a.m, true)}</b><span>spent</span><small>${a.m === b.m ? 'Same as the week before' : gbp(Math.abs(a.m - b.m), true) + (a.m > b.m ? ' more' : ' less') + ' than the week before'}</small></div>`;
+    h += '</div>';
+    const hl = [];
+    if (a.best) hl.push(`Best day: ${V.DAY_LONG[V.weekday(a.best)]}, with ${plural(a.bestN, 'thing')} ticked off.`);
+    if (a.pr && areaOn('gym')) hl.push(`${plural(a.pr, 'new personal best')} in the gym.`);
+    let bs = null; for (const x of habitList()) { const s = streaks(x, td).cur; if (s >= 3 && (!bs || s > bs.s)) bs = { x, s }; }
+    if (bs) hl.push(`Longest habit streak: ${esc(bs.x.name)}, ${days(bs.s)}.`);
+    h += `<div class="fld"><span class="lb">Highlights</span>${hl.length ? '<ul class="wr-hl">' + hl.map(x => `<li>${x}</li>`).join('') + '</ul>' : '<p class="muted">A quiet week. That’s fine: next week is a fresh start.</p>'}</div>`;
+  } else if (W.step === 1) {
+    const L = wrLeft();
+    if (!L.length) h += '<div class="alldone"><b>Nothing left over</b>Every task up to now is done or has a date ahead.</div>';
+    else {
+      h += `<p class="sub">Unfinished tasks from this week and before. Choose where each one goes.</p><button class="btn wide" data-act="wr-allnext">Move all ${L.length} to ${pl.toLowerCase()}</button>`;
+      h += L.map(t => { const Lk = look(t), from = t.date ? V.fmtDay(t.date) : whenLabel(null, t.week);
+        return `<div class="rv" data-id="${esc(t.id)}"><div class="row" style="${tone(Lk.c)}"><span class="cap" aria-hidden="true">${ico(Lk.icon)}</span><div class="rt"><span class="ti">${esc(t.title)}</span><span class="meta"><span class="num">${esc(from)}</span></span></div>` +
+          `<button class="tick" data-act="wr-done" aria-label="Mark done"><i>${I.check}</i></button></div><div class="seg">` +
+          [['next', pl], ['pick', 'Pick a day'], ['none', 'No date'], ['del', 'Delete']].map(([v, l]) => `<button data-act="wr-mv" data-v="${v}"${v === 'del' ? ' class="d"' : ''} aria-pressed="${v === 'pick' && S.rvPick === t.id}">${l}</button>`).join('') +
+          `</div>${S.rvPick === t.id ? calHTML(S.rvYm || W.P.slice(0, 7), null, 'wr-pick') : ''}</div>`; }).join('');
+    }
+  } else {
+    const P = W.P, end = V.addDays(P, 7);
+    h += `<p class="sub">Week ${isoWeek(P)}: ${V.ddmm(P)} to ${V.ddmm(V.addDays(P, 6))}.</p><div class="wr-days">`;
+    for (let i = 0; i < 7; i++) {
+      const d = V.addDays(P, i), L = itemsOn(d).filter(o => !o.done), f = L.find(o => o.start) || L[0];
+      h += `<div class="wr-d"><b>${V.DAY_SHORT[V.weekday(d)]} ${V.ddmm(d)}</b><span>${L.length ? plural(L.length, 'task') + (f ? ' · ' + (f.start ? f.start + ' ' : '') + esc(f.t.title) : '') : '<span class="muted">Nothing yet</span>'}</span></div>`;
+    }
+    h += '</div>';
+    const tray = trayFor(P).filter(o => !o.done).length; if (tray) h += `<p class="note-s">Plus ${plural(tray, 'task')} for the week with no day yet.</p>`;
+    const dl = [...S.tasks.values()].filter(t => !t.done && t.deadline && t.deadline >= P && t.deadline < end);
+    if (dl.length) h += `<div class="fld"><span class="lb">Deadlines</span>${dl.map(t => `<p class="brow"><span>${esc(t.title)}</span><b class="num">${V.DAY_SHORT[V.weekday(t.deadline)]} ${V.ddmm(t.deadline)}</b></p>`).join('')}</div>`;
+    if (areaOn('money')) { const B = subsDue(P, end); if (B.length) h += `<div class="fld"><span class="lb">Payments</span>${B.map(x => `<p class="brow"><span>${esc(x.s.n)} · ${V.DAY_SHORT[V.weekday(x.d)]} ${V.ddmm(x.d)}</span><b class="num">${gbp(x.s.p)}</b></p>`).join('')}</div>`; }
+    h += `<div class="fld"><span class="lb">Goals for ${pl.toLowerCase()}</span><p class="note-s">Up to three. They stay on Home all week so you can tick them off.</p>` +
+      [0, 1, 2].map(i => `<input class="tin tsm wr-g" id="wr-g${i}" data-i="${i}" maxlength="80" aria-label="Goal ${i + 1}" placeholder="${['e.g. Finish the essay draft', 'e.g. Gym three times', 'e.g. Call grandma'][i]}" value="${esc(W.goals[i] || '')}">`).join('') + '</div>';
+  }
+  return h + `<div class="sh-f">${W.step ? '<button class="btn" data-act="wr-back">Back</button>' : ''}<span class="sp"></span>${W.step < 2 ? '<button class="btn pri" data-act="wr-next">Next</button>' : '<button class="btn pri" data-act="wr-finish">Finish review</button>'}</div>`;
+}
+function wrMove(id, v, date) {
+  const t0 = S.tasks.get(id), W = S.wr; if (!t0 || !W) return;
+  const t = clone(t0);
+  if (v === 'del') { removeTask(id); toast('Deleted', () => putTask(clone(t0))); }
+  else {
+    if (v === 'next') Object.assign(t, { date: null, start: null, week: W.P });
+    if (v === 'date') Object.assign(t, { date, week: null });
+    if (v === 'none') Object.assign(t, { date: null, week: null, start: null });
+    putTask(t);
+  }
+  S.rvPick = null; renderSheet();
+}
+function wrFinish() {
+  const W = S.wr; if (!W) return;
+  const old = (S.me.weeks[W.P] || {}).goals || [];
+  const goals = W.goals.map(s => String(s || '').trim()).filter(Boolean).slice(0, 3).map(t => ({ t, done: !!(old.find(g => g.t === t) || {}).done }));
+  saveMe({ weeks: { [W.R]: { done: Date.now() }, [W.P]: { goals } } });
+  S.wr = null; closeSheet(); toast('Weekly review done · +50 energy');
+}
+
+/* ---------- insights: patterns between areas, never causes ---------- */
+function dayRows(n = 56) {
+  const td = todayStr(), X = xpDays(), H = habitList(), st = habitStarts(), sp = {};
+  for (const t of allTx()) if (t.k === 'out') sp[t.d] = (sp[t.d] || 0) + t.p;
+  const rows = [];
+  for (let i = n; i >= 1; i--) {
+    const d = V.addDays(td, -i), o = X[d] || {}; let hn = 0, h = 0;
+    for (const x of H) if (st[x.id] && st[x.id] <= d) { hn++; if ((x.doneDates || {})[d]) h++; }
+    rows.push({ d, wd: V.weekday(d), t: o.t || 0, h, hn, f: o.f || 0, w: o.w || 0, m: sp[d] || 0, br: o.br || 0, any: !!X[d] || !!sp[d] });
+  }
+  const f = rows.findIndex(r => r.any); return f < 0 ? [] : rows.slice(f);
+}
+const WDS = ['', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+const one = x => (Math.round(x * 10) / 10).toString();
+function vizCmp(rows, col) {
+  const mx = Math.max(...rows.map(r => r[1]), 0) || 1;
+  return `<div class="iv-c" style="${col ? tone(col) : '--tc:var(--acc)'}">` + rows.map(([l, v, t, c], i) => `<div class="ivc${i ? '' : ' a'}"${c ? ` style="${tone(c)}"` : ''}><span class="ivl">${esc(l)}</span><span class="ivb"><i style="width:${Math.max(2, Math.round(v / mx * 100))}%"></i></span><b class="num">${t}</b></div>`).join('') + '</div>';
+}
+function vizDays(vals, col, fmt) {
+  const mx = Math.max(...vals) || 1, hi = vals.indexOf(Math.max(...vals));
+  return `<div class="iv-d" style="${col ? tone(col) : '--tc:var(--acc)'}">` + vals.map((v, i) => `<div class="ivd${i === hi && v ? ' hi' : ''}"><em class="num">${fmt(v)}</em><i style="height:${Math.max(3, Math.round(v / mx * 56))}px"></i><span>${'MTWTFSS'[i]}</span></div>`).join('') + '</div>';
+}
+function vizWeeks(W, col, fmt) {
+  const mx = Math.max(...W.map(w => w[1])) || 1;
+  return `<div class="iv-d iv-w" style="${col ? tone(col) : '--tc:var(--acc)'}">` + W.map(([m, v], i) => `<div class="ivd${i === W.length - 1 ? ' hi' : ''}"><em class="num">${fmt(v)}</em><i style="height:${Math.max(3, Math.round(v / mx * 56))}px"></i><span>${i ? '' : 'Wk '}${isoWeek(m)}</span></div>`).join('') + '</div>';
+}
+let INC = null, INT = 0;
+function insights() {
+  if (INC) return INC;
+  const R = dayRows(56), out = [], td = todayStr(), avg = (L, f) => L.length ? L.reduce((a, r) => a + f(r), 0) / L.length : 0;
+  if (areaOn('gym')) {
+    const A = R.filter(r => r.w), B = R.filter(r => !r.w);
+    if (A.length >= 3 && B.length >= 3 && R.some(r => r.f)) {
+      const a = Math.round(avg(A, r => r.f)), b = Math.round(avg(B, r => r.f)), d = a - b;
+      out.push({ cross: true, title: 'Gym and focus', text: Math.abs(d) < 5 ? `You focus about the same on gym days and other days, around ${hm(Math.round((a + b) / 2))}.` : `On days you work out, you focus ${hm(Math.abs(d))} ${d > 0 ? 'more' : 'less'} on average: ${hm(a)}, against ${hm(b)} on other days.`,
+        viz: vizCmp([['Gym days', a, hm(a)], ['Other days', b, hm(b)]], COLORS.sky) });
+    }
+  }
+  { const L = R.filter(r => r.hn), A = L.filter(r => r.h >= r.hn), B = L.filter(r => r.h < r.hn);
+    if (A.length >= 3 && B.length >= 3 && L.some(r => r.t)) {
+      const a = avg(A, r => r.t), b = avg(B, r => r.t);
+      out.push({ cross: true, title: 'Habits and tasks', text: Math.abs(a - b) < 0.3 ? `You finish about the same number of tasks whether or not every habit gets ticked, around ${one((a + b) / 2)} a day.` : `On days you tick off every habit, you finish ${one(a)} tasks on average, against ${one(b)} on other days.`,
+        viz: vizCmp([['All habits done', a, one(a)], ['Other days', b, one(b)]], COLORS.sage) });
+    } }
+  if (areaOn('sleep')) {
+    const A = [], B = []; for (let i = 0; i < R.length - 1; i++) (R[i].br ? A : B).push(R[i + 1]);
+    if (A.length >= 3 && B.length >= 3 && R.some(r => r.t)) {
+      const a = avg(A, r => r.t), b = avg(B, r => r.t);
+      out.push({ cross: true, title: 'Winding down', text: Math.abs(a - b) < 0.3 ? `The day after you use a sleep sound or breathing, you finish about as many tasks as usual (around ${one((a + b) / 2)}).` : `The day after you use a sleep sound or breathing, you finish ${one(a)} tasks on average, against ${one(b)} after other days.`,
+        viz: vizCmp([['After winding down', a, one(a)], ['Other days', b, one(b)]], COLORS.lav) });
+    }
+  }
+  if (R.length >= 14 && R.reduce((a, r) => a + r.t, 0) >= 10) {
+    const by = [1, 2, 3, 4, 5, 6, 7].map(w => avg(R.filter(r => r.wd === w), r => r.t)), hi = by.indexOf(Math.max(...by)), lo = by.indexOf(Math.min(...by));
+    out.push({ title: 'Your busiest day', text: `You get the most done on ${WDS[hi + 1]}: ${one(by[hi])} tasks on average. ${WDS[lo + 1]} are the quietest (${one(by[lo])}).`, viz: vizDays(by, null, one) });
+  }
+  { const st = habitStarts(), from30 = V.addDays(td, -30);
+    const L = habitList().map(x => { if (!st[x.id]) return null; const from = st[x.id] > from30 ? st[x.id] : from30; let n = 0, k = 0;
+      for (let d = from; d < td; d = V.addDays(d, 1)) { n++; if ((x.doneDates || {})[d]) k++; } return n >= 7 ? { x, p: k / n } : null; }).filter(Boolean).sort((a, b) => b.p - a.p);
+    if (L.length) out.push({ title: 'Habit consistency', text: `Most steady over the last 30 days: ${esc(L[0].x.name)}, on ${Math.round(L[0].p * 100)}% of days.`,
+      viz: vizCmp(L.slice(0, 6).map(o => [o.x.name, o.p, Math.round(o.p * 100) + '%', look({ title: o.x.name, color: o.x.color, icon: o.x.icon }).c]), COLORS.sage) }); }
+  const weeks = f => { const mon = V.mondayOf(td), W = []; for (let i = 7; i >= 0; i--) { const m = V.addDays(mon, -7 * i); let s = 0; for (let j = 0; j < 7; j++) s += f(V.addDays(m, j)); W.push([m, s]); } return W; };
+  const wavg = W => { const s = W.findIndex(w => w[1] > 0), done = s < 0 ? [] : W.slice(s, -1); return done.length ? done.reduce((a, w) => a + w[1], 0) / done.length : null; };
+  { const F = (S.flog && S.flog.days) || {}, W = weeks(d => Object.values(F[d] || {}).reduce((a, b) => a + (+b || 0), 0));
+    if (W.reduce((a, w) => a + w[1], 0) >= 60) { const av = wavg(W);
+      out.push({ title: 'Focus each week', text: `This week so far: ${hm(W[7][1])}.` + (av != null ? ` Your weekly average before this: ${hm(Math.round(av))}.` : ''), viz: vizWeeks(W, COLORS.rose, v => v >= 60 ? Math.round(v / 60) + 'h' : v ? v + 'm' : '') }); } }
+  if (areaOn('gym')) { const by = {}; for (const w of workouts()) { const d = V.ymd(new Date(w.s)); by[d] = (by[d] || 0) + 1; }
+    const W = weeks(d => by[d] || 0); if (W.reduce((a, w) => a + w[1], 0) >= 2) { const av = wavg(W);
+      out.push({ title: 'Workouts each week', text: `${plural(W[7][1], 'workout')} this week so far.` + (av != null ? ` Before this you averaged ${one(av)} a week.` : ''), viz: vizWeeks(W, COLORS.sky, v => v || '') }); } }
+  if (areaOn('money')) {
+    const T = allTx().filter(t => t.k === 'out'), first = T.length ? T[T.length - 1].d : null;
+    const M = first ? R.filter(r => r.d >= first) : [];
+    if (M.length >= 14 && new Set(T.map(t => t.d)).size >= 10) {
+      const by = [1, 2, 3, 4, 5, 6, 7].map(w => avg(M.filter(r => r.wd === w), r => r.m)), hi = by.indexOf(Math.max(...by)), lo = by.indexOf(Math.min(...by));
+      out.push({ title: 'Spending by day', text: `You spend the most on ${WDS[hi + 1]}: ${gbp(Math.round(by[hi]))} on average. ${WDS[lo + 1]} are the cheapest (${gbp(Math.round(by[lo]))}).`, viz: vizDays(by, COLORS.mint, p => gbp(Math.round(p), true)) });
+    }
+    const ym = td.slice(0, 7), pm = shiftMonth(ym, -1), day = td.slice(8), a = T.filter(t => t.d.startsWith(ym)), b = T.filter(t => t.d.startsWith(pm) && t.d.slice(8) <= day);
+    if (a.length && T.some(t => t.d.startsWith(pm))) {
+      const sa = a.reduce((s, t) => s + t.p, 0), sb = b.reduce((s, t) => s + t.p, 0), cats = {};
+      for (const t of a) cats[t.c] = (cats[t.c] || 0) + t.p;
+      const top = Object.entries(cats).sort((x, y) => y[1] - x[1])[0], mn = m => V.MONTH_LONG[+m.slice(5) - 1].slice(0, 3);
+      out.push({ title: 'This month so far', text: `You’ve spent ${gbp(sa)} so far this month, ${sa === sb ? 'the same as' : gbp(Math.abs(sa - sb)) + (sa < sb ? ' less than' : ' more than')} by this point last month.` + (top ? ` Most of it went on ${mcat(top[0]).n.toLowerCase()} (${gbp(top[1])}).` : ''),
+        viz: vizCmp([[mn(ym), sa, gbp(sa, true)], [mn(pm) + ' by now', sb, gbp(sb, true)]], COLORS.mint) });
+    }
+  }
+  INC = out; INT = Date.now(); return out;
+}
+function insightsHTML() {
+  const L = insights();
+  let h = '<p class="ins-n">Patterns from your last 8 weeks. They show what tends to go together, not what causes what.</p>';
+  if (!L.length) h += '<div class="card empty-c"><h2 class="ch">Not enough yet</h2><p>Keep ticking tasks and habits, focusing and logging for a couple of weeks. Patterns between areas show up here as soon as there’s enough to compare.</p></div>';
+  return h + '<div class="ins-g">' + L.map(x => `<div class="card ins"><h2 class="ch">${esc(x.title)}</h2><p>${x.text}</p>${x.viz}</div>`).join('') + '</div>';
+}
+
+/* ---------- Life hub: the extra places ---------- */
+function hubMore() {
+  const P = petInfo(), row = (v, ic, col, t, s) => `<button class="mrow" data-act="${v === 'wrev' ? 'wr-open' : v === 'year' ? 'h-year' : 'life-go'}" data-v="${v}" style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${t}</b><small>${s}</small></span>${I.chev}</button>`;
+  return '<div class="card hubm">' +
+    row('pet', hico('paw'), tone(COLORS.butter), esc(petName()), `Your companion · Level ${P.lvl} · ${P.stage}`) +
+    row('insights', hico('bulb'), '--tc:var(--acc)', 'Insights', 'Patterns between your areas') +
+    row('wrev', hico('review'), tone(COLORS.peri), 'Weekly review', reviewDueW() ? 'Ready for this week' : 'Look back, sort what’s left, set goals') +
+    row('year', hico('pix'), tone(COLORS.sage), 'Year in pixels', 'Every day of the year as a square') + '</div>';
+}
+
+/* ---------- year in pixels: everything, or one area ---------- */
+const YMET = [['all', 'Everything', 'var(--acc)'], ['tasks', 'Tasks', 'var(--acc)'], ['habits', 'Habits', COLORS.sage], ['focus', 'Focus', COLORS.rose], ['gym', 'Gym', COLORS.sky, 'gym'], ['money', 'Spending', COLORS.mint, 'money']];
+const ymetList = () => YMET.filter(m => !m[3] || areaOn(m[3]));
+const ymetSeg = k => `<div class="ymet" role="group" aria-label="What the squares show">${ymetList().map(([v, l]) => `<button class="chip" data-act="ymet" data-v="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+function yearMetric(k0) {
+  const k = ymetList().some(m => m[0] === k0) ? k0 : 'all', X = xpDays(), D = {}, col = YMET.find(m => m[0] === k)[2];
+  const base = { k, col };
+  if (k === 'tasks') { for (const d in X) if (X[d].t) D[d] = X[d].t; return Object.assign(base, { D, lvl: n => !n ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4, say: n => plural(n, 'task') + ' done', sum: (y, t, c, b) => t ? `<b class="num">${t}</b> tasks done in ${y}. Best day: ${V.fmtDay(b)}, with ${D[b]}.` : `No tasks ticked in ${y} yet.` }); }
+  if (k === 'habits') { const H = habitList(), st = habitStarts();
+    for (const d in X) if (X[d].h) { const n = H.filter(x => st[x.id] && st[x.id] <= d).length; if (n) D[d] = Math.round(Math.min(1, X[d].h / n) * 100); }
+    return Object.assign(base, { D, lvl: n => !n ? 0 : n < 34 ? 1 : n < 67 ? 2 : n < 100 ? 3 : 4, say: n => n + '% of habits', sum: (y, t, c) => c ? `<b class="num">${Object.values(D).filter(v => v >= 100).length}</b> days in ${y} with every habit ticked, out of ${days(c)} with at least one.` : `No habits ticked in ${y} yet.` }); }
+  if (k === 'focus') { for (const d in X) if (X[d].f) D[d] = X[d].f; return Object.assign(base, { D, lvl: n => !n ? 0 : n < 30 ? 1 : n < 60 ? 2 : n < 120 ? 3 : 4, say: n => hm(n) + ' of focus', sum: (y, t, c, b) => t ? `<b class="num">${hm(t)}</b> of focus in ${y}. Longest day: ${V.fmtDay(b)}, ${hm(D[b])}.` : `No focus sessions in ${y} yet.` }); }
+  if (k === 'gym') { for (const d in X) if (X[d].w) D[d] = X[d].w; return Object.assign(base, { D, lvl: n => n ? 4 : 0, say: n => n ? plural(n, 'workout') : 'no workout', sum: (y, t) => t ? `<b class="num">${t}</b> ${t === 1 ? 'workout' : 'workouts'} in ${y}.` : `No workouts logged in ${y} yet.` }); }
+  if (k === 'money') { for (const t of allTx()) if (t.k === 'out') D[t.d] = (D[t.d] || 0) + t.p;
+    const v = Object.values(D).sort((a, b) => a - b), q = p => v.length ? v[Math.min(v.length - 1, Math.floor(v.length * p))] : 0, q1 = q(.25), q2 = q(.5), q3 = q(.75);
+    return Object.assign(base, { D, lvl: n => !n ? 0 : n <= q1 ? 1 : n <= q2 ? 2 : n <= q3 ? 3 : 4, say: n => gbp(n) + ' spent', sum: (y, t, c) => t ? `<b class="num">${gbp(t, true)}</b> spent in ${y}, on ${days(c)}. Darker squares are bigger spending days.` : `No spending logged in ${y} yet.` }); }
+  for (const d in X) if (X[d].xp) D[d] = X[d].xp;
+  return Object.assign(base, { D, lvl: n => !n ? 0 : n < 30 ? 1 : n < 80 ? 2 : n < 150 ? 3 : 4, say: n => n + ' energy', sum: (y, t, c) => t ? `<b class="num">${t.toLocaleString('en-GB')}</b> energy earned in ${y}, across ${days(c)}. Each square mixes tasks, habits, focus, workouts and more.` : `Nothing yet in ${y}. Every task, habit, focus session or workout lights up its day here.` });
+}
+
+/* ---------- search everything ---------- */
+const NAVS = [['home', 'Home', 'home dashboard start', 'home'], ['day', 'Today', 'today day timeline plan', 'list'], ['week', 'This week', 'week', 'cal'], ['month', 'Month', 'month calendar', 'cal'],
+  ['year', 'Year in pixels', 'year pixels heatmap', 'pix'], ['focus', 'Focus', 'focus timer pomodoro stopwatch study', 'timer'], ['money', 'Money', 'money spending budget bank subscriptions bills', 'pound', 'money'],
+  ['shop', 'Shopping list', 'shopping shop groceries list', 'cart', 'shop'], ['gym', 'Gym', 'gym workout exercise lift weights', 'gym', 'gym'], ['sleep', 'Sleep', 'sleep bed bedtime wind breathing sounds', 'rest', 'sleep'],
+  ['insights', 'Insights', 'insights patterns stats', 'bulb'], ['wrev', 'Weekly review', 'weekly review goals', 'review'], ['pet', 'Companion', 'companion pet creature energy level', 'paw'],
+  ['habits', 'Habits', 'habits habit streak', 'check'], ['routines', 'Routines', 'routines routine', 'list'], ['settings', 'Settings', 'settings preferences theme colours colors export backup import', 'dots'],
+  ['hedit', 'Edit Home', 'edit home customise customize cards layout areas', 'edit']];
+function searchHint() { return '<p class="empty">Search tasks, notes, spending, subscriptions, shopping, workouts, exercises and habits. Type a screen’s name, like Sleep or Settings, to jump there.</p>'; }
+function searchMore(raw) {
+  const q = raw.toLowerCase(), has = s => String(s || '').toLowerCase().includes(q), H = [];
+  const nav = NAVS.filter(n => (!n[4] || areaOn(n[4])) && (n[1].toLowerCase().includes(q) || (q.length >= 2 && n[2].split(' ').some(w => w.startsWith(q)))));
+  const navH = nav.length ? '<div class="gonav">' + nav.map(n => `<button class="chip" data-act="sr-go" data-v="${n[0]}">${n[3] === 'check' ? CHECK : n[3] === 'cal' ? I.cal : n[3] === 'list' ? I.list : hico(n[3])}${n[1]}</button>`).join('') + '</div>' : '';
+  const grp = (t, rows) => { if (rows.length) H.push(`<h3 class="sgh">${t} <span class="n">${rows.length}</span></h3>` + rows.slice(0, 25).join('')); };
+  const row = (attrs, col, ic, t, s, amt) => `<button class="mrow" ${attrs} style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${amt ? `<span class="amt num">${amt}</span>` : ''}</button>`;
+  grp('Habits and routines', habitList().filter(x => has(x.name)).map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon }), s = streaks(x, todayStr()); return row('data-act="habits"', tone(L.c), ico(L.icon), x.name, 'Daily habit' + (s.cur ? ' · ' + days(s.cur) + ' streak' : '')); })
+    .concat(routineList().filter(r => has(r.name) || (r.steps || []).some(st => has(st.text))).map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon }); return row(`data-act="sr-rt" data-rid="${esc(r.id)}"`, tone(L.c), ico(L.icon), r.name, 'Routine · ' + esc(routineMeta(r))); })));
+  if (areaOn('money')) {
+    const num = q.replace(/[£\s]/g, ''), isNum = /^\d+(\.\d{1,2})?$/.test(num);
+    grp('Spending', allTx().filter(t => has(t.n) || has(mcat(t.k === 'in' ? 'in' : t.c).n) || (isNum && (t.p / 100).toFixed(2).startsWith(num))).map(t => { const c = mcat(t.k === 'in' ? 'in' : t.c);
+      return row(`data-act="m-edit" data-tid="${esc(t.id)}"`, tone(COLORS[c.c]), lico(c.i), t.n || c.n, V.fmtDay(t.d) + (t.n ? ' · ' + c.n : ''), (t.k === 'in' ? '+' : '') + gbp(t.p)); }));
+    grp('Subscriptions', subList().filter(s => has(s.n)).map(s => row(`data-act="sub-edit" data-sid="${esc(s.id)}"`, tone(COLORS.peri), lico('rep'), s.n, 'Next: ' + V.fmtDay(s.next), gbp(s.p))));
+  }
+  if (areaOn('shop')) {
+    const on = shopItems().filter(i => has(i.n)), keys = new Set(shopItems().filter(i => !i.done).map(i => skey(i.n)));
+    const past = kept(S.shop && S.shop.hist).map(([, x]) => x).filter(x => x.n && has(x.n) && !keys.has(skey(x.n))).sort((a, b) => (b.k || 0) - (a.k || 0));
+    grp('Shopping', on.map(i => row('data-act="sr-go" data-v="shop"', tone(COLORS.peach), lico('cart'), i.n, i.done ? 'In the trolley' : 'On your list'))
+      .concat(past.map(x => row(`data-act="sr-shopadd" data-n="${esc(x.n)}"`, tone(COLORS.peach), lico('plus'), x.n, 'Bought ' + plural(x.k || 1, 'time') + ' before · tap to add it to the list'))));
+  }
+  if (areaOn('gym')) {
+    const W = workouts();
+    const ex = allEx().filter(e => has(e.n)).map(e => { const h = exHistory(e.id); if (!h.length) return null; const B = exBest(e.id);
+      return row(`data-act="g-view" data-wid="${esc(h[0].w.id)}" data-m="${esc(h[0].w.m)}"`, tone(COLORS.sky), lico('gym'), e.n, 'Last: ' + V.fmtDay(V.ymd(new Date(h[0].w.s))) + (B.set ? ' · best ' + esc(fmtSet(e.id, B.set)) : '')); }).filter(Boolean);
+    grp('Gym', ex.concat(W.filter(w => has(w.n)).map(w => row(`data-act="g-view" data-wid="${esc(w.id)}" data-m="${esc(w.m)}"`, tone(COLORS.sky), lico('gym'), w.n || 'Workout', V.fmtDay(V.ymd(new Date(w.s))) + ' · ' + hm(Math.max(1, Math.round(((w.e || w.s) - w.s) / 60000))))))
+      .concat(planList().filter(p => has(p.n)).map(p => row(`data-act="g-plan-edit" data-pid="${esc(p.id)}"`, tone(COLORS.sky), lico('gym'), p.n, 'Saved workout · ' + plural((p.ex || []).length, 'exercise')))));
+  }
+  return [navH, H.join('')];
+}
+function srGo(v) {
+  closeSheet();
+  if (v === 'home') return tabGo('home');
+  if (isCal(v)) return go(v, todayStr());
+  if (v === 'focus') return go('focus');
+  if (v === 'wrev') return openWR();
+  if (['habits', 'routines', 'settings', 'hedit'].includes(v)) return openSheet(v);
+  lifeGo(v);
+}
+
+/* ---------- clicks, typing, the clock ---------- */
+function homeAct(act, b) {
+  const v = b && b.dataset ? b.dataset.v : undefined, td = todayStr();
+  switch (act) {
+    case 'plus': if (S.adding) closeAdd(); else openAdd(); break;
+    case 'add-close': closeAdd(); break;
+    case 'qt': qtPick(v); break;
+    case 'calv': calGo(v); break;
+    case 'gl': glGo(v); break;
+    case 'hm-plan': saveMe({ days: { [td]: { plan: Date.now() } } }); toast('Day planned · +10 energy'); break;
+    case 'hm-close': saveMe({ days: { [td]: { close: Date.now() } } }); toast('Done for the day · +10 energy. Sleep well.'); break;
+    case 'hm-movetoday': { const L = leftovers(); if (L.length) moveAll(L, td, 'Moved ' + plural(L.length, 'task') + ' to today'); break; }
+    case 'hm-movetom': { const L = reviewCandidates(); if (L.length) moveAll(L, V.addDays(td, 1), 'Moved ' + plural(L.length, 'task') + ' to tomorrow'); break; }
+    case 'hm-sort': openSheet('review'); break;
+    case 'hm-openday': go('day', td); break;
+    case 'hm-tomorrow': go('day', V.addDays(td, 1)); break;
+    case 'hm-wind': lifeGo('sleep'); break;
+    case 'hm-week': go('week', td); break;
+    case 'h-edit': openSheet('hedit'); break;
+    case 'h-year': go('year', td); break;
+    case 'he-mv': { const C = homeCfg(), i = C.order.indexOf(v), j = i + (+b.dataset.d); if (i < 0 || j < 0 || j >= C.order.length) break; [C.order[i], C.order[j]] = [C.order[j], C.order[i]]; setHome({ order: C.order }); break; }
+    case 'he-chip': { const C = homeCfg(), on = C.chips.includes(v); if (!on && C.chips.length >= 6) { toast('Up to 6. Turn one off first.'); break; } setHome({ chips: on ? C.chips.filter(k => k !== v) : C.chips.concat(v) }); break; }
+    case 'he-reset': S.settings.home = { order: HCARDS.map(c => c[0]), hide: {}, chips: DEFCHIPS.slice() }; saveSettings(); render(); renderSheet(); toast('Home layout reset'); break;
+    case 'hg-tick': { const w = b.dataset.w, G = clone((S.me.weeks[w] || {}).goals || []), i = +b.dataset.i; if (!G[i]) break; G[i].done = !G[i].done; saveMe({ weeks: { [w]: { goals: G } } }); break; }
+    case 'wr-open': openWR(); break;
+    case 'wr-next': if (S.wr) { S.wr.step = Math.min(2, S.wr.step + 1); S.rvPick = null; $('#sheet').scrollTop = 0; renderSheet(); } break;
+    case 'wr-back': if (S.wr) { S.wr.step = Math.max(0, S.wr.step - 1); S.rvPick = null; renderSheet(); } break;
+    case 'wr-finish': wrFinish(); break;
+    case 'wr-allnext': { const L = wrLeft(), W = S.wr, old = L.map(t => clone(t)); for (const t0 of L) putTask(Object.assign(clone(t0), { date: null, start: null, week: W.P })); toast('Moved ' + plural(L.length, 'task'), () => old.forEach(t => putTask(t))); renderSheet(); break; }
+    case 'wr-mv': { const id = b.closest('[data-id]').dataset.id; if (v === 'pick') { S.rvPick = S.rvPick === id ? null : id; S.rvYm = S.wr.P.slice(0, 7); renderSheet(); } else wrMove(id, v); break; }
+    case 'wr-pick': wrMove(b.closest('[data-id]').dataset.id, 'date', b.dataset.d); break;
+    case 'wr-done': toggleDone(b.closest('[data-id]').dataset.id, null); renderSheet(); break;
+    case 'ymet': S.ymet = v; try { localStorage.setItem('vasek.ymet', v); } catch (_) {} render(); break;
+    case 'sr-go': srGo(v); break;
+    case 'sr-rt': { const r = S.routines.get(b.dataset.rid); if (r) openRoutine(r); break; }
+    case 'sr-shopadd': { const n = shopAdd([{ n: b.dataset.n, q: 1 }]); toast(n ? 'Added ' + b.dataset.n + ' to the list' : 'Already on your list'); const r = $('#s-res'); if (r) r.innerHTML = searchResults(); break; }
+    default: return false;
+  }
+  return true;
+}
+function homeInput(e) {
+  const t = e.target;
+  if (t.classList && t.classList.contains('wr-g') && S.wr) { S.wr.goals[+t.dataset.i] = t.value; return true; }
+  return false;
+}
+function homeChange(e) {
+  const t = e.target;
+  if (t.dataset && t.dataset.area) { S.settings.areas = Object.assign({}, S.settings.areas, { [t.dataset.area]: t.checked }); if (t.checked) delete S.settings.areas[t.dataset.area]; saveSettings(); render(); renderSheet(); qaSync(); return true; }
+  if (t.dataset && t.dataset.hcard) { const C = homeCfg(); if (t.checked) delete C.hide[t.dataset.hcard]; else C.hide[t.dataset.hcard] = true; setHome({ hide: C.hide }); return true; }
+  if (t.id === 'pet-name') { S.settings.comp = Object.assign({}, S.settings.comp, { name: t.value.trim().slice(0, 40) }); saveSettings(); render(); return true; }
+  return false;
 }
 
 startApp();
