@@ -1,0 +1,14 @@
+{
+  "name": "vasek-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The Vasek phone app: the Vasek website plus real alarms.",
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

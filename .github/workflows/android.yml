@@ -1,0 +1,65 @@
+# Builds the Vasek phone app (Android) and publishes it as vasek.apk on the Releases page.
+# Runs whenever the phone-app files change. The website itself updates without a new app.
+name: Phone app
+on:
+  push:
+    branches: [main]
+    paths: ['android-app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: phone-app
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+      - name: Signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --quiet cryptography
+          python android-app/scripts/signing_phrase.py "$RUNNER_TEMP/phrase"
+          VASEK_PHRASE="$(cat "$RUNNER_TEMP/phrase")" VASEK_KS_PASS=vasek-keystore python android-app/scripts/keystore.py "$RUNNER_TEMP/vasek.p12"
+          rm "$RUNNER_TEMP/phrase"
+      - name: Build the app
+        working-directory: android-app
+        env:
+          VASEK_KEYSTORE: ${{ runner.temp }}/vasek.p12
+          VASEK_KS_PASS: vasek-keystore
+          VASEK_BUILD: ${{ github.run_number }}
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          python scripts/patch_android.py
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/vasek.apk"
+          ls -l "$GITHUB_WORKSPACE/vasek.apk"
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: Vasek phone app (build ${{ github.run_number }})
+          files: vasek.apk
+          make_latest: true
+          body: |
+            The Vasek app for Android. On your phone, open
+            https://github.com/swaggage/vasek/releases/latest/download/vasek.apk
+            and install it. It installs over an older version and keeps everything.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/vasek_bg</item>
+        <item name="colorPrimaryDark">@color/vasek_bg</item>
+        <item name="colorAccent">@color/vasek_gold</item>
+        <item name="android:windowBackground">@color/vasek_bg</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/vasek_bg</item>
+    </style>
+
+    <!-- The start-up screen: the lion on the Vasek background, until the website has loaded -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/vasek_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_lion</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+
+    <!-- The alarm screen -->
+    <style name="RingTheme" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/vasek_bg</item>
+        <item name="android:statusBarColor">@color/vasek_bg</item>
+        <item name="android:navigationBarColor">@color/vasek_bg</item>
+    </style>
+</resources>

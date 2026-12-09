@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alarm</title>
+<!-- The alarm screen. It is part of the app itself (not the website), so it works with no signal, before you sign in,
+     and even if the website is slow. Android passes the alarm's details in through window.VasekRing. -->
+<style>
+:root{color-scheme:dark;--bg:#2B111C;--s1:#3a1826;--s2:#4a2232;--ink:#FFF1E6;--mut:#d6b9c4;--acc:#FFC23D;--on:#2B111C;--lav:#B996FF}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 60% at 50% -10%,#5a2238 0%,var(--bg) 60%);color:var(--ink);font:400 17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 40px) 22px calc(env(safe-area-inset-bottom,0px) + 28px);overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.top{text-align:center;width:100%}
+.lbl{font-size:18px;color:var(--mut);margin:0 0 6px;font-weight:600}
+.clock{font:800 92px/1 system-ui,-apple-system,Roboto,sans-serif;letter-spacing:-.04em;margin:0;font-variant-numeric:tabular-nums}
+.date{color:var(--mut);margin:8px 0 0}
+.sun{width:140px;height:140px;border-radius:50%;margin:20px auto 0;background:radial-gradient(circle,#FFD27A 0%,#FFB04A 45%,rgba(255,140,60,0) 70%);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12);opacity:.8}}
+.acts{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+.b{min-height:64px;border-radius:24px;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px}
+.b.stop{background:var(--acc);color:var(--on);min-height:76px;font-size:24px}
+.b.snz{background:var(--s1)}
+.b:disabled{opacity:.45}
+.note{text-align:center;color:var(--mut);font-size:15px;margin:0}
+.task{width:100%;max-width:420px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;margin:12px 0}
+.task[hidden]{display:none}
+.q{text-align:center;font:800 46px/1.1 system-ui,Roboto,sans-serif;margin:0}
+.ans{text-align:center;font:800 40px/1 system-ui,Roboto,sans-serif;min-height:56px;background:var(--s1);border-radius:18px;padding:8px;letter-spacing:.04em}
+.ans.bad,.grid.bad,.typ.bad{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{min-height:62px;border-radius:18px;background:var(--s1);font-size:26px;font-weight:800}
+.pad button.ok{background:var(--acc);color:var(--on)}
+.prog{text-align:center;color:var(--mut);margin:0;font-size:15px}
+.phrase{text-align:center;font-size:22px;font-weight:700;margin:0;padding:14px;border-radius:18px;background:var(--s1)}
+.typ{width:100%;min-height:60px;border-radius:18px;border:2px solid var(--s2);background:var(--bg);color:var(--ink);font-size:20px;padding:0 16px}
+.grid{display:grid;gap:8px;margin:0 auto;width:min(100%,330px)}
+.grid button{aspect-ratio:1;border-radius:16px;background:var(--s1);transition:background .15s}
+.grid button.lit{background:var(--lav)}
+.grid button.hit{background:var(--acc)}
+.ring{width:170px;height:170px;margin:0 auto;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 48px/1 system-ui,Roboto,sans-serif}
+.tapb{min-height:64px;border-radius:24px;background:var(--s1);font-weight:800;font-size:18px}
+.done{text-align:center}
+.done h2{font-size:34px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="top"><p class="lbl" id="lbl">Alarm</p><p class="clock" id="clock">--:--</p><p class="date" id="date"></p><div class="sun" id="sun"></div></div>
+<div class="task" id="task" hidden></div>
+<div class="acts" id="acts">
+  <button class="b snz" id="snz" hidden>Snooze</button>
+  <button class="b stop" id="stop">Stop</button>
+  <p class="note" id="note"></p>
+</div>
+<script>
+(function () {
+  var R = window.VasekRing || { info: function () { return '{}'; }, dismiss: function () {}, snooze: function () {}, quiet: function () {}, buzz: function () {} };
+  var info = {}; try { info = JSON.parse(R.info() || '{}'); } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function tick() { var d = new Date(); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); $('date').textContent = DAYS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
+  tick(); setInterval(tick, 1000);
+  $('lbl').textContent = info.label || 'Alarm';
+  var task = info.task || 'none', snzOk = !!info.canSnooze;
+  if (snzOk) { $('snz').hidden = false; $('snz').textContent = 'Snooze ' + (info.snz || 10) + ' min' + (info.snzLeft > 0 ? ' (' + info.snzLeft + ' left)' : ''); }
+  $('snz').onclick = function () { R.snooze(); };
+  var quiet = function () { try { R.quiet(25); } catch (e) {} };
+  var finish = function () { $('task').innerHTML = '<div class="done"><h2>Good morning</h2><p class="note">Opening Vasek…</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
+  if (task === 'none') { $('stop').onclick = function () { R.dismiss(); }; return; }
+  $('stop').textContent = { math: 'Stop: solve 3 sums', type: 'Stop: type a sentence', memory: 'Stop: memory game', shake: 'Stop: shake your phone' }[task] || 'Stop';
+  $('note').textContent = 'The sound goes quiet while you do it.';
+  $('stop').onclick = function () { quiet(); $('sun').style.display = 'none'; $('stop').hidden = true; $('note').hidden = true; $('task').hidden = false; start(); };
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function start() {
+    var T = $('task');
+    if (task === 'math') {
+      var lvl = info.lvl || 'normal', n = 0, cur = null, typed = '';
+      var make = function () {
+        if (lvl === 'easy') { var a = rnd(10, 49), b = rnd(10, 49); return [a + ' + ' + b, a + b]; }
+        if (lvl === 'hard') { var x = rnd(12, 19), y = rnd(3, 9), z = rnd(11, 59); return [x + ' × ' + y + ' + ' + z, x * y + z]; }
+        if (Math.random() < .5) { var c = rnd(23, 89), d = rnd(14, 79); return [c + ' + ' + d, c + d]; }
+        var e = rnd(52, 99), f = rnd(14, e - 10); return [e + ' − ' + f, e - f];
+      };
+      var draw = function () { T.innerHTML = '<p class="prog">Sum ' + (n + 1) + ' of 3</p><p class="q">' + cur[0] + ' =</p><div class="ans" id="ans">' + (typed || '&nbsp;') + '</div><div class="pad">' +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '<button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" aria-label="Check">✓</button></div>'; };
+      cur = make(); draw();
+      T.onclick = function (ev) {
+        var b = ev.target.closest('button'); if (!b) return; quiet(); var k = b.getAttribute('data-k');
+        if (k === 'del') typed = typed.slice(0, -1);
+        else if (k === 'ok') {
+          if (+typed === cur[1] && typed !== '') { n++; typed = ''; if (n >= 3) return finish(); cur = make(); }
+          else { typed = ''; draw(); var a = $('ans'); a.classList.add('bad'); try { R.buzz(); } catch (e) {} return; }
+        } else if (typed.length < 5) typed += k;
+        draw();
+      };
+    } else if (task === 'type') {
+      var P = ['I am awake and getting up now', 'Today is going to be a good day', 'My feet are on the floor', 'Up I get, one step at a time', 'Good morning, time to rise'];
+      var ph = P[rnd(0, P.length - 1)], norm = function (s) { return s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); };
+      T.innerHTML = '<p class="prog">Type this exactly</p><p class="phrase">' + ph + '</p><input class="typ" id="typ" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="Type the sentence"><button class="b stop" id="tok">Done</button>';
+      var inp = $('typ'); inp.focus();
+      inp.oninput = function () { quiet(); if (norm(inp.value) === norm(ph)) finish(); };
+      $('tok').onclick = function () { if (norm(inp.value) === norm(ph)) finish(); else { inp.classList.remove('bad'); void inp.offsetWidth; inp.classList.add('bad'); } };
+    } else if (task === 'memory') {
+      var size = 3, round = 0, lit = [], hits = [], showing = false;
+      var draw2 = function () { T.innerHTML = '<p class="prog" id="mp">Round ' + (round + 1) + ' of 2: watch the squares</p><div class="grid" id="grid" style="grid-template-columns:repeat(' + size + ',1fr)">' +
+        Array.apply(null, Array(size * size)).map(function (_, i) { return '<button data-i="' + i + '" aria-label="Square ' + (i + 1) + '"></button>'; }).join('') + '</div>'; };
+      var show = function () {
+        lit = []; hits = []; while (lit.length < 4) { var r = rnd(0, size * size - 1); if (lit.indexOf(r) < 0) lit.push(r); }
+        draw2(); showing = true; lit.forEach(function (i) { T.querySelector('[data-i="' + i + '"]').classList.add('lit'); });
+        setTimeout(function () { showing = false; T.querySelectorAll('.lit').forEach(function (b) { b.classList.remove('lit'); }); var m = $('mp'); if (m) m.textContent = 'Round ' + (round + 1) + ' of 2: tap the 4 squares'; }, 2200);
+      };
+      show();
+      T.onclick = function (ev) {
+        var b = ev.target.closest('button'); if (!b || showing) return; quiet(); var i = +b.getAttribute('data-i');
+        if (lit.indexOf(i) < 0) { var g = $('grid'); g.classList.add('bad'); try { R.buzz(); } catch (e) {} setTimeout(show, 500); return; }
+        if (hits.indexOf(i) < 0) { hits.push(i); b.classList.add('hit'); }
+        if (hits.length === 4) { round++; if (round >= 2) return finish(); setTimeout(show, 500); }
+      };
+    } else if (task === 'shake') {
+      var need = 30, got = 0, last = 0, moved = false, C = 2 * Math.PI * 70;
+      T.innerHTML = '<p class="prog">Shake your phone</p><div class="ring"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#3a1826" stroke-width="14"/><circle id="arc" cx="80" cy="80" r="70" fill="none" stroke="#FFC23D" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 ' + C + '" style="opacity:0"/></svg><b id="cnt">' + need + '</b></div><button class="tapb" id="tapb" hidden>No shaking? Tap here 40 times</button>';
+      var upd = function () { $('cnt').textContent = Math.max(0, need - got); $('arc').setAttribute('stroke-dasharray', (C * Math.min(1, got / need)) + ' ' + C); $('arc').style.opacity = got ? 1 : 0; if (got >= need) finish(); };
+      window.addEventListener('devicemotion', function (e) {
+        var a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return; moved = true;
+        var m = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0)), now = Date.now();
+        if (m > 22 && now - last > 280) { last = now; got++; quiet(); upd(); }
+      });
+      var fb = function () { if ($('tapb').hidden) { $('tapb').hidden = false; if (!moved) { need = 40; } upd(); } };
+      setTimeout(function () { if (!moved) fb(); }, 3000); setTimeout(fb, 15000);
+      $('tapb').onclick = function () { got++; quiet(); upd(); };
+    }
+  }
+})();
+</script>
+</body>
+</html>

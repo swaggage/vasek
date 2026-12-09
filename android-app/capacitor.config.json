@@ -1,0 +1,20 @@
+{
+  "appId": "com.vasek.app",
+  "appName": "Vasek",
+  "webDir": "www",
+  "server": {
+    "url": "https://swaggage.github.io/vasek/",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "appendUserAgent": "VasekApp",
+    "backgroundColor": "#2B111C",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "css"
+    }
+  }
+}

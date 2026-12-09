@@ -1,0 +1,453 @@
+package com.vasek.app;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Everything about alarms that lives on the phone: the saved list, when each one rings next, and what happened (for the app to read). */
+final class AlarmStore {
+    private AlarmStore() {}
+
+    static final String CH_ALARM = "vasek_alarm";
+    static final String CH_CHECK = "vasek_check";
+    static final String CH_TASK = "vasek_task";
+    static final String CH_BED = "vasek_bed";
+    static final String CH_KEEP = "vasek_keep";
+    static final String CH_SNOOZE = "vasek_snooze";
+
+    static final String A_FIRE = "com.vasek.app.FIRE";
+    static final String A_SNOOZE_FIRE = "com.vasek.app.SNOOZE_FIRE";
+    static final String A_TEST = "com.vasek.app.TEST";
+    static final String A_SNOOZE = "com.vasek.app.SNOOZE";
+    static final String A_CHECK = "com.vasek.app.CHECK";
+    static final String A_RECHECK = "com.vasek.app.RECHECK";
+    static final String A_UP = "com.vasek.app.UP";
+    static final String A_REMIND = "com.vasek.app.REMIND";
+
+    static final int N_CHECK = 4202;
+    static final int N_SNOOZED = 4203;
+
+    static final long RING_FOR = 10 * 60 * 1000L; // stop ringing after 10 minutes with no answer
+    static final long CHECK_WINDOW = 100 * 1000L; // "Are you up?" waits this long before ringing again
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("vasek_alarms", Context.MODE_PRIVATE);
+    }
+
+    static JSONArray arr(Context c, String key) {
+        try {
+            return new JSONArray(prefs(c).getString(key, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    static void putArr(Context c, String key, JSONArray a) {
+        prefs(c).edit().putString(key, a.toString()).commit();
+    }
+
+    static JSONObject obj(Context c, String key) {
+        String s = prefs(c).getString(key, null);
+        if (s == null) return null;
+        try {
+            return new JSONObject(s);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    static void putObj(Context c, String key, JSONObject o) {
+        if (o == null) prefs(c).edit().remove(key).commit();
+        else prefs(c).edit().putString(key, o.toString()).commit();
+    }
+
+    static JSONObject find(JSONArray a, String id) {
+        if (a == null || id == null) return null;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && id.equals(o.optString("id"))) return o;
+        }
+        return null;
+    }
+
+    static JSONObject alarm(Context c, String id) {
+        return find(arr(c, "alarms"), id);
+    }
+
+    static boolean repeats(JSONObject a) {
+        JSONArray d = a.optJSONArray("days");
+        return d != null && d.length() > 0;
+    }
+
+    static String ymd(Calendar c) {
+        return String.format(Locale.UK, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
+    }
+
+    static String hhmm(long ms) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(ms);
+        return String.format(Locale.UK, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }
+
+    /** When this alarm rings next (same rules as the app): days are 1 = Monday ... 7 = Sunday, none = once. 0 = never. */
+    static long next(JSONObject a, long now) {
+        if (a == null || !a.optBoolean("on")) return 0;
+        int h = a.optInt("h", 7), m = a.optInt("m", 0);
+        Set<Integer> days = new HashSet<>();
+        JSONArray d = a.optJSONArray("days");
+        if (d != null) for (int i = 0; i < d.length(); i++) days.add(d.optInt(i));
+        String skip = a.optString("skip", "");
+        for (int i = 0; i < 9; i++) {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(now);
+            c.set(Calendar.HOUR_OF_DAY, 0);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            c.add(Calendar.DAY_OF_MONTH, i);
+            c.set(Calendar.HOUR_OF_DAY, h);
+            c.set(Calendar.MINUTE, m);
+            long t = c.getTimeInMillis();
+            if (t <= now) continue;
+            int iso = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+            if (!days.isEmpty() && !days.contains(iso)) continue;
+            if (skip.equals(ymd(c))) continue;
+            return t;
+        }
+        return 0;
+    }
+
+    /* ---------- scheduling with Android ---------- */
+
+    static PendingIntent pi(Context c, String action, String id, int flags) {
+        Intent i = new Intent(c, AlarmReceiver.class)
+            .setAction(action)
+            .setData(Uri.parse("vasek-alarm://" + action.substring(action.lastIndexOf('.') + 1).toLowerCase(Locale.UK) + "/" + Uri.encode(id == null ? "x" : id)));
+        return PendingIntent.getBroadcast(c, 0, i, flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static PendingIntent upd(Context c, String action, String id) {
+        return pi(c, action, id, PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static PendingIntent openApp(Context c, String url, int code) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static boolean exactOk(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        return am != null && am.canScheduleExactAlarms();
+    }
+
+    /** An alarm clock: rings at the exact minute, wakes the phone, and shows the clock icon in the status bar. */
+    static void setClock(Context c, long at, PendingIntent op) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        try {
+            if (!exactOk(c)) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+                return;
+            }
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, openApp(c, "vasek://alarm", 1)), op);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+        }
+    }
+
+    /** An exact timer with no clock icon (reminders, the wake-up check). */
+    static void setQuiet(Context c, long at, PendingIntent op) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        try {
+            if (exactOk(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+        }
+    }
+
+    static void cancel(Context c, String action, String id) {
+        PendingIntent p = pi(c, action, id, PendingIntent.FLAG_NO_CREATE);
+        if (p == null) return;
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am != null) am.cancel(p);
+        p.cancel();
+    }
+
+    /** Puts every alarm that is on into Android's alarm list, and takes out ones that were removed. Returns the soonest. */
+    static synchronized long scheduleAll(Context c) {
+        JSONArray list = arr(c, "alarms");
+        long now = System.currentTimeMillis(), soonest = 0;
+        Set<String> want = new HashSet<>();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject a = list.optJSONObject(i);
+            if (a == null) continue;
+            String id = a.optString("id");
+            long t = next(a, now);
+            if (t > 0) {
+                setClock(c, t, upd(c, A_FIRE, id));
+                want.add(id);
+                if (soonest == 0 || t < soonest) soonest = t;
+            }
+        }
+        for (String old : new HashSet<>(prefs(c).getStringSet("scheduled", new HashSet<>()))) {
+            if (!want.contains(old)) cancel(c, A_FIRE, old);
+        }
+        prefs(c).edit().putStringSet("scheduled", want).commit();
+        JSONObject s = obj(c, "snoozed");
+        if (s != null) {
+            long until = s.optLong("until");
+            if (until > now) setClock(c, until, upd(c, A_SNOOZE_FIRE, s.optString("id")));
+            else putObj(c, "snoozed", null);
+        }
+        return soonest;
+    }
+
+    static synchronized void scheduleReminders(Context c) {
+        JSONArray items = arr(c, "reminders");
+        long now = System.currentTimeMillis();
+        Set<String> want = new HashSet<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null) continue;
+            long at = it.optLong("at");
+            String id = it.optString("id");
+            if (at > now && !id.isEmpty()) {
+                setQuiet(c, at, upd(c, A_REMIND, id));
+                want.add(id);
+            }
+        }
+        for (String old : new HashSet<>(prefs(c).getStringSet("rscheduled", new HashSet<>()))) {
+            if (!want.contains(old)) cancel(c, A_REMIND, old);
+        }
+        prefs(c).edit().putStringSet("rscheduled", want).commit();
+    }
+
+    /* ---------- what happened, for the app to pick up ---------- */
+
+    static synchronized void event(Context c, String type, String id, int snoozes) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", type);
+            e.put("id", id);
+            e.put("at", System.currentTimeMillis());
+            e.put("snoozes", snoozes);
+            JSONArray a = arr(c, "events");
+            a.put(e);
+            while (a.length() > 200) a.remove(0);
+            putArr(c, "events", a);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    static synchronized void clearEvents(Context c, long upTo) {
+        JSONArray a = arr(c, "events"), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject e = a.optJSONObject(i);
+            if (e != null && e.optLong("at") > upTo) keep.put(e);
+        }
+        putArr(c, "events", keep);
+    }
+
+    static boolean offPending(Context c, String id) {
+        JSONArray a = arr(c, "events");
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject e = a.optJSONObject(i);
+            if (e != null && "off".equals(e.optString("type")) && id.equals(e.optString("id"))) return true;
+        }
+        return false;
+    }
+
+    /** A one-off alarm turns itself off once it has rung, like Google Clock. */
+    static synchronized void turnOffIfOnce(Context c, String id) {
+        JSONArray list = arr(c, "alarms");
+        JSONObject a = find(list, id);
+        if (a == null || repeats(a) || !a.optBoolean("on")) return;
+        try {
+            a.put("on", false);
+        } catch (JSONException ignored) {
+        }
+        putArr(c, "alarms", list);
+        event(c, "off", id, 0);
+    }
+
+    /* ---------- notifications ---------- */
+
+    static void channels(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        List<NotificationChannel> L = new ArrayList<>();
+        NotificationChannel al = new NotificationChannel(CH_ALARM, "Alarms", NotificationManager.IMPORTANCE_HIGH);
+        al.setDescription("Shows when an alarm is ringing. Vasek plays the sound itself.");
+        al.setSound(null, null);
+        al.enableVibration(false);
+        al.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        L.add(al);
+        NotificationChannel ck = new NotificationChannel(CH_CHECK, "Are you up? checks", NotificationManager.IMPORTANCE_HIGH);
+        ck.setDescription("The wake-up check a few minutes after you stop an alarm.");
+        ck.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        ck.enableVibration(true);
+        ck.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        L.add(ck);
+        NotificationChannel sn = new NotificationChannel(CH_SNOOZE, "Snoozed alarms", NotificationManager.IMPORTANCE_LOW);
+        sn.setDescription("Shows while an alarm is snoozed, with a button to say you're up.");
+        sn.setShowBadge(false);
+        L.add(sn);
+        NotificationChannel tk = new NotificationChannel(CH_TASK, "Task reminders", NotificationManager.IMPORTANCE_HIGH);
+        tk.setDescription("Before a task with a time starts.");
+        L.add(tk);
+        NotificationChannel bd = new NotificationChannel(CH_BED, "Bedtime reminders", NotificationManager.IMPORTANCE_HIGH);
+        bd.setDescription("Wind-down and lights-out reminders.");
+        L.add(bd);
+        NotificationChannel kp = new NotificationChannel(CH_KEEP, "Sounds and focus timer", NotificationManager.IMPORTANCE_LOW);
+        kp.setDescription("Keeps sleep sounds and the focus timer going with the screen off.");
+        kp.setShowBadge(false);
+        L.add(kp);
+        nm.createNotificationChannels(L);
+    }
+
+    static void notify(Context c, int id, Notification n) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        try {
+            nm.notify(id, n);
+        } catch (SecurityException ignored) { // notifications not allowed
+        }
+    }
+
+    static void cancelNote(Context c, int id) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(id);
+    }
+
+    static NotificationCompat.Builder note(Context c, String channel, int icon, String title, String text) {
+        channels(c);
+        return new NotificationCompat.Builder(c, channel)
+            .setSmallIcon(icon)
+            .setColor(0xFFFFC23D)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text));
+    }
+
+    static boolean canSnooze(JSONObject a, int n) {
+        int snz = a.optInt("snz", 10), max = a.optInt("snzMax", 3);
+        return snz > 0 && (max == 0 || n < max);
+    }
+
+    /* ---------- answering an alarm ---------- */
+
+    /** Stop: records the wake-up time, starts the "Are you up?" timer if set, and lines up the next alarm. */
+    static void dismiss(Context c) {
+        JSONObject a = AlarmService.current;
+        int n = AlarmService.snoozes;
+        String why = AlarmService.why;
+        AlarmService.stop(c);
+        if (a == null) return;
+        String id = a.optString("id");
+        putObj(c, "snoozed", null);
+        cancel(c, A_SNOOZE_FIRE, id);
+        cancelNote(c, N_SNOOZED);
+        if ("test".equals(id)) return;
+        if (!"recheck".equals(why)) {
+            event(c, "dismiss", id, n);
+            int chk = a.optInt("chk", 0);
+            if (chk > 0) {
+                putObj(c, "check", a);
+                setQuiet(c, System.currentTimeMillis() + chk * 60000L, upd(c, A_CHECK, id));
+            }
+        }
+        scheduleAll(c);
+    }
+
+    static void snooze(Context c) {
+        JSONObject a = AlarmService.current;
+        int n = AlarmService.snoozes;
+        if (a == null) {
+            AlarmService.stop(c);
+            return;
+        }
+        if (!canSnooze(a, n)) return; // the alarm screen hides Snooze when none are left
+        AlarmService.stop(c);
+        String id = a.optString("id");
+        long until = System.currentTimeMillis() + a.optInt("snz", 10) * 60000L;
+        try {
+            JSONObject s = new JSONObject();
+            s.put("id", id);
+            s.put("until", until);
+            s.put("n", n + 1);
+            s.put("alarm", a);
+            putObj(c, "snoozed", s);
+        } catch (JSONException ignored) {
+        }
+        setClock(c, until, upd(c, A_SNOOZE_FIRE, id));
+        if (!"test".equals(id)) event(c, "snooze", id, n + 1);
+        String label = a.optString("label", "");
+        NotificationCompat.Builder b = note(c, CH_SNOOZE, R.drawable.ic_stat_alarm, "Snoozed until " + hhmm(until),
+            (label.isEmpty() ? "" : label + ". ") + "Up already? Tap “I’m up” to stop it and log your wake-up time.")
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openApp(c, "vasek://alarm", 2))
+            .addAction(0, "I’m up", upd(c, A_UP, "snoozed"));
+        notify(c, N_SNOOZED, b.build());
+    }
+
+    /** "I'm up" from the snooze or wake-up check notification. */
+    static void up(Context c) {
+        cancel(c, A_RECHECK, "check");
+        cancel(c, A_CHECK, "check");
+        JSONObject chk = obj(c, "check");
+        if (chk != null) cancel(c, A_CHECK, chk.optString("id"));
+        putObj(c, "check", null);
+        cancelNote(c, N_CHECK);
+        JSONObject s = obj(c, "snoozed");
+        if (s != null) {
+            String id = s.optString("id");
+            cancel(c, A_SNOOZE_FIRE, id);
+            putObj(c, "snoozed", null);
+            if (!"test".equals(id)) event(c, "dismiss", id, s.optInt("n"));
+            JSONObject a = s.optJSONObject("alarm");
+            if (a != null && a.optInt("chk", 0) > 0 && !"test".equals(id)) {
+                putObj(c, "check", a);
+                setQuiet(c, System.currentTimeMillis() + a.optInt("chk", 0) * 60000L, upd(c, A_CHECK, id));
+            }
+        }
+        cancelNote(c, N_SNOOZED);
+        scheduleAll(c);
+    }
+
+    static void missed(Context c) {
+        JSONObject a = AlarmService.current;
+        AlarmService.stop(c);
+        if (a == null) return;
+        String id = a.optString("id");
+        if (!"test".equals(id)) event(c, "missed", id, AlarmService.snoozes);
+        scheduleAll(c);
+    }
+}
