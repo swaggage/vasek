@@ -214,9 +214,12 @@ def ui_tap(label):
     if not m: return 'no "' + label + '" button on screen'
     x1, y1, x2, y2 = map(int, m.groups()); adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)); return 'tapped ' + label
 rem = "Capacitor.nativePromise('VasekAlarm','setReminders',{items:[{id:'%s', at: Date.now() + 4000, title:'%s', text:'Starting now', kind:'task', %s acts:[['done','Done'],['snz:10','In 10 min'],['snz:60','In 1 hour']]}]}).then(() => 'reminder set')"
+log(ev('github.io', "window.remindSync = () => {}; 'the planner leaves the reminder list alone during this test'"))
 log(ev('github.io', rem % ('tsmkA', 'Smoke task', "ref:{k:'task', id:'t1', d: window.__TD},")))
-adb('shell', 'input', 'keyevent', '3'); time.sleep(13)  # Home screen: Dingus in the background
-notes = adb('shell', 'dumpsys', 'notification', '--noredact')
+adb('shell', 'input', 'keyevent', '3')  # Home screen: Dingus in the background
+for _ in range(20):
+    time.sleep(2); notes = adb('shell', 'dumpsys', 'notification', '--noredact')
+    if 'Smoke task' in notes: break
 blk = notes[notes.find('Smoke task') - 3000: notes.find('Smoke task') + 3000] if 'Smoke task' in notes else ''
 log('reminder shown:', bool(blk), '| buttons:', re.findall(r'(Done|In 10 min|In 1 hour)', blk)[:3] or ('actions' in blk))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12_reminder_buttons.png')
@@ -225,7 +228,10 @@ adb('shell', 'cmd', 'statusbar', 'collapse')
 log('reminder gone after Done:', 'Smoke task' not in adb('shell', 'dumpsys', 'notification', '--noredact'))
 log('task ticked off with Dingus in the background:', ev('github.io', "String(!!(__vasekT.S.tasks.get('t1') || {}).done)"), '| events left:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getEvents').then(r => JSON.stringify(r.events.filter(e => e.type === 'rdone')))"))
 log(ev('github.io', rem % ('tsmkB', 'Smoke snooze', '')))
-time.sleep(9); adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2)
+for _ in range(20):
+    time.sleep(2)
+    if 'Smoke snooze' in adb('shell', 'dumpsys', 'notification', '--noredact'): break
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2)
 log(ui_tap('In 10 min')); time.sleep(3); adb('shell', 'cmd', 'statusbar', 'collapse')
 al = adb('shell', 'dumpsys', 'alarm')
 whens = [int(x) for x in re.findall(r'origWhen (\d+)[^\n]*\n[^\n]*com\.vasek\.app\.REMIND', al)]
