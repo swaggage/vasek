@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const APP_VERSION = '202612092245';
+const APP_VERSION = '202612100921';
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let fs;
@@ -44,10 +44,48 @@ const downloads = {
 };
 
 const box = () => document.getElementById('auth');
+// Inside the Vasek phone app, Google won't sign in (it blocks sign-in inside apps), so sign-in happens in Chrome,
+// which then hands the account back to the app through a vasek://signin link.
+const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+const HANDOFF = !NATIVE && new URLSearchParams(location.search).has('appsignin');
+const SELF = location.origin + location.pathname;
+const AUTH_KEY = 'firebase:authUser:' + firebaseConfig.apiKey + ':[DEFAULT]';
+const escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#fff" opacity=".55" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>';
+function takeSignin(url) {
+  if (!url || !/^vasek:\/\/signin/i.test(url) || url.indexOf('#') < 0) return;
+  try {
+    const j = JSON.parse(decodeURIComponent(url.slice(url.indexOf('#') + 1)));
+    if (!j || !j.uid || !j.stsTokenManager || !j.stsTokenManager.refreshToken) throw new Error('incomplete');
+    localStorage.setItem(AUTH_KEY, JSON.stringify(j));
+    const b = box(); if (b) b.innerHTML = '<p class="authp">Signing you in…</p>';
+    setTimeout(() => location.replace(SELF), 150);
+  } catch (e) { if (!started) showSignIn('That sign-in didn’t come through. Tap the button to try again.'); }
+}
+function showHandoff(u) { // in Chrome: signed in, now send the account to the app
+  const b = box(); if (!b) return;
+  const link = 'vasek://signin#' + encodeURIComponent(JSON.stringify(u.toJSON()));
+  b.innerHTML = `<a class="gbtn" href="${escH(link)}">Open the Vasek app</a><p class="authp">Signed in as ${escH(u.email)}. Tap the button to finish signing in on the app.</p>` +
+    '<button class="lnkb" id="gother" type="button">Use a different Google account</button>';
+  document.getElementById('gother').onclick = () => signOut(auth).then(() => showSignIn('Sign in with the account you want to use in the app.'));
+}
+if (NATIVE) {
+  try {
+    Capacitor.addListener('App', 'appUrlOpen', e => takeSignin(e && e.url));
+    Capacitor.nativePromise('App', 'getLaunchUrl').then(r => r && takeSignin(r.url)).catch(() => {});
+  } catch (_) {}
+}
 function showSignIn(msg) {
   const b = box(); if (!b) return;
-  b.innerHTML = '<button class="gbtn" id="gsign" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#fff" opacity=".55" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z"/></svg>Sign in with Google</button>' +
-    `<p class="authp">${msg || 'Sign in to sync your planner between your phone and laptop.'}</p>`;
+  if (NATIVE) {
+    b.innerHTML = '<button class="gbtn" id="gsign" type="button">' + GICON + 'Sign in with Google</button>' +
+      `<p class="authp">${msg || 'Sign-in opens in Chrome. When it’s done, tap “Open the Vasek app” to come back.'}</p>`;
+    document.getElementById('gsign').onclick = () => Capacitor.nativePromise('VasekAlarm', 'openUrl', { url: SELF + '?appsignin=1' })
+      .then(() => showSignIn('Finish signing in in Chrome, then tap “Open the Vasek app”.')).catch(() => showSignIn('Couldn’t open Chrome. Check Chrome is installed, then try again.'));
+    return;
+  }
+  b.innerHTML = '<button class="gbtn" id="gsign" type="button">' + GICON + 'Sign in with Google</button>' +
+    `<p class="authp">${msg || (HANDOFF ? 'Sign in here, then you’ll go back to the Vasek app.' : 'Sign in to sync your planner between your phone and laptop.')}</p>`;
   document.getElementById('gsign').onclick = async () => {
     const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
     try { await signInWithPopup(auth, p); }
@@ -73,6 +111,9 @@ function start(user) {
   window.claude = { use: n => Promise.resolve(n === 'db' ? db : n === 'user' ? user$ : n === 'downloads' ? downloads : null) };
   const s = document.createElement('script'); s.src = 'app.js?v=' + APP_VERSION; document.body.appendChild(s);
 }
-getRedirectResult(auth).catch(() => {});
-onAuthStateChanged(auth, u => { if (u) start(u); else if (!started) showSignIn(); });
+if (!NATIVE) getRedirectResult(auth).catch(() => {});
+onAuthStateChanged(auth, u => {
+  if (HANDOFF) return u ? showHandoff(u) : showSignIn();
+  if (u) start(u); else if (!started) showSignIn();
+});
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {}));

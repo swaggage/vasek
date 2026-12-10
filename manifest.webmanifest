@@ -1,7 +1,7 @@
 {
   "name": "Vasek",
   "short_name": "Vasek",
-  "description": "My planner: tasks, habits, focus, money, shopping, gym and sleep.",
+  "description": "Your day in one place: tasks and calendar, habits, a focus timer, money, shopping, gym, and sleep with alarms that log when you wake up.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -24,6 +24,64 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "ss-n1.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Home: your day at a glance"
+    },
+    {
+      "src": "ss-n2.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Plan your day hour by hour"
+    },
+    {
+      "src": "ss-n3.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Sleep: alarms that log when you wake up"
+    },
+    {
+      "src": "ss-n4.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Focus timer with sounds"
+    },
+    {
+      "src": "ss-n5.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Money, shopping, gym and more"
+    },
+    {
+      "src": "ss-w1.jpg",
+      "sizes": "1920x1200",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Your day at a glance"
+    },
+    {
+      "src": "ss-w2.jpg",
+      "sizes": "1920x1200",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Plan the week"
+    },
+    {
+      "src": "ss-w3.jpg",
+      "sizes": "1920x1200",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Sleep and alarms"
     }
   ],
   "share_target": {

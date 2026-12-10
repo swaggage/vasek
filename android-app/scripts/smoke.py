@@ -1,0 +1,113 @@
+"""Tests the phone app on an Android emulator (run by GitHub after each build): opens the app, rings a test alarm and
+solves its sums, rings a real alarm with the screen off and stops it, checks the wake-up was recorded, sends a reminder,
+and looks for crashes. Saves screenshots and report.txt in app-check/. Usage: python smoke.py app-debug.apk"""
+import json, pathlib, re, subprocess, sys, time, urllib.request
+import websocket
+
+PKG = 'com.vasek.app'
+OUT = pathlib.Path('app-check'); OUT.mkdir(exist_ok=True)
+REPORT = []
+def log(*a):
+    s = ' '.join(str(x) for x in a); print(s, flush=True); REPORT.append(s)
+def adb(*a):
+    return subprocess.run(['adb', *a], capture_output=True, text=True, timeout=120).stdout
+def shot(name):
+    data = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout
+    (OUT / name).write_bytes(data); log('screenshot', name, len(data) // 1024, 'KB')
+def top():
+    m = re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*', adb('shell', 'dumpsys', 'activity', 'activities'))
+    return m[0].strip() if m else '?'
+def pages():
+    pid = adb('shell', 'pidof', PKG).strip().split(' ')[0]
+    if not pid: return []
+    adb('forward', '--remove-all'); adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid)
+    for _ in range(15):
+        try:
+            return json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5))
+        except Exception:
+            time.sleep(1)
+    return []
+def ev(where, expr):
+    for _ in range(10):
+        ps = [p for p in pages() if where in p.get('url', '')]
+        if ps: break
+        time.sleep(2)
+    else:
+        return 'NO PAGE (' + where + ') in ' + str([p.get('url') for p in pages()])
+    ws = websocket.create_connection(ps[0]['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
+    ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': expr, 'awaitPromise': True, 'returnByValue': True}}))
+    while True:
+        m = json.loads(ws.recv())
+        if m.get('id') == 1:
+            ws.close(); r = m.get('result', {})
+            return r.get('result', {}).get('value', r.get('exceptionDetails', r))
+def section(t): log('\n== ' + t)
+
+apk = sys.argv[1]
+section('install and open')
+log(adb('install', '-r', apk).strip())
+adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
+adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000')
+adb('logcat', '-c')
+log(adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity').strip().replace('\n', ' | '))
+time.sleep(25)
+shot('1_open.png'); log('on screen:', top())
+log('pages:', [p.get('url') for p in pages()])
+log('native app:', ev('github.io', 'String(window.Capacitor && Capacitor.isNativePlatform())'))
+log('permissions:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','permissions').then(r => JSON.stringify(r))"))
+
+section('test alarm with the sums task, screen off')
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:8, alarm:{label:'Smoke test', task:'math', lvl:'easy', snz:5, snzMax:2, ramp:true, vib:true}}).then(() => 'scheduled')"))
+adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')
+time.sleep(16)
+shot('2_test_ringing.png'); log('on screen:', top())
+log('alarm screen says:', ev('ring.html', "document.body.innerText.replace(/\\n+/g,' | ')"))
+log('solving:', ev('ring.html', """(async () => {
+  document.getElementById('stop').click(); await new Promise(r => setTimeout(r, 400));
+  for (let i = 0; i < 3; i++) {
+    const q = document.querySelector('.q').textContent.replace('=', '').replace('×', '*').replace('−', '-');
+    const a = String(Function('return ' + q)());
+    for (const ch of a) document.querySelector('[data-k="' + ch + '"]').click();
+    document.querySelector('[data-k="ok"]').click(); await new Promise(r => setTimeout(r, 250));
+  }
+  return 'solved: ' + document.body.innerText.replace(/\\n+/g, ' ');
+})()"""))
+time.sleep(8)
+shot('3_after_test.png'); log('on screen:', top())
+log('events after test alarm (should be none):', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getEvents').then(r => JSON.stringify(r.events))"))
+
+section('real alarm: rings, stopped, wake-up recorded')
+log('set:', ev('github.io', """(() => { const d = new Date(Date.now() + 75000);
+  return Capacitor.nativePromise('VasekAlarm','setAlarms',{alarms:[{id:'smoke1', h:d.getHours(), m:d.getMinutes(), days:[], on:true, label:'Smoke alarm', snd:'', vib:true, ramp:false, snz:10, snzMax:3, task:'none', lvl:'normal', chk:0, skip:null}]})
+    .then(r => 'next ' + new Date(r.next).toTimeString().slice(0,5) + ' now ' + new Date().toTimeString().slice(0,5)); })()"""))
+log('android alarm list:', ' / '.join(l.strip() for l in adb('shell', 'dumpsys', 'alarm').split('\n') if PKG in l)[:600])
+adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')
+ok = False
+for i in range(30):
+    time.sleep(5)
+    if 'RingActivity' in top(): ok = True; break
+log('rang:', ok, 'after about', (i + 1) * 5, 's')
+time.sleep(3)
+shot('4_real_ringing.png')
+log('alarm screen says:', ev('ring.html', "document.body.innerText.replace(/\\n+/g,' | ')"))
+log('stop:', ev('ring.html', "document.getElementById('stop').click(), 'tapped Stop'"))
+time.sleep(10)
+shot('5_after_real.png'); log('on screen:', top())
+log('events (want dismiss + off):', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getEvents').then(r => JSON.stringify(r.events))"))
+
+section('reminder and keep-awake')
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setReminders',{items:[{id:'smk', at: Date.now() + 15000, title:'Smoke reminder', text:'Wind down', kind:'sleep'}]}).then(() => 'reminder set')"))
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:true, title:'Sleep sounds', text:'Rain'}).then(() => 'keep on')"))
+time.sleep(25)
+notes = adb('shell', 'dumpsys', 'notification', '--noredact')
+log('notifications from Vasek:', re.findall(r'(?:android\.title=String \(([^)]*)\))', notes)[:12])
+log('keep-awake service running:', 'KeepAliveService' in adb('shell', 'dumpsys', 'activity', 'services', PKG))
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:false}).then(() => 'keep off')"))
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('6_notifications.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
+
+section('crashes')
+crash = adb('logcat', '-d', '-b', 'crash')
+log('crash log:', crash.strip()[:3000] or 'none')
+errs = [l for l in adb('logcat', '-d').split('\n') if PKG in l and (' E ' in l or 'FATAL' in l)]
+log('app errors:', '\n'.join(errs[:40]) or 'none')
+(OUT / 'report.txt').write_text('\n'.join(REPORT))
