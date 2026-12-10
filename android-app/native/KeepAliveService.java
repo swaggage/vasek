@@ -24,12 +24,20 @@ public class KeepAliveService extends Service {
     public int onStartCommand(Intent in, int flags, int startId) {
         String title = in == null ? "Vasek" : in.getStringExtra("title");
         String text = in == null ? "" : in.getStringExtra("text");
-        Notification n = AlarmStore.note(this, AlarmStore.CH_KEEP, R.drawable.ic_stat_vasek, title == null ? "Vasek" : title, text == null ? "" : text)
+        long end = in == null ? 0 : in.getLongExtra("end", 0);
+        NotificationCompat.Builder b = AlarmStore.note(this, AlarmStore.CH_KEEP, R.drawable.ic_stat_vasek, title == null ? "Vasek" : title, text == null ? "" : text)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
-            .setContentIntent(AlarmStore.openApp(this, "vasek://open", 4))
-            .build();
+            .setContentIntent(AlarmStore.openApp(this, in != null && in.getStringExtra("url") != null ? in.getStringExtra("url") : "vasek://open", 4));
+        if (end > System.currentTimeMillis()) {
+            // a live countdown in the notification (and on Android 16, a chip in the status bar), without waking the app
+            b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setCategory(NotificationCompat.CATEGORY_PROGRESS);
+        } else if (in != null && in.getLongExtra("since", 0) > 0) {
+            b.setWhen(in.getLongExtra("since", 0)).setShowWhen(true).setUsesChronometer(true); // flow mode counts up
+        }
+        Notification n = b.build();
+        if (in != null && in.getBooleanExtra("promote", false)) n.extras.putBoolean("android.requestPromotedOngoing", true); // Android 16 Live Updates
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(NID, n);
         if (wl == null) {

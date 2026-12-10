@@ -380,7 +380,7 @@ function tipsCard() {
 }
 function sleepHome() {
   if (NATIVE && Date.now() - (S.permAt || 0) > 30000) { S.permAt = Date.now(); refreshPerm(); }
-  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + alarmsCard() + diaryCard() + '</div><div>' + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
+  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + alarmsCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
   if (S.night) h += nightHTML();
   return h;
 }
@@ -439,19 +439,28 @@ function remindSync() {
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
-    items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)));
+    items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)), ...habitRemItems(now));
     items.sort((a, b) => a.at - b.at);
     const list = items.slice(0, 64), sig = JSON.stringify(list);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: trS(x.title), text: trS(x.text) })) }).catch(e => console.warn('Vasek reminders', e));
+    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Vasek reminders', e));
   }, 1500);
 }
-let KEEP = false;
-function keepSync() { // a quiet notification keeps sleep sounds and the focus timer going with the screen off
+let KEEP = '';
+function keepSync() { // a quiet notification keeps sleep sounds and the focus timer going with the screen off; for focus it counts down by itself
   if (!NATIVE) return;
-  const f = S.focus && !S.focus.pausedAt, want = !!S.ssnd || !!f;
-  if (want === KEEP) return; KEEP = want;
-  nat('keepAwake', { on: want, title: S.ssnd ? soundLabel(S.ssnd.kind) + ' playing' : 'Focus session running', text: S.ssnd ? (S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Vasek') : 'Tap to open Vasek' }).catch(() => {});
+  const f = S.focus && !S.focus.pausedAt ? S.focus : null, st = f && fstate(f);
+  let o = null;
+  if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Vasek', url: 'vasek://sleep' };
+  else if (st) {
+    const t = S.tasks.get(f.taskId), name = (t && t.title) || f.label || '', end = st.flow || st.phase === 'done' ? 0 : Math.round((Date.now() + st.left) / 1000) * 1000;
+    o = st.phase === 'break' ? { title: 'Break', text: 'Back to it at ' + hhmm(end), end, url: 'vasek://focus', promote: true }
+      : st.phase === 'done' ? { title: 'Break over', text: 'Tap to start the next round', url: 'vasek://focus' }
+      : { title: name ? 'Focus · ' + name : 'Focus session running', text: st.flow ? 'Flow mode: no timer, stop when you’re ready' : 'Break at ' + hhmm(end), end, since: st.flow ? f.startedAt : 0, url: 'vasek://focus', promote: true, own: !!name };
+  }
+  const sig = o ? JSON.stringify(Object.assign({}, o, { end: Math.round((o.end || 0) / 10000) })) : '';
+  if (sig === KEEP) return; KEEP = sig;
+  nat('keepAwake', o ? Object.assign({ on: true }, o, { title: o.own ? (RUON ? o.title.replace(/^Focus · /, 'Фокус · ') : o.title) : trS(o.title), text: trS(o.text) }) : { on: false }).catch(() => {});
 }
 function backButton() {
   if (S.sheet) return closeSheet();
@@ -472,6 +481,9 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'sleepnow') { lifeGo('sleep'); openGoSleep(); return; }
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
   if (what === 'money') { lifeGo('money'); bankSync(); }
+  if (what === 'spend') { lifeGo('money'); setTimeout(() => openSpend(), 250); }
+  if (what === 'focus') go('focus');
+  if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }
   if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
 }
 function sleepStart() { // called once when Vasek starts

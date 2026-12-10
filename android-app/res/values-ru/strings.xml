@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Задачи и события на сегодня, следующий будильник и быстрое добавление</string>
+    <string name="sc_add">Добавить</string>
+    <string name="sc_add_long">Добавить задачу или что-то ещё</string>
+    <string name="sc_spend">Записать трату</string>
+    <string name="sc_spend_long">Записать, сколько потратил</string>
+    <string name="sc_focus">Фокус</string>
+    <string name="sc_focus_long">Открыть таймер фокуса</string>
+    <string name="sc_alarm">Новый будильник</string>
+    <string name="sc_alarm_long">Поставить новый будильник</string>
+    <string name="tile_label">Добавить в Vasek</string>
+</resources>

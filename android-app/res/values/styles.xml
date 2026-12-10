@@ -14,10 +14,12 @@
         <item name="android:windowBackground">@color/vasek_bg</item>
     </style>
 
-    <!-- The start-up screen: the lion on the Vasek background, until the website has loaded -->
+    <!-- The start-up screen: the gold ring draws itself and the sun rises onto it (Android 12+), then the website's
+         own start-up screen puts the lion inside -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/vasek_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_lion</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_anim</item>
+        <item name="windowSplashScreenAnimationDuration">900</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 

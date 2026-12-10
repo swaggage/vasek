@@ -245,7 +245,7 @@ function plusAct2(act, b, v) {
     case 'lc-save': { const C = S.plc, num = String(C.num || '').trim(); if (!C.n.trim() || !/^[\w -]{4,40}$/.test(num)) { toast('Type the name and the card number'); break; } saveShop({ cards: { [newId()]: { n: C.n.trim().slice(0, 30), num } } }); closeSheet(); toast('Card saved'); break; }
     case 'lc-del': { const id = S.plc.show, old = S.shop.cards[id]; saveShop({ cards: { [id]: null } }); closeSheet(); toast('Card deleted', () => saveShop({ cards: { [id]: old } })); break; }
     case 'ex-hist': S.pexh = v; openSheet('exh'); break;
-    default: return false;
+    default: return delightAct(act, b, v);
   }
   return true;
 }
@@ -273,7 +273,7 @@ function plusSheet2(k) {
   if (k === 'extinfo') return extInfoHTML();
   if (k === 'lcard') return S.plc ? lcHTML() : '';
   if (k === 'exh') return S.pexh ? exHistHTML() : '';
-  return null;
+  return delightSheet(k);
 }
 // Android 13+ blocks "notification access" for apps installed outside the Play Store until you allow it once.
 const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Vasek</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';

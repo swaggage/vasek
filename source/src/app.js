@@ -220,7 +220,7 @@ function saveSettings() {
   if (store.planner) queue('planner', () => store.planner.set({ schema: 1, settings: S.settings }));
 }
 function putHabit(x) {
-  const b = { name: x.name || 'Habit', color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null, wk: hWk(x) || null,
+  const b = { name: x.name || 'Habit', color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null, wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null,
     order: x.order || Date.now(), doneDates: x.doneDates || {}, createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.habits.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
@@ -496,10 +496,10 @@ function addHabitNamed(v) {
   return true;
 }
 function habitsSheetHTML() {
-  let h = `<div class="sh-h"><h2 id="shTitle">Edit habits</h2>${xBtn}</div><p class="sub">Rename habits, choose how often, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.</p>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">Edit habits</h2>${xBtn}</div><p class="sub">Rename habits, choose how often, set reminders, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.</p>`;
   h += habitList().map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon });
     return `<div class="row hrow" data-hid="${esc(x.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
-      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name">${habitFreqSel(x)}<button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button></div>`; }).join('');
+      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name">${habitFreqSel(x)}<button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button>${habitRemHTML(x)}</div>`; }).join('');
  h += '<div class="sub-in"><input id="h-new" placeholder="New habit, e.g. drink water, or gym 3 times a week" aria-label="New habit" enterkeyhint="done"><button class="btn" data-act="h-add">Add</button></div>';
   return h + '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>';
 }
@@ -682,7 +682,7 @@ async function wakeSync() {
 document.addEventListener('visibilitychange', () => { wake = null; wakeSync(); });
 function notify(title, body) {
   if (!FSET().focusNotify || !('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
-  const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'vasek-focus' };
+  const opts = { body: trS(body), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'vasek-focus' }; title = trS(title);
   try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => {}); else new Notification(title, opts); } catch (_) {}
 }
 /* ---------- focus creatures ----------
@@ -1065,6 +1065,7 @@ function renderHeader() {
   document.querySelectorAll('[data-act=tab]').forEach(b => {
     if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
+  tabInd();
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
@@ -1615,7 +1616,7 @@ document.addEventListener('click', e => {
   if (!b) { if (e.target.id === 'scrim' && S.sheet !== 'form') closeSheet(); return; }
   const act = b.dataset.act, host = b.closest('[data-id]'), id = host ? host.dataset.id : null, hd = host ? host.dataset.date || null : null, v = b.dataset.v;
   switch (act) {
-    case 'tab': tabGo(v); break;
+    case 'tab': vtTab(v); break;
     case 'prev': case 'next': {
       const n = act === 'prev' ? -1 : 1;
       if (S.view === 'day') S.day = V.addDays(S.day, n); else if (S.view === 'week') S.week = V.addDays(S.week, 7 * n); else if (S.view === 'year') S.year += n; else S.month = shiftMonth(S.month, n);
@@ -1913,7 +1914,7 @@ function boot() {
   const glance = () => { if (!sub || !el.isConnected) return; try { sub.textContent = bootLine(); sub.classList.add('on'); } catch (_) {} };
   setTimeout(glance, reduce ? 0 : 950);
   setTimeout(glance, 1500); // again, in case your tasks arrived in between
-  const end = () => { el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
+  const end = () => { if (el.classList.contains('gone')) return; bootFly(el); el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
   setTimeout(end, reduce ? 1400 : 2300);
   el.addEventListener('click', end);
 }

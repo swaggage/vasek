@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the Vasek icon: these four. Each opens a vasek:// link the app already understands. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/sc_add"
+        android:shortcutShortLabel="@string/sc_add" android:shortcutLongLabel="@string/sc_add_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://add"
+            android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="spend" android:enabled="true" android:icon="@drawable/sc_spend"
+        android:shortcutShortLabel="@string/sc_spend" android:shortcutLongLabel="@string/sc_spend_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://spend"
+            android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="focus" android:enabled="true" android:icon="@drawable/sc_focus"
+        android:shortcutShortLabel="@string/sc_focus" android:shortcutLongLabel="@string/sc_focus_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://focus"
+            android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="alarm" android:enabled="true" android:icon="@drawable/sc_alarm"
+        android:shortcutShortLabel="@string/sc_alarm" android:shortcutLongLabel="@string/sc_alarm_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://newalarm"
+            android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
+    </shortcut>
+</shortcuts>

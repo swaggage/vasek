@@ -11,6 +11,9 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
@@ -237,7 +240,11 @@ public class VasekAlarmPlugin extends Plugin {
         Context c = getContext();
         Intent i = new Intent(c, KeepAliveService.class)
             .putExtra("title", call.getString("title", "Vasek"))
-            .putExtra("text", call.getString("text", "Tap to open Vasek"));
+            .putExtra("text", call.getString("text", "Tap to open Vasek"))
+            .putExtra("end", call.getDouble("end") == null ? 0L : call.getDouble("end").longValue())
+            .putExtra("promote", Boolean.TRUE.equals(call.getBoolean("promote", false)))
+            .putExtra("url", call.getString("url", "vasek://open"))
+            .putExtra("since", call.getDouble("since") == null ? 0L : call.getDouble("since").longValue());
         try {
             if (Boolean.TRUE.equals(call.getBoolean("on", false))) ContextCompat.startForegroundService(c, i);
             else c.stopService(i);
@@ -245,6 +252,37 @@ public class VasekAlarmPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Couldn't keep running: " + e.getMessage());
         }
+    }
+
+    /** A short, crisp buzz for ticks and celebrations: the phone's own haptic "primitives" where it has them (Android 11+). */
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        String k = call.getString("kind", "tick");
+        try {
+            Vibrator v;
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = getContext().getSystemService(VibratorManager.class);
+                v = vm == null ? null : vm.getDefaultVibrator();
+            } else v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) { call.resolve(); return; }
+            VibrationEffect e = null;
+            if (Build.VERSION.SDK_INT >= 30) {
+                int click = VibrationEffect.Composition.PRIMITIVE_CLICK, tick = VibrationEffect.Composition.PRIMITIVE_TICK, rise = VibrationEffect.Composition.PRIMITIVE_QUICK_RISE;
+                if (v.areAllPrimitivesSupported(click, tick, rise)) {
+                    VibrationEffect.Composition c = VibrationEffect.startComposition();
+                    if ("light".equals(k)) c.addPrimitive(tick, 0.5f);
+                    else if ("done".equals(k)) { c.addPrimitive(click, 0.8f); c.addPrimitive(tick, 0.5f, 70); }
+                    else if ("celebrate".equals(k)) { c.addPrimitive(rise, 0.6f); c.addPrimitive(click, 1f, 30); c.addPrimitive(tick, 0.6f, 90); c.addPrimitive(tick, 0.4f, 90); }
+                    else c.addPrimitive(click, 0.85f);
+                    e = c.compose();
+                }
+            }
+            if (e == null && Build.VERSION.SDK_INT >= 29)
+                e = VibrationEffect.createPredefined("light".equals(k) ? VibrationEffect.EFFECT_TICK : "celebrate".equals(k) ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK);
+            if (e == null && Build.VERSION.SDK_INT >= 26) e = VibrationEffect.createOneShot("light".equals(k) ? 8 : 14, VibrationEffect.DEFAULT_AMPLITUDE);
+            if (e != null) v.vibrate(e); else v.vibrate("light".equals(k) ? 8 : 14);
+        } catch (Exception ignored) { }
+        call.resolve();
     }
 
     @PluginMethod

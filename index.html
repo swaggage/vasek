@@ -1610,7 +1610,128 @@ body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 .hrow:has(.hfreq){row-gap:6px;padding-bottom:6px}
 .hrow .hfreq{grid-column:2 / 3;grid-row:2;justify-self:start;font-size:13.5px;min-height:38px;max-width:100%}
 
-:root{--build:"202612101606"}
+/* ---------- Day Arc (December 2026): your energy as a landscape the sun travels over ---------- */
+.harc{display:block;width:100%;position:relative;overflow:hidden;text-align:left;isolation:isolate;padding:15px 16px 13px;
+  background:radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 24%,transparent),transparent 64%),var(--s1)}
+.harc[data-sky=night],.arc-big[data-sky=night]{background:
+  radial-gradient(1.4px 1.4px at 12% 22%,rgba(255,255,255,.8) 70%,transparent),radial-gradient(1px 1px at 31% 12%,rgba(255,255,255,.7) 70%,transparent),
+  radial-gradient(1.4px 1.4px at 58% 18%,rgba(255,255,255,.75) 70%,transparent),radial-gradient(1px 1px at 77% 9%,rgba(255,255,255,.7) 70%,transparent),
+  radial-gradient(1.2px 1.2px at 90% 27%,rgba(255,255,255,.7) 70%,transparent),
+  radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 20%,transparent),transparent 64%),var(--s1)}
+.arc-big[data-sky=night]{background-color:var(--s2)}
+.arc-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arc-ph{font:800 var(--t3)/1.1 var(--disp);font-variation-settings:"wdth" 86;letter-spacing:-.01em;color:var(--ink)}
+.arc-u{font-size:var(--t1);font-weight:700;color:color-mix(in srgb,var(--sky) 60%,var(--ink))}
+.arc-fig{display:block;position:relative;margin:4px -6px 0;aspect-ratio:320/140}
+.arc-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.arc-sky{fill:none;stroke:color-mix(in srgb,var(--sky) 60%,transparent);stroke-width:1.5;stroke-dasharray:.5 1.5;stroke-linecap:round}
+.arc-hill{fill:none;stroke:var(--sky);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.arc-base{stroke:color-mix(in srgb,var(--ink) 16%,transparent);stroke-width:1}
+.arc-mk.dn{opacity:.35}
+.arc-now{stroke:color-mix(in srgb,var(--sky) 75%,transparent);stroke-width:1.2;stroke-dasharray:2 3}
+.arc-dot{fill:var(--ink);stroke:var(--s1);stroke-width:2.2}
+.arc-t{font:700 10.5px var(--disp);fill:var(--dim);font-variant-numeric:tabular-nums}
+.arc-t.mid{fill:color-mix(in srgb,var(--dim) 70%,transparent)}
+.arc-lb{font:700 9.5px var(--disp);fill:var(--mut);letter-spacing:.02em}
+.arc-tip{display:block;color:var(--mut);font-size:14px;line-height:1.4;margin-top:4px}
+.aorb{position:absolute;width:20px;height:20px;border-radius:50%;translate:-50% -50%;pointer-events:none;transition:left 1.2s ease,top 1.2s ease;
+  background:radial-gradient(circle at 40% 38%,#FFF6DA,var(--sky) 66%);box-shadow:0 0 18px 5px color-mix(in srgb,var(--sky) 48%,transparent)}
+.aorb.moon{background:none;box-shadow:inset -6px 2px 0 0 #ECEAFF,0 0 16px 2px rgba(150,160,255,.35)}
+.aorb.land{animation:orb-land .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes orb-land{from{scale:1.7}}
+.drawin .arc-svg{animation:arc-wipe 1.2s var(--ad,0ms) cubic-bezier(.35,.6,.2,1) both}
+.drawin .aorb{animation:orb-in .55s calc(var(--ad,0ms) + 100ms) cubic-bezier(.3,1.6,.5,1) both}
+.drawin .arc-h,.drawin .arc-tip{animation:arc-txt .6s calc(var(--ad,0ms) + 250ms) ease both}
+@keyframes arc-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes orb-in{from{scale:0}}
+@keyframes arc-txt{from{opacity:0;transform:translateY(6px)}}
+.flyorb{position:fixed;z-index:101;border-radius:50%;pointer-events:none;will-change:transform}
+.card.harc{display:block;width:100%;text-align:left;color:var(--ink)}
+.arc-big{position:relative;border-radius:var(--r2);padding:12px 10px 8px;margin:var(--f2) 0 var(--f3);
+  background:radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 22%,transparent),transparent 64%),var(--s2)}
+.arc-big .arc-fig{margin:0}
+.eph{list-style:none;margin:0 0 var(--f3);padding:0;display:grid;gap:2px}
+.eph li{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:12px;padding:9px 10px;border-radius:14px}
+.eph li .num{grid-row:1/3;color:var(--mut);font-size:var(--t1);padding-top:3px}
+.eph li b{font-size:16px;line-height:1.3}
+.eph li small{color:var(--mut);font-size:14px;line-height:1.38}
+.eph li.cur{background:var(--accbg);box-shadow:inset 0 0 0 1px var(--accln)}
+.eph li.cur .num{color:var(--ink)}
+.eph li.past{opacity:.55}
+.eds{margin:0 0 var(--f3);padding:12px 14px;border-radius:16px;background:var(--s2)}
+.eds>svg.i{color:var(--acc)}
+
+/* ---------- ticks burst, the day-complete sunrise ---------- */
+.burst{position:fixed;z-index:120;width:0;height:0;pointer-events:none}
+.burst i{position:absolute;left:0;top:0;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.burst i.alt{width:5px;height:5px;background:var(--hi)}
+.burst b{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;border:2px solid var(--c);translate:-50% -50%;animation:bring .55s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes bring{from{scale:.4;opacity:.9}to{scale:1.9;opacity:0}}
+.ddone{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:var(--f4);background:color-mix(in srgb,var(--bg) 60%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:bt-fadein .3s ease both;cursor:pointer;transition:opacity .35s ease}
+.ddone.out{opacity:0}
+.dd-c{display:grid;justify-items:center;gap:6px;text-align:center;padding:26px 30px 24px;border-radius:var(--r3);background:var(--s1);max-width:320px;
+  box-shadow:0 30px 80px -24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);animation:dd-pop .6s cubic-bezier(.3,1.45,.5,1) both}
+@keyframes dd-pop{from{opacity:0;transform:translateY(24px) scale(.9)}}
+.dd-sun{position:relative;width:104px;height:104px;margin-bottom:6px}
+.dd-sun b{position:absolute;inset:28px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#FFF6DA,#FFC23D 66%);box-shadow:0 0 34px 10px rgba(255,194,61,.42);animation:dd-rise .8s .1s cubic-bezier(.3,1.4,.5,1) both}
+.dd-sun i{position:absolute;left:50%;top:50%;width:5px;height:15px;margin:-7.5px 0 0 -2.5px;border-radius:3px;background:#FFC23D;
+  transform:rotate(calc(var(--k) * 30deg)) translateY(-41px) scaleY(0);animation:dd-ray .5s calc(.35s + var(--k) * 30ms) cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes dd-rise{from{transform:translateY(34px) scale(.3);opacity:0}}
+@keyframes dd-ray{to{transform:rotate(calc(var(--k) * 30deg)) translateY(-41px) scaleY(1)}}
+.dd-c strong{font:800 var(--t3)/1.1 var(--disp);font-variation-settings:"wdth" 86}
+.dd-c span{color:var(--mut);font-size:15px;line-height:1.4}
+
+/* ---------- bottom bar: a lifted bar, with the highlight springing between tabs ---------- */
+.tabs{position:relative;background:color-mix(in srgb,var(--s1) 90%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 14px 34px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07)}
+.tabs button{position:relative;z-index:1}
+.tind{position:absolute;left:0;z-index:0;border-radius:15px;background:var(--acc);pointer-events:none;transition:opacity .2s;
+  box-shadow:0 4px 14px -4px color-mix(in srgb,var(--acc) 70%,transparent)}
+.tabs:has(.tind) button[aria-current=page] svg.i{background:transparent}
+.tabs:has(.tind) button[aria-current=page] .ticon{box-shadow:none}
+.card.harc .ch{margin-bottom:8px}
+.card.harc .arc-ph{font:700 17px/1.2 var(--disp)}
+.tabs button svg.i{transition:color .25s ease}
+
+/* ---------- tab changes slide (View Transitions) ---------- */
+main{view-transition-name:main}
+.tabs{view-transition-name:tabs}
+.top{view-transition-name:top}
+::view-transition-old(tabs),::view-transition-new(tabs){animation:none}
+::view-transition-old(main){animation:vt-out .2s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(main){animation:vt-in .36s cubic-bezier(.2,.8,.2,1) both}
+:root[data-vt=back]::view-transition-old(main){animation-name:vt-out-b}
+:root[data-vt=back]::view-transition-new(main){animation-name:vt-in-b}
+::view-transition-old(top){animation:vt-fade .16s ease both}
+::view-transition-new(top){animation:vt-fade .24s .06s ease reverse both}
+@keyframes vt-out{to{opacity:0;transform:translateX(-5%)}}
+@keyframes vt-in{from{opacity:0;transform:translateX(7%)}}
+@keyframes vt-out-b{to{opacity:0;transform:translateX(5%)}}
+@keyframes vt-in-b{from{opacity:0;transform:translateX(-7%)}}
+@keyframes vt-fade{to{opacity:0}}
+
+/* habit reminders (in Edit habits) */
+.hrow:has(.hrem){row-gap:6px;padding-bottom:8px}
+.hrow .hrem{grid-column:2 / 4;grid-row:3;display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.hrem>svg.i{width:18px;height:18px;color:var(--tc)}
+.hrem small{color:var(--dim);font-size:13px}
+.hrt{display:inline-flex;align-items:center;height:38px;border-radius:12px;background:var(--s3);padding-left:10px}
+.hrt input{background:none;border:0;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;height:38px;padding:0;min-width:64px}
+.hrt input::-webkit-calendar-picker-indicator{display:none}
+.hrt .x{width:34px;height:38px;display:grid;place-items:center;color:var(--mut)}
+.hrt .x svg.i{width:16px;height:16px}
+.hrem .lnk{min-height:38px;font-weight:700;color:var(--acc)}
+@media (min-width:900px){
+  .harc.hc{display:grid;grid-template-columns:minmax(240px,1fr) auto;grid-template-rows:auto 1fr;column-gap:28px;align-items:start;padding:22px 26px 18px}
+  .harc.hc .arc-h{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
+  .harc.hc .arc-ph{font-size:30px}
+  .harc.hc .arc-tip{grid-column:1;grid-row:2;font-size:15px;max-width:34ch}
+  .harc.hc .arc-fig{grid-column:2;grid-row:1 / 3;width:min(52vw,500px);margin:0}
+  .card.harc .arc-fig{width:min(100%,460px);margin:4px auto 0}
+}
+
+:root{--build:"202612101939"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -1673,6 +1794,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612101606"></script>
+<script type="module" src="shell.js?v=202612101939"></script>
 </body>
 </html>

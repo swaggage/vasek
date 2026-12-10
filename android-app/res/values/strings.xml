@@ -5,4 +5,13 @@
     <string name="package_name">com.vasek.app</string>
     <string name="custom_url_scheme">vasek</string>
     <string name="widget_desc">Today’s tasks and events, your next alarm, and a quick way to add something</string>
+    <string name="sc_add">Add</string>
+    <string name="sc_add_long">Add a task or anything else</string>
+    <string name="sc_spend">Log spending</string>
+    <string name="sc_spend_long">Log something you spent</string>
+    <string name="sc_focus">Focus</string>
+    <string name="sc_focus_long">Open the focus timer</string>
+    <string name="sc_alarm">New alarm</string>
+    <string name="sc_alarm_long">Set a new alarm</string>
+    <string name="tile_label">Add to Vasek</string>
 </resources>

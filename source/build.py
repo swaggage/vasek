@@ -4,7 +4,7 @@ src = root / 'src'
 core = (src / 'core.js').read_text()
 core = re.sub(r"\nif \(typeof module.*\n", "\n", core)
 import base64
-app = (src / 'app.js').read_text() + '\n' + (src / 'life.js').read_text() + '\n' + (src / 'home.js').read_text() + ''.join('\n' + (src / f).read_text() for f in ['plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js']) + '\n' + (src / 'sleep.js').read_text()
+app = (src / 'app.js').read_text() + '\n' + (src / 'life.js').read_text() + '\n' + (src / 'home.js').read_text() + ''.join('\n' + (src / f).read_text() for f in ['plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js', 'delight.js']) + '\n' + (src / 'sleep.js').read_text()
 icon = 'data:image/jpeg;base64,' + base64.b64encode((root / 'assets' / 'focus.jpg').read_bytes()).decode()
 app = app.replace('__FOCUS_ICON__', icon)
 body_icon = icon

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+            <group android:name="ring" android:pivotX="144" android:pivotY="144" android:rotation="-90">
+                <path android:name="ringPath" android:strokeColor="#FFC23D" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
+                    android:trimPathEnd="0" android:pathData="M214,144 A70,70 0 1 1 74,144 A70,70 0 1 1 214,144" />
+            </group>
+            <path android:name="hills" android:strokeColor="#FF7A5C" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+                android:trimPathEnd="0" android:pathData="M112,156 C118,140 125,136 132,145 S143,158 150,150 S161,137 170,152" />
+            <group android:name="sun" android:pivotX="144" android:pivotY="144" android:rotation="-120">
+                <path android:name="sunGlow" android:fillAlpha="0" android:fillColor="#55FFC23D" android:pathData="M144,54a20,20 0 1 1 0,40a20,20 0 1 1 0,-40z" />
+                <path android:name="sunDot" android:fillAlpha="0" android:pathData="M144,62a12,12 0 1 1 0,24a12,12 0 1 1 0,-24z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="radial" android:centerX="141" android:centerY="70" android:gradientRadius="16"
+                            android:startColor="#FFF8E2" android:centerColor="#FFD25E" android:endColor="#FFB02E" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="ringPath">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:duration="700" android:valueFrom="0" android:valueTo="1"
+                android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="hills">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:startOffset="350" android:duration="550" android:valueFrom="0" android:valueTo="1"
+                android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="sun">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="rotation" android:startOffset="150" android:duration="750" android:valueFrom="-120" android:valueTo="34"
+                android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="sunDot">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:startOffset="150" android:duration="300" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="sunGlow">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:startOffset="500" android:duration="400" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

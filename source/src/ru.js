@@ -149,6 +149,7 @@ This year|Этот год
 =Timer|Таймер
 =Stopwatch|Секундомер
 =Break|Перерыв
+=Focus done|Фокус окончен
 =Rest|Отдых
 =Set|Подход
 =Reps|Повторы
@@ -469,8 +470,8 @@ How much will it be?|Сколько придёт?
 If you add it, Vasek adds it to your balance on the day, then asks for the next date.|Если укажешь, Vasek в этот день добавит сумму к балансу и спросит следующую дату.
 Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.|Student Finance England выплачивает кредит на проживание в начале каждого семестра: в конце сентября или начале октября, в январе и апреле. Точные даты — в твоём аккаунте Student Finance.
 Add when money next comes in, and Vasek will show how much you can spend each day until then.|Укажи, когда придут деньги, и Vasek покажет, сколько можно тратить в день до этого.
-Add your next payment date to see a daily amount|Укажи дату следующего поступления, чтобы видеть сумму на день
-Set up your balance for a daily amount|Укажи баланс, чтобы видеть сумму на день
+Add your payday for a daily budget|Укажи день поступления денег, чтобы видеть бюджет на день
+Set up your balance for a daily budget|Укажи баланс, чтобы видеть бюджет на день
 It's a free trial|Это пробный период
 Vasek warns you 3 days before it ends, so you can cancel in time.|Vasek предупредит за 3 дня до конца, чтобы ты успел отменить.
 Phone contract|Мобильный тариф
@@ -852,11 +853,167 @@ link and paste it below. If publishing is turned off for students, ask the IT Se
 · one tap logs it for today|· одно нажатие — и записано на сегодня
 · picked from what you typed|· выбрано по тому, что ты написал
 Week|Неделя
+5 more minutes|Ещё 5 минут
+Alarm deleted|Будильник удалён
+Break over.|Перерыв окончен.
+Calendar removed|Календарь удалён
+Card deleted|Карта удалена
+Card saved|Карта сохранена
+Check the times|Проверь время
+Choose a sound in the Vasek app on your phone|Выбери звук в приложении Vasek на телефоне
+=Copied|Скопировано
+Couldn’t copy|Не получилось скопировать
+Countdown deleted|Отсчёт удалён
+Countdown saved|Отсчёт сохранён
+Day planned · +10 energy|День спланирован · +10 энергии
+=Deleted|Удалено
+Done for the day · +10 energy. Sleep well.|День закрыт · +10 энергии. Спокойной ночи.
+Four places at most. Take one off first.|Не больше четырёх. Сначала убери один.
+Give it a name|Дай название
+Give the workout a name|Дай тренировке название
+Goal deleted|Цель удалена
+Goal saved|Цель сохранена
+Habit deleted|Привычка удалена
+Home layout reset|Главная снова как по умолчанию
+=Importing…|Импорт…
+Keep at least two places|Оставь хотя бы два
+List copied. Paste it into a message.|Список скопирован. Вставь его в сообщение.
+=Marked done|Отмечено
+Night deleted|Ночь удалена
+=Night saved|Ночь сохранена
+Notifications weren’t allowed|Уведомления не разрешены
+One moment, then try again.|Секунду, потом попробуй снова.
+Paste the full link, starting with https:// or webcal://|Вставь полную ссылку, начиная с https:// или webcal://
+Pick a date after today for the next payment|Выбери дату после сегодняшней для следующей выплаты
+=Pick a time|Выбери время
+Pick a time to get up|Выбери время подъёма
+Rest over. Next set!|Отдых окончен. Следующий подход!
+Routine deleted|Распорядок удалён
+Routine saved|Распорядок сохранён
+=Saved|Сохранено
+Select all and copy|Выдели всё и скопируй
+=Stopped|Остановлено
+Test alarm in 8 seconds. Lock your phone to see it properly.|Тестовый будильник через 8 секунд. Заблокируй телефон, чтобы увидеть всё как есть.
+Type a target, like 500|Введи цель, например 500
+=Type an amount|Введи сумму
+Type an amount, like 4.50|Введи сумму, например 4.50
+Type the name and the card number|Введи название и номер карты
+Type the price, like 11.99|Введи цену, например 11.99
+Type the weight first|Сначала введи вес
+Type what you paid, like 23.40|Введи, сколько заплатил, например 23.40
+Type your balance, like 1234.56|Введи баланс, например 1234.56
+Up to 6. Turn one off first.|Не больше 6. Сначала выключи одну.
+Usual shop cleared|Обычные покупки очищены
+Weekly review done · +50 energy|Обзор недели готов · +50 энергии
+Workout deleted|Тренировка удалена
+Workout discarded|Тренировка отменена
+Your browser can’t play this|Браузер не может это воспроизвести
+Type how many seconds first|Сначала введи секунды
+Type how many reps first|Сначала введи повторы
+Pick the day the trial ends|Выбери день окончания пробного периода
+Pick the next payment date (today or later)|Выбери дату следующего платежа (сегодня или позже)
+Added. Downloading it now…|Добавлено. Загружаю…
+Added. It downloads next time you open the Vasek app on your phone.|Добавлено. Загрузится, когда ты в следующий раз откроешь Vasek на телефоне.
+Nothing written|Ничего не написано
+Your storage is full. Delete some old tasks to add more.|Хранилище заполнено. Удали старые задачи, чтобы добавить новые.
+Couldn't save that change. Check your connection and try again.|Не удалось сохранить изменение. Проверь интернет и попробуй снова.
+A subscription payment was added to your spending.|Платёж по подписке добавлен в расходы.
+Already on your list|Уже в списке
+Everything from your usual shop is already on the list|Всё из обычных покупок уже в списке
+That file isn't a Vasek backup.|Это не резервная копия Vasek.
+=Add date|Добавить дату
+=Show|Показать
+Time to wind down|Пора готовиться ко сну
+Time for bed. Tap to set your alarm and say good night.|Пора спать. Нажми, чтобы поставить будильник и пожелать спокойной ночи.
+Last coffee or tea for today|Последний кофе или чай на сегодня
+Not ticked yet today|Сегодня ещё не отмечено
+Focus session running|Идёт сессия фокуса
+=Break|Перерыв
+=Break over|Перерыв окончен
+Tap to start the next round|Нажми, чтобы начать следующий раунд
+Flow mode: no timer, stop when you’re ready|Режим потока: без таймера, остановись, когда будешь готов
+Tap to open Vasek|Нажми, чтобы открыть Vasek
+Day complete|Всё сделано
+=Waking up|Пробуждение
+=Warming up|Разгон
+=Morning peak|Утренний пик
+=Steady|Ровно
+=Afternoon dip|Дневной спад
+=Picking up|Подъём
+=Evening peak|Вечерний пик
+=Evening|Вечер
+=Melatonin window|Окно мелатонина
+=Before your day|До начала дня
+=Past lights out|Отбой уже прошёл
+Sleep inertia: everyone is slower for about 90 minutes. Daylight, water and moving help.|Инерция сна: первые 90 минут все медленнее. Помогают дневной свет, вода и движение.
+Energy is climbing. Good for planning the day and easy starts.|Энергия растёт. Хорошо, чтобы спланировать день и начать с простого.
+Your sharpest hours. Do the hardest thing on your list now.|Самые ясные часы. Сделай сейчас самое трудное из списка.
+Still good for focused work. A good time for lunch.|Всё ещё хорошо для сосредоточенной работы. Хорошее время для обеда.
+A natural slump, not laziness. Keep it for easy tasks or a walk. If you nap, 20 minutes at most.|Естественный спад, а не лень. Оставь это время для лёгких дел или прогулки. Если спать днём, то не больше 20 минут.
+Your second wind is on its way.|Скоро откроется второе дыхание.
+A second high. Good for the gym, practice or seeing people.|Второй подъём. Хорошо для зала, практики или встреч с людьми.
+Energy eases off. Lighter tasks, and getting ready for tomorrow.|Энергия спадает. Лёгкие дела и подготовка к завтрашнему дню.
+The easiest time to fall asleep. Start winding down.|Сейчас уснуть легче всего. Начинай готовиться ко сну.
+Your body is ready for sleep. Phone down, lights off.|Тело готово ко сну. Телефон в сторону, свет выключить.
+Your energy today|Твоя энергия сегодня
+=Details|Подробнее
+=Peak|Пик
+=Dip|Спад
+Log a few nights to make this yours|Запиши несколько ночей, и прогноз станет твоим
+No sleep debt this week|На этой неделе нет недосыпа
+With 3 or more nights logged, sleep debt shapes the curve: less sleep means lower peaks and a deeper dip.|Когда записано 3 ночи или больше, недосып меняет кривую: меньше сна — ниже пики и глубже спад.
+Your peaks are at full strength.|Пики в полную силу.
+Your peaks are lower and the dip is deeper today. An earlier night or two pays it back.|Сегодня пики ниже, а спад глубже. Пара ранних ночей всё вернёт.
+Why it looks like this: two things set your energy. Sleep pressure builds the longer you’re awake, and your body clock pushes back against it, strongest in the late morning and early evening. The dip is when the push briefly eases.|Почему так: энергию задают две вещи. Давление сна растёт, чем дольше ты не спишь, а биологические часы сопротивляются ему, сильнее всего поздним утром и ранним вечером. Спад — это когда их сопротивление ненадолго ослабевает.
+Change sleep times|Изменить время сна
+Your sharpest hours. A good slot for|Самые ясные часы. Хорошее время для:
+Your sharpest hours. Save them for your hardest task.|Самые ясные часы. Оставь их для самого трудного дела.
+Day arc and energy|Дуга дня и энергия
+Remind me|Напоминать
+Add a time|Добавить время
+On your phone|На телефоне
+Reminder time|Время напоминания
+Remove reminder|Убрать напоминание
+Rename habits, choose how often, set reminders, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.|Переименовывай привычки, выбирай частоту, ставь напоминания или удаляй их. Привычка «3 раза в неделю» считается выполненной за неделю, когда отмечена 3 раза.
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Alarm (\d\d:\d\d) off$/, 'Будильник $1 выключен'],
+  [/^(?:(.+) moved into your den\. |Focus done\. )Time for a (long )?(\d+)-minute break\.$/, (m, a, l, n) => (a ? a + ' теперь в твоём логове. ' : 'Фокус окончен. ') + 'Время ' + (l ? 'длинного ' : '') + 'перерыва на ' + n + ' мин.'], [/^Back to it at (\d\d:\d\d)$/, 'Снова за дело в $1'], [/^Break at (\d\d:\d\d)$/, 'Перерыв в $1'],
+  [/^Alarm set for (\d\d:\d\d), in (?:(\d+)h(?: (\d+)m)?|(\d+) min)$/, (m, t, h, mm, mi) => 'Будильник на ' + t + ', через ' + (mi ? mi + ' мин' : h + ' ч' + (mm ? ' ' + mm + ' мин' : ''))],
+  [/^Bedtime logged at (\d\d:\d\d)$/, 'Отход ко сну записан: $1'], [/^Couldn’t start a test: (.+)$/, 'Не удалось запустить тест: $1'],
+  [/^Daily focus goal reached: (.+) today\.$/, 'Дневная цель фокуса выполнена: $1 сегодня.'], [/^Good night · (.+) added for tomorrow$/, 'Спокойной ночи · на завтра: $1'],
+  [/^Habit added: (.+) · (once a week|(\d) times a week|every day)$/, (m, a, b, c) => 'Привычка добавлена: ' + a + ' · ' + (b === 'every day' ? 'каждый день' : b === 'once a week' ? 'раз в неделю' : c + ' ' + ruN(+c, 'раз', 'раза', 'раз') + ' в неделю')],
+  [/^Imported (.+) and (.+)\.$/, 'Импортировано: $1 и $2.'], [/^Importing… (\d+) of (\d+)$/, 'Импорт… $1 из $2'],
+  [/^Logged (£[\d,.]+) as groceries$/, 'Записано $1 на продукты'], [/^Logged (£[\d,.]+) · (.+)$/, (m, a, b) => 'Записано ' + a + ' · ' + ruT(b)],
+  [/^Added (£[\d,.]+) · (£[\d,.]+) saved$/, 'Добавлено $1 · накоплено $2'], [/^Added (£[\d,.]+) · (.+)$/, (m, a, b) => 'Добавлено ' + a + ' · ' + ruT(b)],
+  [/^Moved (\d.*)$/, 'Перенесено: $1'], [/^New best on (.+): (.+)$/, (m, a, b) => 'Новый рекорд: ' + ruT(a) + ', ' + b],
+  [/^Night saved · about (.+) asleep · \+10 energy$/, 'Ночь сохранена · около $1 сна · +10 энергии'], [/^Night saved · \+10 energy$/, 'Ночь сохранена · +10 энергии'],
+  [/^Saved as your usual shop: (.+)$/, 'Сохранено как обычные покупки: $1'],
+  [/^Saved(?:: (.+?)| your workout \((.+?)\))(?:, (\d+) new bests?)?(?:\. Ticked off “(.+)”\.|\.)?$/, (m, a, b, pr, t) => 'Сохранено' + (a ? ': ' + a : ' (' + b + ')') + (pr ? ', ' + pr + ' ' + ruN(+pr, 'новый рекорд', 'новых рекорда', 'новых рекордов') : '') + (t ? '. Отмечено «' + t + '».' : '.')],
+  [/^Saved (\S+\.json)$/, 'Сохранено: $1'],
+  [/^Now (every day|once a week|\d+ times a week|.*[а-яё].*)$/, (m, a) => 'Теперь ' + ({ 'every day': 'каждый день', 'once a week': 'раз в неделю' }[a] || (/^(\d+) times a week$/.test(a) ? a.replace(/^(\d+) times a week$/, (x, n) => n + ' ' + ruN(+n, 'раз', 'раза', 'раз') + ' в неделю') : a))],
+  [/^Took out (£[\d,.]+)$/, 'Снято $1'], [/^Goal reached! (£[\d,.]+) saved$/, 'Цель достигнута! Накоплено $1'],
+  [/^(.+), raised (.+) in (.+) of focus$/, '$1: вырос $2 за $3 фокуса'],
+  [/^(?:(.+) moved into your den\. )?You focused (.+)\. Take (\d+) minutes\.$/, (m, a, b, c) => (a ? a + ' теперь в твоём логове. ' : '') + 'Ты был в фокусе ' + b + '. Отдохни ' + c + ' ' + ruN(+c, 'минуту', 'минуты', 'минут') + '.'],
+  [/^Routine updated: (.+)$/, 'Распорядок обновлён: $1'], [/^Saved as a routine: (.+)$/, 'Сохранено как распорядок: $1'],
+  [/^(.+) added for tomorrow\. Done for tonight\.$/, 'На завтра: $1. На сегодня всё.'],
+  [/^(£[\d,.]+) arrived\. When does the next payment come in\?$/, 'Пришло $1. Когда следующая выплата?'],
+  [/^(\d+) subscription payments were added to your spending\.$/, (m, a) => a + ' ' + ruN(+a, 'платёж', 'платежа', 'платежей') + ' по подпискам добавлено в расходы.'],
+  [/^In (\d+) min · (\d\d:\d\d)$/, 'Через $1 мин · $2'], [/^Starting now · (\d\d:\d\d)$/, 'Начинается сейчас · $1'],
+  [/^Lights out at (\d\d:\d\d)\. Dim the lights and put work away\.$/, 'Отбой в $1. Приглуши свет и отложи дела.'],
+  [/^After (\d\d:\d\d), caffeine is still in you at lights out \((\d\d:\d\d)\)\.$/, 'Кофеин, выпитый после $1, ещё будет в тебе к отбою ($2).'],
+  [/^Good morning · (.+)$/, 'Доброе утро · $1'],
+  [/^(.+) free trial ends in 3 days$/, 'Пробный период $1 закончится через 3 дня'], [/^(.+) renews tomorrow$/, '$1: продление завтра'],
+  [/^Then (£[\d,.]+) (.+)\. Cancel before (.+) if you don’t want it\.$/, (m, a, b, c) => 'Потом ' + a + ' ' + ({ 'a week': 'в неделю', 'a month': 'в месяц', 'every 3 months': 'каждые 3 месяца', 'a year': 'в год' }[b] || ruT(b)) + '. Отмени до ' + c + ', если не нужно.'],
+  [/^(£[\d,.]+) will go out on (.+)\.$/, '$1 спишется $2.'],
+  [/^(.+) done\. Enjoy the rest of your day\.$/, '$1 — готово. Отдыхай!'],
+  [/^until (\d\d:\d\d)$/, 'до $1'], [/^Your day starts at (\d\d:\d\d)\. Sleep is the best thing you can do now\.$/, 'Твой день начинается в $1. Сейчас лучше всего спать.'],
+  [/^Your energy today: (.+)$/, (m, a) => 'Твоя энергия сегодня: ' + ruT(a)],
+  [/^A forecast from when you (usually get up|got up today) \((\d\d:\d\d)\) and your lights-out time \((\d\d:\d\d)\)\. Most people share this pattern; yours moves with your sleep\.$/, (m, a, b, c) => 'Прогноз от времени, когда ты ' + (a === 'got up today' ? 'встал сегодня' : 'обычно встаёшь') + ' (' + b + '), и времени отбоя (' + c + '). У большинства людей похожий ритм; твой сдвигается вместе со сном.'],
+  [/^Sleep debt: (.+) this week$/, 'Недосып за неделю: $1'], [/^Morning peak (\d\d:\d\d)–(\d\d:\d\d)$/, 'Утренний пик $1–$2'],
   [/^(.+): nothing$/, '$1: ничего'], [/^(.+): no tasks$/, '$1: нет задач'], [/^(.+): (\d+) energy$/, '$1: $2 энергии'], [/^(.+): (\d+) ticked$/, '$1: отмечено $2'],
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
@@ -869,7 +1026,7 @@ const RUP = [
   [/^(\d+)% of your (.+) goal · (.+) this week$/, '$1% от цели $2 · $3 за неделю'], [/^(\d+) (fewer|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'],
   [/^(.+) (less|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'], [/^(\d+) more$/, 'ещё $1'], [/^(.+) by now$/, '$1 к этому дню'],
   [/^No alarms yet\. Set one for your get-up time, (\d\d:\d\d)\.$/, 'Будильников пока нет. Поставь на время подъёма, $1.'],
-  [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, 'Цвет: $1'], [/^Icon (\w+)$/, 'Значок: $1'],
+  [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, (m, a) => 'Цвет: ' + ({ peri: 'сиреневый', sky: 'голубой', mint: 'мятный', sage: 'оливковый', butter: 'жёлтый', peach: 'персиковый', rose: 'розовый', lav: 'лавандовый' }[a] || a)], [/^Icon (\w+)$/, (m, a) => 'Значок: ' + ({ gym: 'зал', move: 'движение', food: 'еда', shop: 'покупки', study: 'учёба', work: 'работа', social: 'общение', home: 'дом', rest: 'отдых', health: 'здоровье', money: 'деньги', travel: 'поездки', music: 'музыка', spark: 'другое' }[a] || a)],
   [/^Rings in (.+)$/, 'Зазвонит через $1'], [/^in (.+)$/, 'через $1'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + c : '')],
   [/^alarm in (.+)$/, 'будильник через $1'], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
   [/^For (.+) of sleep before (\d\d:\d\d)\.?$/, 'Чтобы поспать $1 до $2'], [/^for (.+) of sleep\. (.*)$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b)], [/^Wind down from (\d\d:\d\d), in (.+)$/, 'Подготовка ко сну с $1, через $2'],
@@ -932,6 +1089,10 @@ const RUP = [
   [/^(\d+) points (higher|lower) than the week before$/, (m, a, b) => 'на ' + a + ' п. ' + (b === 'higher' ? 'выше' : 'ниже') + ', чем неделей раньше'],
   [/^Due today$/, 'Срок сегодня'], [/^Due tomorrow$/, 'Срок завтра'], [/^Due (.+), in (\d+) days$/, (m, a, b) => 'Срок ' + a + ', через ' + b + ' ' + ruN(+b, 'день', 'дня', 'дней')], [/^Was due (.+)$/, 'Срок был $1'],
   [/^Android plays the sound but shows nothing until you allow (this|these):$/, 'Android включает звук, но ничего не показывает, пока ты не разрешишь:'],
+  [/^Added (.+) to your shopping list$/, 'В список покупок добавлено: $1'], [/^Added (.+) to the list$/, 'Добавлено в список: $1'],
+  [/^(.+) added from your usual shop$/, 'Из обычных покупок добавлено: $1'], [/^(\d.*) cleared$/, 'Очищено: $1'], [/^Added (\d.*)$/, 'Добавлено: $1'],
+  [/^(.+) removed$/, (m, a) => 'Убрано: ' + ruT(a)], [/^(.+) deleted$/, 'Удалено: $1'],
+  [/^(\d+) of (\d+) this week$/, '$1 из $2 на этой неделе'], [/^(.+) playing$/, (m, a) => ruT(a) + ' играет'], [/^Fades out at (\d\d:\d\d)$/, 'Затихнет в $1'],
   [/^Your most productive day/, null],
   [/^(\d+)$/, null],
   [/^After (.+)$/, (m, a) => 'После: ' + ruT(a).toLowerCase()], [/^Best (.+)$/, 'Рекорд: $1'], [/^(.+) done$/, (m, a) => ruT(a) + ' сделано'],

@@ -237,13 +237,13 @@ function inSleepHours(at) {
 }
 function morningText(d) {
   const items = itemsOn(d).filter(o => !o.done), first = items.find(o => o.start), ev = extOn(d).filter(e => !e.all), H = habitList().filter(x => !hDone(x, d));
-  const bits = [];
-  bits.push(items.length ? plural(items.length, 'task') + (first ? ', first ' + first.start + ' ' + first.t.title : '') : 'No tasks yet');
-  if (ev.length) bits.push(plural(ev.length, 'event') + ', first ' + V.fromMin(ev[0].s) + ' ' + ev[0].t);
-  if (H.length) bits.push(plural(H.length, 'habit') + ' to tick');
-  const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')); }
-  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + ' ' + gbp(x.s.p)).join(', ') + ' today'); }
-  if (areaOn('sleep')) bits.push('Coffee until ' + cafTime() + ', lights out ' + V.fromMin(sleepTimes().lo));
+  const R = RUON, bits = [];
+  bits.push(items.length ? plural(items.length, 'task') + (first ? (R ? ', первая в ' : ', first ') + first.start + ' ' + first.t.title : '') : R ? 'Пока нет задач' : 'No tasks yet');
+  if (ev.length) bits.push(plural(ev.length, 'event') + (R ? ', первое в ' : ', first ') + V.fromMin(ev[0].s) + ' ' + ev[0].t);
+  if (H.length) bits.push(R ? 'не отмечено: ' + plural(H.length, 'habit') : plural(H.length, 'habit') + ' to tick');
+  const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? (R ? ' сегодня' : ' today') : n === 1 ? (R ? ' завтра' : ' tomorrow') : (R ? ' через ' + plural(n, 'day') : ' in ' + n + ' days'))); }
+  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + ' ' + gbp(x.s.p)).join(', ') + (R ? ' сегодня' : ' today')); }
+  if (areaOn('sleep')) bits.push((R ? 'Кофе до ' : 'Coffee until ') + cafTime() + (R ? ', отбой ' : ', lights out ') + V.fromMin(sleepTimes().lo));
   return bits.join(' · ');
 }
 function morningItems(now) {
@@ -280,9 +280,32 @@ function plusAct(act, b) {
     case 'cd-save': { const C = S.pcd; if (!C.n.trim()) { toast('Give it a name'); break; } if (!/^\d{4}-\d\d-\d\d$/.test(C.d)) { toast('Pick a date'); break; }
       saveMe({ cd: { [C.id || newId()]: { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' } } }); closeSheet(); toast('Countdown saved'); break; }
     case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id]; saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => saveMe({ cd: { [id]: old } })); break; }
+    case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;
+      R.push(n ? V.fromMin(Math.min(21 * 60, V.toMin(R[n - 1]) + 240)) : '09:00'); habitRemSet(id, R);
+      setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); try { el.showPicker(); } catch (_) {} } }, 60); break; }
+    case 'hrem-del': { const id = b.dataset.hid, R = hRem(S.habits.get(id)); R.splice(+v, 1); habitRemSet(id, R); break; }
     default: return plusAct2(act, b, v);
   }
   return true;
+}
+/* ---------- habit reminders: up to 3 times a day, as phone notifications; skipped once it's ticked ---------- */
+const hRem = x => (Array.isArray(x && x.rem) ? x.rem : []).filter(t => /^\d\d:\d\d$/.test(t)).slice(0, 3);
+const BELL = '<svg class="i" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
+function habitRemHTML(x) {
+  const R = hRem(x), id = esc(x.id);
+  return `<div class="hrem">${BELL}` + R.map((t, i) => `<span class="hrt"><input type="time" value="${t}" data-hrem="${id}" data-i="${i}" aria-label="Reminder time"><button class="x" data-act="hrem-del" data-hid="${id}" data-v="${i}" aria-label="Remove reminder">${I.x}</button></span>`).join('') +
+    (R.length < 3 ? `<button class="lnk" data-act="hrem-add" data-hid="${id}">${R.length ? 'Add a time' : 'Remind me'}</button>` : '') + (R.length && !NATIVE ? '<small>On your phone</small>' : '') + '</div>';
+}
+function habitRemSet(id, R) { const x0 = S.habits.get(id); if (!x0) return; putHabit(Object.assign(clone(x0), { rem: [...new Set(R)].sort() })); if (S.sheet === 'habits') renderSheet(); }
+function habitRemItems(now) {
+  const out = [];
+  for (const x of habitList()) for (const t of hRem(x)) for (let i = 0; i < 7; i++) {
+    const d = V.addDays(todayStr(), i), at = atMin(d, V.toMin(t));
+    if (at <= now || hDone(x, d)) continue;
+    const wk = hWk(x);
+    out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit' });
+  }
+  return out;
 }
 function plusInput(e) {
   const t = e.target, id = t.id || '';
@@ -291,6 +314,7 @@ function plusInput(e) {
 }
 function plusChange(e) {
   const t = e.target;
+  if (t.dataset && t.dataset.hrem) { const id = t.dataset.hrem, R = hRem(S.habits.get(id)); if (t.value) R[+t.dataset.i] = t.value; else R.splice(+t.dataset.i, 1); habitRemSet(id, R); return true; }
   if (t.classList && t.classList.contains('hfreq')) { const x = S.habits.get(t.dataset.hid); if (x) { putHabit(Object.assign(clone(x), { wk: +t.value || 0 })); toast(+t.value ? 'Now ' + t.selectedOptions[0].text.toLowerCase() : 'Now every day'); } return true; }
   if (t.id === 'cd-d' && S.pcd) { S.pcd.d = t.value; return true; }
   return plusChange2(e);
