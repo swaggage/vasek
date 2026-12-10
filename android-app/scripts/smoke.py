@@ -28,9 +28,12 @@ def pages():
             time.sleep(1)
     return []
 def ev(where, expr):
-    for _ in range(10):
+    for k in range(14):
         ps = [p for p in pages() if where in p.get('url', '')]
         if ps: break
+        if k == 5 and where == 'github.io':  # the app went to the background or its page was closed: open it again
+            log('  (page gone, app process:', adb('shell', 'pidof', PKG).strip() or 'none', '- reopening Vasek)')
+            adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(8)
         time.sleep(2)
     else:
         return 'NO PAGE (' + where + ') in ' + str([p.get('url') for p in pages()])
@@ -129,5 +132,7 @@ section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')
 log('crash log:', crash.strip()[:3000] or 'none')
 errs = [l for l in adb('logcat', '-d').split('\n') if PKG in l and (' E ' in l or 'FATAL' in l)]
+am = [l for l in adb('logcat', '-d').split('\n') if PKG in l and ('ActivityManager' in l or 'ActivityTaskManager' in l) and any(w in l for w in ('Killing', 'died', 'Force', 'finish', 'START'))]
+log('activity log:', '\n'.join(am[-25:]) or 'none')
 log('app errors:', '\n'.join(errs[:40]) or 'none')
 (OUT / 'report.txt').write_text('\n'.join(REPORT))
