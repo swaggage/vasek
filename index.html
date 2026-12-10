@@ -1523,11 +1523,19 @@ body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 }
 @media (prefers-reduced-motion:reduce){#boot,#boot *{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
 
-:root{--build:"202612100942"}
+/* tap areas: Android asks for 48×48. Where a button is drawn smaller to fit (links in card headers, the tick on a
+   calendar block, mini habit buttons, chips), an invisible margin around it also counts as a tap. */
+:where(.lnk,.tick,.hb,.chip,.cseg button){position:relative}
+.lnk::after,.tick::after,.hb.mini::after,.chip::after,.cseg button::after{content:"";position:absolute;inset:-6px -3px;border-radius:inherit}
+.blk .tick::after{inset:-8px}
+:where(.btn,.ib,.nnb,.due,.seg button){position:relative}
+.btn::after,.ib::after,.sd::after,.nnb::after,.due::after,.seg button::after{content:"";position:absolute;inset:-4px -2px;border-radius:inherit}
+
+:root{--build:"202612100950"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
-.gbtn{display:inline-flex;align-items:center;gap:var(--f3);min-height:55px;padding:0 var(--f5);border-radius:18px;background:var(--acc);color:var(--on);font-weight:800;font-size:var(--t2)}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:var(--f3);min-height:55px;padding:0 var(--f5);white-space:nowrap;max-width:100%;border-radius:18px;background:var(--acc);color:var(--on);font-weight:800;font-size:var(--t2)}
 .gbtn svg{width:22px;height:22px}
 .gbtn path{fill:var(--on)}
 .authp{margin:0;color:var(--mut);font-size:var(--t1);max-width:320px}
@@ -1586,6 +1594,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612100942"></script>
+<script type="module" src="shell.js?v=202612100950"></script>
 </body>
 </html>
