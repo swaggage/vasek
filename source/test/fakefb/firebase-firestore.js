@@ -1,0 +1,16 @@
+const data = window.__fsData = new Map(); const subs = new Set();
+const norm = p => p.replace(/^\/+|\/+$/g, '');
+export const persistentLocalCache = o => o; export const persistentMultipleTabManager = () => ({});
+export const initializeFirestore = () => ({ root: true });
+const meta = { fromCache: false, hasPendingWrites: false };
+export const doc = (base, ...segs) => { const pre = base && base.root ? '' : base.path + '/'; const id = segs.length ? segs.join('/') : Math.random().toString(36).slice(2); const path = norm(pre + id); return { type: 'doc', path, id: path.split('/').pop() }; };
+export const collection = (base, ...segs) => { const pre = base && base.root ? '' : base.path + '/'; const path = norm(pre + segs.join('/')); return { type: 'col', path, id: path.split('/').pop() }; };
+const dsnap = r => ({ id: r.id, exists: () => data.has(r.path), data: () => data.has(r.path) ? JSON.parse(JSON.stringify(data.get(r.path))) : undefined, metadata: meta });
+const qsnap = c => { const docs = [...data.keys()].filter(k => k.startsWith(c.path + '/') && !k.slice(c.path.length + 1).includes('/')).sort().map(k => dsnap({ path: k, id: k.split('/').pop() })); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; };
+const ping = () => setTimeout(() => subs.forEach(f => f()), 5);
+export const onSnapshot = (r, opts, next) => { const f = () => next(r.type === 'doc' ? dsnap(r) : qsnap(r)); subs.add(f); setTimeout(f, 20); return () => subs.delete(f); };
+const dm = (x, y) => { const o = Object.assign({}, x); for (const k in y) o[k] = y[k] && typeof y[k] === 'object' && !Array.isArray(y[k]) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? dm(o[k], y[k]) : JSON.parse(JSON.stringify(y[k])); return o; };
+export const setDoc = async (r, d, o) => { data.set(r.path, o && o.merge ? dm(data.get(r.path) || {}, d) : JSON.parse(JSON.stringify(d))); ping(); };
+export const updateDoc = async (r, d) => { data.set(r.path, Object.assign({}, data.get(r.path), d)); ping(); };
+export const deleteDoc = async r => { data.delete(r.path); ping(); };
+export const getDoc = async r => dsnap(r);
