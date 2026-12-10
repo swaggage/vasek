@@ -165,3 +165,84 @@ function arcWidgetData() {
       lateN: trS('Past lights out'), lateT: trS('Your body is ready for sleep. Phone down, lights off.'), until: RUON ? 'до' : 'until', marks };
   } catch (_) { return null; }
 }
+
+/* ---------- pet your companion ----------
+   Stroke it (on Home or its own page) or tap it on its page: its eyes close, it leans into your hand, blushes and
+   purrs (a buzz you can feel, and a soft purr if sounds are on), and little hearts float up from where you touch. */
+let PETG = null, PURR = null;
+const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21.5C5.6 16.3 1 12.2 1 7.2 1 3.8 3.6 1 7 1c2.1 0 3.9 1.1 5 2.8C13.1 2.1 14.9 1 17 1c3.4 0 6 2.8 6 6.2 0 5-4.6 9.1-11 14.3z"/></svg>';
+function petHeart(x, y) {
+  if (reduceMo()) return;
+  const h = document.createElement('i'); h.className = 'pheart'; h.innerHTML = HEART;
+  h.style.left = x + 'px'; h.style.top = y + 'px'; h.style.setProperty('--dx', Math.round(Math.random() * 44 - 22) + 'px'); h.style.setProperty('--s', (0.75 + Math.random() * 0.5).toFixed(2));
+  document.body.appendChild(h); setTimeout(() => h.remove(), 1300);
+}
+function petBubble(el) {
+  const box = el.closest('.pethero'); if (!box || box.querySelector('.pbub')) return;
+  const b = document.createElement('span'); b.className = 'pbub'; b.textContent = RUON ? 'Мрр…' : 'Prrr…';
+  el.appendChild(b); setTimeout(() => b.remove(), 2200);
+}
+function purrSound(on) { // a soft purr: filtered noise pulsing about 24 times a second, breathing in and out
+  try {
+    if (PURR) { const { c, g } = PURR, now = c.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.4); const P = PURR; setTimeout(() => { try { P.src.stop(); P.lfo.stop(); } catch (_) {} }, 500); PURR = null; }
+    if (!on || !sfxOn()) return;
+    const c = audio(); if (!c) return;
+    const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 520; bp.Q.value = 0.7;
+    const am = c.createGain(); am.gain.value = 0.5;
+    const lfo = c.createOscillator(); lfo.frequency.value = 24; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+    const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.25);
+    for (let k = 0; k < 8; k++) { g.gain.setTargetAtTime(k % 2 ? 0.32 : 0.2, t + 0.3 + k * 0.9, 0.3); } // breathing in and out
+    src.connect(bp); bp.connect(am); am.connect(g); g.connect(c.destination); src.start(t); lfo.start(t);
+    PURR = { c, g, src, lfo };
+  } catch (_) { PURR = null; }
+}
+function petStart(el) {
+  const fresh = !(Date.now() < (S.purrUntil || 0));
+  S.purrUntil = Date.now() + 1800;
+  document.querySelectorAll('main .pet').forEach(p => p.classList.add('purr'));
+  if (fresh) { haptic('purr'); purrSound(true); petBubble(el); }
+  clearTimeout(S.purrT); S.purrT = setTimeout(petStop, 1850);
+}
+function petStop() {
+  if (Date.now() < (S.purrUntil || 0)) { clearTimeout(S.purrT); S.purrT = setTimeout(petStop, S.purrUntil - Date.now() + 30); return; }
+  document.querySelectorAll('.pet.purr').forEach(p => p.classList.remove('purr')); purrSound(false);
+}
+document.addEventListener('pointerdown', e => {
+  const p = e.target.closest && e.target.closest('main .pet'); if (!p) return;
+  PETG = { el: p, id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, hd: 0, on: false, page: !!p.closest('.pethero') };
+}, { capture: true, passive: true });
+document.addEventListener('pointermove', e => {
+  const G = PETG; if (!G || e.pointerId !== G.id) return;
+  const step = Math.hypot(e.clientX - G.x, e.clientY - G.y); G.x = e.clientX; G.y = e.clientY; G.d += step; G.hd += step;
+  if (G.d < 18) return;
+  TOUCHT = Date.now(); // stroking counts as touching: no redraw underneath your hand
+  G.on = true;
+  petStart(G.el);
+  const r = G.el.getBoundingClientRect(); G.el.style.setProperty('--lean', Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)).toFixed(2));
+  if (G.hd > 34) { G.hd = 0; petHeart(e.clientX, e.clientY - 10); if (Math.random() < 0.3) haptic('light'); }
+}, { capture: true, passive: true });
+function petUp(e) {
+  const G = PETG; if (!G || e.pointerId !== G.id) return;
+  PETG = null;
+  if (G.on) { S.petNoClick = Date.now() + 400; return; } // a stroke: don't also open the page
+  if (G.page && e.type === 'pointerup') { // a tap on its own page: a boop and a heart
+    petStart(G.el); S.purrUntil = Date.now() + 1100;
+    const r = G.el.getBoundingClientRect(); petHeart(r.left + r.width / 2, r.top + r.height * 0.35); petHeart(r.left + r.width * 0.35, r.top + r.height * 0.45);
+  }
+}
+document.addEventListener('pointerup', petUp, true);
+document.addEventListener('pointercancel', petUp, true);
+document.addEventListener('click', e => { if (Date.now() < (S.petNoClick || 0) && e.target.closest && e.target.closest('.hpet')) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* ---------- big words in small tiles ("Свободно", "£1,234.56"): shrink to fit instead of being cut off ---------- */
+function fitText() {
+  document.querySelectorAll('main .gl b, main .hst b, main .cdr > b').forEach(el => {
+    if (el.querySelector('.rd')) return; // a number still rolling: fit it next time
+    el.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 10) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  });
+}

@@ -1454,7 +1454,7 @@ function render() {
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
-  fUpdate(); remindSync(); rollAfter();
+  fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); // fit after the Russian translation has run
 }
 let rq = 0;
 function scheduleRender() {
@@ -2232,7 +2232,19 @@ document.addEventListener('touchend', e => { if (P && P.src === 'touch') { if (P
 document.addEventListener('touchcancel', () => { if (P) finish(true); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
 
-/* ---------- clock: now line, midnight, review time ---------- */
+/* ---------- clock: now line, midnight, review time ----------
+   Everything that shows the time (the now line, Now / Next, "in 40 min", the Day Arc's sun) redraws on the minute,
+   the moment the phone's clock changes, and straight away when you come back to Dingus. It waits while you're
+   typing, dragging, holding a tick or scrolling, and catches up a moment later. */
+let TOUCHT = 0, BEATT = 0;
+['pointerdown', 'scroll', 'wheel'].forEach(t => document.addEventListener(t, () => { TOUCHT = Date.now(); }, { capture: true, passive: true }));
+function calmForRedraw() {
+  if (S.dragging || S.sheet || S.adding || document.hidden || document.querySelector('#boot, .hb.charging')) return false;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest('main')) return false;
+  return Date.now() - TOUCHT > 1500;
+}
+const TIMEVIEWS = ['home', 'day', 'week', 'life'];
 function tick() {
   const td = todayStr();
   if (td !== S.lastToday) {
@@ -2240,20 +2252,34 @@ function tick() {
     S.lastToday = td; S.habitsChecked = false; render(); setTimeout(maybeHabits, 500);
   }
   const n = $('#nowl'); if (n) { n.style.top = Y(nowMin()) + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
-  // keep Today's "Now / Next" line and free time fresh (each few minutes, never while typing or dragging)
-  if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000)) render();
+  // a new minute since the page was drawn: redraw it, so every time and countdown on it is right
+  if (TIMEVIEWS.includes(S.view) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000) && calmForRedraw()) render();
+  if (typeof arcTick === 'function') arcTick();
   lifeDaily(); homeTick();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
   maybeReview();
 }
-setInterval(tick, 15000);
+function clockBeat() { // runs just after each new minute starts
+  clearTimeout(BEATT);
+  tick(); if (typeof skySync === 'function') skySync();
+  BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
+}
+BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
+setInterval(tick, 5000); // catches up soon after you stop scrolling or typing
+function cameBack() { // Dingus is on screen again (unlocked the phone, switched back to it)
+  const away = S.hiddenAt ? Date.now() - S.hiddenAt : 0;
+  if (away > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
+  TOUCHT = 0; clockBeat(); fUpdate();
+  if (away > 10 * 60000 && S.view === 'day' && S.day === todayStr()) { const w = $('#tlwrap'); if (w) w.scrollTo({ top: initialScroll(), behavior: 'smooth' }); } // show where you are now in the day
+  S.hiddenAt = 0;
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { S.hiddenAt = Date.now(); return; }
-  if (S.hiddenAt && Date.now() - S.hiddenAt > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
-  tick();
+  cameBack();
 });
+window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 
 /* ---------- start-up screen: the lion, a sun or moon for the time of day, your line, and a look at today ---------- */
 function bootLine() { // "Thursday 10/12, 3 things to do, alarm 07:30"
@@ -2289,7 +2315,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612102046'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612102143'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3688,6 +3714,7 @@ const petBeast = () => beastOf('vasek-' + (S.uid || 'me'));
 const petName = () => ((S.settings.comp || {}).name || '').trim() || petBeast().name;
 const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 21L2 6l10 7 8-11 8 11 10-7-2 15z" fill="#FFD25A"/><circle cx="20" cy="3.5" r="2.5" fill="#FF8FB0"/></svg>';
 function petMood() {
+  if (Date.now() < (S.purrUntil || 0)) return { k: 'purr' }; // being stroked
   const hop = Date.now() - (S.petHop || 0); if (hop < 800) return { k: 'hop', d: hop };
   const f = S.focus, st = f && fstate(f); if (st && st.phase === 'work' && !f.pausedAt) return { k: 'read' };
   if (areaOn('sleep') && S.settings.sleep && windState() !== 'day') return { k: 'sleepy' };
@@ -3724,7 +3751,7 @@ function petCard() {
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
   let h = `<div class="card pethero">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
-    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p></div></div>`;
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
   const got = rules.filter(([k]) => o[k]);
@@ -3884,11 +3911,7 @@ function homeHTML() {
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
-function homeTick() {
-  if (S.view !== 'home' || S.sheet || S.dragging || S.adding) return;
-  const ae = document.activeElement; if (ae && ae.closest && ae.closest('main input')) return;
-  if (Math.floor(Date.now() / 300000) !== Math.floor((S.drawnAt || 0) / 300000)) render(); // every 5 minutes: greeting, morning/evening, next up
-}
+function homeTick() {} // Home now redraws on the minute with the rest (tick in app.js)
 
 /* ---------- Edit Home ---------- */
 function heditHTML() {
@@ -4534,7 +4557,7 @@ function habitRemItems(now) {
     const d = V.addDays(todayStr(), i), at = atMin(d, V.toMin(t));
     if (at <= now || hDone(x, d)) continue;
     const wk = hWk(x);
-    out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit' });
+    out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit', ref: { k: 'habit', id: x.id, d }, acts: NOTEACTS });
   }
   return out;
 }
@@ -5569,6 +5592,8 @@ Today's habits|Привычки на сегодня
 Tick what you’ve done. The rest stay on Today.|Отметь, что сделал. Остальное останется на «Сегодня».
 All habits done|Все привычки выполнены
 Add a daily habit|Добавить ежедневную привычку
++ Daily habit|+ Ежедневная привычка
+Daily habit, e.g. drink creatine|Привычка, напр. пить креатин
 New habit|Новая привычка
 New routine|Новый распорядок
 No routines yet|Распорядков пока нет
@@ -6021,6 +6046,9 @@ link and paste it below. If publishing is turned off for students, ask the IT Se
 Week|Неделя
 5 more minutes|Ещё 5 минут
 Alarm deleted|Будильник удалён
+Snooze 10 min|Отложить на 10 мин
+Snooze 1 hour|Отложить на 1 час
+Press Back again to close Dingus|Нажми «Назад» ещё раз, чтобы закрыть Dingus
 Break over.|Перерыв окончен.
 Calendar removed|Календарь удалён
 Card deleted|Карта удалена
@@ -6171,6 +6199,7 @@ const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Stroke (.+) or give them a tap to pet them\.$/, 'Погладь $1: проведи по нему пальцем или просто нажми.'],
   [/^(\d+) of the last 7 weeks inside$/, '$1 из последних 7 недель — в диапазоне'], [/^(\d+) of (.+) inside$/, '$1 из $2 — в диапазоне'],
   [/^The band is (.+) to (.+): around your (.+) goal\. Staying inside it most nights matters more than any single night\.$/, 'Диапазон — от $1 до $2, вокруг твоей цели $3. Быть в нём большинство ночей важнее любой отдельной ночи.'],
   [/^The band is (.+) to (.+) a day, around your (.+) goal\. Rest days below it are fine; a lot of days far above it can mean burning out\.$/, 'Диапазон — от $1 до $2 в день, вокруг твоей цели $3. Дни отдыха ниже него — нормально; много дней сильно выше может означать выгорание.'],
@@ -6478,7 +6507,7 @@ function arcTick() {
   if (ln) { ln.setAttribute('x1', g.x.toFixed(1)); ln.setAttribute('x2', g.x.toFixed(1)); ln.setAttribute('y1', (g.y + 13).toFixed(1)); }
   if (dt) { dt.setAttribute('cx', g.x.toFixed(1)); dt.setAttribute('cy', hillY(E, Math.max(E.W, Math.min(E.LO, now.n)), 58).toFixed(1)); }
 }
-setInterval(arcTick, 60000);
+// arcTick runs from tick() in app.js, on the minute
 
 /* ---------- the energy sheet ---------- */
 function energyHTML() {
@@ -6501,7 +6530,7 @@ function energyPlanRow() {
 }
 
 /* ---------- small moments ---------- */
-const HAPT = { tick: 12, light: 6, done: [10, 50, 16], celebrate: [14, 70, 14, 70, 34] };
+const HAPT = { purr: [5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5], tick: 12, light: 6, done: [10, 50, 16], celebrate: [14, 70, 14, 70, 34] };
 const vib = k => { try { if (navigator.vibrate) navigator.vibrate(HAPT[k] || 10); } catch (_) {} };
 function haptic(k = 'tick') { if (typeof NATIVE !== 'undefined' && NATIVE) nat('haptic', { kind: k }).catch(() => vib(k)); else vib(k); }
 
@@ -6973,6 +7002,87 @@ function arcWidgetData() {
   } catch (_) { return null; }
 }
 
+/* ---------- pet your companion ----------
+   Stroke it (on Home or its own page) or tap it on its page: its eyes close, it leans into your hand, blushes and
+   purrs (a buzz you can feel, and a soft purr if sounds are on), and little hearts float up from where you touch. */
+let PETG = null, PURR = null;
+const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21.5C5.6 16.3 1 12.2 1 7.2 1 3.8 3.6 1 7 1c2.1 0 3.9 1.1 5 2.8C13.1 2.1 14.9 1 17 1c3.4 0 6 2.8 6 6.2 0 5-4.6 9.1-11 14.3z"/></svg>';
+function petHeart(x, y) {
+  if (reduceMo()) return;
+  const h = document.createElement('i'); h.className = 'pheart'; h.innerHTML = HEART;
+  h.style.left = x + 'px'; h.style.top = y + 'px'; h.style.setProperty('--dx', Math.round(Math.random() * 44 - 22) + 'px'); h.style.setProperty('--s', (0.75 + Math.random() * 0.5).toFixed(2));
+  document.body.appendChild(h); setTimeout(() => h.remove(), 1300);
+}
+function petBubble(el) {
+  const box = el.closest('.pethero'); if (!box || box.querySelector('.pbub')) return;
+  const b = document.createElement('span'); b.className = 'pbub'; b.textContent = RUON ? 'Мрр…' : 'Prrr…';
+  el.appendChild(b); setTimeout(() => b.remove(), 2200);
+}
+function purrSound(on) { // a soft purr: filtered noise pulsing about 24 times a second, breathing in and out
+  try {
+    if (PURR) { const { c, g } = PURR, now = c.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.4); const P = PURR; setTimeout(() => { try { P.src.stop(); P.lfo.stop(); } catch (_) {} }, 500); PURR = null; }
+    if (!on || !sfxOn()) return;
+    const c = audio(); if (!c) return;
+    const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 520; bp.Q.value = 0.7;
+    const am = c.createGain(); am.gain.value = 0.5;
+    const lfo = c.createOscillator(); lfo.frequency.value = 24; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+    const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.25);
+    for (let k = 0; k < 8; k++) { g.gain.setTargetAtTime(k % 2 ? 0.32 : 0.2, t + 0.3 + k * 0.9, 0.3); } // breathing in and out
+    src.connect(bp); bp.connect(am); am.connect(g); g.connect(c.destination); src.start(t); lfo.start(t);
+    PURR = { c, g, src, lfo };
+  } catch (_) { PURR = null; }
+}
+function petStart(el) {
+  const fresh = !(Date.now() < (S.purrUntil || 0));
+  S.purrUntil = Date.now() + 1800;
+  document.querySelectorAll('main .pet').forEach(p => p.classList.add('purr'));
+  if (fresh) { haptic('purr'); purrSound(true); petBubble(el); }
+  clearTimeout(S.purrT); S.purrT = setTimeout(petStop, 1850);
+}
+function petStop() {
+  if (Date.now() < (S.purrUntil || 0)) { clearTimeout(S.purrT); S.purrT = setTimeout(petStop, S.purrUntil - Date.now() + 30); return; }
+  document.querySelectorAll('.pet.purr').forEach(p => p.classList.remove('purr')); purrSound(false);
+}
+document.addEventListener('pointerdown', e => {
+  const p = e.target.closest && e.target.closest('main .pet'); if (!p) return;
+  PETG = { el: p, id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, hd: 0, on: false, page: !!p.closest('.pethero') };
+}, { capture: true, passive: true });
+document.addEventListener('pointermove', e => {
+  const G = PETG; if (!G || e.pointerId !== G.id) return;
+  const step = Math.hypot(e.clientX - G.x, e.clientY - G.y); G.x = e.clientX; G.y = e.clientY; G.d += step; G.hd += step;
+  if (G.d < 18) return;
+  TOUCHT = Date.now(); // stroking counts as touching: no redraw underneath your hand
+  G.on = true;
+  petStart(G.el);
+  const r = G.el.getBoundingClientRect(); G.el.style.setProperty('--lean', Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)).toFixed(2));
+  if (G.hd > 34) { G.hd = 0; petHeart(e.clientX, e.clientY - 10); if (Math.random() < 0.3) haptic('light'); }
+}, { capture: true, passive: true });
+function petUp(e) {
+  const G = PETG; if (!G || e.pointerId !== G.id) return;
+  PETG = null;
+  if (G.on) { S.petNoClick = Date.now() + 400; return; } // a stroke: don't also open the page
+  if (G.page && e.type === 'pointerup') { // a tap on its own page: a boop and a heart
+    petStart(G.el); S.purrUntil = Date.now() + 1100;
+    const r = G.el.getBoundingClientRect(); petHeart(r.left + r.width / 2, r.top + r.height * 0.35); petHeart(r.left + r.width * 0.35, r.top + r.height * 0.45);
+  }
+}
+document.addEventListener('pointerup', petUp, true);
+document.addEventListener('pointercancel', petUp, true);
+document.addEventListener('click', e => { if (Date.now() < (S.petNoClick || 0) && e.target.closest && e.target.closest('.hpet')) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* ---------- big words in small tiles ("Свободно", "£1,234.56"): shrink to fit instead of being cut off ---------- */
+function fitText() {
+  document.querySelectorAll('main .gl b, main .hst b, main .cdr > b').forEach(el => {
+    if (el.querySelector('.rd')) return; // a number still rolling: fit it next time
+    el.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 10) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  });
+}
+
 /* =====================================================================================================
    SLEEP & ALARMS
    Research behind the design (December 2026):
@@ -7134,17 +7244,27 @@ async function nativeEvents() {
   S.evBusy = true;
   try {
     const r = await nat('getEvents'), ev = (r && r.events) || [];
-    let woke = null, last = 0;
+    let woke = null, last = 0, wait = false;
     for (const e of ev) {
-      last = Math.max(last, e.at || 0);
+      if (e.type === 'rdone' && !(S.loaded && S.habitsLoaded)) { wait = true; S.evWait = true; continue; } // tasks not here yet: next time
+      if (!wait) last = Math.max(last, e.at || 0);
       if (e.type === 'dismiss' && (!woke || e.at > woke.at)) woke = e;
       if (e.type === 'off' && S.sleep.alarms[e.id]) saveSleep({ alarms: { [e.id]: { on: false } } });
+      if (e.type === 'rdone') doneFromNote(e);
     }
     if (woke) { logWake(woke.at, { src: 'alarm', snz: woke.snoozes || 0 }); }
-    if (ev.length) await nat('clearEvents', { upTo: last });
+    if (last) await nat('clearEvents', { upTo: last });
   } catch (e) { console.warn('Dingus events', e); }
   S.evBusy = false;
 }
+// "Done" pressed on a reminder (in the notification, without opening Dingus): tick it off here, once
+function doneFromNote(e) {
+  const k = e.k, id = e.ref, d = e.d;
+  if (!id || !d) return;
+  if (k === 'task') { const t = S.tasks.get(id); if (t && !isDone(t, d)) { toggleDone(id, d); S.petHop = Date.now(); } }
+  else if (k === 'habit') { const x = S.habits.get(id); if (x && !(x.doneDates || {})[d]) toggleHabit(id, d); }
+}
+window.dingusEvents = () => { nativeEvents(); }; // the phone app calls this when you press Done while Dingus is in the background
 function openCheckin(d) {
   d = d || S.chkDue || (lastNight() || {}).d || todayStr();
   const n = S.sleep.nights[d] || {}, t = sleepTimes();
@@ -7398,6 +7518,8 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
 
 /* ---------- the phone app: back button, links, reminders, keeping sounds going ---------- */
 let RMT = 0, RMS = '';
+// The buttons on a task or habit reminder: they work straight from the notification, without opening Dingus
+const NOTEACTS = [['done', 'Done'], ['snz:10', 'Snooze 10 min'], ['snz:60', 'Snooze 1 hour']];
 function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);
@@ -7408,7 +7530,7 @@ function remindSync() {
       if (lead != null && lead >= 0) for (const o of itemsOn(d)) {
         if (!o.start || o.done) continue;
         const at = atMin(d, V.toMin(o.start) - lead);
-        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task' });
+        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task', ref: { k: 'task', id: o.t.id, d }, acts: NOTEACTS });
       }
       if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = atMin(d, t.wd); if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
@@ -7416,9 +7538,15 @@ function remindSync() {
     }
     items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)), ...habitRemItems(now));
     items.sort((a, b) => a.at - b.at);
-    const list = items.slice(0, 64), sig = JSON.stringify(list);
+    const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
+    for (const d of [V.addDays(todayStr(), -1), todayStr()]) {
+      for (const o of itemsOn(d)) if (o.start && !o.done) open.push('task|' + o.t.id + '|' + d);
+      for (const x of habitList()) if (!hDone(x, d)) open.push('habit|' + x.id + '|' + d);
+    }
+    if (S.evWait) { S.evWait = false; nativeEvents(); } // a Done from a notification was waiting for your tasks to load
+    const list = items.slice(0, 64), sig = JSON.stringify([list, open]);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Dingus reminders', e));
+    nat('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }).catch(e => console.warn('Dingus reminders', e));
   }, 1500);
 }
 let KEEP = '';
@@ -7437,15 +7565,45 @@ function keepSync() { // a quiet notification keeps sleep sounds and the focus t
   if (sig === KEEP) return; KEEP = sig;
   nat('keepAwake', o ? Object.assign({ on: true }, o, { title: o.own ? (RUON ? o.title.replace(/^Focus · /, 'Фокус · ') : o.title) : trS(o.title), text: trS(o.text) }) : { on: false }).catch(() => {});
 }
-function backButton() {
-  if (S.sheet) return closeSheet();
-  if (S.night) { S.night = false; return render(); }
-  if (S.adding) return closeAdd();
-  if (S.zen && typeof S.zen !== 'undefined') { S.zen = false; document.body.classList.remove('zen'); return render(); }
-  if (S.view === 'life' && S.life) return lifeGo(null);
-  if (S.view !== 'home') return tabGo('home');
-  natApp('minimizeApp').catch(() => {});
+/* ---------- the phone's Back button ----------
+   Closes whatever is open first (a sheet, the add box, the night screen), then goes back to the page you came from,
+   then to Home. On Home it asks for a second press before leaving, so one stray press doesn't close Dingus. */
+var NAVH = [], NAVLAST = null, NAVBACK = false, BACKT = 0;
+function navKey() { return S.view === 'life' ? 'life:' + (S.life || '') : S.view; }
+function navNote() { // render calls this: remember the page you were on whenever the page changes
+  const k = navKey();
+  if (NAVLAST === null || k === NAVLAST) { NAVLAST = k; return; }
+  if (k === 'home') NAVH = []; // Home is where Back ends up anyway
+  else if (!NAVBACK) {
+    const i = NAVH.indexOf(k); if (i >= 0) NAVH.length = i; // back on a page from earlier: forget the loop in between
+    if (NAVLAST !== 'home') NAVH.push(NAVLAST);
+    if (NAVH.length > 30) NAVH.shift();
+  }
+  NAVLAST = k;
 }
+function navTo(k) {
+  NAVBACK = true;
+  try {
+    if (k === 'home') tabGo('home');
+    else if (k.startsWith('life:')) lifeGo(k.slice(5) || null);
+    else { if (isCal(k)) setCalv(k); S.view = k; render(); }
+  } finally { NAVBACK = false; }
+}
+function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
+  if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
+  if (S.sheet) { closeSheet(); return 'ok'; }
+  if (S.night) { S.night = false; render(); return 'ok'; }
+  if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }
+  if (S.zen) { S.zen = false; document.body.classList.remove('zen'); render(); return 'ok'; }
+  if (S.hAdd) { S.hAdd = false; render(); return 'ok'; }
+  while (NAVH.length) { const k = NAVH.pop(); if (k !== navKey()) { navTo(k); return 'ok'; } }
+  if (S.view === 'life' && S.life) { navTo('life:'); return 'ok'; }
+  if (S.view !== 'home') { navTo('home'); return 'ok'; }
+  if (Date.now() - BACKT < 2500) { BACKT = 0; return 'exit'; }
+  BACKT = Date.now(); toast('Press Back again to close Dingus'); return 'ok';
+}
+function backButton() { if (dingusBack() === 'exit') natApp('minimizeApp').catch(() => {}); } // phone apps from before build 12
+window.dingusBack = dingusBack; // the phone app (build 12 on) asks this directly, so Back works even while the page is busy
 let LURL = '', LURLT = 0;
 function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (lights-out reminder), vasek://alarm or vasek://sleep
   if (!url || !/^vasek:/i.test(url)) return;
@@ -7464,7 +7622,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
 function sleepStart() { // called once when Dingus starts
   if (!NATIVE) return;
   try {
-    Capacitor.addListener('App', 'backButton', backButton);
+    Capacitor.addListener('App', 'backButton', () => backButton());
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
     Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
     setTimeout(bankSync, 2500);

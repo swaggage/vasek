@@ -4,16 +4,16 @@
 "Big Mochi the Damp": "tabGo('home')",
 "Push · Вс 06/12": "tabGo('home')",
 "Stats lecture · 10:00–11:00": "go('day', '2026-12-09')",
-"Auntie Meatball the Round": "go('focus')",
+"Auntie Waffle of Many Снеки": "go('focus')",
 "Укажи, когда придут деньги, и Dingus покажет, сколько можно тратить в день до этого.": "lifeGo('money')",
 "Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Dingus добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.": "lifeGo('money')",
 ". Dingus разложит по отделам магазина.": "lifeGo('shop')",
-"1 из the last 7 weeks — в диапазоне": "lifeGo('gym')",
 "2–4 тренировки в неделю: NHS советует силовые хотя бы дважды в неделю, а до 4 большинство людей хорошо восстанавливается.": "lifeGo('gym')",
 "Push": "lifeGo('gym')",
 "Разрешить Dingus работать в фоне": "lifeGo('sleep')",
 "Samsung может усыплять приложения. Выбери «Без ограничений».": "lifeGo('sleep')",
 "Если со сном тяжело уже несколько месяцев или это мешает днём, обратись к GP. Терапия бессонницы (КПТ-И) хорошо работает, и NHS во многих районах бесплатно предлагает онлайн-курс Sleepio.": "lifeGo('sleep')",
+"Погладь Big Mochi the Damp: проведи по нему пальцем или просто нажми.": "lifeGo('pet')",
 "Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Dingus предлагает это в воскресенье с 16:00 и в понедельник.": "S.rvt='week'; lifeGo('review')",
 "Dingus сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.": "S.rvt='patterns'; lifeGo('review')",
 "Приходят уведомлениями на телефон, даже когда Dingus закрыт.": "openSheet('settings')",
@@ -54,5 +54,5 @@
 "Waitrose": "S.plc={n:'',num:''}; openSheet('lcard')",
 "напр. Tesco": "closeSheet(); S.lsh={amt:'',store:''}; openSheet('shopdone')",
 "Essay part 1, Essay part 2, Essay part 3…": "tabGo('home')",
-"Mega Noodle Jr.": "go('focus')"
+"Lord Waffle the Round": "go('focus')"
 }

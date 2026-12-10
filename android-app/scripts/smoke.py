@@ -175,6 +175,63 @@ log('shortcut "New alarm" opens:', ev('github.io', "typeof closeSheet !== 'funct
 shot('9_new_alarm_link.png')
 log(ev('github.io', "typeof closeSheet === 'function' ? (closeSheet(), 'closed') : 'skipped'"))
 
+section('the planner itself (a stand-in account, since the test phone is not signed in): Back button, reminder buttons')
+MOCK = (pathlib.Path(__file__).resolve().parents[2] / 'source' / 'test' / 'mock.js')
+mock_src = MOCK.read_text() if MOCK.exists() else ''
+log('stand-in account:', 'found' if mock_src else 'missing ' + str(MOCK))
+boot_js = """(async () => {
+  if (typeof closeSheet === 'function') return 'planner already running';
+  const n = new Date(), td = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  window.__VASEK_START = 'home'; window.__TD = td;
+  window.__SEED = { 'data/users/u123/planner': { schema: 1, settings: { habitsPrompted: td, remindLead: 0, sleep: { wake: '07:30', need: 480 } } },
+    'data/users/u123/planner/tasks/t1': { title: 'Smoke task', notes: '', date: td, week: null, start: '23:59', duration: 30, repeat: null, priority: 'medium', subtasks: [], done: false, doneAt: null, doneDates: {}, overrides: {}, createdAt: 1, updatedAt: 1 } };
+  (0, eval)(%s);
+  const s = document.createElement('script'); s.src = 'app.js?v=smoke' + Date.now();
+  await new Promise(r => { s.onload = r; s.onerror = r; document.body.appendChild(s); });
+  await new Promise(r => setTimeout(r, 7000));
+  return 'planner: ' + typeof closeSheet + ', view ' + (window.__vasekT ? __vasekT.S.view : '?');
+})()""" % json.dumps(mock_src)
+log(ev('github.io', boot_js))
+time.sleep(3); shot('10_planner.png')
+log('fonts:', ev('github.io', "document.fonts.ready.then(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).filter((v, i, a) => a.indexOf(v) === i).join(', ') + ' | title in ' + getComputedStyle(document.querySelector('.ttl h1') || document.body).fontFamily.split(',')[0])"))
+state = "__vasekT.S.view + (__vasekT.S.life ? '/' + __vasekT.S.life : '')"
+log(ev('github.io', "window.__mark = 1; tabGo('home'); lifeGo(null); lifeGo('money'); " + state))
+adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+log('Back from Money ->', ev('github.io', state), '| on screen:', top())
+adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+log('Back from Life ->', ev('github.io', state), '| on screen:', top())
+adb('shell', 'input', 'keyevent', '4'); time.sleep(1.2)
+shot('11_back_toast.png')
+log('first Back on Home keeps Dingus open:', 'com.vasek.app' in top(), '|', ev('github.io', "document.querySelector('#toastMsg') ? document.querySelector('#toastMsg').textContent : ''"))
+adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+log('second Back leaves:', 'com.vasek.app' not in top(), '|', top())
+adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(4)
+log('opening it again carries on where you were (not restarted):', ev('github.io', "String(window.__mark === 1)"))
+
+def ui_tap(label):
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); xml = adb('shell', 'cat', '/sdcard/ui.xml')
+    m = re.search(r'text="' + re.escape(label) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml, re.I) or re.search(r'content-desc="' + re.escape(label) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml, re.I)
+    if not m: return 'no "' + label + '" button on screen'
+    x1, y1, x2, y2 = map(int, m.groups()); adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)); return 'tapped ' + label
+rem = "Capacitor.nativePromise('VasekAlarm','setReminders',{items:[{id:'%s', at: Date.now() + 4000, title:'%s', text:'Starting now', kind:'task', %s acts:[['done','Done'],['snz:10','Snooze 10 min'],['snz:60','Snooze 1 hour']]}]}).then(() => 'reminder set')"
+log(ev('github.io', rem % ('tsmkA', 'Smoke task', "ref:{k:'task', id:'t1', d: window.__TD},")))
+adb('shell', 'input', 'keyevent', '3'); time.sleep(9)  # Home screen: Dingus in the background
+notes = adb('shell', 'dumpsys', 'notification', '--noredact')
+blk = notes[notes.find('Smoke task') - 3000: notes.find('Smoke task') + 3000] if 'Smoke task' in notes else ''
+log('reminder shown:', bool(blk), '| buttons:', re.findall(r'"(Done|Snooze 10 min|Snooze 1 hour)"', blk)[:3] or ('actions' in blk))
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12_reminder_buttons.png')
+log(ui_tap('Done')); time.sleep(4)
+adb('shell', 'cmd', 'statusbar', 'collapse')
+log('reminder gone after Done:', 'Smoke task' not in adb('shell', 'dumpsys', 'notification', '--noredact'))
+log('task ticked off with Dingus in the background:', ev('github.io', "String(!!(__vasekT.S.tasks.get('t1') || {}).done)"), '| events left:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getEvents').then(r => JSON.stringify(r.events.filter(e => e.type === 'rdone')))"))
+log(ev('github.io', rem % ('tsmkB', 'Smoke snooze', '')))
+time.sleep(9); adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2)
+log(ui_tap('Snooze 10 min')); time.sleep(3); adb('shell', 'cmd', 'statusbar', 'collapse')
+al = adb('shell', 'dumpsys', 'alarm')
+whens = [int(x) for x in re.findall(r'origWhen (\d+)[^\n]*\n[^\n]*com\.vasek\.app\.REMIND', al)]
+now_ms = int((adb('shell', 'date', '+%s').strip() or '0')) * 1000
+log('snoozed: gone now:', 'Smoke snooze' not in adb('shell', 'dumpsys', 'notification', '--noredact'), '| comes back in about', [round((w - now_ms) / 60000, 1) for w in whens][:3], 'min')
+
 section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')
 log('crash log:', crash.strip()[:3000] or 'none')

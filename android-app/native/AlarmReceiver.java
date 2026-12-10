@@ -7,6 +7,7 @@ import android.net.Uri;
 
 import androidx.core.app.NotificationCompat;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -89,22 +90,45 @@ public class AlarmReceiver extends BroadcastReceiver {
             case AlarmStore.A_REMIND:
                 remind(c, id);
                 break;
+            case AlarmStore.A_RDONE:
+                if (id != null) AlarmStore.reminderDone(c, id);
+                break;
+            case AlarmStore.A_RSNOOZE:
+                if (id != null) AlarmStore.reminderSnooze(c, id);
+                break;
             default:
                 break;
         }
     }
 
     private void remind(Context c, String id) {
+        if (id == null) return;
         JSONObject it = AlarmStore.find(AlarmStore.arr(c, "reminders"), id);
-        if (it == null) return;
+        if (it == null) it = AlarmStore.find(AlarmStore.arr(c, "rsnooze"), id); // one you snoozed
+        if (it == null || AlarmStore.doneAlready(c, it)) return;
+        String key = it.optString("orig", id); // a snoozed one replaces the notification it came from
         boolean bed = "sleep".equals(it.optString("kind"));
-        String url = bed ? (id.startsWith("lo") ? "vasek://sleepnow" : "vasek://sleep") : "vasek://open";
+        String url = bed ? (key.startsWith("lo") ? "vasek://sleepnow" : "vasek://sleep") : "vasek://open";
         NotificationCompat.Builder b = AlarmStore.note(c, bed ? AlarmStore.CH_BED : AlarmStore.CH_TASK, R.drawable.ic_stat_vasek,
                 it.optString("title", "Dingus"), it.optString("text", ""))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(bed ? NotificationCompat.CATEGORY_REMINDER : NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)
-            .setContentIntent(AlarmStore.openApp(c, url, 100 + Math.abs(id.hashCode() % 1000)));
-        AlarmStore.notify(c, 5000 + Math.abs(id.hashCode() % 100000), b.build());
+            .setContentIntent(AlarmStore.openApp(c, url, 100 + Math.abs(key.hashCode() % 1000)));
+        JSONArray acts = it.optJSONArray("acts"); // buttons the app asked for: Done, Snooze 10 min, Snooze 1 hour
+        for (int i = 0; acts != null && i < acts.length() && i < 3; i++) {
+            JSONArray a = acts.optJSONArray(i);
+            if (a == null) continue;
+            String what = a.optString(0), label = a.optString(1);
+            if ("done".equals(what)) b.addAction(0, label, AlarmStore.upd(c, AlarmStore.A_RDONE, key));
+            else if (what.startsWith("snz:")) b.addAction(0, label, AlarmStore.upd(c, AlarmStore.A_RSNOOZE, what.substring(4) + ":" + key));
+        }
+        if (acts != null) AlarmStore.rememberShown(c, it, key);
+        AlarmStore.notify(c, AlarmStore.noteId(key), b.build());
+        if (!id.equals(key)) { // a snoozed one has now come back: it's done with
+            JSONArray z = AlarmStore.arr(c, "rsnooze"), keep = new JSONArray();
+            for (int i = 0; i < z.length(); i++) { JSONObject x = z.optJSONObject(i); if (x != null && !id.equals(x.optString("id"))) keep.put(x); }
+            AlarmStore.putArr(c, "rsnooze", keep);
+        }
     }
 }

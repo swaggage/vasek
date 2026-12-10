@@ -303,7 +303,7 @@ function habitRemItems(now) {
     const d = V.addDays(todayStr(), i), at = atMin(d, V.toMin(t));
     if (at <= now || hDone(x, d)) continue;
     const wk = hWk(x);
-    out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit' });
+    out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit', ref: { k: 'habit', id: x.id, d }, acts: NOTEACTS });
   }
   return out;
 }

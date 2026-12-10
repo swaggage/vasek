@@ -231,6 +231,8 @@ public class VasekAlarmPlugin extends Plugin {
     public void setReminders(PluginCall call) {
         JSONArray items = call.getData().optJSONArray("items");
         AlarmStore.putArr(getContext(), "reminders", items == null ? new JSONArray() : items);
+        JSONArray open = call.getData().optJSONArray("open"); // tasks and habits still to do: drop snoozes for the rest
+        if (open != null) AlarmStore.keepOpenSnoozes(getContext(), open);
         AlarmStore.scheduleReminders(getContext());
         call.resolve();
     }
@@ -278,6 +280,18 @@ public class VasekAlarmPlugin extends Plugin {
             } else v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
             if (v == null || !v.hasVibrator()) { call.resolve(); return; }
             VibrationEffect e = null;
+            if ("purr".equals(k)) { // a purr: a soft, quick rumble for about two-thirds of a second
+                if (Build.VERSION.SDK_INT >= 31 && v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
+                    VibrationEffect.Composition c = VibrationEffect.startComposition();
+                    for (int i = 0; i < 16; i++) c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, i < 3 ? 0.3f + i * 0.15f : i > 12 ? 0.9f - (i - 12) * 0.2f : 0.8f, i == 0 ? 0 : 40);
+                    e = c.compose();
+                } else if (Build.VERSION.SDK_INT >= 26) {
+                    long[] t = new long[26]; int[] a = new int[26];
+                    for (int i = 0; i < 26; i++) { t[i] = i % 2 == 0 ? 18 : 22; a[i] = i % 2 == 0 ? (v.hasAmplitudeControl() ? 70 : 255) : 0; }
+                    e = VibrationEffect.createWaveform(t, a, -1);
+                }
+                if (e != null) { v.vibrate(e); call.resolve(); return; }
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 int click = VibrationEffect.Composition.PRIMITIVE_CLICK, tick = VibrationEffect.Composition.PRIMITIVE_TICK, rise = VibrationEffect.Composition.PRIMITIVE_QUICK_RISE;
                 if (v.areAllPrimitivesSupported(click, tick, rise)) {

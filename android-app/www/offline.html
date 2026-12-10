@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vasek</title>
 <style>
+/* the same fonts as the planner, kept in the app so this screen needs no signal */
+@font-face{font-family:Unbounded;font-weight:200 900;src:url(fonts/unbounded-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Unbounded;font-weight:200 900;src:url(fonts/unbounded-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Nunito;font-weight:200 1000;src:url(fonts/nunito-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Nunito;font-weight:200 1000;src:url(fonts/nunito-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 html,body{height:100%;margin:0}
-body{background:#2B111C;color:#FFF1E6;font:400 17px/1.45 system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;box-sizing:border-box}
+body{background:#2B111C;color:#FFF1E6;font:500 17px/1.45 Nunito,system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;box-sizing:border-box}
 h1{font-size:26px;margin:0}
 p{margin:0;color:#d6b9c4;max-width:330px}
-button{margin-top:10px;min-height:56px;padding:0 28px;border-radius:20px;border:0;background:#FFC23D;color:#2B111C;font:800 18px system-ui,Roboto,sans-serif}
+button{margin-top:10px;min-height:56px;padding:0 28px;border-radius:20px;border:0;background:#FFC23D;color:#2B111C;font:800 18px Nunito,system-ui,Roboto,sans-serif}
 </style>
 </head>
 <body>

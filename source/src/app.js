@@ -1097,7 +1097,7 @@ function render() {
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
-  fUpdate(); remindSync(); rollAfter();
+  fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); // fit after the Russian translation has run
 }
 let rq = 0;
 function scheduleRender() {
@@ -1875,7 +1875,19 @@ document.addEventListener('touchend', e => { if (P && P.src === 'touch') { if (P
 document.addEventListener('touchcancel', () => { if (P) finish(true); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
 
-/* ---------- clock: now line, midnight, review time ---------- */
+/* ---------- clock: now line, midnight, review time ----------
+   Everything that shows the time (the now line, Now / Next, "in 40 min", the Day Arc's sun) redraws on the minute,
+   the moment the phone's clock changes, and straight away when you come back to Dingus. It waits while you're
+   typing, dragging, holding a tick or scrolling, and catches up a moment later. */
+let TOUCHT = 0, BEATT = 0;
+['pointerdown', 'scroll', 'wheel'].forEach(t => document.addEventListener(t, () => { TOUCHT = Date.now(); }, { capture: true, passive: true }));
+function calmForRedraw() {
+  if (S.dragging || S.sheet || S.adding || document.hidden || document.querySelector('#boot, .hb.charging')) return false;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest('main')) return false;
+  return Date.now() - TOUCHT > 1500;
+}
+const TIMEVIEWS = ['home', 'day', 'week', 'life'];
 function tick() {
   const td = todayStr();
   if (td !== S.lastToday) {
@@ -1883,20 +1895,34 @@ function tick() {
     S.lastToday = td; S.habitsChecked = false; render(); setTimeout(maybeHabits, 500);
   }
   const n = $('#nowl'); if (n) { n.style.top = Y(nowMin()) + 'px'; n.firstChild.textContent = V.fromMin(nowMin()); }
-  // keep Today's "Now / Next" line and free time fresh (each few minutes, never while typing or dragging)
-  if (S.view === 'day' && !S.dragging && !S.sheet && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('main input')) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000)) render();
+  // a new minute since the page was drawn: redraw it, so every time and countdown on it is right
+  if (TIMEVIEWS.includes(S.view) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000) && calmForRedraw()) render();
+  if (typeof arcTick === 'function') arcTick();
   lifeDaily(); homeTick();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
   maybeReview();
 }
-setInterval(tick, 15000);
+function clockBeat() { // runs just after each new minute starts
+  clearTimeout(BEATT);
+  tick(); if (typeof skySync === 'function') skySync();
+  BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
+}
+BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
+setInterval(tick, 5000); // catches up soon after you stop scrolling or typing
+function cameBack() { // Dingus is on screen again (unlocked the phone, switched back to it)
+  const away = S.hiddenAt ? Date.now() - S.hiddenAt : 0;
+  if (away > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
+  TOUCHT = 0; clockBeat(); fUpdate();
+  if (away > 10 * 60000 && S.view === 'day' && S.day === todayStr()) { const w = $('#tlwrap'); if (w) w.scrollTo({ top: initialScroll(), behavior: 'smooth' }); } // show where you are now in the day
+  S.hiddenAt = 0;
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { S.hiddenAt = Date.now(); return; }
-  if (S.hiddenAt && Date.now() - S.hiddenAt > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
-  tick();
+  cameBack();
 });
+window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 
 /* ---------- start-up screen: the lion, a sun or moon for the time of day, your line, and a look at today ---------- */
 function bootLine() { // "Thursday 10/12, 3 things to do, alarm 07:30"

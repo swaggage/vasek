@@ -22,7 +22,7 @@ html = f"""<!DOCTYPE html>
 <link rel="icon" href="{lion64}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&display=swap" rel="stylesheet">
 <style>
 {css}
 </style>

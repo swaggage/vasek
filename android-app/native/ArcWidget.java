@@ -1,5 +1,6 @@
 package com.vasek.app;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -30,12 +31,14 @@ import java.util.Calendar;
 /**
  * The Day Arc on the home screen: your energy for today as hills, with the sun at the current time.
  * The app sends the curve and the phase names when it syncs; the sun's place and the phase shown are worked out
- * here each time the widget is drawn (every 30 minutes, and whenever the app updates it).
+ * here each time the widget is drawn: on every new minute while the phone is awake (so the sun and "until" are right
+ * when you look), and whenever the app updates it.
  */
 public class ArcWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) draw(c, m, id);
+        tick(c); // also after the phone restarts, which clears timers
     }
 
     @Override
@@ -43,10 +46,51 @@ public class ArcWidget extends AppWidgetProvider {
         draw(c, m, id);
     }
 
+    static final String A_TICK = "com.vasek.app.ARC_TICK";
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        if (A_TICK.equals(i.getAction())) {
+            updateAll(c);
+            if (Calendar.getInstance().get(Calendar.MINUTE) == 0) VasekWidget.updateAll(c); // the Today widget: new day / hour
+            return;
+        }
+        super.onReceive(c, i);
+    }
+
+    @Override
+    public void onEnabled(Context c) { tick(c); }
+
+    @Override
+    public void onDisabled(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am != null) am.cancel(tickIntent(c));
+    }
+
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ArcWidget.class));
         if (ids != null) for (int id : ids) draw(c, m, id);
+        if (ids != null && ids.length > 0) tick(c);
+    }
+
+    private static PendingIntent tickIntent(Context c) {
+        return PendingIntent.getBroadcast(c, 46, new Intent(c, ArcWidget.class).setAction(A_TICK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Redraw just after the next minute starts. RTC (not RTC_WAKEUP): while the screen is off it waits, costing no battery,
+     *  and runs the moment the phone wakes, so the widget is right whenever you can see it. */
+    static void tick(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        long next = (System.currentTimeMillis() / 60000 + 1) * 60000 + 300;
+        PendingIntent pi = tickIntent(c);
+        try {
+            if (AlarmStore.exactOk(c)) am.setExact(AlarmManager.RTC, next, pi);
+            else am.set(AlarmManager.RTC, next, pi);
+        } catch (SecurityException e) {
+            am.set(AlarmManager.RTC, next, pi);
+        }
     }
 
     private static void draw(Context c, AppWidgetManager m, int id) {

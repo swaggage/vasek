@@ -45,6 +45,8 @@ final class AlarmStore {
     static final String A_RECHECK = "com.vasek.app.RECHECK";
     static final String A_UP = "com.vasek.app.UP";
     static final String A_REMIND = "com.vasek.app.REMIND";
+    static final String A_RDONE = "com.vasek.app.RDONE";      // "Done" on a task or habit reminder
+    static final String A_RSNOOZE = "com.vasek.app.RSNOOZE";  // "Snooze" on a task or habit reminder
 
     static final int N_CHECK = 4202;
     static final int N_SNOOZED = 4203;
@@ -228,7 +230,7 @@ final class AlarmStore {
     }
 
     static synchronized void scheduleReminders(Context c) {
-        JSONArray items = arr(c, "reminders");
+        JSONArray items = arr(c, "reminders"), snz = arr(c, "rsnooze"), keepSnz = new JSONArray();
         long now = System.currentTimeMillis();
         Set<String> want = new HashSet<>();
         for (int i = 0; i < items.length(); i++) {
@@ -241,10 +243,118 @@ final class AlarmStore {
                 want.add(id);
             }
         }
+        for (int i = 0; i < snz.length(); i++) { // reminders you snoozed from the notification
+            JSONObject it = snz.optJSONObject(i);
+            if (it == null) continue;
+            long at = it.optLong("at");
+            String id = it.optString("id");
+            if (at > now - 6 * 3600000L && !id.isEmpty()) { // a snooze missed while the phone was off still comes, late
+                setQuiet(c, Math.max(at, now + 2000), upd(c, A_REMIND, id));
+                want.add(id); keepSnz.put(it);
+            }
+        }
+        putArr(c, "rsnooze", keepSnz);
         for (String old : new HashSet<>(prefs(c).getStringSet("rscheduled", new HashSet<>()))) {
             if (!want.contains(old)) cancel(c, A_REMIND, old);
         }
         prefs(c).edit().putStringSet("rscheduled", want).commit();
+    }
+
+    /* ---------- the buttons on a reminder: Done and Snooze, without opening Dingus ---------- */
+
+    static int noteId(String key) { return 5000 + Math.abs(key.hashCode() % 100000); }
+
+    static String refKey(JSONObject it) {
+        JSONObject r = it == null ? null : it.optJSONObject("ref");
+        return r == null ? "" : r.optString("k") + "|" + r.optString("id") + "|" + r.optString("d");
+    }
+
+    /** Remembers a reminder once it has been shown, so its buttons still work after the app has replaced the list. */
+    static synchronized void rememberShown(Context c, JSONObject it, String key) {
+        JSONArray a = arr(c, "rshown"), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null && !key.equals(x.optString("key"))) keep.put(x); }
+        try { JSONObject x = new JSONObject(it.toString()); x.put("key", key); keep.put(x); } catch (JSONException ignored) { }
+        while (keep.length() > 40) keep.remove(0);
+        putArr(c, "rshown", keep);
+    }
+
+    static JSONObject shown(Context c, String key) {
+        JSONArray a = arr(c, "rshown");
+        for (int i = a.length() - 1; i >= 0; i--) { JSONObject x = a.optJSONObject(i); if (x != null && key.equals(x.optString("key"))) return x; }
+        return null;
+    }
+
+    /** True when Done was already pressed for the same task or habit on the same day (and the app hasn't caught up yet). */
+    static boolean doneAlready(Context c, JSONObject it) {
+        String k = refKey(it);
+        if (k.isEmpty()) return false;
+        JSONArray a = arr(c, "events");
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject e = a.optJSONObject(i);
+            if (e != null && "rdone".equals(e.optString("type")) && k.equals(e.optString("k") + "|" + e.optString("ref") + "|" + e.optString("d"))) return true;
+        }
+        return false;
+    }
+
+    static synchronized void dropSnoozes(Context c, String key) {
+        JSONArray a = arr(c, "rsnooze"), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            if (key.equals(x.optString("orig"))) cancel(c, A_REMIND, x.optString("id")); else keep.put(x);
+        }
+        putArr(c, "rsnooze", keep);
+    }
+
+    /** Done: the notification goes, and the app ticks it off (straight away if it's running, otherwise when it next opens). */
+    static synchronized void reminderDone(Context c, String key) {
+        cancelNote(c, noteId(key));
+        dropSnoozes(c, key);
+        JSONObject it = shown(c, key);
+        JSONObject r = it == null ? null : it.optJSONObject("ref");
+        if (r == null) return;
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "rdone"); e.put("id", key); e.put("at", System.currentTimeMillis()); e.put("snoozes", 0);
+            e.put("k", r.optString("k")); e.put("ref", r.optString("id")); e.put("d", r.optString("d"));
+            JSONArray a = arr(c, "events"); a.put(e);
+            while (a.length() > 200) a.remove(0);
+            putArr(c, "events", a);
+        } catch (JSONException ignored) { }
+        MainActivity.nudge();
+    }
+
+    /** Snooze: the notification goes and comes back in a few minutes. */
+    static synchronized void reminderSnooze(Context c, String arg) {
+        int cut = arg.indexOf(':');
+        if (cut < 1) return;
+        int mins; try { mins = Integer.parseInt(arg.substring(0, cut)); } catch (NumberFormatException e) { return; }
+        String key = arg.substring(cut + 1);
+        cancelNote(c, noteId(key));
+        JSONObject it = shown(c, key);
+        if (it == null) return;
+        dropSnoozes(c, key);
+        try {
+            JSONObject z = new JSONObject(it.toString());
+            long at = System.currentTimeMillis() + Math.max(1, Math.min(24 * 60, mins)) * 60000L;
+            z.put("id", "z" + key); z.put("orig", key); z.put("at", at); z.remove("key");
+            JSONArray a = arr(c, "rsnooze"); a.put(z); putArr(c, "rsnooze", a);
+            setQuiet(c, at, upd(c, A_REMIND, "z" + key));
+        } catch (JSONException ignored) { }
+    }
+
+    /** The app sends which tasks and habits are still to do; a snoozed reminder for anything ticked off since is dropped. */
+    static synchronized void keepOpenSnoozes(Context c, JSONArray open) {
+        Set<String> ok = new HashSet<>();
+        for (int i = 0; open != null && i < open.length(); i++) ok.add(open.optString(i));
+        JSONArray a = arr(c, "rsnooze"), keep = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            String k = refKey(x);
+            if (k.isEmpty() || ok.contains(k)) keep.put(x); else cancel(c, A_REMIND, x.optString("id"));
+        }
+        putArr(c, "rsnooze", keep);
     }
 
     /* ---------- what happened, for the app to pick up ---------- */

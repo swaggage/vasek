@@ -125,7 +125,7 @@ function arcTick() {
   if (ln) { ln.setAttribute('x1', g.x.toFixed(1)); ln.setAttribute('x2', g.x.toFixed(1)); ln.setAttribute('y1', (g.y + 13).toFixed(1)); }
   if (dt) { dt.setAttribute('cx', g.x.toFixed(1)); dt.setAttribute('cy', hillY(E, Math.max(E.W, Math.min(E.LO, now.n)), 58).toFixed(1)); }
 }
-setInterval(arcTick, 60000);
+// arcTick runs from tick() in app.js, on the minute
 
 /* ---------- the energy sheet ---------- */
 function energyHTML() {
@@ -148,7 +148,7 @@ function energyPlanRow() {
 }
 
 /* ---------- small moments ---------- */
-const HAPT = { tick: 12, light: 6, done: [10, 50, 16], celebrate: [14, 70, 14, 70, 34] };
+const HAPT = { purr: [5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5], tick: 12, light: 6, done: [10, 50, 16], celebrate: [14, 70, 14, 70, 34] };
 const vib = k => { try { if (navigator.vibrate) navigator.vibrate(HAPT[k] || 10); } catch (_) {} };
 function haptic(k = 'tick') { if (typeof NATIVE !== 'undefined' && NATIVE) nat('haptic', { kind: k }).catch(() => vib(k)); else vib(k); }
 

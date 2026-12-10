@@ -208,6 +208,7 @@ const petBeast = () => beastOf('vasek-' + (S.uid || 'me'));
 const petName = () => ((S.settings.comp || {}).name || '').trim() || petBeast().name;
 const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 21L2 6l10 7 8-11 8 11 10-7-2 15z" fill="#FFD25A"/><circle cx="20" cy="3.5" r="2.5" fill="#FF8FB0"/></svg>';
 function petMood() {
+  if (Date.now() < (S.purrUntil || 0)) return { k: 'purr' }; // being stroked
   const hop = Date.now() - (S.petHop || 0); if (hop < 800) return { k: 'hop', d: hop };
   const f = S.focus, st = f && fstate(f); if (st && st.phase === 'work' && !f.pausedAt) return { k: 'read' };
   if (areaOn('sleep') && S.settings.sleep && windState() !== 'day') return { k: 'sleepy' };
@@ -244,7 +245,7 @@ function petCard() {
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
   let h = `<div class="card pethero">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
-    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p></div></div>`;
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
   const got = rules.filter(([k]) => o[k]);
@@ -404,11 +405,7 @@ function homeHTML() {
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
-function homeTick() {
-  if (S.view !== 'home' || S.sheet || S.dragging || S.adding) return;
-  const ae = document.activeElement; if (ae && ae.closest && ae.closest('main input')) return;
-  if (Math.floor(Date.now() / 300000) !== Math.floor((S.drawnAt || 0) / 300000)) render(); // every 5 minutes: greeting, morning/evening, next up
-}
+function homeTick() {} // Home now redraws on the minute with the rest (tick in app.js)
 
 /* ---------- Edit Home ---------- */
 function heditHTML() {

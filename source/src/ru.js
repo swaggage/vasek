@@ -403,6 +403,8 @@ Today's habits|Привычки на сегодня
 Tick what you’ve done. The rest stay on Today.|Отметь, что сделал. Остальное останется на «Сегодня».
 All habits done|Все привычки выполнены
 Add a daily habit|Добавить ежедневную привычку
++ Daily habit|+ Ежедневная привычка
+Daily habit, e.g. drink creatine|Привычка, напр. пить креатин
 New habit|Новая привычка
 New routine|Новый распорядок
 No routines yet|Распорядков пока нет
@@ -855,6 +857,9 @@ link and paste it below. If publishing is turned off for students, ask the IT Se
 Week|Неделя
 5 more minutes|Ещё 5 минут
 Alarm deleted|Будильник удалён
+Snooze 10 min|Отложить на 10 мин
+Snooze 1 hour|Отложить на 1 час
+Press Back again to close Dingus|Нажми «Назад» ещё раз, чтобы закрыть Dingus
 Break over.|Перерыв окончен.
 Calendar removed|Календарь удалён
 Card deleted|Карта удалена
@@ -1005,6 +1010,7 @@ const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Stroke (.+) or give them a tap to pet them\.$/, 'Погладь $1: проведи по нему пальцем или просто нажми.'],
   [/^(\d+) of the last 7 weeks inside$/, '$1 из последних 7 недель — в диапазоне'], [/^(\d+) of (.+) inside$/, '$1 из $2 — в диапазоне'],
   [/^The band is (.+) to (.+): around your (.+) goal\. Staying inside it most nights matters more than any single night\.$/, 'Диапазон — от $1 до $2, вокруг твоей цели $3. Быть в нём большинство ночей важнее любой отдельной ночи.'],
   [/^The band is (.+) to (.+) a day, around your (.+) goal\. Rest days below it are fine; a lot of days far above it can mean burning out\.$/, 'Диапазон — от $1 до $2 в день, вокруг твоей цели $3. Дни отдыха ниже него — нормально; много дней сильно выше может означать выгорание.'],

@@ -159,17 +159,27 @@ async function nativeEvents() {
   S.evBusy = true;
   try {
     const r = await nat('getEvents'), ev = (r && r.events) || [];
-    let woke = null, last = 0;
+    let woke = null, last = 0, wait = false;
     for (const e of ev) {
-      last = Math.max(last, e.at || 0);
+      if (e.type === 'rdone' && !(S.loaded && S.habitsLoaded)) { wait = true; S.evWait = true; continue; } // tasks not here yet: next time
+      if (!wait) last = Math.max(last, e.at || 0);
       if (e.type === 'dismiss' && (!woke || e.at > woke.at)) woke = e;
       if (e.type === 'off' && S.sleep.alarms[e.id]) saveSleep({ alarms: { [e.id]: { on: false } } });
+      if (e.type === 'rdone') doneFromNote(e);
     }
     if (woke) { logWake(woke.at, { src: 'alarm', snz: woke.snoozes || 0 }); }
-    if (ev.length) await nat('clearEvents', { upTo: last });
+    if (last) await nat('clearEvents', { upTo: last });
   } catch (e) { console.warn('Dingus events', e); }
   S.evBusy = false;
 }
+// "Done" pressed on a reminder (in the notification, without opening Dingus): tick it off here, once
+function doneFromNote(e) {
+  const k = e.k, id = e.ref, d = e.d;
+  if (!id || !d) return;
+  if (k === 'task') { const t = S.tasks.get(id); if (t && !isDone(t, d)) { toggleDone(id, d); S.petHop = Date.now(); } }
+  else if (k === 'habit') { const x = S.habits.get(id); if (x && !(x.doneDates || {})[d]) toggleHabit(id, d); }
+}
+window.dingusEvents = () => { nativeEvents(); }; // the phone app calls this when you press Done while Dingus is in the background
 function openCheckin(d) {
   d = d || S.chkDue || (lastNight() || {}).d || todayStr();
   const n = S.sleep.nights[d] || {}, t = sleepTimes();
@@ -423,6 +433,8 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
 
 /* ---------- the phone app: back button, links, reminders, keeping sounds going ---------- */
 let RMT = 0, RMS = '';
+// The buttons on a task or habit reminder: they work straight from the notification, without opening Dingus
+const NOTEACTS = [['done', 'Done'], ['snz:10', 'Snooze 10 min'], ['snz:60', 'Snooze 1 hour']];
 function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);
@@ -433,7 +445,7 @@ function remindSync() {
       if (lead != null && lead >= 0) for (const o of itemsOn(d)) {
         if (!o.start || o.done) continue;
         const at = atMin(d, V.toMin(o.start) - lead);
-        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task' });
+        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task', ref: { k: 'task', id: o.t.id, d }, acts: NOTEACTS });
       }
       if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = atMin(d, t.wd); if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
@@ -441,9 +453,15 @@ function remindSync() {
     }
     items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)), ...habitRemItems(now));
     items.sort((a, b) => a.at - b.at);
-    const list = items.slice(0, 64), sig = JSON.stringify(list);
+    const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
+    for (const d of [V.addDays(todayStr(), -1), todayStr()]) {
+      for (const o of itemsOn(d)) if (o.start && !o.done) open.push('task|' + o.t.id + '|' + d);
+      for (const x of habitList()) if (!hDone(x, d)) open.push('habit|' + x.id + '|' + d);
+    }
+    if (S.evWait) { S.evWait = false; nativeEvents(); } // a Done from a notification was waiting for your tasks to load
+    const list = items.slice(0, 64), sig = JSON.stringify([list, open]);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Dingus reminders', e));
+    nat('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }).catch(e => console.warn('Dingus reminders', e));
   }, 1500);
 }
 let KEEP = '';
@@ -462,15 +480,45 @@ function keepSync() { // a quiet notification keeps sleep sounds and the focus t
   if (sig === KEEP) return; KEEP = sig;
   nat('keepAwake', o ? Object.assign({ on: true }, o, { title: o.own ? (RUON ? o.title.replace(/^Focus · /, 'Фокус · ') : o.title) : trS(o.title), text: trS(o.text) }) : { on: false }).catch(() => {});
 }
-function backButton() {
-  if (S.sheet) return closeSheet();
-  if (S.night) { S.night = false; return render(); }
-  if (S.adding) return closeAdd();
-  if (S.zen && typeof S.zen !== 'undefined') { S.zen = false; document.body.classList.remove('zen'); return render(); }
-  if (S.view === 'life' && S.life) return lifeGo(null);
-  if (S.view !== 'home') return tabGo('home');
-  natApp('minimizeApp').catch(() => {});
+/* ---------- the phone's Back button ----------
+   Closes whatever is open first (a sheet, the add box, the night screen), then goes back to the page you came from,
+   then to Home. On Home it asks for a second press before leaving, so one stray press doesn't close Dingus. */
+var NAVH = [], NAVLAST = null, NAVBACK = false, BACKT = 0;
+function navKey() { return S.view === 'life' ? 'life:' + (S.life || '') : S.view; }
+function navNote() { // render calls this: remember the page you were on whenever the page changes
+  const k = navKey();
+  if (NAVLAST === null || k === NAVLAST) { NAVLAST = k; return; }
+  if (k === 'home') NAVH = []; // Home is where Back ends up anyway
+  else if (!NAVBACK) {
+    const i = NAVH.indexOf(k); if (i >= 0) NAVH.length = i; // back on a page from earlier: forget the loop in between
+    if (NAVLAST !== 'home') NAVH.push(NAVLAST);
+    if (NAVH.length > 30) NAVH.shift();
+  }
+  NAVLAST = k;
 }
+function navTo(k) {
+  NAVBACK = true;
+  try {
+    if (k === 'home') tabGo('home');
+    else if (k.startsWith('life:')) lifeGo(k.slice(5) || null);
+    else { if (isCal(k)) setCalv(k); S.view = k; render(); }
+  } finally { NAVBACK = false; }
+}
+function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
+  if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
+  if (S.sheet) { closeSheet(); return 'ok'; }
+  if (S.night) { S.night = false; render(); return 'ok'; }
+  if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }
+  if (S.zen) { S.zen = false; document.body.classList.remove('zen'); render(); return 'ok'; }
+  if (S.hAdd) { S.hAdd = false; render(); return 'ok'; }
+  while (NAVH.length) { const k = NAVH.pop(); if (k !== navKey()) { navTo(k); return 'ok'; } }
+  if (S.view === 'life' && S.life) { navTo('life:'); return 'ok'; }
+  if (S.view !== 'home') { navTo('home'); return 'ok'; }
+  if (Date.now() - BACKT < 2500) { BACKT = 0; return 'exit'; }
+  BACKT = Date.now(); toast('Press Back again to close Dingus'); return 'ok';
+}
+function backButton() { if (dingusBack() === 'exit') natApp('minimizeApp').catch(() => {}); } // phone apps from before build 12
+window.dingusBack = dingusBack; // the phone app (build 12 on) asks this directly, so Back works even while the page is busy
 let LURL = '', LURLT = 0;
 function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (lights-out reminder), vasek://alarm or vasek://sleep
   if (!url || !/^vasek:/i.test(url)) return;
@@ -489,7 +537,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
 function sleepStart() { // called once when Dingus starts
   if (!NATIVE) return;
   try {
-    Capacitor.addListener('App', 'backButton', backButton);
+    Capacitor.addListener('App', 'backButton', () => backButton());
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
     Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
     setTimeout(bankSync, 2500);
