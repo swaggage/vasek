@@ -52,7 +52,7 @@ async def open_app(b, w, h, t, native=True, mobile=True):
     await page.clock.install(time=t)
     await page.add_init_script(('window.__VASEK_START="home";' + (NATIVE if native else '')) + 'window.__SEED=' + json.dumps(seed()) + ';' + MOCK)
     await page.goto(URL); await page.clock.run_for(4400); await page.wait_for_timeout(400)
-    await page.evaluate("document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} })")  # CSS runs on real time, the page clock doesn't
+    await page.evaluate("document.getAnimations().forEach(a => { try { if (a.timeline === document.timeline) a.finish(); } catch (e) {} })")  # CSS runs on real time, the page clock does not (scroll-driven ones are left alone)
     return page
 
 async def main():

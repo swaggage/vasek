@@ -14,4 +14,6 @@
     <string name="sc_alarm">New alarm</string>
     <string name="sc_alarm_long">Set a new alarm</string>
     <string name="tile_label">Add to Dingus</string>
+    <string name="arc_widget_label">Dingus Day Arc</string>
+    <string name="arc_widget_desc">Your energy for today, with the sun at the current time</string>
 </resources>

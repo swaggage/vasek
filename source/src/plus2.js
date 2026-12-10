@@ -198,7 +198,7 @@ function widgetSync() {
     const td = todayStr(), items = itemsOn(td), ev = extOn(td).filter(e => !e.all && e.e > nowMin()), nx = typeof nextAlarm === 'function' ? nextAlarm() : null;
     const rows = items.filter(o => !o.done).slice(0, 6).map(o => ({ t: o.t.title, at: o.start || '' })).concat(ev.slice(0, 3).map(e => ({ t: e.t, at: V.fromMin(e.s), ev: 1 }))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99')).slice(0, 6);
     const data = { d: td, day: V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td), left: items.filter(o => !o.done).length, done: items.filter(o => o.done).length, rows,
-      alarm: nx && nx.at - Date.now() < 24 * 3600e3 ? 'Alarm ' + hhmm(nx.at) : '', lo: areaOn('sleep') ? 'Lights out ' + V.fromMin(sleepTimes().lo) : '', ru: S.settings.lang === 'ru' ? 1 : 0 };
+      alarm: nx && nx.at - Date.now() < 24 * 3600e3 ? 'Alarm ' + hhmm(nx.at) : '', lo: areaOn('sleep') ? 'Lights out ' + V.fromMin(sleepTimes().lo) : '', ru: S.settings.lang === 'ru' ? 1 : 0, arc: arcWidgetData() };
     const sig = JSON.stringify(data); if (sig === WGS) return; WGS = sig;
     nat('setWidget', { json: sig }).catch(() => {});
   }, 2500);
@@ -208,7 +208,7 @@ function widgetSync() {
 function plusSetHTML() {
   return tabsSetHTML() +
     `<div class="fld"><span class="lb">Language</span><div class="seg">${[['en', 'English'], ['ru', 'Русский']].map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${(S.settings.lang || 'en') === k}" lang="${k}">${l}</button>`).join('')}</div><p class="note-s">Menus and buttons. You can type in either language whichever you choose.</p></div>` +
-    calSetHTML() +
+    calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
     bankSetHTML();
@@ -256,7 +256,7 @@ function plusInput2(e) {
   if (S.pcal && (id === 'cal-n' || id === 'cal-u')) { S.pcal[id === 'cal-n' ? 'n' : 'u'] = t.value; return true; }
   if (S.plc && (id === 'lc-n' || id === 'lc-num')) { S.plc[id === 'lc-n' ? 'n' : 'num'] = t.value; return true; }
   if (L && (id === 'it-p' || id === 'it-nt')) { L[id === 'it-p' ? 'p' : 'nt'] = t.value; return true; }
-  return ruInput(e);
+  return delight3Input(e) || ruInput(e);
 }
 function plusChange2(e) {
   const t = e.target, id = t.id || '';
@@ -265,7 +265,7 @@ function plusChange2(e) {
   if (id === 's-msum') { S.settings.msum = t.checked; saveSettings(); remindSync(); return true; }
   if (id === 's-quiet') { S.settings.quiet = t.checked; saveSettings(); remindSync(); return true; }
   if (id === 's-bank') { S.settings.bank = t.checked; saveSettings(); nat('setBank', { on: t.checked }).then(refreshPerm).catch(() => {}); if (t.checked && (S.perm || {}).bank === false) nat('openSettings', { what: 'listener' }).catch(() => {}); renderSheet(); return true; }
-  return ['gl-n', 'gl-t', 'gl-add', 'cal-n', 'cal-u', 'lc-n', 'lc-num', 'it-p', 'it-nt', 'cd-n', 'cd-t'].includes(id);
+  return delightChange(e) || ['gl-n', 'gl-t', 'gl-add', 'cal-n', 'cal-u', 'lc-n', 'lc-num', 'it-p', 'it-nt', 'cd-n', 'cd-t'].includes(id);
 }
 function plusSheet2(k) {
   if (k === 'goal') return S.pgl ? goalHTML() : '';

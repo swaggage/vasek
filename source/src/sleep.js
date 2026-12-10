@@ -336,7 +336,7 @@ function diaryCard() {
     `<div><b class="num">±${st.wsd} min</b><small>how much your wake-up time varies</small></div>${st.lat != null ? `<div><b class="num">${hm(st.lat)}</b><small>to fall asleep</small></div>` : ''}</div>`;
   const mo = sleepMore(st);
   if (mo) h += `<div class="sstat sm">${mo.debt != null ? `<div><b class="num">${mo.debt < 15 ? 'None' : hm(Math.round(mo.debt / 5) * 5)}</b><small>sleep debt over the last ${plural(mo.n7, 'night')}</small></div>` : ''}<div><b>${mo.reg}</b><small>your timing${mo.bsd != null ? ': bedtime ±' + mo.bsd + ' min' : ''}</small></div></div>`;
-  h += sleepChart(st.L.slice(0, 7));
+  h += sleepChart(st.L.slice(0, 7)) + sleepPathHTML();
   const gap = st.need - st.tst;
   h += `<p class="note-s">${Math.abs(gap) < 15 ? 'About the sleep you’re aiming for.' : gap > 0 ? 'About ' + hm(gap) + ' a night less than your ' + hm(st.need) + ' goal.' : 'About ' + hm(-gap) + ' a night more than your goal.'} ${st.se < 85 && st.n >= 5 ? 'You spend a fair bit of time in bed awake. Going to bed only when sleepy and getting up at the same time each day usually helps.' : ''}</p>`;
   if (mo && mo.debt >= 120) h += '<p class="note-s">To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.</p>';

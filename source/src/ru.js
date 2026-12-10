@@ -975,11 +975,40 @@ On your phone|На телефоне
 Reminder time|Время напоминания
 Remove reminder|Убрать напоминание
 Rename habits, choose how often, set reminders, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.|Переименовывай привычки, выбирай частоту, ставь напоминания или удаляй их. Привычка «3 раза в неделю» считается выполненной за неделю, когда отмечена 3 раза.
+Sounds when you tick things off|Звуки, когда отмечаешь дела
+A small sound for ticks, holding a habit and finishing your day. Quiet when your phone is on silent or vibrate.|Короткий звук, когда отмечаешь дело, удерживаешь привычку и закрываешь день. Молчит, когда телефон в беззвучном режиме или на вибрации.
+=Sounds|Звуки
+=Morning|Утро
+=Afternoon|День
+=Any time|В любое время
+=Free|Свободно
+Nothing without a time|Ничего без времени
+Show as a list|Показать списком
+Show as a timeline|Показать шкалой времени
+Timeline (or pinch out)|Шкала времени (или разведи пальцы)
+List (or pinch in)|Список (или сведи пальцы)
+More colours|Больше цветов
+Pick any colour|Выбрать любой цвет
+=Any colour|Любой цвет
+=Emoji|Эмодзи
+Type or paste any emoji|Введи или вставь любой эмодзи
+=Any emoji|Любой эмодзи
+Your sleep range|Твой диапазон сна
+Your focus range|Твой диапазон фокуса
+Your training range|Твой диапазон тренировок
+2 to 4 workouts a week: the NHS suggests strength work at least twice a week, and most people recover well from up to 4.|2–4 тренировки в неделю: NHS советует силовые хотя бы дважды в неделю, а до 4 большинство людей хорошо восстанавливается.
+Hours asleep over the last 14 nights, with your range shaded|Часы сна за последние 14 ночей, диапазон закрашен
+Minutes of focus over the last 14 days, with your range shaded|Минуты фокуса за последние 14 дней, диапазон закрашен
+Workouts a week over the last 8 weeks, with 2 to 4 shaded|Тренировки в неделю за последние 8 недель, от 2 до 4 закрашено
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^(\d+) of the last 7 weeks inside$/, '$1 из последних 7 недель — в диапазоне'], [/^(\d+) of (.+) inside$/, '$1 из $2 — в диапазоне'],
+  [/^The band is (.+) to (.+): around your (.+) goal\. Staying inside it most nights matters more than any single night\.$/, 'Диапазон — от $1 до $2, вокруг твоей цели $3. Быть в нём большинство ночей важнее любой отдельной ночи.'],
+  [/^The band is (.+) to (.+) a day, around your (.+) goal\. Rest days below it are fine; a lot of days far above it can mean burning out\.$/, 'Диапазон — от $1 до $2 в день, вокруг твоей цели $3. Дни отдыха ниже него — нормально; много дней сильно выше может означать выгорание.'],
+  [/^Colour (#[0-9a-f]{6})$/, 'Цвет: $1'],
   [/^Alarm (\d\d:\d\d) off$/, 'Будильник $1 выключен'],
   [/^(?:(.+) moved into your den\. |Focus done\. )Time for a (long )?(\d+)-minute break\.$/, (m, a, l, n) => (a ? a + ' теперь в твоём логове. ' : 'Фокус окончен. ') + 'Время ' + (l ? 'длинного ' : '') + 'перерыва на ' + n + ' мин.'], [/^Back to it at (\d\d:\d\d)$/, 'Снова за дело в $1'], [/^Break at (\d\d:\d\d)$/, 'Перерыв в $1'],
   [/^Alarm set for (\d\d:\d\d), in (?:(\d+)h(?: (\d+)m)?|(\d+) min)$/, (m, t, h, mm, mi) => 'Будильник на ' + t + ', через ' + (mi ? mi + ' мин' : h + ' ч' + (mm ? ' ' + mm + ' мин' : ''))],

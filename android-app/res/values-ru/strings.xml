@@ -10,4 +10,6 @@
     <string name="sc_alarm">Новый будильник</string>
     <string name="sc_alarm_long">Поставить новый будильник</string>
     <string name="tile_label">Добавить в Dingus</string>
+    <string name="arc_widget_label">Дуга дня Dingus</string>
+    <string name="arc_widget_desc">Твоя энергия на сегодня и солнце в текущее время</string>
 </resources>

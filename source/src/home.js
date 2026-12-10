@@ -207,13 +207,24 @@ function petInfo() {
 const petBeast = () => beastOf('vasek-' + (S.uid || 'me'));
 const petName = () => ((S.settings.comp || {}).name || '').trim() || petBeast().name;
 const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 21L2 6l10 7 8-11 8 11 10-7-2 15z" fill="#FFD25A"/><circle cx="20" cy="3.5" r="2.5" fill="#FF8FB0"/></svg>';
-const petSVG = (P, big) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}" aria-hidden="true"><span class="pw">${beastSVG(petBeast())}</span>` +
+function petMood() {
+  const hop = Date.now() - (S.petHop || 0); if (hop < 800) return { k: 'hop', d: hop };
+  const f = S.focus, st = f && fstate(f); if (st && st.phase === 'work' && !f.pausedAt) return { k: 'read' };
+  if (areaOn('sleep') && S.settings.sleep && windState() !== 'day') return { k: 'sleepy' };
+  return { k: '' };
+}
+// An open book for the companion to read while you focus (drawn in the creature's 120×124 space)
+const PBOOK = '<svg class="pbook" viewBox="0 0 120 124" aria-hidden="true"><path d="M60 97c-9-4-19-5-28-3v19c9-2 19-1 28 3 9-4 19-5 28-3V94c-9-2-19-1-28 3z" fill="#5B6CF0"/>' +
+  '<path d="M60 95c-8-4-17-5-25-3v16c8-2 17-1 25 3z" fill="#FFF6E6" stroke="#C9B48E" stroke-width=".8"/><path d="M60 95c8-4 17-5 25-3v16c-8-2-17-1-25 3z" fill="#F4E6CC" stroke="#C9B48E" stroke-width=".8"/>' +
+  '<path d="M60 95v16" stroke="#C9B48E" stroke-width="1.2"/><path d="M40 97.5q8-1 16 1.5M40 101.5q8-1 16 1.5M64 99q8-2.5 16-1.5M64 103q8-2.5 16-1.5" stroke="#B9A47E" stroke-width="1"/>' +
+  '<ellipse cx="36" cy="103" rx="6" ry="4.5" fill="var(--pb)"/><ellipse cx="84" cy="103" rx="6" ry="4.5" fill="var(--pb)"/></svg>';
+const petSVG = (P, big, M = petMood()) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}${M.k ? ' ' + M.k : ''}" aria-hidden="true"${M.k === 'hop' ? ` style="--hd:-${M.d}ms"` : ''}><span class="pw" style="--pb:${petBeast().fur[1]}">${beastSVG(petBeast())}${PBOOK}</span>` + (M.k === 'sleepy' ? '<i class="zz">z<b>z</b></i>' : '') +
   (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
 const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
 // The companion on the start-up screen: drawn from your data when it's there, otherwise from the last saved look
 function petKeep() {
   if (!S.uid || !S.settingsLoaded) return null;
-  const d = { n: petName(), html: petSVG(petInfo()) };
+  const d = { n: petName(), html: petSVG(petInfo(), false, { k: '' }) };
   try { localStorage.setItem('vasek.pet', JSON.stringify(d)); } catch (_) {}
   return d;
 }

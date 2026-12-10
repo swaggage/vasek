@@ -152,24 +152,25 @@ const HAPT = { tick: 12, light: 6, done: [10, 50, 16], celebrate: [14, 70, 14, 7
 const vib = k => { try { if (navigator.vibrate) navigator.vibrate(HAPT[k] || 10); } catch (_) {} };
 function haptic(k = 'tick') { if (typeof NATIVE !== 'undefined' && NATIVE) nat('haptic', { kind: k }).catch(() => vib(k)); else vib(k); }
 
-function burst(x, y, c) {
+function burst(x, y, c, big) {
   if (reduceMo()) return;
-  const L = document.createElement('div'); L.className = 'burst'; L.style.cssText = `left:${x}px;top:${y}px;--c:${c || 'var(--acc)'}`;
-  const n = 14; L.innerHTML = '<b></b>' + '<i></i>'.repeat(n); document.body.appendChild(L);
+  const L = document.createElement('div'); L.className = 'burst' + (big ? ' big' : ''); L.style.cssText = `left:${x}px;top:${y}px;--c:${c || 'var(--acc)'}`;
+  const n = big ? 26 : 14; L.innerHTML = '<b></b>' + (big ? '<b class="b2"></b>' : '') + '<i></i>'.repeat(n); document.body.appendChild(L);
   [...L.querySelectorAll('i')].forEach((d, i) => {
-    const a = i / n * Math.PI * 2 + Math.random() * .35, r = 24 + Math.random() * 26, s = .55 + Math.random() * .8, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+    const a = i / n * Math.PI * 2 + Math.random() * .35, r = (big ? 40 : 24) + Math.random() * (big ? 46 : 26), s = (big ? .8 : .55) + Math.random() * .8, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
     if (i % 3 === 1) d.className = 'alt';
     d.animate([{ transform: `translate(-50%,-50%) scale(${s})`, opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(0)`, opacity: .2 }],
       { duration: 480 + Math.random() * 260, easing: 'cubic-bezier(.12,.75,.3,1)', fill: 'forwards' });
   });
-  setTimeout(() => L.remove(), 900);
+  setTimeout(() => L.remove(), big ? 1100 : 900);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-act=tick],[data-act=habit]'); if (!b) return;
+  if (window.BIGTICK) { window.BIGTICK = false; return; } // a charged hold already celebrated this one
   const task = b.dataset.act === 'tick', r = task ? b.closest('[data-id]') : b;
   if (!r || (task ? r.classList.contains('done') : b.classList.contains('on')) || b.disabled) return;
   const at = (task ? b : b.querySelector('.cap') || b).getBoundingClientRect(), c = getComputedStyle(r).getPropertyValue('--tc').trim();
-  burst(at.left + at.width / 2, at.top + at.height / 2, c); haptic('tick');
+  burst(at.left + at.width / 2, at.top + at.height / 2, c); haptic('tick'); sfx('tick'); S.petHop = Date.now(); setTimeout(() => { if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender(); }, 820);
   if (task) setTimeout(dayDoneCheck, 650);
 }, true);
 
@@ -180,7 +181,7 @@ function dayDoneCheck() {
   dayDone(it.length);
 }
 function dayDone(n) {
-  haptic('celebrate');
+  haptic('celebrate'); sfx('done');
   const el = document.createElement('div'); el.className = 'ddone'; el.setAttribute('role', 'status');
   el.innerHTML = `<div class="dd-c"><div class="dd-sun">${Array.from({ length: 12 }, (_, i) => '<i style="--k:' + i + '"></i>').join('')}<b></b></div><strong>Day complete</strong><span>${plural(n, 'task')} done. Enjoy the rest of your day.</span></div>`;
   document.body.appendChild(el);
@@ -237,7 +238,7 @@ function tabInd() {
 function delightAct(act, b, v) {
   switch (act) {
     case 'energy': openSheet('energy'); break;
-    default: return false;
+    default: return delight3Act(act, b, v);
   }
   return true;
 }

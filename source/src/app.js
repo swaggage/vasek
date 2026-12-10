@@ -86,18 +86,20 @@ const RU_CAT = {
   money: 'оплатить заплатить аренд счет банк бюджет деньг', travel: 'поезд автобус поездк самолет рейс вокзал аэропорт такси', music: 'музык гитар пианино петь репетиц',
 };
 CAT.forEach(c => { c[3] = ruSet(RU_CAT[c[0]] || ''); });
+const okCol = c => COLORS[c] ? c : /^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : null;
+const okIco = k => ICONS[k] ? k : typeof k === 'string' && /^e:[^<>&"']{1,16}$/u.test(k) ? k : null;
 function look(t) {
-  let icon = ICONS[t.icon] ? t.icon : null, color = COLORS[t.color] ? t.color : null;
+  let icon = okIco(t.icon), color = okCol(t.color);
   if (!icon || !color) {
     const words = yo(t.title).split(/[^a-zа-я]+/).filter(Boolean);
     const hit = CAT.find(c => words.some(w => c[2].has(w) || (cyr(w) && ruHit(c[3], w)))) || ['spark', 'peri'];
     icon = icon || hit[0]; color = color || hit[1];
   }
-  return { icon, key: color, c: COLORS[color] };
+  return { icon, key: color, c: COLORS[color] || color };
 }
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const tone = c => `--tc:${c};--tb:${rgba(c, .16)};--tl:${rgba(c, .55)}`;
-const ico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.spark}"/></svg>`;
+const ico = k => typeof k === 'string' && k.startsWith('e:') ? `<span class="i emo" aria-hidden="true">${esc(k.slice(2))}</span>` : `<svg class="i" viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.spark}"/></svg>`;
 /* Today's timeline fits the screen: it shows only the waking hours (07:00–23:00 by default, stretched to
    include any task and the current time) and scales them to the space available, so the whole day is
    visible without scrolling (Google Calendar's "hide morning and night", fit-to-screen scaling). */
@@ -126,7 +128,7 @@ const NOTE = {
 };
 function setStatus(s) {
   S.status = s;
-  $('#note').textContent = NOTE[s] || '';
+  $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + esc(NOTE[s] || '');
   const off = s === 'nodb' || s === 'error';
   $('#qain').disabled = off;
   renderPreview();
@@ -200,7 +202,7 @@ function body(t) {
     start: t.start || null, duration: t.duration || null, repeat: t.repeat || null, priority: t.priority || 'medium',
     subtasks: (t.subtasks || []).map(s => ({ id: s.id, text: s.text, done: !!s.done })),
     done: !!t.done, doneAt: t.doneAt || null, doneDates: t.doneDates || {}, overrides: t.overrides || {},
-    color: COLORS[t.color] ? t.color : null, icon: ICONS[t.icon] ? t.icon : null,
+    color: okCol(t.color), icon: okIco(t.icon),
     deadline: /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : null, evening: !!(t.evening && !t.start),
     createdAt: t.createdAt || Date.now(), updatedAt: Date.now(),
   };
@@ -220,7 +222,7 @@ function saveSettings() {
   if (store.planner) queue('planner', () => store.planner.set({ schema: 1, settings: S.settings }));
 }
 function putHabit(x) {
-  const b = { name: x.name || 'Habit', color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null, wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null,
+  const b = { name: x.name || 'Habit', color: okCol(x.color), icon: okIco(x.icon), wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null,
     order: x.order || Date.now(), doneDates: x.doneDates || {}, createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.habits.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
@@ -232,7 +234,7 @@ function removeHabit(id) {
 }
 function putRoutine(x) {
   const b = { name: String(x.name || 'Routine').trim() || 'Routine', steps: (x.steps || []).filter(st => st && st.text).map(st => ({ id: st.id || newId(), text: String(st.text) })),
-    start: x.start || null, duration: x.duration || null, color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null,
+    start: x.start || null, duration: x.duration || null, color: okCol(x.color), icon: okIco(x.icon),
     order: x.order || Date.now(), createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.routines.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
@@ -420,7 +422,8 @@ function dayHTML() {
       `<div class="rz" data-drag="resize" data-act="edit" title="Drag to change length"></div></div>`;
   }
   if (d === td) h += `<div class="now" id="nowl" style="top:${Y(nm)}px"><b>${V.fromMin(nm)}</b></div>`;
-  h += '</div></div></div>';
+  h += '</div></div>' + dmodeBtn() + '</div>';
+  if (S.dayList) { const k = h.indexOf('<div class="tlcol">'); h = h.slice(0, k) + '<div class="tlcol dlcol">' + dayListHTML(d, items, timed) + dmodeBtn() + '</div>'; if (!wide) return h + '</section>'; }
   const n = untimed.length + tray.length, left = untimed.concat(tray).filter(o => !o.done).length;
   h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + lifeBlock() + habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${!n ? '' : left ? left : '<span class="alld">' + CHECK + 'all done</span>'}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
@@ -724,7 +727,7 @@ function beastSVG(b, cls = '') {
   const eyePair = b.open
     ? `<circle cx="47" cy="66" r="6" fill="#FFF8EE"/><circle cx="73" cy="66" r="6" fill="#FFF8EE"/><ellipse cx="47" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/><ellipse cx="73" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/>`
     : `<path d="M41 67q6-6 12 0M67 67q6-6 12 0" fill="none" stroke="${dark ? eye : ink}" stroke-width="3" stroke-linecap="round"/>`;
-  face += eyePair;
+  face += '<g class="ey">' + eyePair + '</g>';
   if (has('eye3')) face += `<g class="tr"><circle cx="60" cy="57" r="5.5" fill="#FFF8EE"/><ellipse cx="60" cy="57.5" rx="2" ry="4" fill="${eye}"/></g>`;
   if (has('eyes4')) face += `<g class="tr"><circle cx="45" cy="56" r="3.6" fill="#FFF8EE"/><circle cx="75" cy="56" r="3.6" fill="#FFF8EE"/><circle cx="45" cy="56.4" r="1.7" fill="${eye}"/><circle cx="75" cy="56.4" r="1.7" fill="${eye}"/></g>`;
   const legs = has('legs') ? `<g class="tr" fill="${belly}"><ellipse cx="24" cy="110" rx="6" ry="4"/><ellipse cx="34" cy="114" rx="6" ry="4"/><ellipse cx="96" cy="110" rx="6" ry="4"/><ellipse cx="86" cy="114" rx="6" ry="4"/><ellipse cx="60" cy="116" rx="6" ry="4"/></g>` : '';
@@ -764,8 +767,8 @@ function focusViewHTML() {
   let h = `<section class="focusv${brk ? ' brk' : ''}${S.zen ? ' zen' : ''}" data-keep style="${tone(col)}"><div class="fx">`;
   const ring = (frac, time, mode) => `<div class="ring${running ? ' run' : ''}"><svg viewBox="0 0 220 220" aria-hidden="true">` +
     `<circle cx="110" cy="110" r="92" fill="none" stroke="color-mix(in srgb,var(--tc) 18%,transparent)" stroke-width="12"/>` +
-    `<circle id="fring" cx="110" cy="110" r="92" fill="none" stroke="var(--tc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - frac)).toFixed(1)}" transform="rotate(-90 110 110)"/></svg>` +
-    `<div class="tt"><div class="bw${bstate(st)}" id="bw" style="--g:${bgrow(st).toFixed(3)}">${beastSVG(beastOf(f ? f.id : d.next))}${f ? '' : '<i class="zz">z<b>z</b></i>'}</div><span id="ftime" class="num">${time}</span><small id="fmode">${mode}</small></div></div>`;
+    `<path id="fring" class="wav${running ? ' go' : ''}" d="${wavePath(0, running ? WAVE.amp : 0)}" pathLength="100" fill="none" stroke="var(--tc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="${(100 * (1 - frac)).toFixed(2)}"/></svg>` +
+    `<div class="tt"><div class="bw${bstate(st)}" id="bw" style="--g:${bgrow(st).toFixed(3)};--k:${knitK(st).toFixed(3)}">${beastSVG(beastOf(f ? f.id : d.next))}${KNIT}${f ? '' : '<i class="zz">z<b>z</b></i>'}</div><span id="ftime" class="num">${time}</span><small id="fmode">${mode}</small></div></div>`;
   const stepper = (k, name, val) => `<div class="step"><span>${name}</span><div class="line"><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="-1" aria-label="Less ${name.toLowerCase()} time"${val <= 1 ? ' disabled' : ''}>−</button><b class="num">${val} min</b><button class="ib sb" data-act="fo-step" data-k="${k}" data-v="1" aria-label="More ${name.toLowerCase()} time">+</button></div></div>`;
   const taskDone = t && isDone(t, t.repeat ? todayStr() : null);
   const doneBtn = t && !taskDone ? '<button class="btn" data-act="fo-done">Mark task done</button>' : '';
@@ -808,7 +811,7 @@ function focusViewHTML() {
   const mx = Math.max(30, ...s.days.map(x => x.m)), td = todayStr();
   h += `<div class="fweek"><div class="fw-b">${s.days.map(x => `<div class="fwd${x.d === td ? ' td' : ''}${x.d > td ? ' fut' : ''}" title="${V.fmtDay(x.d)}: ${hm(x.m)}"><i style="height:${Math.round(x.m / mx * 100)}%"></i><span>${V.DAY_SHORT[V.weekday(x.d)][0]}</span></div>`).join('')}</div>` +
     (s.by.length ? `<div class="fw-t">${s.by.map(([k, m]) => `<span><b>${esc(k)}</b> ${hm(m)}</span>`).join('')}</div>` : '') + '</div>';
-  h += `<div class="fopts"><button class="btn" data-act="fo-opts">Timer settings</button></div>`;
+  h += focusPathHTML() + `<div class="fopts"><button class="btn" data-act="fo-opts">Timer settings</button></div>`;
   return h + denHTML() + '</div>' + zenBtn + '</section>';
 }
 function focusOptsHTML() {
@@ -826,7 +829,14 @@ function focusOptsHTML() {
 }
 // how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
 function bgrow(st) { return !st ? 0.62 : st.phase === 'work' ? 0.55 + 0.45 * Math.min(1, st.done / (st.flow ? LAP : st.total)) : 1; }
-function bstate(st) { const g = bgrow(st); return (g >= 0.78 ? ' grown' : '') + (st && st.phase !== 'work' ? ' yawn' : '') + (!st ? ' idle' : ''); }
+function bstate(st) { const g = bgrow(st); return (g >= 0.78 ? ' grown' : '') + (st && st.phase !== 'work' ? ' yawn' : '') + (!st ? ' idle' : '') + (st && st.phase === 'work' ? ' knit' + (S.focus && S.focus.pausedAt ? ' held' : '') : ''); }
+const knitK = st => !st ? 0 : st.phase !== 'work' ? 1 : Math.min(1, st.done / (st.flow ? LAP : st.total));
+// Knitting, drawn over the creature (same 120×124 drawing space): two needles that click, a yarn ball that turns, a scarf that grows
+const KNIT = '<svg class="knit" viewBox="0 0 120 124" aria-hidden="true"><path class="yarn" d="M93 106C84 100 74 99 63 96" fill="none" stroke="var(--tc)" stroke-width="1.6" stroke-linecap="round"/>' +
+  '<g class="ball"><circle cx="100" cy="108" r="9" fill="var(--tc)"/><path d="M93 104q7 2 13 9M92 109q8-1 15 4M96 100q4 6 4 17" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/></g>' +
+  '<g class="scarf"><path d="M53 96h14v27H53z" fill="var(--tc)"/><path d="M53 101h14M53 107h14M53 113h14M53 119h14" stroke="rgba(255,255,255,.55)" stroke-width="2.2"/></g>' +
+  '<g class="nd nd1"><path d="M37 79L71 102" stroke="#6B4226" stroke-width="3.2" stroke-linecap="round"/><circle cx="37" cy="79" r="3.2" fill="#FFD25A"/></g>' +
+  '<g class="nd nd2"><path d="M83 79L49 102" stroke="#6B4226" stroke-width="3.2" stroke-linecap="round"/><circle cx="83" cy="79" r="3.2" fill="#FFD25A"/></g></svg>';
 function fUpdate() {
   const f = S.focus, st = fstate(f), bar = $('#fbar'), onView = S.view === 'focus';
   if (st && S.fphase && st.phase !== S.fphase) { // the clock moved on: focus → break → done
@@ -845,9 +855,9 @@ function fUpdate() {
   }
   if (st && onView && st.phase !== 'done') {
     const tm = $('#ftime'), rg = $('#fring');
-    if (tm) tm.textContent = mmss(st.flow ? st.done : st.left);
-    if (rg) rg.setAttribute('stroke-dashoffset', (RING * (1 - (st.flow ? (st.done % LAP) / LAP : st.left / st.total))).toFixed(1));
-    const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
+    if (tm) rollTo(tm, mmss(st.flow ? st.done : st.left), 360);
+    if (rg) { rg.setAttribute('stroke-dashoffset', (100 * (1 - (st.flow ? (st.done % LAP) / LAP : st.left / st.total))).toFixed(2)); if (rg.classList.contains('go') === !!f.pausedAt) { rg.classList.toggle('go', !f.pausedAt); rg.setAttribute('d', wavePath(0, f.pausedAt ? 0 : WAVE.amp)); } }
+    const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.style.setProperty('--k', knitK(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
   // countdown in the window title (laptop taskbar), like most web timers
   const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Dingus` : 'Dingus';
@@ -1082,12 +1092,12 @@ function render() {
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
   const els = [...main.querySelectorAll('[data-keep]')];
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
-  else if (S.view === 'day') $('#tlwrap').scrollTop = initialScroll();
+  else if (S.view === 'day' && $('#tlwrap')) $('#tlwrap').scrollTop = initialScroll();
   S.lastKey = key;
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
-  fUpdate(); remindSync();
+  fUpdate(); remindSync(); rollAfter();
 }
 let rq = 0;
 function scheduleRender() {
@@ -1261,7 +1271,7 @@ function openForm(t, fromQA) {
     timed: !!t.start, start: t.start || V.pad(nextHour) + ':00', duration: t.duration || null,
     repeat: t.repeat ? clone(t.repeat) : null, priority: t.priority || 'medium',
     subtasks: clone(t.subtasks || []), notes: t.notes || '', cal: false, calYm: (t.date || base).slice(0, 7),
-    color: COLORS[t.color] ? t.color : null, icon: ICONS[t.icon] ? t.icon : null,
+    color: okCol(t.color), icon: okIco(t.icon),
     deadline: t.deadline || null, evening: !!t.evening && !t.start, dlCal: false, dlYm: (t.deadline || base).slice(0, 7),
   };
   openSheet('form');
@@ -1304,13 +1314,7 @@ function formHTML() {
     if (f.id && f.repeat) h += '<p class="note-s">Changes here apply to every repeat.</p>';
     h += '</div>';
   }
-  {
-    const auto = look({ title: f.title }), L = look({ title: f.title, color: f.color, icon: f.icon });
-    h += `<div class="fld"><span class="lb">Colour</span><div class="sw"><button class="auto" data-act="f-col" data-v="" aria-pressed="${!f.color}">Auto</button>` +
-      Object.entries(COLORS).map(([k, c]) => `<button class="swc" data-act="f-col" data-v="${k}" style="${tone(c)}" aria-pressed="${f.color === k}" aria-label="Colour ${k}"></button>`).join('') + '</div></div>';
-    h += `<div class="fld"><span class="lb">Icon</span><div class="sw" style="${tone(L.c)}"><button class="auto" data-act="f-ico" data-v="" aria-pressed="${!f.icon}">Auto</button>` +
-      Object.keys(ICONS).map(k => `<button class="swi" data-act="f-ico" data-v="${k}" aria-pressed="${(f.icon || auto.icon) === k && (f.icon === k || !f.icon)}" aria-label="Icon ${k}">${ico(k)}</button>`).join('') + '</div></div>';
-  }
+  h += colIcoHTML(f);
   if (f.when === 'date' && f.timed) {
     h += '<div class="fld"><span class="lb">Phone reminder</span><div class="line">' +
       `<a class="btn gcal" data-act="gcal" href="${esc(gcalUrl(formTask()))}" target="_blank" rel="noopener">${I.cal}Add to Google Calendar</a>` +

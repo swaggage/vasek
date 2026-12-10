@@ -254,6 +254,18 @@ public class VasekAlarmPlugin extends Plugin {
         }
     }
 
+    /** The phone's ring mode, so Dingus's small sounds stay quiet on silent and vibrate. */
+    @PluginMethod
+    public void ringer(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            int m = am == null ? android.media.AudioManager.RINGER_MODE_NORMAL : am.getRingerMode();
+            r.put("mode", m == android.media.AudioManager.RINGER_MODE_SILENT ? "silent" : m == android.media.AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "normal");
+        } catch (Exception e) { r.put("mode", "normal"); }
+        call.resolve(r);
+    }
+
     /** A short, crisp buzz for ticks and celebrations: the phone's own haptic "primitives" where it has them (Android 11+). */
     @PluginMethod
     public void haptic(PluginCall call) {
@@ -368,6 +380,7 @@ public class VasekAlarmPlugin extends Plugin {
         Context c = getContext();
         c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).edit().putString("json", call.getString("json", "{}")).apply();
         try { VasekWidget.updateAll(c); } catch (Exception ignored) { }
+        try { ArcWidget.updateAll(c); } catch (Exception ignored) { }
         call.resolve();
     }
 

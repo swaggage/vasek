@@ -15,11 +15,11 @@ async def film(b, name, w, h, hour, moments, mobile=True):
     t0 = datetime.datetime(TODAY.year, TODAY.month, TODAY.day, hour, 5)
     await page.clock.install(time=t0); await page.clock.pause_at(t0)
     await page.add_init_script('window.__VASEK_START="home";window.__SEED=' + json.dumps(seed2()) + ';' + MOCK)
-    await page.goto(URL); await page.evaluate('document.getAnimations().forEach(a => a.pause())')
+    await page.goto(URL); await page.evaluate('document.getAnimations().filter(a => a.timeline === document.timeline).forEach(a => a.pause())')
     frames, done = [], 0
     for t in moments:
         await page.clock.run_for(t - done); done = t
-        await page.evaluate('t => document.getAnimations().forEach(a => { a.pause(); a.currentTime = t; })', t)
+        await page.evaluate('t => document.getAnimations().filter(a => a.timeline === document.timeline).forEach(a => { a.pause(); a.currentTime = t; })', t)
         await page.wait_for_timeout(60)
         p = OUT / f'boot_{name}_{t}.png'; await page.screenshot(path=str(p)); frames.append(p)
     print(name, '| sky:', await page.get_attribute('#boot', 'data-sky') if await page.locator('#boot').count() else 'gone',
