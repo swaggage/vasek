@@ -40,7 +40,9 @@ def ev(where, expr):
     ws = websocket.create_connection(ps[0]['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
     ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': expr, 'awaitPromise': True, 'returnByValue': True}}))
     while True:
-        m = json.loads(ws.recv())
+        try: m = json.loads(ws.recv())
+        except Exception as e:  # the page closed while answering (the alarm screen closes itself once stopped)
+            return 'PAGE CLOSED (' + type(e).__name__ + ')'
         if m.get('id') == 1:
             ws.close(); r = m.get('result', {})
             return r.get('result', {}).get('value', r.get('exceptionDetails', r))
