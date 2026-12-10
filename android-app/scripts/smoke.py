@@ -213,12 +213,12 @@ def ui_tap(label):
     m = re.search(r'text="' + re.escape(label) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml, re.I) or re.search(r'content-desc="' + re.escape(label) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml, re.I)
     if not m: return 'no "' + label + '" button on screen'
     x1, y1, x2, y2 = map(int, m.groups()); adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)); return 'tapped ' + label
-rem = "Capacitor.nativePromise('VasekAlarm','setReminders',{items:[{id:'%s', at: Date.now() + 4000, title:'%s', text:'Starting now', kind:'task', %s acts:[['done','Done'],['snz:10','Snooze 10 min'],['snz:60','Snooze 1 hour']]}]}).then(() => 'reminder set')"
+rem = "Capacitor.nativePromise('VasekAlarm','setReminders',{items:[{id:'%s', at: Date.now() + 4000, title:'%s', text:'Starting now', kind:'task', %s acts:[['done','Done'],['snz:10','In 10 min'],['snz:60','In 1 hour']]}]}).then(() => 'reminder set')"
 log(ev('github.io', rem % ('tsmkA', 'Smoke task', "ref:{k:'task', id:'t1', d: window.__TD},")))
-adb('shell', 'input', 'keyevent', '3'); time.sleep(9)  # Home screen: Dingus in the background
+adb('shell', 'input', 'keyevent', '3'); time.sleep(13)  # Home screen: Dingus in the background
 notes = adb('shell', 'dumpsys', 'notification', '--noredact')
 blk = notes[notes.find('Smoke task') - 3000: notes.find('Smoke task') + 3000] if 'Smoke task' in notes else ''
-log('reminder shown:', bool(blk), '| buttons:', re.findall(r'"(Done|Snooze 10 min|Snooze 1 hour)"', blk)[:3] or ('actions' in blk))
+log('reminder shown:', bool(blk), '| buttons:', re.findall(r'(Done|In 10 min|In 1 hour)', blk)[:3] or ('actions' in blk))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12_reminder_buttons.png')
 log(ui_tap('Done')); time.sleep(4)
 adb('shell', 'cmd', 'statusbar', 'collapse')
@@ -226,7 +226,7 @@ log('reminder gone after Done:', 'Smoke task' not in adb('shell', 'dumpsys', 'no
 log('task ticked off with Dingus in the background:', ev('github.io', "String(!!(__vasekT.S.tasks.get('t1') || {}).done)"), '| events left:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getEvents').then(r => JSON.stringify(r.events.filter(e => e.type === 'rdone')))"))
 log(ev('github.io', rem % ('tsmkB', 'Smoke snooze', '')))
 time.sleep(9); adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2)
-log(ui_tap('Snooze 10 min')); time.sleep(3); adb('shell', 'cmd', 'statusbar', 'collapse')
+log(ui_tap('In 10 min')); time.sleep(3); adb('shell', 'cmd', 'statusbar', 'collapse')
 al = adb('shell', 'dumpsys', 'alarm')
 whens = [int(x) for x in re.findall(r'origWhen (\d+)[^\n]*\n[^\n]*com\.vasek\.app\.REMIND', al)]
 now_ms = int((adb('shell', 'date', '+%s').strip() or '0')) * 1000

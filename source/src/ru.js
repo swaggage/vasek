@@ -857,8 +857,8 @@ link and paste it below. If publishing is turned off for students, ask the IT Se
 Week|Неделя
 5 more minutes|Ещё 5 минут
 Alarm deleted|Будильник удалён
-Snooze 10 min|Отложить на 10 мин
-Snooze 1 hour|Отложить на 1 час
+=In 10 min|Через 10 мин
+=In 1 hour|Через час
 Press Back again to close Dingus|Нажми «Назад» ещё раз, чтобы закрыть Dingus
 Break over.|Перерыв окончен.
 Calendar removed|Календарь удалён

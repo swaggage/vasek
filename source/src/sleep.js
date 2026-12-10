@@ -434,7 +434,7 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
 /* ---------- the phone app: back button, links, reminders, keeping sounds going ---------- */
 let RMT = 0, RMS = '';
 // The buttons on a task or habit reminder: they work straight from the notification, without opening Dingus
-const NOTEACTS = [['done', 'Done'], ['snz:10', 'Snooze 10 min'], ['snz:60', 'Snooze 1 hour']];
+const NOTEACTS = [['done', 'Done'], ['snz:10', 'In 10 min'], ['snz:60', 'In 1 hour']]; // short: phones cut button labels at about 12 letters
 function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);

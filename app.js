@@ -2315,7 +2315,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612102143'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612102200'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -6046,8 +6046,8 @@ link and paste it below. If publishing is turned off for students, ask the IT Se
 Week|Неделя
 5 more minutes|Ещё 5 минут
 Alarm deleted|Будильник удалён
-Snooze 10 min|Отложить на 10 мин
-Snooze 1 hour|Отложить на 1 час
+=In 10 min|Через 10 мин
+=In 1 hour|Через час
 Press Back again to close Dingus|Нажми «Назад» ещё раз, чтобы закрыть Dingus
 Break over.|Перерыв окончен.
 Calendar removed|Календарь удалён
@@ -7519,7 +7519,7 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
 /* ---------- the phone app: back button, links, reminders, keeping sounds going ---------- */
 let RMT = 0, RMS = '';
 // The buttons on a task or habit reminder: they work straight from the notification, without opening Dingus
-const NOTEACTS = [['done', 'Done'], ['snz:10', 'Snooze 10 min'], ['snz:60', 'Snooze 1 hour']];
+const NOTEACTS = [['done', 'Done'], ['snz:10', 'In 10 min'], ['snz:60', 'In 1 hour']]; // short: phones cut button labels at about 12 letters
 function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);
