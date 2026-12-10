@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the Vasek icon: these four. Each opens a vasek:// link the app already understands. -->
+<!-- Long-press the Dingus icon: these four. Each opens a vasek:// link the app already understands. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/sc_add"
         android:shortcutShortLabel="@string/sc_add" android:shortcutLongLabel="@string/sc_add_long">

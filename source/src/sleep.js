@@ -14,7 +14,7 @@
    - Writing tomorrow's to-do list at bedtime helped people fall asleep faster than writing what they'd done
      (Scullin et al., 2018), so going to sleep offers a quick "write it down" box that becomes tomorrow's tasks.
    - In the phone app, alarms ring through Android's alarm clock (setAlarmClock) with a full-screen alarm screen, even
-     when Vasek is closed. Stopping the alarm records when you woke; going to sleep or setting an alarm at night records
+     when Dingus is closed. Stopping the alarm records when you woke; going to sleep or setting an alarm at night records
      when you went to bed.
    Data: data/users/<uid>/sleep { alarms:{id:{t,days,on,label,snd,sndName,vib,ramp,snz,snzMax,task,lvl,chk,skip,at}},
           nights:{wakeDate:{bed,wake,lat,awn,awm,q,snz,src,chk,at}}, cur:{bed,aw:[{s,e}]}|null }
@@ -84,7 +84,7 @@ function alarmSync() {
   ALT = setTimeout(() => {
     const alarms = alarmList().map(a => ({ id: a.id, h: +a.t.slice(0, 2), m: +a.t.slice(3), days: a.days || [], on: !!a.on, label: a.label || '', snd: a.snd || '', vib: a.vib !== false,
       ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0 }));
-    nat('setAlarms', { alarms }).catch(e => console.warn('Vasek alarms', e));
+    nat('setAlarms', { alarms }).catch(e => console.warn('Dingus alarms', e));
   }, 250);
 }
 const isNightTime = () => { const n = nowMin(); return n >= 18 * 60 || n < 4 * 60; };
@@ -121,7 +121,7 @@ function alarmHTML() {
   h += `<div class="fld"><label for="al-label">Label <span class="muted">Optional</span></label><input id="al-label" class="tin tsm" maxlength="40" placeholder="e.g. Lecture at 9" value="${esc(A.label || '')}"></div>`;
   h += `<div class="fld"><span class="lb">Sound</span><div class="line"><button class="btn" data-act="al-sound">${lico('play')}${esc(A.sndName || 'Morning melody')}</button>${A.snd ? '<button class="lnk" data-act="al-sound-reset">Use Morning melody</button>' : '<button class="lnk" data-act="al-hear">Hear it</button>'}</div>` +
     (A.snd ? '' : '<p class="note-s">A tune you can hum, in the key of C at 110 beats a minute. Studies at RMIT found melodic alarms like this leave people less groggy than beeping ones.</p>') +
-    (NATIVE ? '' : '<p class="note-s">Pick from your phone’s alarm sounds in the Vasek app on your phone.</p>') +
+    (NATIVE ? '' : '<p class="note-s">Pick from your phone’s alarm sounds in the Dingus app on your phone.</p>') +
     `<label class="tog"><input type="checkbox" id="al-ramp"${A.ramp !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Start quietly</b><small>Gets louder over the first minute</small></span></label>` +
     `<label class="tog"><input type="checkbox" id="al-vib"${A.vib !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Vibrate</b></span></label></div>`;
   h += `<div class="fld"><span class="lb">Snooze</span><div class="seg sm">${[[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']].map(([v, l]) => seg('al-snz', v, l, (A.snz ?? 10) === v)).join('')}</div>` +
@@ -130,7 +130,7 @@ function alarmHTML() {
     (A.task === 'math' ? `<span class="lb lbt">How hard</span><div class="seg sm">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, l]) => seg('al-lvl', v, l, (A.lvl || 'normal') === v)).join('')}</div>` : '') +
     `<p class="note-s">${{ none: 'Tap Stop to turn it off.', math: 'Solve 3 sums to turn it off. Your brain has to wake up to do them.', type: 'Type a short sentence exactly to turn it off.', memory: 'Remember which squares light up, then tap them. 2 rounds.', shake: 'Shake your phone 30 times to turn it off.' }[A.task || 'none']}</p></div>`;
   h += `<div class="fld"><span class="lb">Wake-up check</span><div class="seg sm">${[[0, 'Off'], [3, 'After 3 min'], [5, 'After 5 min'], [10, 'After 10 min']].map(([v, l]) => seg('al-chk', v, l, (A.chk || 0) === v)).join('')}</div>` +
-    '<p class="note-s">After you stop the alarm, Vasek asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.</p></div>';
+    '<p class="note-s">After you stop the alarm, Dingus asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.</p></div>';
   if (rep && A.id) { const nx = nextRing(Object.assign({}, A, { skip: null })); if (nx) h += `<label class="tog"><input type="checkbox" id="al-skip"${A.skip ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Skip the next one</b><small>${esc(V.fmtDay(A.skip || V.ymd(new Date(nx))))} only, then it carries on as normal</small></span></label>`; }
   return h + `<div class="sh-f">${A.id ? '<button class="btn del" data-act="al-del">Delete</button>' : ''}${NATIVE ? '<button class="btn" data-act="al-test">Try it</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="al-save">Save</button></div>`;
 }
@@ -167,7 +167,7 @@ async function nativeEvents() {
     }
     if (woke) { logWake(woke.at, { src: 'alarm', snz: woke.snoozes || 0 }); }
     if (ev.length) await nat('clearEvents', { upTo: last });
-  } catch (e) { console.warn('Vasek events', e); }
+  } catch (e) { console.warn('Dingus events', e); }
   S.evBusy = false;
 }
 function openCheckin(d) {
@@ -223,7 +223,7 @@ function goSleepHTML() {
     : `<b>No alarm for ${tm === todayStr() ? 'this morning' : 'tomorrow'}</b><small>Get up at the same time each day, even after a bad night</small></div><button class="btn sm" data-act="gs-alarm">Set ${esc(s.wake)}</button>`) + '</div>';
   h += `<div class="fld"><label for="gs-todo">Anything on your mind for tomorrow?</label><textarea id="gs-todo" class="tin" rows="3" placeholder="One per line. They go on tomorrow’s list, so you can stop holding them in your head.">${esc(G.todo)}</textarea>` +
     '<p class="note-s">Writing tomorrow’s to-do list at bedtime helped people fall asleep faster in a sleep-lab study.</p></div>';
-  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Vasek open'}</small></span></label>`;
+  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Dingus open'}</small></span></label>`;
   return h + `<div class="sh-f"><span class="sp"></span><button class="btn pri big" data-act="gs-go">${I.moon}Good night</button></div>`;
 }
 function goSleep() {
@@ -282,7 +282,7 @@ function permCard() {
   if (P.notifications !== 'granted') miss.push(['notif', 'Allow notifications', 'Without this, alarms ring with nothing on screen to stop them']);
   if (P.fullScreen === false) miss.push(['fullscreen', 'Allow full-screen alarms', 'So the alarm shows over the lock screen']);
   if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
-  if (P.battery === false) miss.push(['battery', 'Let Vasek run in the background', 'Samsung can put apps to sleep. Choose “Unrestricted”.']);
+  if (P.battery === false) miss.push(['battery', 'Let Dingus run in the background', 'Samsung can put apps to sleep. Choose “Unrestricted”.']);
   if (!miss.length) return '';
   return `<div class="card permc"><h2 class="ch">Make sure alarms ring</h2>${miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('')}</div>`;
 }
@@ -294,7 +294,7 @@ function alarmsCard() {
   h += L.map(a => { const at = a.on ? nextRing(a) : null;
     return `<div class="alrow${a.on ? '' : ' off'}"><button class="alt" data-act="al-edit" data-id="${esc(a.id)}"><b class="num">${esc(a.t)}</b><small>${esc(daysText(a))}${a.label ? ' · ' + esc(a.label) : ''}${a.skip ? ' · skipping ' + esc(shortDay(a.skip)) : ''}${at ? ' · ' + untilText(at) : ''}</small></button>` +
       `<label class="tog"><input type="checkbox" data-alarm="${esc(a.id)}"${a.on ? ' checked' : ''} aria-label="Alarm ${esc(a.t)} on or off"><span class="tg"></span></label></div>`; }).join('');
-  if (!NATIVE) h += '<p class="note-s">Alarms ring from the Vasek app on your phone. You can set them here and they sync.</p>';
+  if (!NATIVE) h += '<p class="note-s">Alarms ring from the Dingus app on your phone. You can set them here and they sync.</p>';
   return h + '</div>';
 }
 function tonightCard() {
@@ -331,7 +331,7 @@ function sleepStats(n = 14) {
 function diaryCard() {
   const st = sleepStats(14), ln = lastNight();
   let h = `<div class="card"><h2 class="ch">Your sleep<span class="cn">${st ? 'Last ' + plural(st.n, 'night') : ''}</span></h2>`;
-  if (!st) return h + `<p class="muted">Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.</p><button class="btn wide" data-act="ck-open">${hico('pen')}Log last night</button></div>`;
+  if (!st) return h + `<p class="muted">Each morning, Dingus asks how you slept. After a few nights you’ll see your patterns here.</p><button class="btn wide" data-act="ck-open">${hico('pen')}Log last night</button></div>`;
   h += `<div class="sstat"><div><b class="num">${hm(st.tst)}</b><small>asleep a night</small></div><div><b class="num">${st.se}%</b><small>of time in bed spent asleep (aim for 85%+)</small></div>` +
     `<div><b class="num">±${st.wsd} min</b><small>how much your wake-up time varies</small></div>${st.lat != null ? `<div><b class="num">${hm(st.lat)}</b><small>to fall asleep</small></div>` : ''}</div>`;
   const mo = sleepMore(st);
@@ -361,7 +361,7 @@ function soundsCard() {
     `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Night screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
-    `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Vasek open and turn your screen off.'}</p></div>`;
+    `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Dingus open and turn your screen off.'}</p></div>`;
 }
 function scheduleCard() {
   const s = SLP(), t = sleepTimes(), caf = (t.lo - 360 + 1440) % 1440;
@@ -413,7 +413,7 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
   const ln = lastNight(), nx = nextAlarm();
   if (mode === 'morn') {
     if (ln && ln.d === todayStr() && !ln.chk) return hrow(I.moon, 'You woke up at ' + hhmm(ln.wake), 'How did you sleep? About 20 seconds', `<div class="row2"><button class="btn" data-act="ck-open" data-v="${ln.d}">Log last night</button></div>`);
-    if (inBed()) return hrow(I.moon, 'Still in bed since ' + hhmm(S.sleep.cur.bed), 'Tap when you’re up, so Vasek knows when you woke', '<div class="row2"><button class="btn" data-act="sl-up">I’m up</button></div>');
+    if (inBed()) return hrow(I.moon, 'Still in bed since ' + hhmm(S.sleep.cur.bed), 'Tap when you’re up, so Dingus knows when you woke', '<div class="row2"><button class="btn" data-act="sl-up">I’m up</button></div>');
     return '';
   }
   const t = sleepTimes();
@@ -443,7 +443,7 @@ function remindSync() {
     items.sort((a, b) => a.at - b.at);
     const list = items.slice(0, 64), sig = JSON.stringify(list);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Vasek reminders', e));
+    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Dingus reminders', e));
   }, 1500);
 }
 let KEEP = '';
@@ -451,7 +451,7 @@ function keepSync() { // a quiet notification keeps sleep sounds and the focus t
   if (!NATIVE) return;
   const f = S.focus && !S.focus.pausedAt ? S.focus : null, st = f && fstate(f);
   let o = null;
-  if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Vasek', url: 'vasek://sleep' };
+  if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Dingus', url: 'vasek://sleep' };
   else if (st) {
     const t = S.tasks.get(f.taskId), name = (t && t.title) || f.label || '', end = st.flow || st.phase === 'done' ? 0 : Math.round((Date.now() + st.left) / 1000) * 1000;
     o = st.phase === 'break' ? { title: 'Break', text: 'Back to it at ' + hhmm(end), end, url: 'vasek://focus', promote: true }
@@ -486,7 +486,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }
   if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
 }
-function sleepStart() { // called once when Vasek starts
+function sleepStart() { // called once when Dingus starts
   if (!NATIVE) return;
   try {
     Capacitor.addListener('App', 'backButton', backButton);
@@ -494,7 +494,7 @@ function sleepStart() { // called once when Vasek starts
     Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
     setTimeout(bankSync, 2500);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
-  } catch (e) { console.warn('Vasek app hooks', e); }
+  } catch (e) { console.warn('Dingus app hooks', e); }
 }
 
 /* ---------- clicks and typing ---------- */
@@ -510,7 +510,7 @@ function sleepAct(act, b) {
     case 'al-task': A.task = v; renderSheet(); break;
     case 'al-lvl': A.lvl = v; renderSheet(); break;
     case 'al-chk': A.chk = +v; renderSheet(); break;
-    case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Vasek app on your phone'); break; }
+    case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Dingus app on your phone'); break; }
       nat('pickSound', { uri: A.snd || '' }).then(r => { if (r && r.uri !== undefined && S.aed) { S.aed.snd = r.uri || ''; S.aed.sndName = r.uri ? r.name || 'Phone sound' : ''; renderSheet(); } }).catch(() => {}); break;
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
     case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }

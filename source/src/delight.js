@@ -93,14 +93,19 @@ function arcSVG(E, opt = {}) {
   if (opt.big) for (let m = Math.ceil((E.W + 1) / 180) * 180; m < E.LO; m += 180) if (arcGeo(E, m).x - AG.X0 > 50 && AG.X1 - arcGeo(E, m).x > 50) h += `<text class="arc-t mid" x="${arcGeo(E, m).x.toFixed(1)}" y="${AG.H - 3}" text-anchor="middle">${mClock(m)}</text>`;
   return h + '</svg>' + `<i class="aorb${skyOf(now.n) === 'night' ? ' moon' : ''}"${opt.id ? ' id="arcOrb"' : ''} style="left:${(g.x / AG.W * 100).toFixed(2)}%;top:${(g.y / AG.H * 100).toFixed(2)}%"></i>`;
 }
-let ARCT0 = 0;
+var ARCT0 = 0, ARCSTART = 0; // var: the start-up screen (in app.js) can call arcBootSync before this line runs
+function arcBootSync() { // the start-up screen got longer: keep the arc's drawing for when it leaves
+  ARCSTART = (window.BOOTEND || Date.now()) - 150;
+  const c = document.querySelector('.harc.drawin'); if (c) c.style.setProperty('--ad', Math.round(ARCSTART - Date.now()) + 'ms');
+}
 function arcCard(cls = 'hc harc') {
   const E = energyDay(), now = energyNow(E), sky = skyOf(now.n), home = cls.startsWith('hc');
   // the first time the arc appears it draws itself (after the start-up screen, if that's still showing)
   let anim = '', st = '--sky:' + SKYC[sky];
   if (home) {
     const t = Date.now(); if (!ARCT0) ARCT0 = t;
-    const left = (document.getElementById('boot') ? 2150 : 80) - (t - ARCT0);
+    if (!ARCSTART) ARCSTART = document.getElementById('boot') ? (window.BOOTEND || t + 2300) - 150 : t + 80;
+    const left = ARCSTART - t;
     if (!reduceMo() && left > -1400) { anim = ' drawin'; st += ';--ad:' + Math.round(left) + 'ms'; }
   }
   const until = now.b != null ? `<span class="arc-u">until ${mClock(now.b)}</span>` : '';

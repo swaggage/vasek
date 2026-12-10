@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   LIFE: Money, Shopping, Gym and Sleep, plus sharing things into Vasek from other apps.
+   LIFE: Money, Shopping, Gym and Sleep, plus sharing things into Dingus from other apps.
    Research behind the design (December 2026):
    - Navigation: a bottom bar should hold 3-5 destinations (Material / Android guidance), so the four new areas
      share one "Life" tab, a hub with a live tile for each, instead of turning five tabs into nine.
@@ -268,10 +268,10 @@ function moneyHTML() {
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
   if (!S.money) h += '<div class="card"><p class="muted">Loading…</p></div>';
-  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Vasek how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
+  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Set it up</button><button class="btn" data-act="m-new">Just log spending</button></div></div>`;
   else if (!sf.pay) h += `<div class="card mhero"><span class="mh-l">In your account</span><b class="mh-n num">${gbp(sf.bal)}</b>` +
-    `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Vasek will show how much you can spend each day until then.'}</p>` +
+    `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Dingus will show how much you can spend each day until then.'}</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
@@ -333,7 +333,7 @@ function subRow(s) {
 function subsCard() {
   const L = subList(), mo = L.reduce((a, s) => a + perMonth(s), 0);
   return `<div class="card"><h2 class="ch">Subscriptions${L.length ? ` <span class="cn num">${gbp(mo)} a month · ${gbp(mo * 12, true)} a year</span>` : ''}</h2>` +
-    (L.length ? L.map(subRow).join('') : '<p class="muted">Add Spotify, Netflix, your phone contract and any free trials. Vasek adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.</p>') +
+    (L.length ? L.map(subRow).join('') : '<p class="muted">Add Spotify, Netflix, your phone contract and any free trials. Dingus adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.</p>') +
     '<button class="btn wide" data-act="sub-new">' + lico('plus') + 'Add a subscription</button></div>';
 }
 /* sheets: log spending, balance and payday, subscription */
@@ -388,7 +388,7 @@ function msetupHTML() {
     `<div class="fld"><label for="ms-payd">When does money next come in?</label><input type="date" id="ms-payd" class="tin tsm" min="${V.addDays(td, 1)}" value="${esc(L.payd)}">` +
     `<p class="hint2">Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.</p></div>` +
     `<div class="fld"><label for="ms-payp">How much will it be? <span class="muted">Optional</span></label><div class="amt-in"><span>£</span><input id="ms-payp" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="e.g. 3500" value="${esc(L.payp)}"></div>` +
-    `<p class="hint2">If you add it, Vasek adds it to your balance on the day, then asks for the next date.</p></div>` +
+    `<p class="hint2">If you add it, Dingus adds it to your balance on the day, then asks for the next date.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="ms-save">Save</button></div>`;
 }
 function msetupSave() {
@@ -413,7 +413,7 @@ function subHTML() {
     (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`) + '</div>' +
     `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>£</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
-    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Vasek warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
+    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
     `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
@@ -522,7 +522,7 @@ function shopHTML() {
   const fs = S.shopSt || '', items = shopItems().filter(x => !fs || x.st === fs || !x.st), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain2();
   let h = shopTop();
   if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x, due]) => `<button class="chip${due ? ' due' : ''}" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}${due ? ' <small>usually about now</small>' : ''}</button>`).join('')}</div></div>`;
-  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Vasek sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Vasek from your browser to add them all at once.</p></div>`;
+  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Dingus sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p></div>`;
   let list = '';
   for (const a of AISLES) {
     const L = todo.filter(x => (x.c || 'other') === a.k); if (!L.length) continue;
@@ -622,7 +622,7 @@ function gymHomeHTML() {
     }).join('') + '</div>';
     const best = [...new Set(W.flatMap(w => (w.ex || []).map(e => e.x)))].map(x => ({ x, b: exBest(x) })).filter(o => o.b.set).slice(0, 6);
     if (best.length) h += '<div class="card"><h2 class="ch">Best sets</h2>' + best.map(o => `<div class="brow"><span>${esc(exDef(o.x).n)}</span><b class="num">${esc(fmtSet(o.x, o.b.set))}</b></div>`).join('') + '<p class="muted">Ranked by estimated one-rep max.</p></div>';
-  } else h += '<div class="card"><h2 class="ch">How it works</h2><p class="muted">Tick a set when you finish it. Vasek fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.</p></div>';
+  } else h += '<div class="card"><h2 class="ch">How it works</h2><p class="muted">Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.</p></div>';
   return h + '</div></div>';
 }
 function liveHTML() {
@@ -814,7 +814,7 @@ function sleepHTML() {
     `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Dim screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
-    '<p class="muted">The sound fades out gently over the last few minutes. Leave Vasek open and turn your screen off.</p></div></div><div>';
+    '<p class="muted">The sound fades out gently over the last few minutes. Leave Dingus open and turn your screen off.</p></div></div><div>';
   h += '<div class="card"><h2 class="ch">Breathe</h2>' + Object.entries(BREATH).map(([k, b]) => `<button class="brrow" data-act="br-start" data-v="${k}"><span class="cap" style="${tone(COLORS.lav)}">${lico('wind')}</span><span class="rt"><b>${b.n}</b><small>${b.why}</small></span><span class="num muted">${b.min} min</span></button>`).join('') + '</div>';
   h += `<div class="card"><h2 class="ch">Wind-down</h2><ul class="tips"><li>Get up at the same time every day, weekends too. It sets your body clock, and makes getting up easier.</li><li>Start winding down an hour before lights out: dim lights, no work, phone away from the bed.</li><li>If worries keep you awake, write tomorrow’s to-dos down first. <button class="lnk" data-act="sl-tomorrow">Plan tomorrow</button></li></ul></div></div></div>`;
   if (S.night && x) h += `<div class="night" data-act="sl-nightoff"><b class="num" id="nt-clock">${V.fromMin(nowMin())}</b><span id="nt-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</span><button class="btn" data-act="sl-stop">Stop sound</button><small>Tap anywhere to go back</small></div>`;
@@ -822,7 +822,7 @@ function sleepHTML() {
 }
 function sleepSetHTML() {
   const L = S.lsh;
-  return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Vasek works back to a lights-out time.</p>` +
+  return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
     `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
     `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
@@ -954,7 +954,7 @@ function lifeDaily() {
 setInterval(() => { gymTick(); sleepTick(); nightTick(); keepSync(); }, 1000);
 
 /* =====================================================================================================
-   SHARED FROM ANOTHER APP (Android: Share → Vasek)
+   SHARED FROM ANOTHER APP (Android: Share → Dingus)
    ===================================================================================================== */
 function lifeShared() {
   if (!SHARED) return;
@@ -967,7 +967,7 @@ function lifeShared() {
 function sharedHTML() {
   const L = S.lsh, title = sharedTitle();
   const many = L.items.length >= 2 && !L.url;
-  return `<div class="sh-h"><h2>Save to Vasek</h2>${xBtn}</div>` +
+  return `<div class="sh-h"><h2>Save to Dingus</h2>${xBtn}</div>` +
     `<div class="shbox">${L.title ? `<b>${esc(L.title)}</b>` : ''}${L.text ? `<p>${esc(L.text.slice(0, 280))}${L.text.length > 280 ? '…' : ''}</p>` : ''}${L.url ? `<small>${esc(L.url.slice(0, 90))}</small>` : ''}</div>` +
     `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peri)}">${I.list}</span><span><b>As a task</b><small>“${esc(title)}”${L.url ? ', with the link in its notes' : ''}</small></span></div>` +
     `<div class="seg sm">${[['today', 'Today'], ['week', 'This week'], ['none', 'No date']].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +

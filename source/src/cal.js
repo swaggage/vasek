@@ -1,7 +1,7 @@
 /* =====================================================================================================
    OTHER CALENDARS: Google Calendar and the uni timetable, shown read-only next to your tasks.
    Both give a private "iCal" (.ics) link. Browsers aren't allowed to read those links from another site, so the
-   Vasek phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
+   Dingus phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
    dates for the next 6 months and saves a copy, so the laptop shows the same events.
    Data: data/users/<uid>/ext { cals:{id:{n,u,c,on,at,err,cnt}}, ev:{id:[[startMs,endMs,title,place,allDay]]} }
    ===================================================================================================== */
@@ -47,7 +47,7 @@ function extInfoHTML() {
   const sd = V.ymd(new Date(e.at)), ed = V.ymd(new Date(e.end - 1));
   return `<div class="sh-h"><h2 id="shTitle">${esc(e.t)}</h2>${xBtn}</div>` +
     `<p class="sub">${esc(V.fmtDay(sd))}${e.all ? (ed !== sd ? ' to ' + esc(V.fmtDay(ed)) : ', all day') : ', ' + hhmm(e.at) + '–' + hhmm(e.end)}${e.l ? '<br>' + esc(e.l) : ''}</p>` +
-    `<p class="note-s">From your calendar “${esc(e.cn)}”. Change it there; Vasek shows a copy.</p>` +
+    `<p class="note-s">From your calendar “${esc(e.cn)}”. Change it there; Dingus shows a copy.</p>` +
     `<div class="sh-f"><button class="btn" data-act="ext-task">Add a task for it</button><button class="btn" data-act="ext-cd">Count down to it</button><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>`;
 }
 
@@ -170,7 +170,7 @@ async function calRefresh(force, only) {
 }
 function calSetHTML() {
   const L = calList();
-  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Vasek app on your phone'}</small></span>` +
+  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Dingus app on your phone'}</small></span>` +
     `<label class="tog"><input type="checkbox" data-cal="${esc(c.id)}"${c.on !== false ? ' checked' : ''} aria-label="Show ${esc(c.n)}"><span class="tg"></span></label><button class="ib" data-act="cal-del" data-v="${esc(c.id)}" aria-label="Remove ${esc(c.n)}">${I.x}</button></div>`).join('') +
     `<div class="line"><button class="btn" data-act="cal-add">${lico('plus')}Add a calendar</button>${L.length && NATIVE ? '<button class="btn" data-act="cal-now">Update now</button>' : ''}</div>` +
     '<p class="note-s">Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.</p></div>';
@@ -196,7 +196,7 @@ function calAct(act, b, v) {
       const id = newId(), used = calList().map(c => c.c), c = CALCOL.find(x => !used.includes(x)) || 'sky';
       const part = { cals: { [id]: { n: (C.n || 'Calendar').trim().slice(0, 30), u, c, on: true, at0: Date.now() } } };
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); closeSheet(); openSheet('settings');
-      toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Vasek app on your phone.'); calRefresh(true, id); break; }
+      toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Dingus app on your phone.'); calRefresh(true, id); break; }
     case 'cal-del': { const id = v, c = S.ext && S.ext.cals && S.ext.cals[id]; if (!c) break; const part = { cals: { [id]: null }, ev: { [id]: null } };
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); renderSheet(); render(); toast('Calendar removed'); break; }
     case 'cal-now': calRefresh(true); toast('Updating…'); break;

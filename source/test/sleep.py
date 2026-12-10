@@ -51,7 +51,7 @@ async def open_app(b, w, h, t, native=True, mobile=True):
     page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     await page.clock.install(time=t)
     await page.add_init_script(('window.__VASEK_START="home";' + (NATIVE if native else '')) + 'window.__SEED=' + json.dumps(seed()) + ';' + MOCK)
-    await page.goto(URL); await page.clock.run_for(3500); await page.wait_for_timeout(400)
+    await page.goto(URL); await page.clock.run_for(4400); await page.wait_for_timeout(400)
     await page.evaluate("document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} })")  # CSS runs on real time, the page clock doesn't
     return page
 

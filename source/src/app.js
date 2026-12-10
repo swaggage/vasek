@@ -1,4 +1,4 @@
-/* ---------- Vasek app ----------
+/* ---------- Dingus app ----------
    Data (private to the signed-in viewer, synced by the artifact's db):
    data/users/<uid>/planner            { schema:1, settings:{ reviewTime:"21:00" } }
    data/users/<uid>/planner/tasks/<id> { title, notes, date:"YYYY-MM-DD"|null, week:"YYYY-MM-DD"(Monday)|null,
@@ -121,8 +121,8 @@ const NOTE = {
   loading: 'Loading your planner…',
   slow: 'Still connecting to your saved tasks…',
   stale: "Can't reach your saved tasks right now, so this may be out of date.",
-  nodb: "Vasek can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
-  error: 'Lost the connection to your saved tasks. Close and reopen Vasek to reconnect.',
+  nodb: "Dingus can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
+  error: 'Lost the connection to your saved tasks. Close and reopen Dingus to reconnect.',
 };
 function setStatus(s) {
   S.status = s;
@@ -442,7 +442,7 @@ function fitDay() {
   TL.ppm = want; return true;
 }
 /* ---------- habits ----------
-   Daily habits sit at the top of Today until ticked, then tuck away. The first time Vasek opens each day,
+   Daily habits sit at the top of Today until ticked, then tuck away. The first time Dingus opens each day,
    any habits not yet ticked pop up so they can be ticked straight away. */
 function streaks(x, td) {
   const dd = x.doneDates || {};
@@ -590,7 +590,7 @@ function focusStats() {
 const SOUNDS = [['off', 'Off'], ['rain', 'Rain'], ['waves', 'Waves'], ['fire', 'Fire'], ['brown', 'Brown noise']];
 const SND = { kind: null, nodes: [], timers: [], master: null };
 /* Each sound is a long, seamless loop (the end blended into the start, so there's no click when it repeats), made once
-   and then played by the browser's audio engine with no timers, so it keeps sounding smooth when Vasek is in the background. */
+   and then played by the browser's audio engine with no timers, so it keeps sounding smooth when Dingus is in the background. */
 const SBUF = {};
 function loopBuf(c, key, secs, fill) {
   if (SBUF[key] && SBUF[key].sampleRate === c.sampleRate) return SBUF[key];
@@ -686,7 +686,7 @@ function notify(title, body) {
   try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => {}); else new Notification(title, opts); } catch (_) {}
 }
 /* ---------- focus creatures ----------
-   Forest grows a tree while you focus; Vasek raises a creature instead: a chonky cat with something odd about it
+   Forest grows a tree while you focus; Dingus raises a creature instead: a chonky cat with something odd about it
    (a third eye, horns, tentacles, a lion's mane...). It grows during the focus part of a session and moves into
    your den once a session reaches 10 minutes. Nothing dies if you stop early, it just stays smaller.
    Each creature comes from its session id, so the same session always makes the same creature on every device. */
@@ -820,8 +820,8 @@ function focusOptsHTML() {
     '<p class="note-s">The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.</p></div>' +
     `<div class="fld"><span class="lb">Daily focus goal</span><select class="sel" id="fs-goal" aria-label="Daily focus goal">${opt([0, 30, 60, 90, 120, 180, 240, 300], o.focusGoal, v => v ? hm(v) : 'No goal')}</select></div>` +
     '<div class="fld">' + sw('fs-auto', o.focusAuto, 'Start the next focus automatically', 'When a break ends, the next session begins by itself.') +
-    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Vasek is open.') +
-    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Vasek in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Vasek is open but in the background, e.g. on the laptop.') + '</div>' +
+    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Dingus is open.') +
+    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Dingus in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Dingus is open but in the background, e.g. on the laptop.') + '</div>' +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
 }
 // how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
@@ -850,7 +850,7 @@ function fUpdate() {
     const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
   // countdown in the window title (laptop taskbar), like most web timers
-  const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Vasek` : 'Vasek';
+  const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Dingus` : 'Dingus';
   if (document.title !== ttl) document.title = ttl;
   soundSync(); wakeSync();
   if (!bar) return;
@@ -1315,7 +1315,7 @@ function formHTML() {
     h += '<div class="fld"><span class="lb">Phone reminder</span><div class="line">' +
       `<a class="btn gcal" data-act="gcal" href="${esc(gcalUrl(formTask()))}" target="_blank" rel="noopener">${I.cal}Add to Google Calendar</a>` +
       '<button class="btn" data-act="ics">Calendar file (.ics)</button></div>' +
-      `<p class="note-s">Google Calendar then reminds you on your phone, even when Vasek is closed.${f.repeat ? ' The repeat is added too.' : ''}</p></div>`;
+      `<p class="note-s">Google Calendar then reminds you on your phone, even when Dingus is closed.${f.repeat ? ' The repeat is added too.' : ''}</p></div>`;
   }
   h += `<div class="fld"><span class="lb">Priority</span><div class="seg pr">${['high', 'medium', 'low'].map(p => seg('f-pr', p, cap(p), f.priority === p)).join('')}</div></div>`;
   h += '<div class="fld subs"><span class="lb">Subtasks</span>' + f.subtasks.map((s, i) =>
@@ -1379,7 +1379,7 @@ function calTimes(t) {
   return { s: st(t.date, s), e: st(e >= 1440 ? V.addDays(t.date, 1) : t.date, e % 1440) };
 }
 function gcalUrl(t) {
-  const c = calTimes(t), q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates: c.s + '/' + c.e, ctz: TZ, details: (t.notes ? t.notes + '\n\n' : '') + 'From Vasek' });
+  const c = calTimes(t), q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates: c.s + '/' + c.e, ctz: TZ, details: (t.notes ? t.notes + '\n\n' : '') + 'From Dingus' });
   const rr = rrule(t); if (rr) q.set('recur', rr);
   return 'https://calendar.google.com/calendar/render?' + q.toString();
 }
@@ -1387,7 +1387,7 @@ function icsFor(t) {
   const c = calTimes(t), e = x => String(x).replace(/\\/g, '\\\\').replace(/[;,]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
   const now = new Date(), utc = now.getUTCFullYear() + V.pad(now.getUTCMonth() + 1) + V.pad(now.getUTCDate()) + 'T' + V.pad(now.getUTCHours()) + V.pad(now.getUTCMinutes()) + '00Z';
   const lead = Math.max(5, S.settings.remindLead || 10), rr = rrule(t);
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vasek//Planner//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + t.id + '@vasek', 'DTSTAMP:' + utc,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dingus//Planner//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + t.id + '@vasek', 'DTSTAMP:' + utc,
     'DTSTART;TZID=' + TZ + ':' + c.s, 'DTEND;TZID=' + TZ + ':' + c.e, 'SUMMARY:' + e(t.title)].concat(t.notes ? ['DESCRIPTION:' + e(t.notes)] : [], rr ? [rr] : [],
     ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(t.title), 'TRIGGER:-PT' + lead + 'M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR']).join('\r\n') + '\r\n';
 }
@@ -1408,12 +1408,12 @@ async function saveFile(filename, data, label) {
 function textHTML() {
   const o = S.textOut || {};
   return `<div class="sh-h"><h2 id="shTitle">${esc(o.label || 'Copy')}</h2>${xBtn}</div>` +
-    `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Vasek on your laptop to download ${esc(o.filename || 'it')}.</p>` +
+    `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Dingus on your laptop to download ${esc(o.filename || 'it')}.</p>` +
     `<textarea class="tin mono" id="t-out" rows="10" readonly>${esc(o.data || '')}</textarea>` +
     '<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Close</button><button class="btn pri" data-act="t-copy">Copy</button></div>';
 }
 
-/* ---------- in-app reminders (while Vasek is open) ---------- */
+/* ---------- in-app reminders (while Dingus is open) ---------- */
 S.notified = new Set();
 function checkReminders() {
   const td = todayStr(), nm = nowMin(), lead = S.settings.remindLead;
@@ -1446,8 +1446,8 @@ function exportAll() {
 const plural = (n, w) => RUON && RUW[w] ? n + ' ' + ruN(n, ...RUW[w]) : n + ' ' + w + (n === 1 ? '' : 's');
 const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(id) ? id : newId();
 function readBackup(text) {
-  let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Vasek backup."); }
-  if (!d || d.app !== 'vasek' || !Array.isArray(d.tasks)) return toast("That file isn't a Vasek backup.");
+  let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
+  if (!d || d.app !== 'vasek' || !Array.isArray(d.tasks)) return toast("That file isn't a Dingus backup.");
   S.imp = d; openSheet('import');
 }
 function importHTML() {
@@ -1559,14 +1559,14 @@ function settingsHTML() {
     `<div class="fld"><span class="lb">Focus timer</span><div class="line"><label for="s-fw" style="font-size:var(--t1);color:var(--mut)">Focus</label><select class="sel num" id="s-fw">${[15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90].map(n => `<option value="${n}"${n === (S.settings.focusWork || 25) ? ' selected' : ''}>${n} min</option>`).join('')}</select>` +
     `<label for="s-fb" style="font-size:var(--t1);color:var(--mut)">Break</label><select class="sel num" id="s-fb">${[1, 2, 3, 5, 10, 15, 20, 30].map(n => `<option value="${n}"${n === (S.settings.focusBreak || 5) ? ' selected' : ''}>${n} min</option>`).join('')}</select></div>` +
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
-    `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Vasek is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
-    (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Vasek is closed.</p></div>' : '<p class="note-s">For a reminder when Vasek is closed, use the Vasek app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
+    `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Dingus is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
+    (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Dingus is closed.</p></div>' : '<p class="note-s">For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
     plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
-    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Vasek backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
+    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
     '<p class="note-s">Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.</p></div>' +
-    (H.version ? `<p class="note-s" style="text-align:center">Vasek version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
+    (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }
 
 /* ---------- toast ---------- */
@@ -1914,8 +1914,12 @@ function boot() {
   const glance = () => { if (!sub || !el.isConnected) return; try { sub.textContent = bootLine(); sub.classList.add('on'); } catch (_) {} };
   setTimeout(glance, reduce ? 0 : 950);
   setTimeout(glance, 1500); // again, in case your tasks arrived in between
-  const end = () => { if (el.classList.contains('gone')) return; bootFly(el); el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
-  setTimeout(end, reduce ? 1400 : 2300);
+  const end = () => { if (el.classList.contains('gone')) return; clearTimeout(endT); bootFly(el); el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
+  let endT = 0; const endAt = ms => { clearTimeout(endT); endT = setTimeout(end, ms); window.BOOTEND = Date.now() + ms; arcBootSync(); };
+  endAt(reduce ? 1400 : 3000); // if the cat can't come (first ever start, still signed out), the screen ends as before
+  // after "Wake up, daddy's home." your companion hops in: "Welcome home, Sir"
+  const t0 = Date.now(), cat = () => { if (!el.isConnected || el.classList.contains('gone')) return; if (bootCat()) endAt(reduce ? 1600 : 2400); else if (Date.now() - t0 < 2800) setTimeout(cat, 200); };
+  setTimeout(cat, reduce ? 0 : 1450);
   el.addEventListener('click', end);
 }
 boot();
@@ -1935,7 +1939,7 @@ boot();
 
 /* ---------- start ---------- */
 // Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week, ?a=spend, ?a=shop
-// Sharing a link or text to Vasek from another app arrives as ?st=title&sx=text&su=link (manifest "share_target")
+// Sharing a link or text to Dingus from another app arrives as ?st=title&sx=text&su=link (manifest "share_target")
 const QS = (() => { try { return new URLSearchParams(location.search); } catch (_) { return new URLSearchParams(); } })();
 const LAUNCH = QS.get('a'), SHARED = (QS.get('st') || QS.get('sx') || QS.get('su')) ? { title: QS.get('st') || '', text: QS.get('sx') || '', url: QS.get('su') || '' } : null;
 if (LAUNCH || SHARED) { try { history.replaceState(null, '', location.pathname); } catch (_) {} }
@@ -1945,7 +1949,7 @@ try { S.ndOpen = localStorage.getItem('vasek.nd') === '1'; S.unsOpen = localStor
 let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!S.dragging && !S.sheet) render(); }, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!S.dragging) render(); });
 document.addEventListener('focusout', e => { if (e.target.id === 'h-inline' && !e.target.value.trim()) setTimeout(() => { if (S.hAdd && !(document.activeElement && document.activeElement.id === 'h-inline')) { S.hAdd = false; render(); } }, 200); });
-function startApp() { // called at the very end, once every part of Vasek is defined
+function startApp() { // called at the very end, once every part of Dingus is defined
   render();
   setStatus('loading');
   connect();

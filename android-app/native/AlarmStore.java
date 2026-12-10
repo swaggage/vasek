@@ -303,7 +303,7 @@ final class AlarmStore {
         if (nm == null) return;
         List<NotificationChannel> L = new ArrayList<>();
         NotificationChannel al = new NotificationChannel(CH_ALARM, "Alarms", NotificationManager.IMPORTANCE_HIGH);
-        al.setDescription("Shows when an alarm is ringing. Vasek plays the sound itself.");
+        al.setDescription("Shows when an alarm is ringing. Dingus plays the sound itself.");
         al.setSound(null, null);
         al.enableVibration(false);
         al.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);

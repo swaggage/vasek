@@ -1,4 +1,4 @@
-"""Builds the stand-alone Vasek (for GitHub Pages) into pwa/ and vasek-app.zip, from the same source as the Claude version."""
+"""Builds the stand-alone Dingus (for GitHub Pages) into pwa/ and vasek-app.zip, from the same source as the Claude version."""
 import pathlib, re, base64, json, shutil, time, zipfile
 root = pathlib.Path(__file__).parent; src = root / 'src'; ps = root / 'pwa_src'; out = root / 'pwa'
 VERSION = time.strftime('%Y%m%d%H%M')
@@ -8,7 +8,7 @@ core = re.sub(r"\nif \(typeof module.*\n", "\n", (src / 'core.js').read_text())
 app = ((src / 'app.js').read_text() + '\n' + (src / 'life.js').read_text() + '\n' + (src / 'home.js').read_text() + ''.join('\n' + (src / f).read_text() for f in ['plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js', 'delight.js']) + '\n' + (src / 'sleep.js').read_text()).replace('__FOCUS_ICON__', focus).replace("'__BUILD__'", repr(VERSION))
 css = (src / 'style.css').read_text() + '\n:root{--build:"' + VERSION + '"}\n'
 body = (src / 'body.html').read_text().replace('__FOCUS_ICON__', focus).replace('__LION__', lion)
-body = body.replace('<p class="bt2">Vasek</p></div>', '<p class="bt2">Vasek</p><div id="auth"></div></div>', 1)
+body = body.replace('<p class="bt2">Dingus</p></div>', '<p class="bt2">Dingus</p><div id="auth"></div></div>', 1)
 assert 'id="auth"' in body
 extra = """
 /* stand-alone: sign-in on the start-up screen */
@@ -26,7 +26,7 @@ html = f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2B111C">
-<title>Vasek</title>
+<title>Dingus</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -55,12 +55,12 @@ for f in ['icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon
 SHOTS = json.loads((ps / 'screenshots.json').read_text())
 for sh in SHOTS: shutil.copy(ps / sh['src'], out)
 (out / 'manifest.webmanifest').write_text(json.dumps({
-  'name': 'Vasek', 'short_name': 'Vasek', 'description': 'Your day in one place: tasks and calendar, habits, a focus timer, money, shopping, gym, and sleep with alarms that log when you wake up.',
+  'name': 'Dingus', 'short_name': 'Dingus', 'description': 'Your day in one place: tasks and calendar, habits, a focus timer, money, shopping, gym, and sleep with alarms that log when you wake up.',
   'start_url': './', 'scope': './', 'display': 'standalone', 'orientation': 'portrait',
   'background_color': '#2B111C', 'theme_color': '#2B111C',
   'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
             {'src': 'icon-maskable.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
-  # Android's Share menu lists Vasek; what's shared arrives as ?st=title&sx=text&su=link
+  # Android's Share menu lists Dingus; what's shared arrives as ?st=title&sx=text&su=link
   'screenshots': SHOTS,
   'share_target': {'action': './', 'method': 'GET', 'params': {'title': 'st', 'text': 'sx', 'url': 'su'}},
   'shortcuts': [  # long-press the icon on Android, right-click it on Windows (launchers show the first four)

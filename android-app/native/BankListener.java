@@ -25,9 +25,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Card payments from bank notifications (switched on by the user in Vasek's Settings).
+ * Card payments from bank notifications (switched on by the user in Dingus's Settings).
  * Reads only notifications that look like a card payment ("£4.50 at Tesco"), keeps the amount, the shop and the
- * time on the phone, and shows "Log £4.50 at Tesco?". Nothing goes into Vasek until the user taps Log it.
+ * time on the phone, and shows "Log £4.50 at Tesco?". Nothing goes into Dingus until the user taps Log it.
  */
 public class BankListener extends NotificationListenerService {
     static final String PREFS = "vasek_bank";
@@ -103,7 +103,7 @@ public class BankListener extends NotificationListenerService {
         NotificationCompat.Builder n = new NotificationCompat.Builder(c, "vasek_task")
                 .setSmallIcon(R.drawable.ic_stat_vasek)
                 .setContentTitle(ru ? "Записать " + amt + (who.isEmpty() ? "?" : " в " + who + "?") : "Log " + amt + (who.isEmpty() ? "?" : " at " + who + "?"))
-                .setContentText(ru ? "Нажми, чтобы записать в Vasek" : "Tap to add it to your spending in Vasek")
+                .setContentText(ru ? "Нажми, чтобы записать в Dingus" : "Tap to add it to your spending in Dingus")
                 .setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_DEFAULT);
         try { NotificationManagerCompat.from(c).notify(("cap" + id).hashCode(), n.build()); } catch (SecurityException ignored) { }
     }

@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   HOME: the first screen, and the parts that tie Vasek's areas together.
+   HOME: the first screen, and the parts that tie Dingus's areas together.
    Research behind the design (December 2026):
    - Home is a feed of cards you can hide and reorder, like Samsung Health's Home tab ("Edit home": add, remove and
      move trackers, with the edit button at the bottom). Phone: one column, with small area tiles side by side.
@@ -210,8 +210,23 @@ const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d
 const petSVG = (P, big) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}" aria-hidden="true"><span class="pw">${beastSVG(petBeast())}</span>` +
   (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
 const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
+// The companion on the start-up screen: drawn from your data when it's there, otherwise from the last saved look
+function petKeep() {
+  if (!S.uid || !S.settingsLoaded) return null;
+  const d = { n: petName(), html: petSVG(petInfo()) };
+  try { localStorage.setItem('vasek.pet', JSON.stringify(d)); } catch (_) {}
+  return d;
+}
+function bootCat() {
+  const box = $('#bootCat'); if (!box) return false;
+  let d = null; try { d = petKeep(); } catch (_) {}
+  if (!d) try { d = JSON.parse(localStorage.getItem('vasek.pet') || 'null'); } catch (_) {}
+  if (!d || !d.html) return false;
+  box.querySelector('.bc-pet').innerHTML = d.html; box.querySelector('.bc-name').textContent = d.n; box.classList.add('on');
+  return true;
+}
 function petCard() {
-  const P = petInfo();
+  const P = petInfo(); petKeep();
   return `<button class="hc hpet" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }

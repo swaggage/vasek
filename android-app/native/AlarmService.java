@@ -108,7 +108,7 @@ public class AlarmService extends Service {
             wl.acquire(AlarmStore.RING_FOR + 60000L);
         }
         play(a);
-        // While you're using the phone, Android only shows a banner for an alarm. If Vasek is open, show the alarm screen.
+        // While you're using the phone, Android only shows a banner for an alarm. If Dingus is open, show the alarm screen.
         if (MainActivity.visible) h.post(() -> MainActivity.showRing(this));
         h.postDelayed(() -> AlarmStore.missed(getApplicationContext()), AlarmStore.RING_FOR);
         return START_NOT_STICKY;

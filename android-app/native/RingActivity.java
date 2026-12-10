@@ -127,7 +127,7 @@ public class RingActivity extends Activity {
         finish();
     }
 
-    /** After the alarm, Vasek opens so you can log the night. If the phone is locked it asks you to unlock first. */
+    /** After the alarm, Dingus opens so you can log the night. If the phone is locked it asks you to unlock first. */
     private void openApp(String url) {
         final Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url), this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

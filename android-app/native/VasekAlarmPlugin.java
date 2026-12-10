@@ -35,7 +35,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** What the Vasek website can ask the phone to do when it runs inside the app. */
+/** What the Dingus website can ask the phone to do when it runs inside the app. */
 @CapacitorPlugin(name = "VasekAlarm", permissions = {@Permission(strings = {Manifest.permission.POST_NOTIFICATIONS}, alias = "notifications")})
 public class VasekAlarmPlugin extends Plugin {
 
@@ -239,12 +239,12 @@ public class VasekAlarmPlugin extends Plugin {
     public void keepAwake(PluginCall call) {
         Context c = getContext();
         Intent i = new Intent(c, KeepAliveService.class)
-            .putExtra("title", call.getString("title", "Vasek"))
-            .putExtra("text", call.getString("text", "Tap to open Vasek"))
-            .putExtra("end", call.getDouble("end") == null ? 0L : call.getDouble("end").longValue())
+            .putExtra("title", call.getString("title", "Dingus"))
+            .putExtra("text", call.getString("text", "Tap to open Dingus"))
+            .putExtra("end", call.getData().optLong("end", 0L)) // JS times arrive as whole numbers (Long), which getDouble() ignores
             .putExtra("promote", Boolean.TRUE.equals(call.getBoolean("promote", false)))
             .putExtra("url", call.getString("url", "vasek://open"))
-            .putExtra("since", call.getDouble("since") == null ? 0L : call.getDouble("since").longValue());
+            .putExtra("since", call.getData().optLong("since", 0L));
         try {
             if (Boolean.TRUE.equals(call.getBoolean("on", false))) ContextCompat.startForegroundService(c, i);
             else c.stopService(i);
@@ -328,7 +328,7 @@ public class VasekAlarmPlugin extends Plugin {
                 for (int hop = 0; hop < 5; hop++) {
                     h = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
                     h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setInstanceFollowRedirects(false);
-                    h.setRequestProperty("User-Agent", "Vasek calendar");
+                    h.setRequestProperty("User-Agent", "Dingus calendar");
                     code = h.getResponseCode();
                     if (code >= 300 && code < 400 && h.getHeaderField("Location") != null) {
                         String next = new java.net.URL(new java.net.URL(u), h.getHeaderField("Location")).toString();

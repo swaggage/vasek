@@ -167,9 +167,9 @@ log('focus notification shown:', bool(blk), '| counts down:', 'android.chronomet
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('8_focus_timer.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:false}).then(() => 'focus timer off')"))
 adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'vasek://newalarm', '-n', PKG + '/.MainActivity'); time.sleep(5)
-log('shortcut "New alarm" opens:', ev('github.io', "String(document.querySelector('#sheet') && !document.querySelector('#scrim').hidden ? (document.querySelector('#shTitle') || {}).textContent : 'no sheet')"))
+log('shortcut "New alarm" opens:', ev('github.io', "typeof closeSheet !== 'function' ? 'not checked: the test phone is not signed in' : String(!document.querySelector('#scrim').hidden ? (document.querySelector('#shTitle') || {}).textContent : 'no sheet')"))
 shot('9_new_alarm_link.png')
-log(ev('github.io', "(closeSheet(), 'closed')"))
+log(ev('github.io', "typeof closeSheet === 'function' ? (closeSheet(), 'closed') : 'skipped'"))
 
 section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')

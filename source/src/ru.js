@@ -36,7 +36,7 @@ Allow notifications, so your alarm can show its Stop screen|Разреши ув�
 If Android says it’s a|Если Android пишет, что это
 restricted setting|ограниченная настройка
 : open|: открой
-Settings → Apps → Vasek|Настройки → Приложения → Vasek
+Settings → Apps → Dingus|Настройки → Приложения → Dingus
 , tap the|, нажми
 menu at the top right, choose|в правом верхнем углу и выбери
 Allow restricted settings|Разрешить ограниченные настройки
@@ -305,7 +305,7 @@ This week’s goals|Цели на неделю
 No goals set for this week. The weekly review asks for up to three, and they sit on Home.|Целей на эту неделю нет. В обзоре недели можно поставить до трёх, и они будут на главной.
 Do the weekly review|Сделать обзор недели
 Do the weekly review again|Сделать обзор недели ещё раз
-About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.|Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Vasek предлагает это в воскресенье с 16:00 и в понедельник.
+About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.|Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Dingus предлагает это в воскресенье с 16:00 и в понедельник.
 Weekly review|Обзор недели
 Same as last week|Как на прошлой неделе
 tasks done|задач сделано
@@ -314,7 +314,7 @@ of daily habits ticked|ежедневных привычек отмечено
 asleep a night, on average|сна за ночь в среднем
 sleep a night|сна за ночь
 Tap anything that happened|Отметь, что было
-Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.|Vasek сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.
+Dingus compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.|Dingus сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.
 Caffeine late|Кофеин поздно
 Alcohol|Алкоголь
 Big meal late|Плотная еда поздно
@@ -351,9 +351,9 @@ Hours outside this are hidden so your whole day fits on the screen. If a task is
 Focus timer|Таймер фокуса
 These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.|Это начальные длительности на вкладке «Фокус». Фокус можно начать и из задачи: нажми на неё, затем «Фокус».
 Task reminders|Напоминания о задачах
-Reminder while Vasek is open|Напоминание, пока Vasek открыт
+Reminder while Dingus is open|Напоминание, пока Dingus открыт
 At the start time|Во время начала
-Sent as phone notifications, even when Vasek is closed.|Приходят уведомлениями на телефон, даже когда Vasek закрыт.
+Sent as phone notifications, even when Dingus is closed.|Приходят уведомлениями на телефон, даже когда Dingus закрыт.
 Your data|Твои данные
 Saved to your Claude account. Your phone and laptop show the same tasks.|Сохраняется в твоём аккаунте. На телефоне и ноутбуке одни и те же задачи.
 Signed in as|Вход выполнен как
@@ -361,10 +361,10 @@ Sign out|Выйти
 Export all|Экспортировать всё
 Import|Импорт
 Paste backup text instead|Вставить текст резервной копии
-Paste the text of a Vasek backup here|Вставь сюда текст резервной копии Vasek
+Paste the text of a Dingus backup here|Вставь сюда текст резервной копии Dingus
 Import pasted text|Импортировать вставленный текст
 Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.|Экспорт сохраняет всё (задачи, привычки, историю фокуса, настройки) одним файлом. Храни его в надёжном месте, например в Google Диске.
-Vasek version|Версия Vasek
+Dingus version|Версия Dingus
 Garnet|Гранат
 Ginger|Имбирь
 Arc|Дуга
@@ -381,7 +381,7 @@ Other calendars|Другие календари
 Add a calendar|Добавить календарь
 Update now|Обновить сейчас
 Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.|Показывает Google Календарь или университетское расписание на «Сегодня», «Неделе» и «Месяце», только для просмотра. Использует личную ссылку на календарь.
-Updates when you open the Vasek app on your phone|Обновится, когда откроешь приложение Vasek на телефоне
+Updates when you open the Dingus app on your phone|Обновится, когда откроешь приложение Dingus на телефоне
 Updating…|Обновляется…
 Which one|Какой
 Google Calendar|Google Календарь
@@ -444,7 +444,7 @@ Left to spend today|Можно потратить сегодня
 Over today’s amount by|Сегодня превышено на
 Subscriptions|Подписки
 Add a subscription|Добавить подписку
-Add Spotify, Netflix, your phone contract and any free trials. Vasek adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.|Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Vasek добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.
+Add Spotify, Netflix, your phone contract and any free trials. Dingus adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.|Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Dingus добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.
 Payments coming up|Скоро платежи
 Renews tomorrow|Продлится завтра
 Payment today|Платёж сегодня
@@ -467,13 +467,13 @@ Only you can see this. Check your banking app for the exact figure.|Это ви�
 How much is in your account right now?|Сколько сейчас на счёте?
 When does money next come in?|Когда следующее поступление денег?
 How much will it be?|Сколько придёт?
-If you add it, Vasek adds it to your balance on the day, then asks for the next date.|Если укажешь, Vasek в этот день добавит сумму к балансу и спросит следующую дату.
+If you add it, Dingus adds it to your balance on the day, then asks for the next date.|Если укажешь, Dingus в этот день добавит сумму к балансу и спросит следующую дату.
 Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.|Student Finance England выплачивает кредит на проживание в начале каждого семестра: в конце сентября или начале октября, в январе и апреле. Точные даты — в твоём аккаунте Student Finance.
-Add when money next comes in, and Vasek will show how much you can spend each day until then.|Укажи, когда придут деньги, и Vasek покажет, сколько можно тратить в день до этого.
+Add when money next comes in, and Dingus will show how much you can spend each day until then.|Укажи, когда придут деньги, и Dingus покажет, сколько можно тратить в день до этого.
 Add your payday for a daily budget|Укажи день поступления денег, чтобы видеть бюджет на день
 Set up your balance for a daily budget|Укажи баланс, чтобы видеть бюджет на день
 It's a free trial|Это пробный период
-Vasek warns you 3 days before it ends, so you can cancel in time.|Vasek предупредит за 3 дня до конца, чтобы ты успел отменить.
+Dingus warns you 3 days before it ends, so you can cancel in time.|Dingus предупредит за 3 дня до конца, чтобы ты успел отменить.
 Phone contract|Мобильный тариф
 Savings goals|Цели накоплений
 Add a savings goal|Добавить цель накоплений
@@ -481,7 +481,7 @@ Saving for something, like a trip or a laptop? Add a goal and tick off what you 
 Put money aside|Отложить деньги
 Other amount|Другая сумма
 Take out|Забрать
-Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.|Vasek посчитает, сколько это в неделю. Цели не меняют баланс: это учёт того, что ты отложил.
+Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.|Dingus посчитает, сколько это в неделю. Цели не меняют баланс: это учёт того, что ты отложил.
 Reached. Well done.|Цель достигнута. Молодец.
 Card payments to log|Оплаты картой для записи
 From your bank’s notifications|Из уведомлений банка
@@ -489,8 +489,8 @@ Card payment|Оплата картой
 Shopping list|Список покупок
 Your list is empty|Список пуст
 Type what you need in the box below, separated by commas:|Напиши, что нужно, в поле ниже через запятую:
-Vasek sorts it into supermarket aisles.|Vasek разложит по отделам магазина.
-You can also share a recipe's ingredients to Vasek from your browser to add them all at once.|Можно также поделиться ингредиентами рецепта из браузера, чтобы добавить всё сразу.
+Dingus sorts it into supermarket aisles.|Dingus разложит по отделам магазина.
+You can also share a recipe's ingredients to Dingus from your browser to add them all at once.|Можно также поделиться ингредиентами рецепта из браузера, чтобы добавить всё сразу.
 Buy again|Купить снова
 usually about now|обычно примерно сейчас
 In the trolley|В тележке
@@ -628,14 +628,14 @@ Allow full-screen alarms|Разрешить будильник на весь э�
 So the alarm shows over the lock screen|Чтобы будильник показывался поверх экрана блокировки
 Allow alarms and reminders|Разрешить будильники и напоминания
 So alarms ring at the exact minute|Чтобы будильники звонили минута в минуту
-Let Vasek run in the background|Разрешить Vasek работать в фоне
+Let Dingus run in the background|Разрешить Dingus работать в фоне
 Samsung can put apps to sleep. Choose “Unrestricted”.|Samsung может усыплять приложения. Выбери «Без ограничений».
 Add an alarm|Добавить будильник
 New alarm|Новый будильник
 Edit alarm|Изменить будильник
 Alarm time|Время будильника
-Alarms ring from the Vasek app on your phone. You can set them here and they sync.|Будильники звонят из приложения Vasek на телефоне. Здесь их можно настроить — они синхронизируются.
-Pick from your phone’s alarm sounds in the Vasek app on your phone.|Выбрать звук из мелодий телефона можно в приложении Vasek на телефоне.
+Alarms ring from the Dingus app on your phone. You can set them here and they sync.|Будильники звонят из приложения Dingus на телефоне. Здесь их можно настроить — они синхронизируются.
+Pick from your phone’s alarm sounds in the Dingus app on your phone.|Выбрать звук из мелодий телефона можно в приложении Dingus на телефоне.
 Morning melody|Утренняя мелодия
 Use Morning melody|Вернуть утреннюю мелодию
 Hear it|Послушать
@@ -655,7 +655,7 @@ Easy|Легко
 Normal|Обычно
 Hard|Сложно
 Wake-up check|Проверка подъёма
-After you stop the alarm, Vasek asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.|После выключения будильника Vasek спросит, встал ли ты. Если не нажмёшь «Я встал» за 100 секунд, он зазвонит снова.
+After you stop the alarm, Dingus asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.|После выключения будильника Dingus спросит, встал ли ты. Если не нажмёшь «Я встал» за 100 секунд, он зазвонит снова.
 Skip next time|Пропустить следующий раз
 Test it now|Проверить сейчас
 Your sleep|Твой сон
@@ -680,7 +680,7 @@ Wind-down reminder|Напоминание о подготовке ко сну
 Lights-out reminder|Напоминание об отбое
 Caffeine cut-off reminder|Напоминание о последнем кофе
 Sleep times|Время сна
-Pick the time you want to get up every day, then how much sleep you need. Vasek works back to a lights-out time.|Выбери, во сколько хочешь вставать каждый день, и сколько тебе нужно спать. Vasek рассчитает время отбоя.
+Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.|Выбери, во сколько хочешь вставать каждый день, и сколько тебе нужно спать. Dingus рассчитает время отбоя.
 Get up at|Подъём в
 Most adults need 7 to 9 hours. Lights out is that long before you get up.|Большинству взрослых нужно 7–9 часов. Отбой — на столько раньше подъёма.
 Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.|Кофеин действует часами: обзор 2023 года показал, что кофе нужно пить примерно за 9 часов до сна, чтобы он не сокращал сон.
@@ -722,7 +722,7 @@ Fairly steady|Довольно стабильно
 Varies a lot|Сильно скачет
 About the sleep you’re aiming for.|Примерно столько, сколько ты хочешь спать.
 To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.|Чтобы вернуть недосып, ложись немного раньше несколько ночей, а не отсыпайся утром: подъём в одно время держит внутренние часы стабильными.
-Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.|Каждое утро Vasek спрашивает, как ты спал. Через несколько ночей здесь появятся закономерности.
+Each morning, Dingus asks how you slept. After a few nights you’ll see your patterns here.|Каждое утро Dingus спрашивает, как ты спал. Через несколько ночей здесь появятся закономерности.
 When you can’t sleep|Когда не спится
 Can’t sleep|Не спится
 What to do, and it notes the time you were awake|Что делать — и отметит, сколько ты не спал
@@ -827,10 +827,10 @@ milk, 2 bread, eggs|молоко, 2 хлеба, яйца
 Log spending… e.g. £4.50 meal deal, or +£20 from mum|Запиши трату… напр. £4.50 обед или +£20 от мамы
 Add a task… e.g. gym mon 18:00 1h every week|Добавь задачу… напр. зал пн 18:00 1ч каждую неделю
 Calendar file (.ics)|Файл календаря (.ics)
-Google Calendar then reminds you on your phone, even when Vasek is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Vasek закрыт.
+Google Calendar then reminds you on your phone, even when Dingus is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Dingus закрыт.
 A deadline counts down on Today, separate from the day you plan to do it.|Срок отсчитывается на «Сегодня» отдельно от дня, на который ты запланировал задачу.
-When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Vasek спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
-Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Vasek в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
+When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Dingus спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
+Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Dingus в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
 On your laptop, open|На ноутбуке открой
 and sign in.|и войди.
 On the left, point at your calendar, tap the|Слева наведи на свой календарь, нажми
@@ -860,7 +860,7 @@ Calendar removed|Календарь удалён
 Card deleted|Карта удалена
 Card saved|Карта сохранена
 Check the times|Проверь время
-Choose a sound in the Vasek app on your phone|Выбери звук в приложении Vasek на телефоне
+Choose a sound in the Dingus app on your phone|Выбери звук в приложении Dingus на телефоне
 =Copied|Скопировано
 Couldn’t copy|Не получилось скопировать
 Countdown deleted|Отсчёт удалён
@@ -913,14 +913,14 @@ Type how many reps first|Сначала введи повторы
 Pick the day the trial ends|Выбери день окончания пробного периода
 Pick the next payment date (today or later)|Выбери дату следующего платежа (сегодня или позже)
 Added. Downloading it now…|Добавлено. Загружаю…
-Added. It downloads next time you open the Vasek app on your phone.|Добавлено. Загрузится, когда ты в следующий раз откроешь Vasek на телефоне.
+Added. It downloads next time you open the Dingus app on your phone.|Добавлено. Загрузится, когда ты в следующий раз откроешь Dingus на телефоне.
 Nothing written|Ничего не написано
 Your storage is full. Delete some old tasks to add more.|Хранилище заполнено. Удали старые задачи, чтобы добавить новые.
 Couldn't save that change. Check your connection and try again.|Не удалось сохранить изменение. Проверь интернет и попробуй снова.
 A subscription payment was added to your spending.|Платёж по подписке добавлен в расходы.
 Already on your list|Уже в списке
 Everything from your usual shop is already on the list|Всё из обычных покупок уже в списке
-That file isn't a Vasek backup.|Это не резервная копия Vasek.
+That file isn't a Dingus backup.|Это не резервная копия Dingus.
 =Add date|Добавить дату
 =Show|Показать
 Time to wind down|Пора готовиться ко сну
@@ -932,7 +932,7 @@ Focus session running|Идёт сессия фокуса
 =Break over|Перерыв окончен
 Tap to start the next round|Нажми, чтобы начать следующий раунд
 Flow mode: no timer, stop when you’re ready|Режим потока: без таймера, остановись, когда будешь готов
-Tap to open Vasek|Нажми, чтобы открыть Vasek
+Tap to open Dingus|Нажми, чтобы открыть Dingus
 Day complete|Всё сделано
 =Waking up|Пробуждение
 =Warming up|Разгон
@@ -1071,7 +1071,7 @@ const RUP = [
   [/^Home is always first, then up to four places in the order you tap them: (.+)\. Tap a place to take it off or put it back\.$/, (m, a) => 'Главная всегда первая, затем до четырёх разделов в порядке нажатия: ' + a.split(', ').map(ruT).join(', ') + '. Нажми на раздел, чтобы убрать его или вернуть.'],
   [/^One notification 15 minutes after you get up \((\d\d:\d\d)\): .*$/, 'Одно уведомление через 15 минут после подъёма ($1): задачи, события, привычки, счета и отсчёты.'],
   [/^(\d+) events? · updated (.+)$/, (m, a, b) => a + ' ' + ruN(+a, 'событие', 'события', 'событий') + ' · обновлено ' + b.replace('just now', 'только что').replace(/ min ago/, ' мин назад').replace(/h ago/, ' ч назад')],
-  [/^Couldn’t update: (.+)$/, 'Не удалось обновить: $1'], [/^From your calendar “(.+)”\. Change it there; Vasek shows a copy\.$/, 'Из календаря «$1». Меняй там — Vasek показывает копию.'],
+  [/^Couldn’t update: (.+)$/, 'Не удалось обновить: $1'], [/^From your calendar “(.+)”\. Change it there; Dingus shows a copy\.$/, 'Из календаря «$1». Меняй там — Dingus показывает копию.'],
   [/^Choose up to (\d+) numbers for the row near the top\. (\d+) chosen\.$/, 'Выбери до $1 цифр для строки вверху. Выбрано: $2.'],
   [/^Every week on (.+)$/, 'Каждую неделю: $1'], [/^Every month on the (\d+)\w*$/, 'Каждый месяц $1-го числа'], [/^Every (.+)$/, 'Каждый: $1'],
   [/^(.+) to (.+)$/, (m, a, b) => /^\d\d\/\d\d$/.test(a) ? a + ' – ' + b : null],

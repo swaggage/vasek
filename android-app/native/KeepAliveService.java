@@ -10,7 +10,7 @@ import android.os.PowerManager;
 
 import androidx.core.app.NotificationCompat;
 
-/** A quiet notification that keeps Vasek running with the screen off, so sleep sounds and the focus timer carry on. */
+/** A quiet notification that keeps Dingus running with the screen off, so sleep sounds and the focus timer carry on. */
 public class KeepAliveService extends Service {
     static final int NID = 4210;
     private PowerManager.WakeLock wl;
@@ -22,10 +22,10 @@ public class KeepAliveService extends Service {
 
     @Override
     public int onStartCommand(Intent in, int flags, int startId) {
-        String title = in == null ? "Vasek" : in.getStringExtra("title");
+        String title = in == null ? "Dingus" : in.getStringExtra("title");
         String text = in == null ? "" : in.getStringExtra("text");
         long end = in == null ? 0 : in.getLongExtra("end", 0);
-        NotificationCompat.Builder b = AlarmStore.note(this, AlarmStore.CH_KEEP, R.drawable.ic_stat_vasek, title == null ? "Vasek" : title, text == null ? "" : text)
+        NotificationCompat.Builder b = AlarmStore.note(this, AlarmStore.CH_KEEP, R.drawable.ic_stat_vasek, title == null ? "Dingus" : title, text == null ? "" : text)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
@@ -50,7 +50,7 @@ public class KeepAliveService extends Service {
         return START_NOT_STICKY;
     }
 
-    /** Vasek was swiped away: its sounds and timer stopped with it, so the notification goes too. */
+    /** Dingus was swiped away: its sounds and timer stopped with it, so the notification goes too. */
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         stopSelf();

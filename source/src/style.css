@@ -1716,3 +1716,21 @@ main{view-transition-name:main}
   .harc.hc .arc-fig{grid-column:2;grid-row:1 / 3;width:min(52vw,500px);margin:0}
   .card.harc .arc-fig{width:min(100%,460px);margin:4px auto 0}
 }
+
+/* start-up: your companion hops in under the lion and says hello (December 2026) */
+#boot .bcat{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:var(--f3);visibility:hidden}
+#boot .bcat.on{visibility:visible}
+#boot .bc-pet{display:block;width:126px;height:120px;transform-origin:50% 100%}
+#boot .bc-pet .pet{width:126px;height:120px}
+#boot .bc-pet .pet .pw{transform:scale(.94)}
+#boot .bc-say{position:relative;padding:8px 15px;border-radius:17px;background:var(--ink);color:var(--bg);font:800 15px/1.2 var(--disp);white-space:nowrap;margin-bottom:8px;transform-origin:50% 120%;opacity:0}
+#boot .bc-say::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+#boot .bc-name{margin:4px 0 var(--f2);min-height:1.2em;font:800 17px/1.2 var(--disp);font-variation-settings:"wdth" 90;color:var(--acc);opacity:0;text-align:center;max-width:80vw}
+#boot .bcat.on .bc-pet{animation:bc-hop .95s cubic-bezier(.3,.7,.35,1) both}
+#boot .bcat.on .bc-say{animation:bc-say .55s .85s cubic-bezier(.3,1.6,.5,1) both}
+#boot .bcat.on .bc-name{animation:bc-name .5s 1.05s ease both}
+@keyframes bc-hop{0%{transform:translate(62vw,0);opacity:0}8%{opacity:1}22%{transform:translate(44vw,-26px)}36%{transform:translate(28vw,0) scale(1.06,.94)}
+  52%{transform:translate(13vw,-18px)}68%{transform:translate(0,0) scale(1.12,.88)}82%{transform:translate(0,-7px) scale(.95,1.06)}100%{transform:translate(0,0) scale(1)}}
+@keyframes bc-say{from{opacity:0;transform:scale(.5) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes bc-name{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#boot .bc-say,#boot .bc-name{opacity:1}}

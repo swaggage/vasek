@@ -1,4 +1,4 @@
-/* ---------- Vasek core: dates, repeats, quick-add parser (pure, no DOM) ---------- */
+/* ---------- Dingus core: dates, repeats, quick-add parser (pure, no DOM) ---------- */
 const V = (() => {
   const pad = n => String(n).padStart(2, '0');
   // Dates are local "YYYY-MM-DD" strings everywhere. Never toISOString.

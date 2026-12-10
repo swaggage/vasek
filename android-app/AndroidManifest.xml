@@ -49,7 +49,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Quick Settings tile: "Add to Vasek" -->
+        <!-- Quick Settings tile: "Add to Dingus" -->
         <service
             android:name=".AddTile"
             android:exported="true"
@@ -103,11 +103,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <service android:name=".BankListener" android:exported="true" android:label="Vasek: card payments"
+        <service android:name=".BankListener" android:exported="true" android:label="Dingus: card payments"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
-        <receiver android:name=".VasekWidget" android:exported="false" android:label="Vasek today">
+        <receiver android:name=".VasekWidget" android:exported="false" android:label="Dingus today">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/vasek_widget" />
         </receiver>

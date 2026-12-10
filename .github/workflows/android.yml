@@ -1,4 +1,4 @@
-# Builds the Vasek phone app (Android) and publishes it as vasek.apk on the Releases page.
+# Builds the Dingus phone app (called Vasek before) (Android) and publishes it as vasek.apk on the Releases page.
 # Runs whenever the phone-app files change. The website itself updates without a new app.
 name: Phone app
 on:
@@ -64,11 +64,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-${{ github.run_number }}
-          name: Vasek phone app (build ${{ github.run_number }})
+          name: Dingus phone app (build ${{ github.run_number }})
           files: vasek.apk
           make_latest: true
           body: |
-            The Vasek app for Android. On your phone, open
+            The Dingus app for Android. On your phone, open
             https://github.com/swaggage/vasek/releases/latest/download/vasek.apk
             and install it. It installs over an older version and keeps everything.
 

@@ -17,7 +17,7 @@ html = f"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vasek</title>
+<title>Dingus</title>
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="icon" href="{lion64}">
 <link rel="preconnect" href="https://fonts.googleapis.com">

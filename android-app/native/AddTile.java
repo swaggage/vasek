@@ -7,7 +7,7 @@ import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
-/** A Quick Settings tile (swipe down twice, then the pencil to add it): one tap opens Vasek's + menu. */
+/** A Quick Settings tile (swipe down twice, then the pencil to add it): one tap opens Dingus's + menu. */
 public class AddTile extends TileService {
     @Override
     public void onStartListening() {

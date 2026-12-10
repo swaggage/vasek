@@ -100,7 +100,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         boolean bed = "sleep".equals(it.optString("kind"));
         String url = bed ? (id.startsWith("lo") ? "vasek://sleepnow" : "vasek://sleep") : "vasek://open";
         NotificationCompat.Builder b = AlarmStore.note(c, bed ? AlarmStore.CH_BED : AlarmStore.CH_TASK, R.drawable.ic_stat_vasek,
-                it.optString("title", "Vasek"), it.optString("text", ""))
+                it.optString("title", "Dingus"), it.optString("text", ""))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(bed ? NotificationCompat.CATEGORY_REMINDER : NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)

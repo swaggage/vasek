@@ -83,7 +83,7 @@ function tagOn(d, k) {
 function tagToggle(d, k) { const on = !!tagsOn(d)[k]; saveMe({ days: { [d]: { tg: { [k]: on ? null : true } } } }); buzz(8); }
 const tagChips = d => `<div class="chips tagc" role="group" aria-label="Tags">${TAGS.map(([k]) => `<button class="chip" data-act="tg" data-d="${d}" data-v="${k}" aria-pressed="${!!tagsOn(d)[k]}">${esc(tagLabel(k))}</button>`).join('')}</div>`;
 function tagsCard(d) {
-  return `<div class="card"><h2 class="ch">Today<span class="cn">Tap anything that happened</span></h2>${tagChips(d)}<p class="note-s">Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.</p></div>`;
+  return `<div class="card"><h2 class="ch">Today<span class="cn">Tap anything that happened</span></h2>${tagChips(d)}<p class="note-s">Dingus compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.</p></div>`;
 }
 
 /* ---------- Review: this week, patterns, the year ---------- */
@@ -129,7 +129,7 @@ function weekReviewHTML() {
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
-  h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.</p></div>`;
+  h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.</p></div>`;
   h += `<div class="card"><h2 class="ch">Last week<span class="cn">${V.ddmm(lmon)} to ${V.ddmm(V.addDays(lmon, 6))}</span></h2><div class="rvt sm">` +
     [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') ? [[gbp(BF.m, true), 'spent']] : [])
       .map(([v, l]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span></div>`).join('') + '</div></div>';

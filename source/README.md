@@ -1,6 +1,6 @@
-# Vasek: source code
+# Dingus: source code
 
-Vasek is a personal all-in-one planner: tasks and calendar, habits, focus timer, money, shopping, gym and sleep with alarms.
+Dingus (called Vasek until December 2026) is a personal all-in-one planner: tasks and calendar, habits, focus timer, money, shopping, gym and sleep with alarms.
 It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an Android app that loads the same website.
 
 ## Where things are

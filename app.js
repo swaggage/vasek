@@ -1,5 +1,5 @@
 {
-/* ---------- Vasek core: dates, repeats, quick-add parser (pure, no DOM) ---------- */
+/* ---------- Dingus core: dates, repeats, quick-add parser (pure, no DOM) ---------- */
 const V = (() => {
   const pad = n => String(n).padStart(2, '0');
   // Dates are local "YYYY-MM-DD" strings everywhere. Never toISOString.
@@ -355,7 +355,7 @@ const V = (() => {
   return { pad, ymd, toDate, addDays, weekday, mondayOf, dim, ddmm, fmtDay, toMin, fromMin, fmtDur, ordinal, occursOn, nextOccurrence, repeatLabel, parse, DAY_SHORT, DAY_LONG, MONTH_LONG };
 })();
 
-/* ---------- Vasek app ----------
+/* ---------- Dingus app ----------
    Data (private to the signed-in viewer, synced by the artifact's db):
    data/users/<uid>/planner            { schema:1, settings:{ reviewTime:"21:00" } }
    data/users/<uid>/planner/tasks/<id> { title, notes, date:"YYYY-MM-DD"|null, week:"YYYY-MM-DD"(Monday)|null,
@@ -478,8 +478,8 @@ const NOTE = {
   loading: 'Loading your planner…',
   slow: 'Still connecting to your saved tasks…',
   stale: "Can't reach your saved tasks right now, so this may be out of date.",
-  nodb: "Vasek can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
-  error: 'Lost the connection to your saved tasks. Close and reopen Vasek to reconnect.',
+  nodb: "Dingus can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
+  error: 'Lost the connection to your saved tasks. Close and reopen Dingus to reconnect.',
 };
 function setStatus(s) {
   S.status = s;
@@ -799,7 +799,7 @@ function fitDay() {
   TL.ppm = want; return true;
 }
 /* ---------- habits ----------
-   Daily habits sit at the top of Today until ticked, then tuck away. The first time Vasek opens each day,
+   Daily habits sit at the top of Today until ticked, then tuck away. The first time Dingus opens each day,
    any habits not yet ticked pop up so they can be ticked straight away. */
 function streaks(x, td) {
   const dd = x.doneDates || {};
@@ -947,7 +947,7 @@ function focusStats() {
 const SOUNDS = [['off', 'Off'], ['rain', 'Rain'], ['waves', 'Waves'], ['fire', 'Fire'], ['brown', 'Brown noise']];
 const SND = { kind: null, nodes: [], timers: [], master: null };
 /* Each sound is a long, seamless loop (the end blended into the start, so there's no click when it repeats), made once
-   and then played by the browser's audio engine with no timers, so it keeps sounding smooth when Vasek is in the background. */
+   and then played by the browser's audio engine with no timers, so it keeps sounding smooth when Dingus is in the background. */
 const SBUF = {};
 function loopBuf(c, key, secs, fill) {
   if (SBUF[key] && SBUF[key].sampleRate === c.sampleRate) return SBUF[key];
@@ -1043,7 +1043,7 @@ function notify(title, body) {
   try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => {}); else new Notification(title, opts); } catch (_) {}
 }
 /* ---------- focus creatures ----------
-   Forest grows a tree while you focus; Vasek raises a creature instead: a chonky cat with something odd about it
+   Forest grows a tree while you focus; Dingus raises a creature instead: a chonky cat with something odd about it
    (a third eye, horns, tentacles, a lion's mane...). It grows during the focus part of a session and moves into
    your den once a session reaches 10 minutes. Nothing dies if you stop early, it just stays smaller.
    Each creature comes from its session id, so the same session always makes the same creature on every device. */
@@ -1177,8 +1177,8 @@ function focusOptsHTML() {
     '<p class="note-s">The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.</p></div>' +
     `<div class="fld"><span class="lb">Daily focus goal</span><select class="sel" id="fs-goal" aria-label="Daily focus goal">${opt([0, 30, 60, 90, 120, 180, 240, 300], o.focusGoal, v => v ? hm(v) : 'No goal')}</select></div>` +
     '<div class="fld">' + sw('fs-auto', o.focusAuto, 'Start the next focus automatically', 'When a break ends, the next session begins by itself.') +
-    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Vasek is open.') +
-    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Vasek in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Vasek is open but in the background, e.g. on the laptop.') + '</div>' +
+    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Dingus is open.') +
+    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Dingus in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Dingus is open but in the background, e.g. on the laptop.') + '</div>' +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
 }
 // how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
@@ -1207,7 +1207,7 @@ function fUpdate() {
     const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
   // countdown in the window title (laptop taskbar), like most web timers
-  const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Vasek` : 'Vasek';
+  const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Dingus` : 'Dingus';
   if (document.title !== ttl) document.title = ttl;
   soundSync(); wakeSync();
   if (!bar) return;
@@ -1672,7 +1672,7 @@ function formHTML() {
     h += '<div class="fld"><span class="lb">Phone reminder</span><div class="line">' +
       `<a class="btn gcal" data-act="gcal" href="${esc(gcalUrl(formTask()))}" target="_blank" rel="noopener">${I.cal}Add to Google Calendar</a>` +
       '<button class="btn" data-act="ics">Calendar file (.ics)</button></div>' +
-      `<p class="note-s">Google Calendar then reminds you on your phone, even when Vasek is closed.${f.repeat ? ' The repeat is added too.' : ''}</p></div>`;
+      `<p class="note-s">Google Calendar then reminds you on your phone, even when Dingus is closed.${f.repeat ? ' The repeat is added too.' : ''}</p></div>`;
   }
   h += `<div class="fld"><span class="lb">Priority</span><div class="seg pr">${['high', 'medium', 'low'].map(p => seg('f-pr', p, cap(p), f.priority === p)).join('')}</div></div>`;
   h += '<div class="fld subs"><span class="lb">Subtasks</span>' + f.subtasks.map((s, i) =>
@@ -1736,7 +1736,7 @@ function calTimes(t) {
   return { s: st(t.date, s), e: st(e >= 1440 ? V.addDays(t.date, 1) : t.date, e % 1440) };
 }
 function gcalUrl(t) {
-  const c = calTimes(t), q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates: c.s + '/' + c.e, ctz: TZ, details: (t.notes ? t.notes + '\n\n' : '') + 'From Vasek' });
+  const c = calTimes(t), q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates: c.s + '/' + c.e, ctz: TZ, details: (t.notes ? t.notes + '\n\n' : '') + 'From Dingus' });
   const rr = rrule(t); if (rr) q.set('recur', rr);
   return 'https://calendar.google.com/calendar/render?' + q.toString();
 }
@@ -1744,7 +1744,7 @@ function icsFor(t) {
   const c = calTimes(t), e = x => String(x).replace(/\\/g, '\\\\').replace(/[;,]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
   const now = new Date(), utc = now.getUTCFullYear() + V.pad(now.getUTCMonth() + 1) + V.pad(now.getUTCDate()) + 'T' + V.pad(now.getUTCHours()) + V.pad(now.getUTCMinutes()) + '00Z';
   const lead = Math.max(5, S.settings.remindLead || 10), rr = rrule(t);
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vasek//Planner//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + t.id + '@vasek', 'DTSTAMP:' + utc,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dingus//Planner//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + t.id + '@vasek', 'DTSTAMP:' + utc,
     'DTSTART;TZID=' + TZ + ':' + c.s, 'DTEND;TZID=' + TZ + ':' + c.e, 'SUMMARY:' + e(t.title)].concat(t.notes ? ['DESCRIPTION:' + e(t.notes)] : [], rr ? [rr] : [],
     ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(t.title), 'TRIGGER:-PT' + lead + 'M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR']).join('\r\n') + '\r\n';
 }
@@ -1765,12 +1765,12 @@ async function saveFile(filename, data, label) {
 function textHTML() {
   const o = S.textOut || {};
   return `<div class="sh-h"><h2 id="shTitle">${esc(o.label || 'Copy')}</h2>${xBtn}</div>` +
-    `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Vasek on your laptop to download ${esc(o.filename || 'it')}.</p>` +
+    `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Dingus on your laptop to download ${esc(o.filename || 'it')}.</p>` +
     `<textarea class="tin mono" id="t-out" rows="10" readonly>${esc(o.data || '')}</textarea>` +
     '<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Close</button><button class="btn pri" data-act="t-copy">Copy</button></div>';
 }
 
-/* ---------- in-app reminders (while Vasek is open) ---------- */
+/* ---------- in-app reminders (while Dingus is open) ---------- */
 S.notified = new Set();
 function checkReminders() {
   const td = todayStr(), nm = nowMin(), lead = S.settings.remindLead;
@@ -1803,8 +1803,8 @@ function exportAll() {
 const plural = (n, w) => RUON && RUW[w] ? n + ' ' + ruN(n, ...RUW[w]) : n + ' ' + w + (n === 1 ? '' : 's');
 const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(id) ? id : newId();
 function readBackup(text) {
-  let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Vasek backup."); }
-  if (!d || d.app !== 'vasek' || !Array.isArray(d.tasks)) return toast("That file isn't a Vasek backup.");
+  let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
+  if (!d || d.app !== 'vasek' || !Array.isArray(d.tasks)) return toast("That file isn't a Dingus backup.");
   S.imp = d; openSheet('import');
 }
 function importHTML() {
@@ -1916,14 +1916,14 @@ function settingsHTML() {
     `<div class="fld"><span class="lb">Focus timer</span><div class="line"><label for="s-fw" style="font-size:var(--t1);color:var(--mut)">Focus</label><select class="sel num" id="s-fw">${[15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90].map(n => `<option value="${n}"${n === (S.settings.focusWork || 25) ? ' selected' : ''}>${n} min</option>`).join('')}</select>` +
     `<label for="s-fb" style="font-size:var(--t1);color:var(--mut)">Break</label><select class="sel num" id="s-fb">${[1, 2, 3, 5, 10, 15, 20, 30].map(n => `<option value="${n}"${n === (S.settings.focusBreak || 5) ? ' selected' : ''}>${n} min</option>`).join('')}</select></div>` +
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
-    `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Vasek is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
-    (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Vasek is closed.</p></div>' : '<p class="note-s">For a reminder when Vasek is closed, use the Vasek app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
+    `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Dingus is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
+    (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Dingus is closed.</p></div>' : '<p class="note-s">For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
     plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
-    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Vasek backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
+    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
     '<p class="note-s">Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.</p></div>' +
-    (H.version ? `<p class="note-s" style="text-align:center">Vasek version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
+    (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }
 
 /* ---------- toast ---------- */
@@ -2271,8 +2271,12 @@ function boot() {
   const glance = () => { if (!sub || !el.isConnected) return; try { sub.textContent = bootLine(); sub.classList.add('on'); } catch (_) {} };
   setTimeout(glance, reduce ? 0 : 950);
   setTimeout(glance, 1500); // again, in case your tasks arrived in between
-  const end = () => { if (el.classList.contains('gone')) return; bootFly(el); el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
-  setTimeout(end, reduce ? 1400 : 2300);
+  const end = () => { if (el.classList.contains('gone')) return; clearTimeout(endT); bootFly(el); el.classList.add('gone'); setTimeout(() => el.remove(), 500); };
+  let endT = 0; const endAt = ms => { clearTimeout(endT); endT = setTimeout(end, ms); window.BOOTEND = Date.now() + ms; arcBootSync(); };
+  endAt(reduce ? 1400 : 3000); // if the cat can't come (first ever start, still signed out), the screen ends as before
+  // after "Wake up, daddy's home." your companion hops in: "Welcome home, Sir"
+  const t0 = Date.now(), cat = () => { if (!el.isConnected || el.classList.contains('gone')) return; if (bootCat()) endAt(reduce ? 1600 : 2400); else if (Date.now() - t0 < 2800) setTimeout(cat, 200); };
+  setTimeout(cat, reduce ? 0 : 1450);
   el.addEventListener('click', end);
 }
 boot();
@@ -2281,7 +2285,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612101939'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612102001'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2292,7 +2296,7 @@ boot();
 
 /* ---------- start ---------- */
 // Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week, ?a=spend, ?a=shop
-// Sharing a link or text to Vasek from another app arrives as ?st=title&sx=text&su=link (manifest "share_target")
+// Sharing a link or text to Dingus from another app arrives as ?st=title&sx=text&su=link (manifest "share_target")
 const QS = (() => { try { return new URLSearchParams(location.search); } catch (_) { return new URLSearchParams(); } })();
 const LAUNCH = QS.get('a'), SHARED = (QS.get('st') || QS.get('sx') || QS.get('su')) ? { title: QS.get('st') || '', text: QS.get('sx') || '', url: QS.get('su') || '' } : null;
 if (LAUNCH || SHARED) { try { history.replaceState(null, '', location.pathname); } catch (_) {} }
@@ -2302,7 +2306,7 @@ try { S.ndOpen = localStorage.getItem('vasek.nd') === '1'; S.unsOpen = localStor
 let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!S.dragging && !S.sheet) render(); }, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!S.dragging) render(); });
 document.addEventListener('focusout', e => { if (e.target.id === 'h-inline' && !e.target.value.trim()) setTimeout(() => { if (S.hAdd && !(document.activeElement && document.activeElement.id === 'h-inline')) { S.hAdd = false; render(); } }, 200); });
-function startApp() { // called at the very end, once every part of Vasek is defined
+function startApp() { // called at the very end, once every part of Dingus is defined
   render();
   setStatus('loading');
   connect();
@@ -2316,7 +2320,7 @@ function startApp() { // called at the very end, once every part of Vasek is def
 }
 
 /* =====================================================================================================
-   LIFE: Money, Shopping, Gym and Sleep, plus sharing things into Vasek from other apps.
+   LIFE: Money, Shopping, Gym and Sleep, plus sharing things into Dingus from other apps.
    Research behind the design (December 2026):
    - Navigation: a bottom bar should hold 3-5 destinations (Material / Android guidance), so the four new areas
      share one "Life" tab, a hub with a live tile for each, instead of turning five tabs into nine.
@@ -2585,10 +2589,10 @@ function moneyHTML() {
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
   if (!S.money) h += '<div class="card"><p class="muted">Loading…</p></div>';
-  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Vasek how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
+  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Set it up</button><button class="btn" data-act="m-new">Just log spending</button></div></div>`;
   else if (!sf.pay) h += `<div class="card mhero"><span class="mh-l">In your account</span><b class="mh-n num">${gbp(sf.bal)}</b>` +
-    `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Vasek will show how much you can spend each day until then.'}</p>` +
+    `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Dingus will show how much you can spend each day until then.'}</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
@@ -2650,7 +2654,7 @@ function subRow(s) {
 function subsCard() {
   const L = subList(), mo = L.reduce((a, s) => a + perMonth(s), 0);
   return `<div class="card"><h2 class="ch">Subscriptions${L.length ? ` <span class="cn num">${gbp(mo)} a month · ${gbp(mo * 12, true)} a year</span>` : ''}</h2>` +
-    (L.length ? L.map(subRow).join('') : '<p class="muted">Add Spotify, Netflix, your phone contract and any free trials. Vasek adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.</p>') +
+    (L.length ? L.map(subRow).join('') : '<p class="muted">Add Spotify, Netflix, your phone contract and any free trials. Dingus adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.</p>') +
     '<button class="btn wide" data-act="sub-new">' + lico('plus') + 'Add a subscription</button></div>';
 }
 /* sheets: log spending, balance and payday, subscription */
@@ -2705,7 +2709,7 @@ function msetupHTML() {
     `<div class="fld"><label for="ms-payd">When does money next come in?</label><input type="date" id="ms-payd" class="tin tsm" min="${V.addDays(td, 1)}" value="${esc(L.payd)}">` +
     `<p class="hint2">Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.</p></div>` +
     `<div class="fld"><label for="ms-payp">How much will it be? <span class="muted">Optional</span></label><div class="amt-in"><span>£</span><input id="ms-payp" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="e.g. 3500" value="${esc(L.payp)}"></div>` +
-    `<p class="hint2">If you add it, Vasek adds it to your balance on the day, then asks for the next date.</p></div>` +
+    `<p class="hint2">If you add it, Dingus adds it to your balance on the day, then asks for the next date.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="ms-save">Save</button></div>`;
 }
 function msetupSave() {
@@ -2730,7 +2734,7 @@ function subHTML() {
     (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`) + '</div>' +
     `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>£</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
-    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Vasek warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
+    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
     `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
@@ -2839,7 +2843,7 @@ function shopHTML() {
   const fs = S.shopSt || '', items = shopItems().filter(x => !fs || x.st === fs || !x.st), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain2();
   let h = shopTop();
   if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x, due]) => `<button class="chip${due ? ' due' : ''}" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}${due ? ' <small>usually about now</small>' : ''}</button>`).join('')}</div></div>`;
-  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Vasek sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Vasek from your browser to add them all at once.</p></div>`;
+  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Dingus sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p></div>`;
   let list = '';
   for (const a of AISLES) {
     const L = todo.filter(x => (x.c || 'other') === a.k); if (!L.length) continue;
@@ -2939,7 +2943,7 @@ function gymHomeHTML() {
     }).join('') + '</div>';
     const best = [...new Set(W.flatMap(w => (w.ex || []).map(e => e.x)))].map(x => ({ x, b: exBest(x) })).filter(o => o.b.set).slice(0, 6);
     if (best.length) h += '<div class="card"><h2 class="ch">Best sets</h2>' + best.map(o => `<div class="brow"><span>${esc(exDef(o.x).n)}</span><b class="num">${esc(fmtSet(o.x, o.b.set))}</b></div>`).join('') + '<p class="muted">Ranked by estimated one-rep max.</p></div>';
-  } else h += '<div class="card"><h2 class="ch">How it works</h2><p class="muted">Tick a set when you finish it. Vasek fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.</p></div>';
+  } else h += '<div class="card"><h2 class="ch">How it works</h2><p class="muted">Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.</p></div>';
   return h + '</div></div>';
 }
 function liveHTML() {
@@ -3131,7 +3135,7 @@ function sleepHTML() {
     `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Dim screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
-    '<p class="muted">The sound fades out gently over the last few minutes. Leave Vasek open and turn your screen off.</p></div></div><div>';
+    '<p class="muted">The sound fades out gently over the last few minutes. Leave Dingus open and turn your screen off.</p></div></div><div>';
   h += '<div class="card"><h2 class="ch">Breathe</h2>' + Object.entries(BREATH).map(([k, b]) => `<button class="brrow" data-act="br-start" data-v="${k}"><span class="cap" style="${tone(COLORS.lav)}">${lico('wind')}</span><span class="rt"><b>${b.n}</b><small>${b.why}</small></span><span class="num muted">${b.min} min</span></button>`).join('') + '</div>';
   h += `<div class="card"><h2 class="ch">Wind-down</h2><ul class="tips"><li>Get up at the same time every day, weekends too. It sets your body clock, and makes getting up easier.</li><li>Start winding down an hour before lights out: dim lights, no work, phone away from the bed.</li><li>If worries keep you awake, write tomorrow’s to-dos down first. <button class="lnk" data-act="sl-tomorrow">Plan tomorrow</button></li></ul></div></div></div>`;
   if (S.night && x) h += `<div class="night" data-act="sl-nightoff"><b class="num" id="nt-clock">${V.fromMin(nowMin())}</b><span id="nt-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</span><button class="btn" data-act="sl-stop">Stop sound</button><small>Tap anywhere to go back</small></div>`;
@@ -3139,7 +3143,7 @@ function sleepHTML() {
 }
 function sleepSetHTML() {
   const L = S.lsh;
-  return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Vasek works back to a lights-out time.</p>` +
+  return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
     `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
     `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
@@ -3271,7 +3275,7 @@ function lifeDaily() {
 setInterval(() => { gymTick(); sleepTick(); nightTick(); keepSync(); }, 1000);
 
 /* =====================================================================================================
-   SHARED FROM ANOTHER APP (Android: Share → Vasek)
+   SHARED FROM ANOTHER APP (Android: Share → Dingus)
    ===================================================================================================== */
 function lifeShared() {
   if (!SHARED) return;
@@ -3284,7 +3288,7 @@ function lifeShared() {
 function sharedHTML() {
   const L = S.lsh, title = sharedTitle();
   const many = L.items.length >= 2 && !L.url;
-  return `<div class="sh-h"><h2>Save to Vasek</h2>${xBtn}</div>` +
+  return `<div class="sh-h"><h2>Save to Dingus</h2>${xBtn}</div>` +
     `<div class="shbox">${L.title ? `<b>${esc(L.title)}</b>` : ''}${L.text ? `<p>${esc(L.text.slice(0, 280))}${L.text.length > 280 ? '…' : ''}</p>` : ''}${L.url ? `<small>${esc(L.url.slice(0, 90))}</small>` : ''}</div>` +
     `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peri)}">${I.list}</span><span><b>As a task</b><small>“${esc(title)}”${L.url ? ', with the link in its notes' : ''}</small></span></div>` +
     `<div class="seg sm">${[['today', 'Today'], ['week', 'This week'], ['none', 'No date']].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +
@@ -3471,7 +3475,7 @@ function lifeImport(d) {
 }
 
 /* =====================================================================================================
-   HOME: the first screen, and the parts that tie Vasek's areas together.
+   HOME: the first screen, and the parts that tie Dingus's areas together.
    Research behind the design (December 2026):
    - Home is a feed of cards you can hide and reorder, like Samsung Health's Home tab ("Edit home": add, remove and
      move trackers, with the edit button at the bottom). Phone: one column, with small area tiles side by side.
@@ -3682,8 +3686,23 @@ const CROWN = '<svg class="crown" viewBox="0 0 40 24" aria-hidden="true"><path d
 const petSVG = (P, big) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}" aria-hidden="true"><span class="pw">${beastSVG(petBeast())}</span>` +
   (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
 const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
+// The companion on the start-up screen: drawn from your data when it's there, otherwise from the last saved look
+function petKeep() {
+  if (!S.uid || !S.settingsLoaded) return null;
+  const d = { n: petName(), html: petSVG(petInfo()) };
+  try { localStorage.setItem('vasek.pet', JSON.stringify(d)); } catch (_) {}
+  return d;
+}
+function bootCat() {
+  const box = $('#bootCat'); if (!box) return false;
+  let d = null; try { d = petKeep(); } catch (_) {}
+  if (!d) try { d = JSON.parse(localStorage.getItem('vasek.pet') || 'null'); } catch (_) {}
+  if (!d || !d.html) return false;
+  box.querySelector('.bc-pet').innerHTML = d.html; box.querySelector('.bc-name').textContent = d.n; box.classList.add('on');
+  return true;
+}
 function petCard() {
-  const P = petInfo();
+  const P = petInfo(); petKeep();
   return `<button class="hc hpet" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
@@ -4280,7 +4299,7 @@ function tagOn(d, k) {
 function tagToggle(d, k) { const on = !!tagsOn(d)[k]; saveMe({ days: { [d]: { tg: { [k]: on ? null : true } } } }); buzz(8); }
 const tagChips = d => `<div class="chips tagc" role="group" aria-label="Tags">${TAGS.map(([k]) => `<button class="chip" data-act="tg" data-d="${d}" data-v="${k}" aria-pressed="${!!tagsOn(d)[k]}">${esc(tagLabel(k))}</button>`).join('')}</div>`;
 function tagsCard(d) {
-  return `<div class="card"><h2 class="ch">Today<span class="cn">Tap anything that happened</span></h2>${tagChips(d)}<p class="note-s">Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.</p></div>`;
+  return `<div class="card"><h2 class="ch">Today<span class="cn">Tap anything that happened</span></h2>${tagChips(d)}<p class="note-s">Dingus compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.</p></div>`;
 }
 
 /* ---------- Review: this week, patterns, the year ---------- */
@@ -4326,7 +4345,7 @@ function weekReviewHTML() {
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
-  h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.</p></div>`;
+  h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.</p></div>`;
   h += `<div class="card"><h2 class="ch">Last week<span class="cn">${V.ddmm(lmon)} to ${V.ddmm(V.addDays(lmon, 6))}</span></h2><div class="rvt sm">` +
     [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') ? [[gbp(BF.m, true), 'spent']] : [])
       .map(([v, l]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span></div>`).join('') + '</div></div>';
@@ -4529,7 +4548,7 @@ function plusConnect(db, uid) {
    PLUS 2: Money, Shopping and Gym upgrades, the home-screen widget and card payments from bank notifications.
    - Money: "Your usual" one-tap spends and autofill from the last time you typed the same thing (Cashew, Budgy);
      savings goals (Monzo pots, Cashew goals); bill and free-trial notifications the day before (Fineyo).
-   - Card payments (opt-in, phone app only): Vasek can read bank app notifications such as "£4.50 at Tesco" and
+   - Card payments (opt-in, phone app only): Dingus can read bank app notifications such as "£4.50 at Tesco" and
      offer "Log it?". Nothing is saved until you tap; the notification text stays on the phone.
    - Shopping: prices with a running total (AnyList), shops (Bring!'s lists per store), notes, your usual shop,
      loyalty cards with a barcode (Bring!, Stocard), sharing, and "Buy again" that knows what's due.
@@ -4577,7 +4596,7 @@ function goalHTML() {
       `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
     `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
     `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
-    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
+    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
     `<div class="sh-f">${G.id ? '<button class="btn del" data-act="gl-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="gl-save">Save</button></div>`;
 }
 
@@ -4600,8 +4619,8 @@ function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSi
 function bankSetHTML() {
   if (!NATIVE || !areaOn('money')) return '';
   const on = !!S.settings.bank, P = S.perm || {};
-  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
-    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
+  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
+    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
 }
 
 /* ---------- Shopping ---------- */
@@ -4803,12 +4822,12 @@ function plusSheet2(k) {
   return delightSheet(k);
 }
 // Android 13+ blocks "notification access" for apps installed outside the Play Store until you allow it once.
-const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Vasek</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';
+const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Dingus</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';
 
 /* =====================================================================================================
    OTHER CALENDARS: Google Calendar and the uni timetable, shown read-only next to your tasks.
    Both give a private "iCal" (.ics) link. Browsers aren't allowed to read those links from another site, so the
-   Vasek phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
+   Dingus phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
    dates for the next 6 months and saves a copy, so the laptop shows the same events.
    Data: data/users/<uid>/ext { cals:{id:{n,u,c,on,at,err,cnt}}, ev:{id:[[startMs,endMs,title,place,allDay]]} }
    ===================================================================================================== */
@@ -4854,7 +4873,7 @@ function extInfoHTML() {
   const sd = V.ymd(new Date(e.at)), ed = V.ymd(new Date(e.end - 1));
   return `<div class="sh-h"><h2 id="shTitle">${esc(e.t)}</h2>${xBtn}</div>` +
     `<p class="sub">${esc(V.fmtDay(sd))}${e.all ? (ed !== sd ? ' to ' + esc(V.fmtDay(ed)) : ', all day') : ', ' + hhmm(e.at) + '–' + hhmm(e.end)}${e.l ? '<br>' + esc(e.l) : ''}</p>` +
-    `<p class="note-s">From your calendar “${esc(e.cn)}”. Change it there; Vasek shows a copy.</p>` +
+    `<p class="note-s">From your calendar “${esc(e.cn)}”. Change it there; Dingus shows a copy.</p>` +
     `<div class="sh-f"><button class="btn" data-act="ext-task">Add a task for it</button><button class="btn" data-act="ext-cd">Count down to it</button><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>`;
 }
 
@@ -4977,7 +4996,7 @@ async function calRefresh(force, only) {
 }
 function calSetHTML() {
   const L = calList();
-  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Vasek app on your phone'}</small></span>` +
+  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Dingus app on your phone'}</small></span>` +
     `<label class="tog"><input type="checkbox" data-cal="${esc(c.id)}"${c.on !== false ? ' checked' : ''} aria-label="Show ${esc(c.n)}"><span class="tg"></span></label><button class="ib" data-act="cal-del" data-v="${esc(c.id)}" aria-label="Remove ${esc(c.n)}">${I.x}</button></div>`).join('') +
     `<div class="line"><button class="btn" data-act="cal-add">${lico('plus')}Add a calendar</button>${L.length && NATIVE ? '<button class="btn" data-act="cal-now">Update now</button>' : ''}</div>` +
     '<p class="note-s">Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.</p></div>';
@@ -5003,7 +5022,7 @@ function calAct(act, b, v) {
       const id = newId(), used = calList().map(c => c.c), c = CALCOL.find(x => !used.includes(x)) || 'sky';
       const part = { cals: { [id]: { n: (C.n || 'Calendar').trim().slice(0, 30), u, c, on: true, at0: Date.now() } } };
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); closeSheet(); openSheet('settings');
-      toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Vasek app on your phone.'); calRefresh(true, id); break; }
+      toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Dingus app on your phone.'); calRefresh(true, id); break; }
     case 'cal-del': { const id = v, c = S.ext && S.ext.cals && S.ext.cals[id]; if (!c) break; const part = { cals: { [id]: null }, ev: { [id]: null } };
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); renderSheet(); render(); toast('Calendar removed'); break; }
     case 'cal-now': calRefresh(true); toast('Updating…'); break;
@@ -5168,7 +5187,7 @@ Allow notifications, so your alarm can show its Stop screen|Разреши ув�
 If Android says it’s a|Если Android пишет, что это
 restricted setting|ограниченная настройка
 : open|: открой
-Settings → Apps → Vasek|Настройки → Приложения → Vasek
+Settings → Apps → Dingus|Настройки → Приложения → Dingus
 , tap the|, нажми
 menu at the top right, choose|в правом верхнем углу и выбери
 Allow restricted settings|Разрешить ограниченные настройки
@@ -5437,7 +5456,7 @@ This week’s goals|Цели на неделю
 No goals set for this week. The weekly review asks for up to three, and they sit on Home.|Целей на эту неделю нет. В обзоре недели можно поставить до трёх, и они будут на главной.
 Do the weekly review|Сделать обзор недели
 Do the weekly review again|Сделать обзор недели ещё раз
-About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.|Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Vasek предлагает это в воскресенье с 16:00 и в понедельник.
+About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.|Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Dingus предлагает это в воскресенье с 16:00 и в понедельник.
 Weekly review|Обзор недели
 Same as last week|Как на прошлой неделе
 tasks done|задач сделано
@@ -5446,7 +5465,7 @@ of daily habits ticked|ежедневных привычек отмечено
 asleep a night, on average|сна за ночь в среднем
 sleep a night|сна за ночь
 Tap anything that happened|Отметь, что было
-Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.|Vasek сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.
+Dingus compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.|Dingus сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.
 Caffeine late|Кофеин поздно
 Alcohol|Алкоголь
 Big meal late|Плотная еда поздно
@@ -5483,9 +5502,9 @@ Hours outside this are hidden so your whole day fits on the screen. If a task is
 Focus timer|Таймер фокуса
 These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.|Это начальные длительности на вкладке «Фокус». Фокус можно начать и из задачи: нажми на неё, затем «Фокус».
 Task reminders|Напоминания о задачах
-Reminder while Vasek is open|Напоминание, пока Vasek открыт
+Reminder while Dingus is open|Напоминание, пока Dingus открыт
 At the start time|Во время начала
-Sent as phone notifications, even when Vasek is closed.|Приходят уведомлениями на телефон, даже когда Vasek закрыт.
+Sent as phone notifications, even when Dingus is closed.|Приходят уведомлениями на телефон, даже когда Dingus закрыт.
 Your data|Твои данные
 Saved to your Claude account. Your phone and laptop show the same tasks.|Сохраняется в твоём аккаунте. На телефоне и ноутбуке одни и те же задачи.
 Signed in as|Вход выполнен как
@@ -5493,10 +5512,10 @@ Sign out|Выйти
 Export all|Экспортировать всё
 Import|Импорт
 Paste backup text instead|Вставить текст резервной копии
-Paste the text of a Vasek backup here|Вставь сюда текст резервной копии Vasek
+Paste the text of a Dingus backup here|Вставь сюда текст резервной копии Dingus
 Import pasted text|Импортировать вставленный текст
 Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.|Экспорт сохраняет всё (задачи, привычки, историю фокуса, настройки) одним файлом. Храни его в надёжном месте, например в Google Диске.
-Vasek version|Версия Vasek
+Dingus version|Версия Dingus
 Garnet|Гранат
 Ginger|Имбирь
 Arc|Дуга
@@ -5513,7 +5532,7 @@ Other calendars|Другие календари
 Add a calendar|Добавить календарь
 Update now|Обновить сейчас
 Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.|Показывает Google Календарь или университетское расписание на «Сегодня», «Неделе» и «Месяце», только для просмотра. Использует личную ссылку на календарь.
-Updates when you open the Vasek app on your phone|Обновится, когда откроешь приложение Vasek на телефоне
+Updates when you open the Dingus app on your phone|Обновится, когда откроешь приложение Dingus на телефоне
 Updating…|Обновляется…
 Which one|Какой
 Google Calendar|Google Календарь
@@ -5576,7 +5595,7 @@ Left to spend today|Можно потратить сегодня
 Over today’s amount by|Сегодня превышено на
 Subscriptions|Подписки
 Add a subscription|Добавить подписку
-Add Spotify, Netflix, your phone contract and any free trials. Vasek adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.|Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Vasek добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.
+Add Spotify, Netflix, your phone contract and any free trials. Dingus adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.|Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Dingus добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.
 Payments coming up|Скоро платежи
 Renews tomorrow|Продлится завтра
 Payment today|Платёж сегодня
@@ -5599,13 +5618,13 @@ Only you can see this. Check your banking app for the exact figure.|Это ви�
 How much is in your account right now?|Сколько сейчас на счёте?
 When does money next come in?|Когда следующее поступление денег?
 How much will it be?|Сколько придёт?
-If you add it, Vasek adds it to your balance on the day, then asks for the next date.|Если укажешь, Vasek в этот день добавит сумму к балансу и спросит следующую дату.
+If you add it, Dingus adds it to your balance on the day, then asks for the next date.|Если укажешь, Dingus в этот день добавит сумму к балансу и спросит следующую дату.
 Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.|Student Finance England выплачивает кредит на проживание в начале каждого семестра: в конце сентября или начале октября, в январе и апреле. Точные даты — в твоём аккаунте Student Finance.
-Add when money next comes in, and Vasek will show how much you can spend each day until then.|Укажи, когда придут деньги, и Vasek покажет, сколько можно тратить в день до этого.
+Add when money next comes in, and Dingus will show how much you can spend each day until then.|Укажи, когда придут деньги, и Dingus покажет, сколько можно тратить в день до этого.
 Add your payday for a daily budget|Укажи день поступления денег, чтобы видеть бюджет на день
 Set up your balance for a daily budget|Укажи баланс, чтобы видеть бюджет на день
 It's a free trial|Это пробный период
-Vasek warns you 3 days before it ends, so you can cancel in time.|Vasek предупредит за 3 дня до конца, чтобы ты успел отменить.
+Dingus warns you 3 days before it ends, so you can cancel in time.|Dingus предупредит за 3 дня до конца, чтобы ты успел отменить.
 Phone contract|Мобильный тариф
 Savings goals|Цели накоплений
 Add a savings goal|Добавить цель накоплений
@@ -5613,7 +5632,7 @@ Saving for something, like a trip or a laptop? Add a goal and tick off what you 
 Put money aside|Отложить деньги
 Other amount|Другая сумма
 Take out|Забрать
-Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.|Vasek посчитает, сколько это в неделю. Цели не меняют баланс: это учёт того, что ты отложил.
+Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.|Dingus посчитает, сколько это в неделю. Цели не меняют баланс: это учёт того, что ты отложил.
 Reached. Well done.|Цель достигнута. Молодец.
 Card payments to log|Оплаты картой для записи
 From your bank’s notifications|Из уведомлений банка
@@ -5621,8 +5640,8 @@ Card payment|Оплата картой
 Shopping list|Список покупок
 Your list is empty|Список пуст
 Type what you need in the box below, separated by commas:|Напиши, что нужно, в поле ниже через запятую:
-Vasek sorts it into supermarket aisles.|Vasek разложит по отделам магазина.
-You can also share a recipe's ingredients to Vasek from your browser to add them all at once.|Можно также поделиться ингредиентами рецепта из браузера, чтобы добавить всё сразу.
+Dingus sorts it into supermarket aisles.|Dingus разложит по отделам магазина.
+You can also share a recipe's ingredients to Dingus from your browser to add them all at once.|Можно также поделиться ингредиентами рецепта из браузера, чтобы добавить всё сразу.
 Buy again|Купить снова
 usually about now|обычно примерно сейчас
 In the trolley|В тележке
@@ -5760,14 +5779,14 @@ Allow full-screen alarms|Разрешить будильник на весь э�
 So the alarm shows over the lock screen|Чтобы будильник показывался поверх экрана блокировки
 Allow alarms and reminders|Разрешить будильники и напоминания
 So alarms ring at the exact minute|Чтобы будильники звонили минута в минуту
-Let Vasek run in the background|Разрешить Vasek работать в фоне
+Let Dingus run in the background|Разрешить Dingus работать в фоне
 Samsung can put apps to sleep. Choose “Unrestricted”.|Samsung может усыплять приложения. Выбери «Без ограничений».
 Add an alarm|Добавить будильник
 New alarm|Новый будильник
 Edit alarm|Изменить будильник
 Alarm time|Время будильника
-Alarms ring from the Vasek app on your phone. You can set them here and they sync.|Будильники звонят из приложения Vasek на телефоне. Здесь их можно настроить — они синхронизируются.
-Pick from your phone’s alarm sounds in the Vasek app on your phone.|Выбрать звук из мелодий телефона можно в приложении Vasek на телефоне.
+Alarms ring from the Dingus app on your phone. You can set them here and they sync.|Будильники звонят из приложения Dingus на телефоне. Здесь их можно настроить — они синхронизируются.
+Pick from your phone’s alarm sounds in the Dingus app on your phone.|Выбрать звук из мелодий телефона можно в приложении Dingus на телефоне.
 Morning melody|Утренняя мелодия
 Use Morning melody|Вернуть утреннюю мелодию
 Hear it|Послушать
@@ -5787,7 +5806,7 @@ Easy|Легко
 Normal|Обычно
 Hard|Сложно
 Wake-up check|Проверка подъёма
-After you stop the alarm, Vasek asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.|После выключения будильника Vasek спросит, встал ли ты. Если не нажмёшь «Я встал» за 100 секунд, он зазвонит снова.
+After you stop the alarm, Dingus asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.|После выключения будильника Dingus спросит, встал ли ты. Если не нажмёшь «Я встал» за 100 секунд, он зазвонит снова.
 Skip next time|Пропустить следующий раз
 Test it now|Проверить сейчас
 Your sleep|Твой сон
@@ -5812,7 +5831,7 @@ Wind-down reminder|Напоминание о подготовке ко сну
 Lights-out reminder|Напоминание об отбое
 Caffeine cut-off reminder|Напоминание о последнем кофе
 Sleep times|Время сна
-Pick the time you want to get up every day, then how much sleep you need. Vasek works back to a lights-out time.|Выбери, во сколько хочешь вставать каждый день, и сколько тебе нужно спать. Vasek рассчитает время отбоя.
+Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.|Выбери, во сколько хочешь вставать каждый день, и сколько тебе нужно спать. Dingus рассчитает время отбоя.
 Get up at|Подъём в
 Most adults need 7 to 9 hours. Lights out is that long before you get up.|Большинству взрослых нужно 7–9 часов. Отбой — на столько раньше подъёма.
 Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.|Кофеин действует часами: обзор 2023 года показал, что кофе нужно пить примерно за 9 часов до сна, чтобы он не сокращал сон.
@@ -5854,7 +5873,7 @@ Fairly steady|Довольно стабильно
 Varies a lot|Сильно скачет
 About the sleep you’re aiming for.|Примерно столько, сколько ты хочешь спать.
 To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.|Чтобы вернуть недосып, ложись немного раньше несколько ночей, а не отсыпайся утром: подъём в одно время держит внутренние часы стабильными.
-Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.|Каждое утро Vasek спрашивает, как ты спал. Через несколько ночей здесь появятся закономерности.
+Each morning, Dingus asks how you slept. After a few nights you’ll see your patterns here.|Каждое утро Dingus спрашивает, как ты спал. Через несколько ночей здесь появятся закономерности.
 When you can’t sleep|Когда не спится
 Can’t sleep|Не спится
 What to do, and it notes the time you were awake|Что делать — и отметит, сколько ты не спал
@@ -5959,10 +5978,10 @@ milk, 2 bread, eggs|молоко, 2 хлеба, яйца
 Log spending… e.g. £4.50 meal deal, or +£20 from mum|Запиши трату… напр. £4.50 обед или +£20 от мамы
 Add a task… e.g. gym mon 18:00 1h every week|Добавь задачу… напр. зал пн 18:00 1ч каждую неделю
 Calendar file (.ics)|Файл календаря (.ics)
-Google Calendar then reminds you on your phone, even when Vasek is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Vasek закрыт.
+Google Calendar then reminds you on your phone, even when Dingus is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Dingus закрыт.
 A deadline counts down on Today, separate from the day you plan to do it.|Срок отсчитывается на «Сегодня» отдельно от дня, на который ты запланировал задачу.
-When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Vasek спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
-Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Vasek в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
+When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Dingus спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
+Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Dingus в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
 On your laptop, open|На ноутбуке открой
 and sign in.|и войди.
 On the left, point at your calendar, tap the|Слева наведи на свой календарь, нажми
@@ -5992,7 +6011,7 @@ Calendar removed|Календарь удалён
 Card deleted|Карта удалена
 Card saved|Карта сохранена
 Check the times|Проверь время
-Choose a sound in the Vasek app on your phone|Выбери звук в приложении Vasek на телефоне
+Choose a sound in the Dingus app on your phone|Выбери звук в приложении Dingus на телефоне
 =Copied|Скопировано
 Couldn’t copy|Не получилось скопировать
 Countdown deleted|Отсчёт удалён
@@ -6045,14 +6064,14 @@ Type how many reps first|Сначала введи повторы
 Pick the day the trial ends|Выбери день окончания пробного периода
 Pick the next payment date (today or later)|Выбери дату следующего платежа (сегодня или позже)
 Added. Downloading it now…|Добавлено. Загружаю…
-Added. It downloads next time you open the Vasek app on your phone.|Добавлено. Загрузится, когда ты в следующий раз откроешь Vasek на телефоне.
+Added. It downloads next time you open the Dingus app on your phone.|Добавлено. Загрузится, когда ты в следующий раз откроешь Dingus на телефоне.
 Nothing written|Ничего не написано
 Your storage is full. Delete some old tasks to add more.|Хранилище заполнено. Удали старые задачи, чтобы добавить новые.
 Couldn't save that change. Check your connection and try again.|Не удалось сохранить изменение. Проверь интернет и попробуй снова.
 A subscription payment was added to your spending.|Платёж по подписке добавлен в расходы.
 Already on your list|Уже в списке
 Everything from your usual shop is already on the list|Всё из обычных покупок уже в списке
-That file isn't a Vasek backup.|Это не резервная копия Vasek.
+That file isn't a Dingus backup.|Это не резервная копия Dingus.
 =Add date|Добавить дату
 =Show|Показать
 Time to wind down|Пора готовиться ко сну
@@ -6064,7 +6083,7 @@ Focus session running|Идёт сессия фокуса
 =Break over|Перерыв окончен
 Tap to start the next round|Нажми, чтобы начать следующий раунд
 Flow mode: no timer, stop when you’re ready|Режим потока: без таймера, остановись, когда будешь готов
-Tap to open Vasek|Нажми, чтобы открыть Vasek
+Tap to open Dingus|Нажми, чтобы открыть Dingus
 Day complete|Всё сделано
 =Waking up|Пробуждение
 =Warming up|Разгон
@@ -6203,7 +6222,7 @@ const RUP = [
   [/^Home is always first, then up to four places in the order you tap them: (.+)\. Tap a place to take it off or put it back\.$/, (m, a) => 'Главная всегда первая, затем до четырёх разделов в порядке нажатия: ' + a.split(', ').map(ruT).join(', ') + '. Нажми на раздел, чтобы убрать его или вернуть.'],
   [/^One notification 15 minutes after you get up \((\d\d:\d\d)\): .*$/, 'Одно уведомление через 15 минут после подъёма ($1): задачи, события, привычки, счета и отсчёты.'],
   [/^(\d+) events? · updated (.+)$/, (m, a, b) => a + ' ' + ruN(+a, 'событие', 'события', 'событий') + ' · обновлено ' + b.replace('just now', 'только что').replace(/ min ago/, ' мин назад').replace(/h ago/, ' ч назад')],
-  [/^Couldn’t update: (.+)$/, 'Не удалось обновить: $1'], [/^From your calendar “(.+)”\. Change it there; Vasek shows a copy\.$/, 'Из календаря «$1». Меняй там — Vasek показывает копию.'],
+  [/^Couldn’t update: (.+)$/, 'Не удалось обновить: $1'], [/^From your calendar “(.+)”\. Change it there; Dingus shows a copy\.$/, 'Из календаря «$1». Меняй там — Dingus показывает копию.'],
   [/^Choose up to (\d+) numbers for the row near the top\. (\d+) chosen\.$/, 'Выбери до $1 цифр для строки вверху. Выбрано: $2.'],
   [/^Every week on (.+)$/, 'Каждую неделю: $1'], [/^Every month on the (\d+)\w*$/, 'Каждый месяц $1-го числа'], [/^Every (.+)$/, 'Каждый: $1'],
   [/^(.+) to (.+)$/, (m, a, b) => /^\d\d\/\d\d$/.test(a) ? a + ' – ' + b : null],
@@ -6383,14 +6402,19 @@ function arcSVG(E, opt = {}) {
   if (opt.big) for (let m = Math.ceil((E.W + 1) / 180) * 180; m < E.LO; m += 180) if (arcGeo(E, m).x - AG.X0 > 50 && AG.X1 - arcGeo(E, m).x > 50) h += `<text class="arc-t mid" x="${arcGeo(E, m).x.toFixed(1)}" y="${AG.H - 3}" text-anchor="middle">${mClock(m)}</text>`;
   return h + '</svg>' + `<i class="aorb${skyOf(now.n) === 'night' ? ' moon' : ''}"${opt.id ? ' id="arcOrb"' : ''} style="left:${(g.x / AG.W * 100).toFixed(2)}%;top:${(g.y / AG.H * 100).toFixed(2)}%"></i>`;
 }
-let ARCT0 = 0;
+var ARCT0 = 0, ARCSTART = 0; // var: the start-up screen (in app.js) can call arcBootSync before this line runs
+function arcBootSync() { // the start-up screen got longer: keep the arc's drawing for when it leaves
+  ARCSTART = (window.BOOTEND || Date.now()) - 150;
+  const c = document.querySelector('.harc.drawin'); if (c) c.style.setProperty('--ad', Math.round(ARCSTART - Date.now()) + 'ms');
+}
 function arcCard(cls = 'hc harc') {
   const E = energyDay(), now = energyNow(E), sky = skyOf(now.n), home = cls.startsWith('hc');
   // the first time the arc appears it draws itself (after the start-up screen, if that's still showing)
   let anim = '', st = '--sky:' + SKYC[sky];
   if (home) {
     const t = Date.now(); if (!ARCT0) ARCT0 = t;
-    const left = (document.getElementById('boot') ? 2150 : 80) - (t - ARCT0);
+    if (!ARCSTART) ARCSTART = document.getElementById('boot') ? (window.BOOTEND || t + 2300) - 150 : t + 80;
+    const left = ARCSTART - t;
     if (!reduceMo() && left > -1400) { anim = ' drawin'; st += ';--ad:' + Math.round(left) + 'ms'; }
   }
   const until = now.b != null ? `<span class="arc-u">until ${mClock(now.b)}</span>` : '';
@@ -6547,7 +6571,7 @@ function delightSheet(k) {
    - Writing tomorrow's to-do list at bedtime helped people fall asleep faster than writing what they'd done
      (Scullin et al., 2018), so going to sleep offers a quick "write it down" box that becomes tomorrow's tasks.
    - In the phone app, alarms ring through Android's alarm clock (setAlarmClock) with a full-screen alarm screen, even
-     when Vasek is closed. Stopping the alarm records when you woke; going to sleep or setting an alarm at night records
+     when Dingus is closed. Stopping the alarm records when you woke; going to sleep or setting an alarm at night records
      when you went to bed.
    Data: data/users/<uid>/sleep { alarms:{id:{t,days,on,label,snd,sndName,vib,ramp,snz,snzMax,task,lvl,chk,skip,at}},
           nights:{wakeDate:{bed,wake,lat,awn,awm,q,snz,src,chk,at}}, cur:{bed,aw:[{s,e}]}|null }
@@ -6617,7 +6641,7 @@ function alarmSync() {
   ALT = setTimeout(() => {
     const alarms = alarmList().map(a => ({ id: a.id, h: +a.t.slice(0, 2), m: +a.t.slice(3), days: a.days || [], on: !!a.on, label: a.label || '', snd: a.snd || '', vib: a.vib !== false,
       ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0 }));
-    nat('setAlarms', { alarms }).catch(e => console.warn('Vasek alarms', e));
+    nat('setAlarms', { alarms }).catch(e => console.warn('Dingus alarms', e));
   }, 250);
 }
 const isNightTime = () => { const n = nowMin(); return n >= 18 * 60 || n < 4 * 60; };
@@ -6654,7 +6678,7 @@ function alarmHTML() {
   h += `<div class="fld"><label for="al-label">Label <span class="muted">Optional</span></label><input id="al-label" class="tin tsm" maxlength="40" placeholder="e.g. Lecture at 9" value="${esc(A.label || '')}"></div>`;
   h += `<div class="fld"><span class="lb">Sound</span><div class="line"><button class="btn" data-act="al-sound">${lico('play')}${esc(A.sndName || 'Morning melody')}</button>${A.snd ? '<button class="lnk" data-act="al-sound-reset">Use Morning melody</button>' : '<button class="lnk" data-act="al-hear">Hear it</button>'}</div>` +
     (A.snd ? '' : '<p class="note-s">A tune you can hum, in the key of C at 110 beats a minute. Studies at RMIT found melodic alarms like this leave people less groggy than beeping ones.</p>') +
-    (NATIVE ? '' : '<p class="note-s">Pick from your phone’s alarm sounds in the Vasek app on your phone.</p>') +
+    (NATIVE ? '' : '<p class="note-s">Pick from your phone’s alarm sounds in the Dingus app on your phone.</p>') +
     `<label class="tog"><input type="checkbox" id="al-ramp"${A.ramp !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Start quietly</b><small>Gets louder over the first minute</small></span></label>` +
     `<label class="tog"><input type="checkbox" id="al-vib"${A.vib !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Vibrate</b></span></label></div>`;
   h += `<div class="fld"><span class="lb">Snooze</span><div class="seg sm">${[[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']].map(([v, l]) => seg('al-snz', v, l, (A.snz ?? 10) === v)).join('')}</div>` +
@@ -6663,7 +6687,7 @@ function alarmHTML() {
     (A.task === 'math' ? `<span class="lb lbt">How hard</span><div class="seg sm">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, l]) => seg('al-lvl', v, l, (A.lvl || 'normal') === v)).join('')}</div>` : '') +
     `<p class="note-s">${{ none: 'Tap Stop to turn it off.', math: 'Solve 3 sums to turn it off. Your brain has to wake up to do them.', type: 'Type a short sentence exactly to turn it off.', memory: 'Remember which squares light up, then tap them. 2 rounds.', shake: 'Shake your phone 30 times to turn it off.' }[A.task || 'none']}</p></div>`;
   h += `<div class="fld"><span class="lb">Wake-up check</span><div class="seg sm">${[[0, 'Off'], [3, 'After 3 min'], [5, 'After 5 min'], [10, 'After 10 min']].map(([v, l]) => seg('al-chk', v, l, (A.chk || 0) === v)).join('')}</div>` +
-    '<p class="note-s">After you stop the alarm, Vasek asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.</p></div>';
+    '<p class="note-s">After you stop the alarm, Dingus asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.</p></div>';
   if (rep && A.id) { const nx = nextRing(Object.assign({}, A, { skip: null })); if (nx) h += `<label class="tog"><input type="checkbox" id="al-skip"${A.skip ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Skip the next one</b><small>${esc(V.fmtDay(A.skip || V.ymd(new Date(nx))))} only, then it carries on as normal</small></span></label>`; }
   return h + `<div class="sh-f">${A.id ? '<button class="btn del" data-act="al-del">Delete</button>' : ''}${NATIVE ? '<button class="btn" data-act="al-test">Try it</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="al-save">Save</button></div>`;
 }
@@ -6700,7 +6724,7 @@ async function nativeEvents() {
     }
     if (woke) { logWake(woke.at, { src: 'alarm', snz: woke.snoozes || 0 }); }
     if (ev.length) await nat('clearEvents', { upTo: last });
-  } catch (e) { console.warn('Vasek events', e); }
+  } catch (e) { console.warn('Dingus events', e); }
   S.evBusy = false;
 }
 function openCheckin(d) {
@@ -6756,7 +6780,7 @@ function goSleepHTML() {
     : `<b>No alarm for ${tm === todayStr() ? 'this morning' : 'tomorrow'}</b><small>Get up at the same time each day, even after a bad night</small></div><button class="btn sm" data-act="gs-alarm">Set ${esc(s.wake)}</button>`) + '</div>';
   h += `<div class="fld"><label for="gs-todo">Anything on your mind for tomorrow?</label><textarea id="gs-todo" class="tin" rows="3" placeholder="One per line. They go on tomorrow’s list, so you can stop holding them in your head.">${esc(G.todo)}</textarea>` +
     '<p class="note-s">Writing tomorrow’s to-do list at bedtime helped people fall asleep faster in a sleep-lab study.</p></div>';
-  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Vasek open'}</small></span></label>`;
+  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Dingus open'}</small></span></label>`;
   return h + `<div class="sh-f"><span class="sp"></span><button class="btn pri big" data-act="gs-go">${I.moon}Good night</button></div>`;
 }
 function goSleep() {
@@ -6815,7 +6839,7 @@ function permCard() {
   if (P.notifications !== 'granted') miss.push(['notif', 'Allow notifications', 'Without this, alarms ring with nothing on screen to stop them']);
   if (P.fullScreen === false) miss.push(['fullscreen', 'Allow full-screen alarms', 'So the alarm shows over the lock screen']);
   if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
-  if (P.battery === false) miss.push(['battery', 'Let Vasek run in the background', 'Samsung can put apps to sleep. Choose “Unrestricted”.']);
+  if (P.battery === false) miss.push(['battery', 'Let Dingus run in the background', 'Samsung can put apps to sleep. Choose “Unrestricted”.']);
   if (!miss.length) return '';
   return `<div class="card permc"><h2 class="ch">Make sure alarms ring</h2>${miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('')}</div>`;
 }
@@ -6827,7 +6851,7 @@ function alarmsCard() {
   h += L.map(a => { const at = a.on ? nextRing(a) : null;
     return `<div class="alrow${a.on ? '' : ' off'}"><button class="alt" data-act="al-edit" data-id="${esc(a.id)}"><b class="num">${esc(a.t)}</b><small>${esc(daysText(a))}${a.label ? ' · ' + esc(a.label) : ''}${a.skip ? ' · skipping ' + esc(shortDay(a.skip)) : ''}${at ? ' · ' + untilText(at) : ''}</small></button>` +
       `<label class="tog"><input type="checkbox" data-alarm="${esc(a.id)}"${a.on ? ' checked' : ''} aria-label="Alarm ${esc(a.t)} on or off"><span class="tg"></span></label></div>`; }).join('');
-  if (!NATIVE) h += '<p class="note-s">Alarms ring from the Vasek app on your phone. You can set them here and they sync.</p>';
+  if (!NATIVE) h += '<p class="note-s">Alarms ring from the Dingus app on your phone. You can set them here and they sync.</p>';
   return h + '</div>';
 }
 function tonightCard() {
@@ -6864,7 +6888,7 @@ function sleepStats(n = 14) {
 function diaryCard() {
   const st = sleepStats(14), ln = lastNight();
   let h = `<div class="card"><h2 class="ch">Your sleep<span class="cn">${st ? 'Last ' + plural(st.n, 'night') : ''}</span></h2>`;
-  if (!st) return h + `<p class="muted">Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.</p><button class="btn wide" data-act="ck-open">${hico('pen')}Log last night</button></div>`;
+  if (!st) return h + `<p class="muted">Each morning, Dingus asks how you slept. After a few nights you’ll see your patterns here.</p><button class="btn wide" data-act="ck-open">${hico('pen')}Log last night</button></div>`;
   h += `<div class="sstat"><div><b class="num">${hm(st.tst)}</b><small>asleep a night</small></div><div><b class="num">${st.se}%</b><small>of time in bed spent asleep (aim for 85%+)</small></div>` +
     `<div><b class="num">±${st.wsd} min</b><small>how much your wake-up time varies</small></div>${st.lat != null ? `<div><b class="num">${hm(st.lat)}</b><small>to fall asleep</small></div>` : ''}</div>`;
   const mo = sleepMore(st);
@@ -6894,7 +6918,7 @@ function soundsCard() {
     `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Night screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
-    `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Vasek open and turn your screen off.'}</p></div>`;
+    `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Dingus open and turn your screen off.'}</p></div>`;
 }
 function scheduleCard() {
   const s = SLP(), t = sleepTimes(), caf = (t.lo - 360 + 1440) % 1440;
@@ -6946,7 +6970,7 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
   const ln = lastNight(), nx = nextAlarm();
   if (mode === 'morn') {
     if (ln && ln.d === todayStr() && !ln.chk) return hrow(I.moon, 'You woke up at ' + hhmm(ln.wake), 'How did you sleep? About 20 seconds', `<div class="row2"><button class="btn" data-act="ck-open" data-v="${ln.d}">Log last night</button></div>`);
-    if (inBed()) return hrow(I.moon, 'Still in bed since ' + hhmm(S.sleep.cur.bed), 'Tap when you’re up, so Vasek knows when you woke', '<div class="row2"><button class="btn" data-act="sl-up">I’m up</button></div>');
+    if (inBed()) return hrow(I.moon, 'Still in bed since ' + hhmm(S.sleep.cur.bed), 'Tap when you’re up, so Dingus knows when you woke', '<div class="row2"><button class="btn" data-act="sl-up">I’m up</button></div>');
     return '';
   }
   const t = sleepTimes();
@@ -6976,7 +7000,7 @@ function remindSync() {
     items.sort((a, b) => a.at - b.at);
     const list = items.slice(0, 64), sig = JSON.stringify(list);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Vasek reminders', e));
+    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) })) }).catch(e => console.warn('Dingus reminders', e));
   }, 1500);
 }
 let KEEP = '';
@@ -6984,7 +7008,7 @@ function keepSync() { // a quiet notification keeps sleep sounds and the focus t
   if (!NATIVE) return;
   const f = S.focus && !S.focus.pausedAt ? S.focus : null, st = f && fstate(f);
   let o = null;
-  if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Vasek', url: 'vasek://sleep' };
+  if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Dingus', url: 'vasek://sleep' };
   else if (st) {
     const t = S.tasks.get(f.taskId), name = (t && t.title) || f.label || '', end = st.flow || st.phase === 'done' ? 0 : Math.round((Date.now() + st.left) / 1000) * 1000;
     o = st.phase === 'break' ? { title: 'Break', text: 'Back to it at ' + hhmm(end), end, url: 'vasek://focus', promote: true }
@@ -7019,7 +7043,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }
   if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
 }
-function sleepStart() { // called once when Vasek starts
+function sleepStart() { // called once when Dingus starts
   if (!NATIVE) return;
   try {
     Capacitor.addListener('App', 'backButton', backButton);
@@ -7027,7 +7051,7 @@ function sleepStart() { // called once when Vasek starts
     Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
     setTimeout(bankSync, 2500);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
-  } catch (e) { console.warn('Vasek app hooks', e); }
+  } catch (e) { console.warn('Dingus app hooks', e); }
 }
 
 /* ---------- clicks and typing ---------- */
@@ -7043,7 +7067,7 @@ function sleepAct(act, b) {
     case 'al-task': A.task = v; renderSheet(); break;
     case 'al-lvl': A.lvl = v; renderSheet(); break;
     case 'al-chk': A.chk = +v; renderSheet(); break;
-    case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Vasek app on your phone'); break; }
+    case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Dingus app on your phone'); break; }
       nat('pickSound', { uri: A.snd || '' }).then(r => { if (r && r.uri !== undefined && S.aed) { S.aed.snd = r.uri || ''; S.aed.sndName = r.uri ? r.name || 'Phone sound' : ''; renderSheet(); } }).catch(() => {}); break;
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
     case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }

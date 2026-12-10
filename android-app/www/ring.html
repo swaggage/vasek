@@ -74,7 +74,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   if (snzOk) { $('snz').hidden = false; $('snz').textContent = L('Snooze ', 'Отложить на ') + (info.snz || 10) + L(' min', ' мин') + (info.snzLeft > 0 ? L(' (' + info.snzLeft + ' left)', ' (осталось ' + info.snzLeft + ')') : ''); }
   $('snz').onclick = function () { R.snooze(); };
   var quiet = function () { try { R.quiet(25); } catch (e) {} };
-  var finish = function () { $('task').innerHTML = '<div class="done"><h2>' + L('Good morning', 'Доброе утро') + '</h2><p class="note">' + L('Opening Vasek…', 'Открываю Vasek…') + '</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
+  var finish = function () { $('task').innerHTML = '<div class="done"><h2>' + L('Good morning', 'Доброе утро') + '</h2><p class="note">' + L('Opening Dingus…', 'Открываю Dingus…') + '</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
   if (task === 'none') { $('stop').onclick = function () { R.dismiss(); }; return; }
   $('stop').textContent = (RU ? { math: 'Стоп: реши 3 примера', type: 'Стоп: набери фразу', memory: 'Стоп: игра на память', shake: 'Стоп: потряси телефон' } : { math: 'Stop: solve 3 sums', type: 'Stop: type a sentence', memory: 'Stop: memory game', shake: 'Stop: shake your phone' })[task] || L('Stop', 'Стоп');
   $('note').textContent = 'The sound goes quiet while you do it.';

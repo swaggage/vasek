@@ -1,4 +1,4 @@
-/* Vasek stand-alone shell: Google sign-in, then hands the planner a store with the same shape it uses inside Claude
+/* Dingus stand-alone shell: Google sign-in, then hands the planner a store with the same shape it uses inside Claude
    (db / user / downloads), backed by your own Firebase project. */
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -16,7 +16,7 @@ const CODES = { 'permission-denied': 'invalid_argument', 'invalid-argument': 'in
 const err = e => ({ code: CODES[e && e.code] || 'unavailable', message: String((e && e.message) || e) });
 const wrapDoc = s => ({ id: s.id, exists: s.exists(), data: () => s.data(), metadata: s.metadata });
 // Writes land in the local copy at once and sync in the background (so nothing waits while offline)
-const fire = p => new Promise(res => { p.catch(e => console.warn('Vasek sync', e)); res(); });
+const fire = p => new Promise(res => { p.catch(e => console.warn('Dingus sync', e)); res(); });
 function dref(r) {
   return {
     id: r.id, path: r.path,
@@ -44,7 +44,7 @@ const downloads = {
 };
 
 const box = () => document.getElementById('auth');
-// Inside the Vasek phone app, Google won't sign in (it blocks sign-in inside apps), so sign-in happens in Chrome,
+// Inside the Dingus phone app, Google won't sign in (it blocks sign-in inside apps), so sign-in happens in Chrome,
 // which then hands the account back to the app through a vasek://signin link.
 const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 const HANDOFF = !NATIVE && new URLSearchParams(location.search).has('appsignin');
@@ -65,7 +65,7 @@ function takeSignin(url) {
 function showHandoff(u) { // in Chrome: signed in, now send the account to the app
   const b = box(); if (!b) return;
   const link = 'vasek://signin#' + encodeURIComponent(JSON.stringify(u.toJSON()));
-  b.innerHTML = `<a class="gbtn" href="${escH(link)}">Open the Vasek app</a><p class="authp">Signed in as ${escH(u.email)}. Tap the button to finish signing in on the app.</p>` +
+  b.innerHTML = `<a class="gbtn" href="${escH(link)}">Open the Dingus app</a><p class="authp">Signed in as ${escH(u.email)}. Tap the button to finish signing in on the app.</p>` +
     '<button class="lnkb" id="gother" type="button">Use a different Google account</button>';
   document.getElementById('gother').onclick = () => signOut(auth).then(() => showSignIn('Sign in with the account you want to use in the app.'));
 }
@@ -79,13 +79,13 @@ function showSignIn(msg) {
   const b = box(); if (!b) return;
   if (NATIVE) {
     b.innerHTML = '<button class="gbtn" id="gsign" type="button">' + GICON + 'Sign in with Google</button>' +
-      `<p class="authp">${msg || 'Sign-in opens in Chrome. When it’s done, tap “Open the Vasek app” to come back.'}</p>`;
+      `<p class="authp">${msg || 'Sign-in opens in Chrome. When it’s done, tap “Open the Dingus app” to come back.'}</p>`;
     document.getElementById('gsign').onclick = () => Capacitor.nativePromise('VasekAlarm', 'openUrl', { url: SELF + '?appsignin=1' })
-      .then(() => showSignIn('Finish signing in in Chrome, then tap “Open the Vasek app”.')).catch(() => showSignIn('Couldn’t open Chrome. Check Chrome is installed, then try again.'));
+      .then(() => showSignIn('Finish signing in in Chrome, then tap “Open the Dingus app”.')).catch(() => showSignIn('Couldn’t open Chrome. Check Chrome is installed, then try again.'));
     return;
   }
   b.innerHTML = '<button class="gbtn" id="gsign" type="button">' + GICON + 'Sign in with Google</button>' +
-    `<p class="authp">${msg || (HANDOFF ? 'Sign in here, then you’ll go back to the Vasek app.' : 'Sign in to sync your planner between your phone and laptop.')}</p>`;
+    `<p class="authp">${msg || (HANDOFF ? 'Sign in here, then you’ll go back to the Dingus app.' : 'Sign in to sync your planner between your phone and laptop.')}</p>`;
   document.getElementById('gsign').onclick = async () => {
     const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
     try { await signInWithPopup(auth, p); }

@@ -8,7 +8,7 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    /** True while Vasek is on screen: an alarm then opens its alarm screen straight away instead of only a banner. */
+    /** True while Dingus is on screen: an alarm then opens its alarm screen straight away instead of only a banner. */
     static volatile boolean visible;
 
     @Override

@@ -2,7 +2,7 @@
    PLUS 2: Money, Shopping and Gym upgrades, the home-screen widget and card payments from bank notifications.
    - Money: "Your usual" one-tap spends and autofill from the last time you typed the same thing (Cashew, Budgy);
      savings goals (Monzo pots, Cashew goals); bill and free-trial notifications the day before (Fineyo).
-   - Card payments (opt-in, phone app only): Vasek can read bank app notifications such as "£4.50 at Tesco" and
+   - Card payments (opt-in, phone app only): Dingus can read bank app notifications such as "£4.50 at Tesco" and
      offer "Log it?". Nothing is saved until you tap; the notification text stays on the phone.
    - Shopping: prices with a running total (AnyList), shops (Bring!'s lists per store), notes, your usual shop,
      loyalty cards with a barcode (Bring!, Stocard), sharing, and "Buy again" that knows what's due.
@@ -50,7 +50,7 @@ function goalHTML() {
       `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
     `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
     `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
-    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
+    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
     `<div class="sh-f">${G.id ? '<button class="btn del" data-act="gl-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="gl-save">Save</button></div>`;
 }
 
@@ -73,8 +73,8 @@ function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSi
 function bankSetHTML() {
   if (!NATIVE || !areaOn('money')) return '';
   const on = !!S.settings.bank, P = S.perm || {};
-  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
-    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
+  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
+    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
 }
 
 /* ---------- Shopping ---------- */
@@ -276,4 +276,4 @@ function plusSheet2(k) {
   return delightSheet(k);
 }
 // Android 13+ blocks "notification access" for apps installed outside the Play Store until you allow it once.
-const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Vasek</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';
+const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Dingus</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';

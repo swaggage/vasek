@@ -42,7 +42,7 @@ public class VasekWidget extends AppWidgetProvider {
         boolean ru = d.optInt("ru") == 1, fresh = today.equals(d.optString("d"));
         v.setTextViewText(R.id.w_day, fresh ? d.optString("day") : (ru ? "Сегодня" : "Today"));
         StringBuilder rows = new StringBuilder();
-        if (!fresh) rows.append(ru ? "Открой Vasek, чтобы обновить" : "Open Vasek to update");
+        if (!fresh) rows.append(ru ? "Открой Dingus, чтобы обновить" : "Open Dingus to update");
         else {
             JSONArray L = d.optJSONArray("rows");
             for (int i = 0; L != null && i < L.length() && i < 6; i++) {
