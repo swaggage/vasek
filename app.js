@@ -2280,7 +2280,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612101106'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612101406'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -4235,7 +4235,7 @@ function curTab() {
 let NAVSIG = '';
 function navSync() {
   ruSync(); widgetSync();
-  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '');
+  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '') + '|' + (isWide() && window.innerHeight > 760);
   if (sig === NAVSIG) return; NAVSIG = sig;
   const nb = (k, rail) => `<button data-act="tab" data-v="${k}">${k === 'home' ? '<svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>' : navIcon(k)}${rail ? '<span>' + (k === 'home' ? 'Home' : NAVP[k][0]) + '</span>' : (k === 'home' ? 'Home' : NAVP[k][0])}</button>`;
   const tb = $('.tabs');

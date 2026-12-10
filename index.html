@@ -1607,11 +1607,10 @@ body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 .slrow .rt{flex:1;min-width:0}
 .slbar{display:block;height:5px;border-radius:3px;background:var(--s2);margin-top:5px;overflow:hidden}
 .slbar i{display:block;height:100%;background:var(--tc);border-radius:3px}
-.hrow .hfreq{max-width:150px;font-size:13px;min-height:36px;margin-left:6px}
-.hrow:has(.hfreq){flex-wrap:wrap;row-gap:6px}
-.hrow .hfreq{order:3;flex:1 1 100%;max-width:none;margin:0 0 4px 52px}
+.hrow:has(.hfreq){row-gap:6px;padding-bottom:6px}
+.hrow .hfreq{grid-column:2 / 3;grid-row:2;justify-self:start;font-size:13.5px;min-height:38px;max-width:100%}
 
-:root{--build:"202612101106"}
+:root{--build:"202612101406"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -1674,6 +1673,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612101106"></script>
+<script type="module" src="shell.js?v=202612101406"></script>
 </body>
 </html>
