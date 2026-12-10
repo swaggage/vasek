@@ -58,9 +58,17 @@ log('permissions:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','permi
 
 section('test alarm with the sums task, screen off')
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:8, alarm:{label:'Smoke test', task:'math', lvl:'easy', snz:5, snzMax:2, ramp:true, vib:true}}).then(() => 'scheduled')"))
+log('android alarm list:', ' / '.join(l.strip() for l in adb('shell', 'dumpsys', 'alarm').split('\n') if 'com.vasek.app.TEST' in l or ('com.vasek.app' in l and 'RTC' in l))[:500])
 adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')
-time.sleep(16)
+rang = False
+for i in range(12):
+    time.sleep(4)
+    if 'RingActivity' in top(): rang = True; break
+log('test alarm rang:', rang, 'after about', (i + 1) * 4, 's')
+time.sleep(2)
 shot('2_test_ringing.png'); log('on screen:', top())
+pid = adb('shell', 'pidof', PKG).strip()
+log('app log:', '\n'.join(l for l in adb('logcat', '-d', '--pid=' + pid).split('\n') if any(k in l for k in ('Alarm', 'alarm', 'Ring', 'vasek', 'Exception')))[-2500:])
 log('alarm screen says:', ev('ring.html', "document.body.innerText.replace(/\\n+/g,' | ')"))
 log('solving:', ev('ring.html', """(async () => {
   document.getElementById('stop').click(); await new Promise(r => setTimeout(r, 400));

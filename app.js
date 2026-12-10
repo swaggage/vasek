@@ -59,9 +59,30 @@ const V = (() => {
   const MONTHS = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
   const TODAY = new Set(['today', 'tod', 'tdy', 'tonight']);
   const TOMORROW = new Set(['tomorrow', 'tmr', 'tmrw', 'tmw', 'tom', 'tomoz', 'tomorow', 'tommorow']);
-  const TRAIL = new Set(['at', 'on', 'for', 'from', 'by', 'every', 'each', 'in', 'the', 'due', 'and', '&', '-', '–', '@', 'until', 'till', 'to']);
+  // Russian, typed in Cyrillic: the same rules with Russian words. Day names in the forms you'd type them:
+  // "в пятницу", "до пятницы", "к пятнице", "по пятницам"; short "пн".."вс" only where it's clearly a day (like "mon")
+  const RU_DAYS = { понедельник: 1, понедельника: 1, понедельнику: 1, вторник: 2, вторника: 2, вторнику: 2, среда: 3, среду: 3, среды: 3, среде: 3,
+    четверг: 4, четверга: 4, четвергу: 4, пятница: 5, пятницу: 5, пятницы: 5, пятнице: 5, суббота: 6, субботу: 6, субботы: 6, субботе: 6,
+    воскресенье: 7, воскресенья: 7, воскресенью: 7 };
+  Object.assign(DAYS, RU_DAYS, { пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, вс: 7 });
+  Object.keys(RU_DAYS).forEach(k => FULL.add(k));
+  Object.assign(PLURAL, { понедельникам: 1, вторникам: 2, средам: 3, четвергам: 4, пятницам: 5, субботам: 6, воскресеньям: 7 });
+  [['января январь янв', 1], ['февраля февраль фев', 2], ['марта март', 3], ['апреля апрель апр', 4], ['мая май', 5], ['июня июнь июн', 6], ['июля июль июл', 7],
+   ['августа август авг', 8], ['сентября сентябрь сен сент', 9], ['октября октябрь окт', 10], ['ноября ноябрь ноя нояб', 11], ['декабря декабрь дек', 12]]
+    .forEach(([ws, n]) => ws.split(' ').forEach(w => { MONTHS[w] = n; }));
+  TODAY.add('сегодня'); TOMORROW.add('завтра');
+  const EVERY = new Set(['every', 'each', 'каждый', 'каждую', 'каждое', 'каждые', 'каждой']);
+  const ON = new Set(['on', 'в', 'во', 'на', 'к', 'ко']); // "on friday", "в пятницу", "на завтра", "к пятнице"
+  const AT = new Set(['at', '@', 'в', 'во']);
+  const FROM = new Set(['from', 'с', 'со']); // "с 10 до 12"
+  const DUE = new Set(['due', 'deadline', 'до', 'дедлайн']); // "эссе до пятницы"
+  const RU_AMPM = { утра: 'am', ночи: 'am', дня: 'pm', вечера: 'pm' }; // "в 6 вечера"
+  const RU_NUM = { один: 1, одна: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, десять: 10, пятнадцать: 15, двадцать: 20, тридцать: 30, сорок: 40 };
+  const HOURS = /^(h|hr|hrs|hour|hours|ч|час|часа|часов)$/, MINS = /^(m|min|mins|minute|minutes|м|мин|минут|минуты|минуту)$/;
+  const TRAIL = new Set(['at', 'on', 'for', 'from', 'by', 'every', 'each', 'in', 'the', 'due', 'and', '&', '-', '–', '@', 'until', 'till', 'to',
+    'в', 'во', 'на', 'к', 'ко', 'до', 'с', 'со', 'и', 'по', 'для', 'через', 'каждый', 'каждую', 'каждое', 'мне']);
 
-  const norm = w => w.toLowerCase().replace(/^[("']+/, '').replace(/[),.;:?"']+$/, '');
+  const norm = w => w.toLowerCase().replace(/ё/g, 'е').replace(/^[("'«]+/, '').replace(/[),.;:?!"'»]+$/, '');
 
   // "18:00", "6pm", "6:30pm", "noon" → minutes; loose=true also takes "7" / "18.30" (after "at")
   function readTime(w, loose) {
@@ -79,13 +100,13 @@ const V = (() => {
   }
   function readDur(w, next) {
     let m;
-    if ((m = w.match(/^(\d+(?:\.\d+)?)(h|hr|hrs|hour|hours)$/))) return [Math.round(+m[1] * 60), 1];
-    if ((m = w.match(/^(\d+)h(\d{1,2})(m|min|mins)?$/))) return [+m[1] * 60 + +m[2], 1];
-    if ((m = w.match(/^(\d+)(m|min|mins|minute|minutes)$/))) return [+m[1], 1];
-    if (next != null && /^(\d+(?:\.\d+)?|an|a|one)$/.test(w)) {
-      const n = /^\d/.test(w) ? +w : 1;
-      if (/^(h|hr|hrs|hour|hours)$/.test(next)) return [Math.round(n * 60), 2];
-      if (/^(m|min|mins|minute|minutes)$/.test(next) && /^\d+$/.test(w)) return [n, 2];
+    if ((m = w.match(/^(\d+(?:[.,]\d+)?)(h|hr|hrs|hour|hours|ч|час|часа|часов)$/))) return [Math.round(+m[1].replace(',', '.') * 60), 1];
+    if ((m = w.match(/^(\d+)[hч](\d{1,2})(m|min|mins|м|мин)?$/))) return [+m[1] * 60 + +m[2], 1];
+    if ((m = w.match(/^(\d+)(m|min|mins|minute|minutes|м|мин)$/))) return [+m[1], 1];
+    if (next != null && (/^(\d+(?:[.,]\d+)?|an|a|one)$/.test(w) || RU_NUM[w])) {
+      const n = RU_NUM[w] || (/^\d/.test(w) ? +w.replace(',', '.') : 1);
+      if (HOURS.test(next)) return [Math.round(n * 60), 2];
+      if (MINS.test(next) && (RU_NUM[w] || /^\d+$/.test(w))) return [n, 2];
     }
     return null;
   }
@@ -94,7 +115,7 @@ const V = (() => {
     while (j < toks.length) {
       const parts = toks[j].split(/[,/]+/).filter(Boolean);
       if (parts.length && parts.every(p => DAYS[p] || PLURAL[p])) { parts.forEach(p => days.push(DAYS[p] || PLURAL[p])); j++; continue; }
-      if (days.length && (toks[j] === 'and' || toks[j] === '&' || toks[j] === ',') && j + 1 < toks.length && toks[j + 1].split(/[,/]+/).every(p => DAYS[p] || PLURAL[p])) { j++; continue; }
+      if (days.length && (toks[j] === 'and' || toks[j] === 'и' || toks[j] === '&' || toks[j] === ',') && j + 1 < toks.length && toks[j + 1].split(/[,/]+/).every(p => DAYS[p] || PLURAL[p])) { j++; continue; }
       break;
     }
     return days.length ? { days: [...new Set(days)].sort(), len: j - i } : null;
@@ -121,7 +142,7 @@ const V = (() => {
 
     // Pass 0: a deadline ("essay due fri", "deadline 12/12", "due on the 15th") is read with the same date rules
     for (let i = 0; i < t.length - 1; i++) {
-      if (t[i] !== 'due' && t[i] !== 'deadline') continue;
+      if (!DUE.has(t[i])) continue;
       let k = i + 1; if ((t[k] === 'on' || t[k] === 'by') && t[k + 1]) k++;
       for (let n = Math.min(3, t.length - k); n >= 1; n--) {
         const sub = parse(raw.slice(k, k + n).join(' '), now);
@@ -136,22 +157,24 @@ const V = (() => {
       const w = t[i], n1 = t[i + 1], n2 = t[i + 2];
       let m;
       // repeat
-      if ((w === 'every' || w === 'each') && n1) {
-        if (n1 === 'day') { r.repeat = { type: 'daily' }; take(i, 2); continue; }
-        if (n1 === 'weekday' || n1 === 'weekdays') { r.repeat = { type: 'weekdays', days: [1, 2, 3, 4, 5] }; take(i, 2); continue; }
-        if (n1 === 'weekend' || n1 === 'weekends') { r.repeat = { type: 'weekdays', days: [6, 7] }; take(i, 2); continue; }
-        if (n1 === 'week') { r.repeat = { type: 'weekly' }; take(i, 2); continue; }
-        if (n1 === 'month') { r.repeat = { type: 'monthly' }; take(i, 2); continue; }
+      if (EVERY.has(w) && n1) {
+        if (/^(будний|рабочий)$/.test(n1) && n2 === 'день') { r.repeat = { type: 'weekdays', days: [1, 2, 3, 4, 5] }; take(i, 3); continue; }
+        if (/^(day|день|утро|вечер)$/.test(n1)) { r.repeat = { type: 'daily' }; take(i, 2); continue; }
+        if (n1 === 'weekday' || n1 === 'weekdays' || n1 === 'будни') { r.repeat = { type: 'weekdays', days: [1, 2, 3, 4, 5] }; take(i, 2); continue; }
+        if (/^(weekend|weekends|выходные)$/.test(n1)) { r.repeat = { type: 'weekdays', days: [6, 7] }; take(i, 2); continue; }
+        if (n1 === 'week' || n1 === 'неделю') { r.repeat = { type: 'weekly' }; take(i, 2); continue; }
+        if (n1 === 'month' || n1 === 'месяц') { r.repeat = { type: 'monthly' }; take(i, 2); continue; }
         if ((m = n1.match(/^(\d{1,2})(st|nd|rd|th)$/)) && +m[1] <= 31) { r.repeat = { type: 'monthly', day: +m[1] }; take(i, 2); continue; }
         const dl = dayList(t, i + 1);
         if (dl) { setRepeatDays(dl.days); take(i, 1 + dl.len); continue; }
       }
-      if (w === 'daily' || w === 'everyday') { r.repeat = { type: 'daily' }; take(i, 1); continue; }
-      if (w === 'weekly') { r.repeat = { type: 'weekly' }; take(i, 1); continue; }
-      if (w === 'monthly') { r.repeat = { type: 'monthly' }; take(i, 1); continue; }
+      if (w === 'daily' || w === 'everyday' || w === 'ежедневно') { r.repeat = { type: 'daily' }; take(i, 1); continue; }
+      if (w === 'weekly' || w === 'еженедельно') { r.repeat = { type: 'weekly' }; take(i, 1); continue; }
+      if (w === 'monthly' || w === 'ежемесячно') { r.repeat = { type: 'monthly' }; take(i, 1); continue; }
       if (w === 'weekdays' && !r.repeat) { r.repeat = { type: 'weekdays', days: [1, 2, 3, 4, 5] }; take(i, 1); continue; }
-      if (PLURAL[w] || (w === 'on' && n1 && PLURAL[n1])) {
-        const s = w === 'on' ? i + 1 : i; const dl = dayList(t, s);
+      if (w === 'по' && (n1 === 'будням' || n1 === 'выходным')) { r.repeat = { type: 'weekdays', days: n1 === 'будням' ? [1, 2, 3, 4, 5] : [6, 7] }; take(i, 2); continue; }
+      if (PLURAL[w] || ((w === 'on' || w === 'по') && n1 && PLURAL[n1])) {
+        const s = w === 'on' || w === 'по' ? i + 1 : i; const dl = dayList(t, s);
         if (dl) { setRepeatDays(dl.days); take(i, s - i + dl.len); continue; }
       }
       // priority
@@ -162,6 +185,7 @@ const V = (() => {
       if (/^(high|medium|med|low)(-priority)?$/.test(w) && (n1 === 'priority' || w.endsWith('-priority'))) {
         r.priority = w.startsWith('high') ? 'high' : w.startsWith('low') ? 'low' : 'medium'; take(i, w.endsWith('-priority') ? 1 : 2); continue;
       }
+      if (/^(срочно|важно|срочное|важное)$/.test(w)) { r.priority = 'high'; take(i, 1); continue; }
       if (w === 'priority' && n1 && /^(high|medium|med|low)$/.test(n1)) { r.priority = n1 === 'high' ? 'high' : n1 === 'low' ? 'low' : 'medium'; take(i, 2); continue; }
       // time range in one token: 18:00-19:30, 6-7pm
       if ((m = w.match(/^@?(\d{1,2}(?::\d{2})?(?:am|pm)?)[-–](\d{1,2}(?::\d{2})?(?:am|pm)?)$/)) && /[:apm]/.test(w)) {
@@ -174,15 +198,32 @@ const V = (() => {
           continue;
         }
       }
+      // "in 2 hours", "in 30 min", "через час", "через 20 минут": a start time from now
+      if ((w === 'in' || w === 'через') && n1 && r.start == null) {
+        let mins = null, len = 0;
+        if (n1 === 'час') { mins = 60; len = 2; } else if (n1 === 'полчаса') { mins = 30; len = 2; }
+        else if (n1 === 'half' && n2 === 'an' && t[i + 3] === 'hour') { mins = 30; len = 4; }
+        else if ((n1 === 'an' || n1 === 'a') && /^(hour|hr)$/.test(n2 || '')) { mins = 60; len = 3; }
+        else { const d = readDur(n1, n2); if (d) { mins = d[0]; len = 1 + d[1]; } }
+        if (mins && mins <= 1440) { const tot = nowMin + mins; r.date = addDays(today, Math.floor(tot / 1440)); r.start = tot % 1440; take(i, len); continue; }
+      }
+      // "в 6 вечера", "7 утра"
+      {
+        const k = AT.has(w) && n1 ? i + 1 : i, x = t[k], ap = t[k + 1];
+        if (x && ap && RU_AMPM[ap] && r.start == null && (m = x.match(/^(\d{1,2})(?:[.:](\d{2}))?$/)) && +m[1] <= 12 && +(m[2] || 0) < 60) {
+          let h = +m[1]; if (RU_AMPM[ap] === 'pm' && h < 12) h += 12; if (RU_AMPM[ap] === 'am' && h === 12) h = 0;
+          r.start = h * 60 + +(m[2] || 0); take(i, k - i + 2); continue;
+        }
+      }
       // single time (optionally "at"/"from" first, optionally "to 19:30" after)
       {
         let k = i, loose = false;
-        if ((w === 'at' || w === '@' || w === 'from') && n1) { k = i + 1; loose = w !== 'from'; }
+        if ((AT.has(w) || FROM.has(w)) && n1) { k = i + 1; loose = w !== 'from'; }
         const s = readTime(t[k], loose);
         if (s != null && r.start == null) {
           r.start = s; take(i, k - i + 1);
           const a = t[k + 1], b = t[k + 2];
-          if (a && b && /^(-|–|to|until|till)$/.test(a)) {
+          if (a && b && /^(-|–|to|until|till|до|по)$/.test(a)) {
             const e = readTime(b, true);
             if (e != null) { r.duration = (e - s + 1440) % 1440 || null; take(k + 1, 2); }
           }
@@ -192,10 +233,12 @@ const V = (() => {
       // duration (optionally "for")
       {
         let k = i;
-        if (w === 'for' && n1) k = i + 1;
+        if ((w === 'for' || w === 'на') && n1) k = i + 1;
         if (t[k] === 'half' && (t[k + 1] === 'hour' || (t[k + 1] === 'an' && t[k + 2] === 'hour'))) {
           r.duration = 30; take(i, k - i + (t[k + 1] === 'an' ? 3 : 2)); continue;
         }
+        if (t[k] === 'полчаса' || (k > i && t[k] === 'час')) { r.duration = t[k] === 'час' ? 60 : 30; take(i, k - i + 1); continue; }
+        if (t[k] === 'полтора' && /^час/.test(t[k + 1] || '')) { r.duration = 90; take(i, k - i + 2); continue; }
         const d = readDur(t[k], t[k + 1]);
         if (d && d[0] > 0 && d[0] <= 1440) {
           let mins = d[0], len = k - i + d[1];
@@ -205,9 +248,25 @@ const V = (() => {
         }
       }
       // dates
-      if (w === 'tonight' || ((w === 'this' || w === 'in') && n1 === 'evening' && !(i > 0 && t[i - 1] === 'every'))) { r.date = r.date || today; r.evening = true; take(i, w === 'tonight' ? 1 : 2); if (i > 0 && !used[i - 1] && t[i - 1] === 'the' ) used[i - 1] = true; continue; }
-      if (TODAY.has(w)) { r.date = today; take(i, 1); continue; }
-      if (TOMORROW.has(w)) { r.date = addDays(today, 1); take(i, 1); continue; }
+      if (w === 'утром' || w === 'днем') { take(i, 1); continue; } // "завтра утром": the day is what matters
+      if (w === 'tonight' || w === 'вечером' || ((w === 'this' || w === 'in') && n1 === 'evening' && !(i > 0 && t[i - 1] === 'every'))) { r.date = r.date || today; r.evening = true; take(i, w === 'tonight' ? 1 : 2); if (i > 0 && !used[i - 1] && t[i - 1] === 'the' ) used[i - 1] = true; continue; }
+      if (TODAY.has(w) || (ON.has(w) && TODAY.has(n1 || ''))) { r.date = today; take(i, TODAY.has(w) ? 1 : 2); continue; }
+      if (TOMORROW.has(w) || (ON.has(w) && TOMORROW.has(n1 || ''))) { r.date = addDays(today, 1); take(i, TOMORROW.has(w) ? 1 : 2); continue; }
+      if (w === 'послезавтра') { r.date = addDays(today, 2); take(i, 1); if (i > 0 && !used[i - 1] && ON.has(t[i - 1])) used[i - 1] = true; continue; }
+      if (/^(этой|эту|следующей|следующую|будущей)$/.test(w) && /^недел[еюи]$/.test(n1 || '')) {
+        const thisWk = weekday(today) === 7 ? addDays(today, 1) : mondayOf(today);
+        r.week = /^эт/.test(w) ? thisWk : addDays(mondayOf(today), 7); take(i, 2);
+        if (i > 0 && !used[i - 1] && ON.has(t[i - 1])) used[i - 1] = true;
+        continue;
+      }
+      if (/^(выходные|выходных)$/.test(w) && !(i > 0 && EVERY.has(t[i - 1]))) {
+        const sat = addDays(mondayOf(today), 5); r.date = sat < today ? today : sat; take(i, 1);
+        if (i > 0 && !used[i - 1] && (ON.has(t[i - 1]) || /^(эти|этих)$/.test(t[i - 1]))) { used[i - 1] = true; if (i > 1 && !used[i - 2] && ON.has(t[i - 2])) used[i - 2] = true; }
+        continue;
+      }
+      if (/^(следующий|следующую|следующее|следующей)$/.test(w) && n1 && RU_DAYS[n1]) {
+        r.date = addDays(mondayOf(today), 7 + DAYS[n1] - 1); take(i, 2); if (i > 0 && !used[i - 1] && ON.has(t[i - 1])) used[i - 1] = true; continue;
+      }
       if (w === 'day' && n1 === 'after' && n2 === 'tomorrow') { r.date = addDays(today, 2); take(i, 3); continue; }
       if ((w === 'this' || w === 'next') && n1 === 'week') {
         // On a Sunday, "this week" means the week that starts tomorrow
@@ -222,17 +281,18 @@ const V = (() => {
       if ((w === 'next' || w === 'this') && n1 && DAYS[n1]) {
         r.date = w === 'next' ? addDays(mondayOf(today), 7 + DAYS[n1] - 1) : nextOn(DAYS[n1], today); take(i, 2); continue;
       }
-      if (FULL.has(w) || (w === 'on' && n1 && FULL.has(n1))) {
-        const k = w === 'on' ? i + 1 : i; r.date = nextOn(DAYS[t[k]], today); take(i, k - i + 1); continue;
+      if (FULL.has(w) || (ON.has(w) && n1 && FULL.has(n1))) {
+        const k = ON.has(w) && !FULL.has(w) ? i + 1 : i; r.date = nextOn(DAYS[t[k]], today); take(i, k - i + 1); continue;
       }
-      if (w === 'in' && n1 && n2 && /^(\d+|a|one|two|three)$/.test(n1) && /^(days?|weeks?)$/.test(n2)) {
-        const n = { a: 1, one: 1, two: 2, three: 3 }[n1] || +n1;
-        r.date = addDays(today, n2.startsWith('week') ? n * 7 : n); take(i, 3); continue;
+      if ((w === 'in' || w === 'через') && n1 && n2 && (/^(\d+|a|one|two|three)$/.test(n1) || RU_NUM[n1]) && /^(days?|weeks?|дня|дней|недели|недель)$/.test(n2)) {
+        const n = { a: 1, one: 1, two: 2, three: 3 }[n1] || RU_NUM[n1] || +n1;
+        r.date = addDays(today, /^(week|недел)/.test(n2) ? n * 7 : n); take(i, 3); continue;
       }
+      if (w === 'через' && n1 === 'неделю') { r.date = addDays(today, 7); take(i, 2); continue; }
       {
-        let k = i; if (w === 'on' && n1) k = i + 1;
+        let k = i; if (ON.has(w) && n1) k = i + 1;
         const x = t[k];
-        if ((m = x && x.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/))) {
+        if ((m = x && x.match(/^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2}|\d{4}))?$/))) {
           const s = mkDate(+m[1], +m[2], m[3] ? +m[3] : 0);
           if (s) { r.date = s; take(i, k - i + 1); continue; }
         }
@@ -247,15 +307,18 @@ const V = (() => {
         }
         // the 15th / 15th
         let j = k; if (t[j] === 'the') j++;
-        if ((m = t[j] && t[j].match(/^(\d{1,2})(st|nd|rd|th)$/)) && +m[1] <= 31) {
-          const s = nextDom(+m[1]); if (s) { r.date = s; take(i, j - i + 1); continue; }
+        if ((m = t[j] && t[j].match(/^(\d{1,2})(st|nd|rd|th|-?го|-?е)$/)) && +m[1] <= 31) {
+          const s = nextDom(+m[1]); if (s) { const c = /^числ[ао]$/.test(t[j + 1] || '') ? 1 : 0; r.date = s; take(i, j - i + 1 + c); continue; }
+        }
+        if ((m = t[j] && t[j].match(/^(\d{1,2})$/)) && +m[1] <= 31 && /^числ[ао]$/.test(t[j + 1] || '')) { // "15 числа"
+          const s = nextDom(+m[1]); if (s) { r.date = s; take(i, j - i + 2); continue; }
         }
       }
     }
     // Pass 2: short day names only where context says it's a day ("gym mon 18:00", "call bob sat", not "buy sun cream")
     for (let i = 0; i < t.length; i++) {
       if (used[i]) continue;
-      let k = i; if (t[i] === 'on' || t[i] === 'by') k = i + 1;
+      let k = i; if (t[i] === 'on' || t[i] === 'by' || ON.has(t[i])) k = i + 1;
       const w = t[k]; if (!w || used[k] || !DAYS[w] || FULL.has(w)) continue;
       const after = k + 1 >= t.length || used[k + 1];
       if (after) { r.date = nextOn(DAYS[w], today); take(i, k - i + 1); }
@@ -277,8 +340,9 @@ const V = (() => {
     // Title: what's left, minus dangling joiners at either end
     let words = raw.filter((_, i) => !used[i]);
     while (words.length && TRAIL.has(norm(words[words.length - 1]))) words.pop();
-    while (words.length > 1 && /^(on|at|by)$/.test(norm(words[0]))) words.shift();
-    const title = words.join(' ').replace(/[\s,;:–-]+$/, '').trim();
+    while (words.length > 1 && /^(on|at|by|в|во|на|к|до|по)$/.test(norm(words[0]))) words.shift();
+    const title = words.join(' ').replace(/[\s,;:–-]+$/, '').trim()
+      .replace(/^(?:remind me(?: to)?|напомни(?:те)?|напомнить|напоминание)(?:\s+|$)(?:(?:мне|себе)(?:\s+|$))?(?:(?:про|о|об|что|чтобы)\s+)?/i, '').trim();
     return {
       title, date: r.date, week: r.week,
       start: r.start == null ? null : fromMin(r.start),
@@ -364,11 +428,26 @@ const CAT = [
   ['travel', 'sky', 'train bus travel flight trip drive uber station airport'],
   ['music', 'rose', 'music guitar piano practice sing band'],
 ].map(([i, c, w]) => [i, c, new Set(w.split(' '))]);
+/* Russian words change their endings (картошка, картошки, картошку), so Russian keywords are stems: a Cyrillic word
+   matches a stem it starts with (stems of 3 letters only match short words, so сыр doesn't catch сырники). */
+const yo = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
+const cyr = w => /[а-я]/.test(w);
+const ruSet = s => new Set(s.split(' ').filter(Boolean));
+const ruHit = (set, w) => { for (const st of set) if (w === st || (w.startsWith(st) && (st.length >= 4 || w.length <= st.length + 2))) return true; return false; };
+const RU_CAT = {
+  gym: 'спортзал зал тренировк качалк жим присед штанг гантел пресс', move: 'бег пробежк прогулк гулять ходьб плаван бассейн велосипед футбол йог растяжк спорт теннис',
+  food: 'приготов готовить обед ужин завтрак поесть еда рецепт испечь перекус', shop: 'купить купи магазин покупк заказ одежд вернуть',
+  study: 'учеб учить читать чтение математ домашк эссе лекци пар семинар экзамен зачет курсов конспект занят повтор', work: 'работ код письм почт проект отчет резюме собеседован смен',
+  social: 'позвонить звонок встреч встретит друг друз вечеринк мам пап маме папе семь день рожден свидани навестит', home: 'убрат уборк стирк стират помыть посуд пылесос мусор комнат',
+  rest: 'спать сон отдых отдохнут медитац вздремн', health: 'врач стоматолог аптек лекарств таблетк душ вода воды витамин протеин креатин запис',
+  money: 'оплатить заплатить аренд счет банк бюджет деньг', travel: 'поезд автобус поездк самолет рейс вокзал аэропорт такси', music: 'музык гитар пианино петь репетиц',
+};
+CAT.forEach(c => { c[3] = ruSet(RU_CAT[c[0]] || ''); });
 function look(t) {
   let icon = ICONS[t.icon] ? t.icon : null, color = COLORS[t.color] ? t.color : null;
   if (!icon || !color) {
-    const words = String(t.title || '').toLowerCase().split(/[^a-z]+/);
-    const hit = CAT.find(c => words.some(w => c[2].has(w))) || ['spark', 'peri'];
+    const words = yo(t.title).split(/[^a-zа-я]+/).filter(Boolean);
+    const hit = CAT.find(c => words.some(w => c[2].has(w) || (cyr(w) && ruHit(c[3], w)))) || ['spark', 'peri'];
     icon = icon || hit[0]; color = color || hit[1];
   }
   return { icon, key: color, c: COLORS[color] };
@@ -2194,7 +2273,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612100921'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612100942'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2384,14 +2463,26 @@ const MCAT = [
   ['health', 'Health', 'sage', 'health', 'gym boots pharmacy superdrug dentist doctor prescription vitamins protein creatine haircut barber skincare physio'],
   ['other', 'Other', 'lav', 'dots', ''],
 ].map(([k, n, c, i, w]) => ({ k, n, c, i, w: new Set(w.split(' ').filter(Boolean)) }));
+const RU_MCAT = { // Russian notes, e.g. "обед 5.50", "такси 12"
+  groc: 'продукт магазин супермаркет теско алди лидл',
+  eat: 'обед ужин завтрак кофе кафе ресторан пицц шаурм бургер суши доставк перекус ланч',
+  out: 'бар паб клуб выпивк коктейл тусовк',
+  trans: 'автобус поезд электричк такси метро бензин парковк проезд самолет билет транспорт',
+  shop: 'одежд обувь кроссовк куртк джинс футболк',
+  bills: 'аренд квартир счет счета коммуналк свет газ электричеств интернет телефон связь страховк',
+  subs: 'подписк',
+  fun: 'кино игр концерт подар книг развлечен',
+  health: 'аптек лекарств врач стоматолог витамин протеин спортзал зал стрижк парикмахер',
+};
+MCAT.forEach(c => { c.r = ruSet(RU_MCAT[c.k] || ''); });
 const MIN = { k: 'in', n: 'Money in', c: 'mint', i: 'pound' };
 const mcat = k => k === 'in' ? MIN : MCAT.find(c => c.k === k) || MCAT[MCAT.length - 1];
-const noteWords = s => String(s || '').toLowerCase().replace(/[&']/g, '').split(/[^a-z0-9-]+/).filter(Boolean);
+const noteWords = s => yo(s).replace(/[&']/g, '').split(/[^a-zа-я0-9-]+/).filter(Boolean);
 function guessCat(note) {
   const w = noteWords(note), L = (S.money && S.money.learn) || {};
   for (const x of w) if (L[x] && MCAT.some(c => c.k === L[x])) return L[x];
   const pairs = w.slice(0, -1).map((x, i) => x + w[i + 1]); // "meal deal" → mealdeal
-  for (const x of pairs.concat(w)) { const c = MCAT.find(c => c.w.has(x)); if (c) return c.k; }
+  for (const x of pairs.concat(w)) { const c = MCAT.find(c => c.w.has(x) || (cyr(x) && c.r && ruHit(c.r, x))); if (c) return c.k; }
   return 'other';
 }
 function pence(v) {
@@ -2660,6 +2751,23 @@ const AISLES = [ // in the order you walk round a typical UK supermarket
   ['care', 'Toiletries', 'shampoo conditioner soap toothpaste toothbrush deodorant razor sunscreen moisturiser tissue plaster paracetamol ibuprofen'],
   ['other', 'Other', ''],
 ].map(([k, n, w]) => ({ k, n, w: new Set(w.split(' ').filter(Boolean)) }));
+const RU_AISLE = { // Russian stems for each aisle: картошка, морковь, молоко, хлеб...
+  veg: 'картош картоф помидор томат огур лук чеснок морков капуст свекл кабачк баклажан перец перц гриб шампиньон зелен укроп петрушк кинз базилик салат шпинат брокколи цветн кукуруз горошек фасоль стручк имбир авокадо яблок банан апельсин мандарин лимон лайм груш виноград клубник малин черник ягод персик слив абрикос арбуз дын киви манго ананас гранат фрукт овощ редис',
+  bakery: 'хлеб батон булк булоч лаваш багет пирог пирож торт круассан лепешк бублик баранк пончик',
+  meat: 'мяс куриц курин курятин бедр крыл филе фарш свинин говядин баранин телятин колбас сосиск сардельк ветчин бекон рыб лосос семг форел тунец треск креветк кальмар индейк котлет печенк',
+  dairy: 'молок кефир творог сметан сыр йогурт яйц яйк сливк ряженк простокваш сырок масло масла маслом',
+  frozen: 'заморож морожен пельмен вареник',
+  cupboard: 'рис греч макарон спагетти лапш хлопь овсянк овсян мук сахар соль специ приправ соус кетчуп майонез горчиц суп консерв горох нут чечевиц мед варень джем чай кофе круп перловк пшен манк уксус бульон какао',
+  snacks: 'чипс шоколад печен конфет сладост попкорн орех семечк сухарик батончик вафл зефир пастил мармелад',
+  drinks: 'вода воды воду сок кола лимонад пиво вино квас водк энергетик газировк напит минералк',
+  house: 'фольг пленк порошок стирал чистящ отбеливат губк батарейк лампочк туалетн салфетк мусор средств',
+  care: 'шампун кондиционер мыло зубн дезодорант бритв станк солнцезащит крем пластыр парацетамол ибупрофен прокладк тампон гель',
+};
+AISLES.forEach(a => { a.r = ruSet(RU_AISLE[a.k] || ''); });
+const RU_PHRASE = [[/сливочн\S* масл|масл\S* сливочн/, 'dairy'], [/(подсолнечн|оливков|растительн)\S* масл|масл\S* (подсолнечн|оливков|растительн)/, 'cupboard'],
+  [/туалетн\S* бумаг|бумажн\S* полотен|мешк\S* для мусора|мусорн\S* пакет|средств\S* для (посуд|мыть|стирк)|стиральн\S* порош|кондиционер\S* для бель/, 'house'],
+  [/гел\S* для душа|зубн\S* (паст|щетк)/, 'care'], [/кокосов\S* молок|соев\S* соус|томатн\S* паст/, 'cupboard'], [/рыбн\S* палоч|заморож/, 'frozen'], [/овсян\S* молок|плавлен\S* сыр/, 'dairy'],
+  [/сладк\S* картоф|молод\S* картош/, 'veg'], [/мороженое/, 'frozen'], [/кофе/, 'cupboard']];
 const PHRASE = { 'peanut butter': 'cupboard', 'ice cream': 'frozen', 'toilet roll': 'house', 'kitchen roll': 'house', 'bin bag': 'house', 'washing up': 'house', 'shower gel': 'care',
   'sweet potato': 'veg', 'coconut milk': 'cupboard', 'soy sauce': 'cupboard', 'tomato puree': 'cupboard', 'chopped tomato': 'cupboard', 'baked bean': 'cupboard', 'hot chocolate': 'cupboard',
   'cream cheese': 'dairy', 'garlic bread': 'frozen', 'fish finger': 'frozen', 'oven chip': 'frozen', 'energy drink': 'drinks', 'protein bar': 'snacks', 'olive oil': 'cupboard' };
@@ -2670,19 +2778,22 @@ function aisleFor(name) {
   if (Sh.cat && Sh.cat[k]) return Sh.cat[k];
   const ks = k.split(' ').map(sing).join(' ');
   for (const p in PHRASE) if (ks.includes(p)) return PHRASE[p];
-  const w = ks.split(/[^a-z]+/).filter(Boolean);
+  const ky = yo(ks);
+  for (const [re, a] of RU_PHRASE) if (re.test(ky)) return a;
+  const w = ky.split(/[^a-zа-я]+/).filter(Boolean);
   if (w.includes('frozen')) return 'frozen';
-  for (const x of w.slice().reverse()) { const a = AISLES.find(a => a.w.has(x)); if (a) return a.k; }
+  const order = cyr(ky) ? w : w.slice().reverse(); // the main word comes first in Russian ("молоко овсяное"), last in English
+  for (const x of order) { const a = AISLES.find(a => a.w.has(x) || (cyr(x) && ruHit(a.r, x))); if (a) return a.k; }
   return 'other';
 }
 const aisle = k => AISLES.find(a => a.k === k) || AISLES[AISLES.length - 1];
-const UNIT = /^(g|kg|ml|l|tbsp|tsp|cups?|cloves?|tins?|cans?|packs?|bags?|slices?|pinch)\b/i;
+const UNIT = /^(g|kg|ml|l|tbsp|tsp|cups?|cloves?|tins?|cans?|packs?|bags?|slices?|pinch|г|гр|кг|мл|л|шт|штук[аи]?|пач[а-я]*|бан[а-я]*|бутыл[а-я]*|упаков[а-я]*)(?![а-яa-z])/i;
 function splitItems(text) {
   let parts = String(text || '').split(/\n|,|;/);
-  if (parts.length > 1) { const lastP = parts.pop(); parts = parts.concat(lastP.split(/\s+and\s+/i)); }
-  return parts.map(x => x.replace(/^[\s•\-*–·▢☐]+|[\s.]+$/g, '').replace(/^(buy|get|pick up)\s+/i, '')).filter(x => x && x.length < 80 && !/https?:\/\//.test(x)).map(x => {
+  if (parts.length > 1) { const lastP = parts.pop(); parts = parts.concat(lastP.split(/\s+(?:and|и)\s+/i)); }
+  return parts.map(x => x.replace(/^[\s•\-*–·▢☐]+|[\s.]+$/g, '').replace(/^(buy|get|pick up|купить|купи|взять|возьми)\s+/i, '')).filter(x => x && x.length < 80 && !/https?:\/\//.test(x)).map(x => {
     let q = 1, n = x, m = n.match(/^(\d{1,2})\s*(?:x|×)?\s+(.+)$/i);
-    if (m && !UNIT.test(m[2])) { q = +m[1]; n = m[2]; } else if ((m = n.match(/^(.+?)\s*(?:x|×)\s*(\d{1,2})$/i))) { n = m[1]; q = +m[2]; }
+    if (m && !UNIT.test(m[2])) { q = +m[1]; n = m[2]; } else if ((m = n.match(/^(.+?)\s*(?:x|×)\s*(\d{1,2})$/i)) || (m = n.match(/^(.+?)\s+(\d{1,2})\s*(?:шт|штук[аи]?)\.?$/i))) { n = m[1]; q = +m[2]; }
     n = n.trim();
     return n ? { n: cap(n.slice(0, 60)), q: Math.max(1, Math.min(99, q)) } : null;
   }).filter(Boolean).slice(0, 40);
@@ -2895,7 +3006,7 @@ function gSave() {
   if (S.lsh && S.lsh.saveAs && !L.plan) { const pid = newId(); saveGym({ plans: { [pid]: { n: (S.lsh.name || L.n || 'Workout').trim().slice(0, 40), ex: L.ex.map(e => ({ x: e.x, sets: e.sets.length, rest: e.rest })), at: Date.now() } } }); }
   S.glive = null; saveLive(); closeSheet();
   // tick off a gym task on today's plan, if there is one
-  const td = todayStr(), t = itemsOn(td).find(o => !o.done && /\b(gym|workout|lift|lifting|weights|training|push day|pull day|leg day|legs)\b/i.test(o.t.title));
+  const td = todayStr(), t = itemsOn(td).find(o => !o.done && (/\b(gym|workout|lift|lifting|weights|training|push day|pull day|leg day|legs)\b/i.test(o.t.title) || /(^|[^а-яё])(спортзал|зал|тренировк|качалк)/i.test(o.t.title)));
   if (t) toggleDone(t.t.id, td);
   const nset = ex.reduce((a, e) => a + e.sets.length, 0);
   toast('Saved' + (nset ? ': ' + plural(nset, 'set') : ' your workout (' + hm(Math.max(1, Math.round((W.e - W.s) / 60000))) + ')') + (pr ? ', ' + pr + ' new best' + (pr > 1 ? 's' : '') : '') + (t ? '. Ticked off “' + t.t.title + '”.' : '.'));
@@ -3063,8 +3174,8 @@ function lifeParse(v) {
   }
   else if (ctx === 'money') return { life: 'money', title: v, need: true };
   else return null;
-  note = String(note || '').replace(/^(spent|paid|on|for)\s+/i, '').replace(/^(on|for)\s+/i, '').trim();
-  if (k === 'out' && /\b(got|received|refund|loan payment|wages|salary|paid me|from mum|from dad)\b/i.test(v)) k = 'in';
+  note = String(note || '').replace(/^(spent|paid|on|for|потратил[аи]?|заплатил[аи]?|на|за)\s+/i, '').replace(/^(on|for|на|за)\s+/i, '').trim();
+  if (k === 'out' && (/\b(got|received|refund|loan payment|wages|salary|paid me|from mum|from dad)\b/i.test(v) || /(^|[^а-яё])(получил|вернули|возврат|зарплат|стипенди|от мамы|от папы|перевел[аи]? мне)/i.test(v))) k = 'in';
   const p = pence(/,\d{3}/.test(amt) ? amt.replace(/,/g, '') : String(amt).replace(',', '.'));
   return p ? { life: 'money', title: v, k, p, note: cap(note), c: k === 'in' ? 'in' : guessCat(note) } : null;
 }
@@ -3087,7 +3198,7 @@ function lifePreview(q, pv) {
   pv.hidden = false;
 }
 function lifeTaskChip(q) {
-  if (!q || !q.title || !areaOn('shop') || !/^(buy|get|pick up)\s+\S/i.test(q.title) || q.start || q.repeat) return '';
+  if (!q || !q.title || !areaOn('shop') || !/^(buy|get|pick up|купить|купи)\s+\S/i.test(q.title) || q.start || q.repeat) return '';
   return '<button type="button" class="chip mkh" data-act="qa-shop">' + lico('cart') + 'Put it on the shopping list instead</button>';
 }
 function lifeSubmit(q) {
@@ -3962,16 +4073,16 @@ function yearMetric(k0) {
 }
 
 /* ---------- search everything ---------- */
-const NAVS = [['home', 'Home', 'home dashboard start', 'home'], ['day', 'Today', 'today day timeline plan', 'list'], ['week', 'This week', 'week', 'cal'], ['month', 'Month', 'month calendar', 'cal'],
-  ['year', 'Year in pixels', 'year pixels heatmap', 'pix'], ['focus', 'Focus', 'focus timer pomodoro stopwatch study', 'timer'], ['money', 'Money', 'money spending budget bank subscriptions bills', 'pound', 'money'],
-  ['shop', 'Shopping list', 'shopping shop groceries list', 'cart', 'shop'], ['gym', 'Gym', 'gym workout exercise lift weights', 'gym', 'gym'], ['sleep', 'Sleep and alarms', 'sleep alarm alarms wake bed bedtime wind breathing sounds insomnia diary', 'rest', 'sleep'],
-  ['insights', 'Insights', 'insights patterns stats', 'bulb'], ['wrev', 'Weekly review', 'weekly review goals', 'review'], ['pet', 'Companion', 'companion pet creature energy level', 'paw'],
-  ['habits', 'Habits', 'habits habit streak', 'check'], ['routines', 'Routines', 'routines routine', 'list'], ['settings', 'Settings', 'settings preferences theme colours colors export backup import', 'dots'],
-  ['hedit', 'Edit Home', 'edit home customise customize cards layout areas', 'edit']];
+const NAVS = [['home', 'Home', 'home dashboard start главная', 'home'], ['day', 'Today', 'today day timeline plan сегодня день', 'list'], ['week', 'This week', 'week неделя', 'cal'], ['month', 'Month', 'month calendar месяц календарь', 'cal'],
+  ['year', 'Year in pixels', 'year pixels heatmap год', 'pix'], ['focus', 'Focus', 'focus timer pomodoro stopwatch study фокус таймер учеба', 'timer'], ['money', 'Money', 'money spending budget bank subscriptions bills деньги расходы траты бюджет подписки', 'pound', 'money'],
+  ['shop', 'Shopping list', 'shopping shop groceries list покупки продукты список магазин', 'cart', 'shop'], ['gym', 'Gym', 'gym workout exercise lift weights спортзал тренировка зал', 'gym', 'gym'], ['sleep', 'Sleep and alarms', 'sleep alarm alarms wake bed bedtime wind breathing sounds insomnia diary сон будильник будильники', 'rest', 'sleep'],
+  ['insights', 'Insights', 'insights patterns stats статистика', 'bulb'], ['wrev', 'Weekly review', 'weekly review goals обзор итоги', 'review'], ['pet', 'Companion', 'companion pet creature energy level питомец', 'paw'],
+  ['habits', 'Habits', 'habits habit streak привычки', 'check'], ['routines', 'Routines', 'routines routine распорядок', 'list'], ['settings', 'Settings', 'settings preferences theme colours colors export backup import настройки', 'dots'],
+  ['hedit', 'Edit Home', 'edit home customise customize cards layout areas изменить главную', 'edit']];
 function searchHint() { return '<p class="empty">Search tasks, notes, spending, subscriptions, shopping, workouts, exercises and habits. Type a screen’s name, like Sleep or Settings, to jump there.</p>'; }
 function searchMore(raw) {
-  const q = raw.toLowerCase(), has = s => String(s || '').toLowerCase().includes(q), H = [];
-  const nav = NAVS.filter(n => (!n[4] || areaOn(n[4])) && (n[1].toLowerCase().includes(q) || (q.length >= 2 && n[2].split(' ').some(w => w.startsWith(q)))));
+  const q = yo(raw), has = s => yo(s).includes(q), H = [];
+  const nav = NAVS.filter(n => (!n[4] || areaOn(n[4])) && (yo(n[1]).includes(q) || (q.length >= 2 && n[2].split(' ').some(w => w.startsWith(q)))));
   const navH = nav.length ? '<div class="gonav">' + nav.map(n => `<button class="chip" data-act="sr-go" data-v="${n[0]}">${n[3] === 'check' ? CHECK : n[3] === 'cal' ? I.cal : n[3] === 'list' ? I.list : hico(n[3])}${n[1]}</button>`).join('') + '</div>' : '';
   const grp = (t, rows) => { if (rows.length) H.push(`<h3 class="sgh">${t} <span class="n">${rows.length}</span></h3>` + rows.slice(0, 25).join('')); };
   const row = (attrs, col, ic, t, s, amt) => `<button class="mrow" ${attrs} style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${amt ? `<span class="amt num">${amt}</span>` : ''}</button>`;
