@@ -42,6 +42,13 @@ public class KeepAliveService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** Vasek was swiped away: its sounds and timer stopped with it, so the notification goes too. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override
     public void onDestroy() {
         if (wl != null && wl.isHeld()) wl.release();
