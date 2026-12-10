@@ -2280,7 +2280,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612101406'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612101606'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3833,7 +3833,7 @@ function homeCard(k) {
 const EST = { pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">';
+  let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep'].includes(k);
     let run = 0;
@@ -5135,6 +5135,10 @@ Gym|Зал
 Review|Обзор
 =Day|День
 =Week|Неделя
+Your alarm can’t show its Stop screen|Будильник не может показать кнопку «Стоп»
+Without this, alarms ring with nothing on screen to stop them|Без этого будильник звонит, но на экране нечем его выключить
+So the alarm screen shows over the lock screen|Чтобы экран будильника появлялся поверх блокировки
+Allow notifications, so your alarm can show its Stop screen|Разреши уведомления, чтобы будильник мог показать кнопку «Стоп»
 If Android says it’s a|Если Android пишет, что это
 restricted setting|ограниченная настройка
 : open|: открой
@@ -6033,6 +6037,7 @@ const RUP = [
   [/^(.+) (more|less) than by now last week$/, (m, a, b) => a + ' ' + (b === 'more' ? 'больше' : 'меньше') + ', чем к этому дню прошлой недели'],
   [/^(\d+) points (higher|lower) than the week before$/, (m, a, b) => 'на ' + a + ' п. ' + (b === 'higher' ? 'выше' : 'ниже') + ', чем неделей раньше'],
   [/^Due today$/, 'Срок сегодня'], [/^Due tomorrow$/, 'Срок завтра'], [/^Due (.+), in (\d+) days$/, (m, a, b) => 'Срок ' + a + ', через ' + b + ' ' + ruN(+b, 'день', 'дня', 'дней')], [/^Was due (.+)$/, 'Срок был $1'],
+  [/^Android plays the sound but shows nothing until you allow (this|these):$/, 'Android включает звук, но ничего не показывает, пока ты не разрешишь:'],
   [/^Your most productive day/, null],
   [/^(\d+)$/, null],
   [/^After (.+)$/, (m, a) => 'После: ' + ruT(a).toLowerCase()], [/^Best (.+)$/, 'Рекорд: $1'], [/^(.+) done$/, (m, a) => ruT(a) + ' сделано'],
@@ -6196,6 +6201,7 @@ function maybeBedFromAlarm(a) { // setting an alarm late in the evening counts a
 function saveAlarm(a, quiet) {
   const id = a.id || newId(), body = Object.assign({}, a); delete body.id; body.at = body.at || Date.now();
   saveSleep({ alarms: { [id]: body } }); buzz();
+  if (NATIVE && body.on && S.perm && S.perm.notifications !== 'granted') setTimeout(() => { toast('Allow notifications, so your alarm can show its Stop screen'); nat('requestNotifications').then(refreshPerm).catch(() => {}); }, 600);
   if (!quiet) { const at = nextRing(Object.assign({ id }, body)); if (body.on && at && !maybeBedFromAlarm(Object.assign({ id }, body))) toast('Alarm set for ' + hhmm(at) + ', ' + untilText(at)); }
   return id;
 }
@@ -6210,6 +6216,7 @@ const TASKS = [['none', 'None'], ['math', 'Maths'], ['type', 'Type a sentence'],
 function alarmHTML() {
   const A = S.aed, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`, rep = (A.days || []).length;
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
+  if (NATIVE && alarmBlockers().length) h += alarmBlockers().map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('');
   const at = nextRing(A);
   h += `<div class="al-t"><input type="time" id="al-time" class="al-time num" value="${esc(A.t)}" aria-label="Alarm time"><p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
   h += `<div class="fld"><span class="lb">Repeat</span><div class="aldays" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button data-act="al-day" data-v="${d}" aria-pressed="${(A.days || []).includes(d)}" aria-label="${V.DAY_LONG[d]}">${V.DAY_SHORT[d].slice(0, 1)}</button>`).join('')}</div>` +
@@ -6357,17 +6364,32 @@ function cantSleepHTML() {
 function wakeNow() { const d = logWake(Date.now(), { src: 'manual' }); S.night = false; if (S.ssnd) sleepStop(); openCheckin(d); }
 
 /* ---------- the Sleep screen ---------- */
+// What stops an alarm from showing its screen: without notifications Android plays the sound but shows nothing at all
+function alarmBlockers() {
+  const P = S.perm; if (!NATIVE || !P) return [];
+  const miss = [];
+  if (P.notifications !== 'granted') miss.push(['notif', 'Allow notifications', 'Without this, alarms ring with nothing on screen to stop them']);
+  if (P.fullScreen === false) miss.push(['fullscreen', 'Allow full-screen alarms', 'So the alarm screen shows over the lock screen']);
+  if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
+  return miss;
+}
+function alarmWarnHTML(where) {
+  if (!alarmList().some(a => a.on)) return '';
+  const miss = alarmBlockers(); if (!miss.length) return '';
+  return `<div class="${where === 'home' ? 'hc ' : 'card '}permc"><div class="hc-h"><h2>Your alarm can’t show its Stop screen</h2></div><p class="hc-e">Android plays the sound but shows nothing until you allow ${miss.length === 1 ? 'this' : 'these'}:</p>` +
+    miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('') + '</div>';
+}
 function permCard() {
   const P = S.perm; if (!NATIVE || !P) return '';
   const miss = [];
-  if (P.notifications !== 'granted') miss.push(['notif', 'Allow notifications', 'So alarms and bedtime reminders can show up']);
+  if (P.notifications !== 'granted') miss.push(['notif', 'Allow notifications', 'Without this, alarms ring with nothing on screen to stop them']);
   if (P.fullScreen === false) miss.push(['fullscreen', 'Allow full-screen alarms', 'So the alarm shows over the lock screen']);
   if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
   if (P.battery === false) miss.push(['battery', 'Let Vasek run in the background', 'Samsung can put apps to sleep. Choose “Unrestricted”.']);
   if (!miss.length) return '';
   return `<div class="card permc"><h2 class="ch">Make sure alarms ring</h2>${miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('')}</div>`;
 }
-function refreshPerm() { if (!NATIVE) return; nat('permissions').then(p => { const was = JSON.stringify(S.perm); S.perm = p; if (JSON.stringify(p) !== was && S.view === 'life' && S.life === 'sleep') render(); }).catch(() => {}); }
+function refreshPerm() { if (!NATIVE) return; nat('permissions').then(p => { const was = JSON.stringify(S.perm); S.perm = p; if (JSON.stringify(p) !== was) { render(); if (S.sheet === 'alarm') renderSheet(); } }).catch(() => {}); }
 function alarmsCard() {
   const L = alarmList();
   let h = `<div class="card alc"><h2 class="ch">Alarms<button class="lnk cn" data-act="al-new">+ Add</button></h2>`;
