@@ -28,6 +28,8 @@ jobs:
         with:
           python-version: '3.12'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Signing key
         env:
           GH_TOKEN: ${{ github.token }}
