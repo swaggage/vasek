@@ -64,17 +64,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   var info = {}; try { info = JSON.parse(R.info() || '{}'); } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var RU = !!info.ru, L = function (en, ru) { return RU ? ru : en; };
+  if (RU) { document.documentElement.lang = 'ru'; $('snz').textContent = 'Отложить'; $('stop').textContent = 'Стоп'; }
+  var DAYS = RU ? ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function tick() { var d = new Date(); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); $('date').textContent = DAYS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
   tick(); setInterval(tick, 1000);
-  $('lbl').textContent = info.label || 'Alarm';
+  $('lbl').textContent = info.label || L('Alarm', 'Будильник');
   var task = info.task || 'none', snzOk = !!info.canSnooze;
-  if (snzOk) { $('snz').hidden = false; $('snz').textContent = 'Snooze ' + (info.snz || 10) + ' min' + (info.snzLeft > 0 ? ' (' + info.snzLeft + ' left)' : ''); }
+  if (snzOk) { $('snz').hidden = false; $('snz').textContent = L('Snooze ', 'Отложить на ') + (info.snz || 10) + L(' min', ' мин') + (info.snzLeft > 0 ? L(' (' + info.snzLeft + ' left)', ' (осталось ' + info.snzLeft + ')') : ''); }
   $('snz').onclick = function () { R.snooze(); };
   var quiet = function () { try { R.quiet(25); } catch (e) {} };
-  var finish = function () { $('task').innerHTML = '<div class="done"><h2>Good morning</h2><p class="note">Opening Vasek…</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
+  var finish = function () { $('task').innerHTML = '<div class="done"><h2>' + L('Good morning', 'Доброе утро') + '</h2><p class="note">' + L('Opening Vasek…', 'Открываю Vasek…') + '</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
   if (task === 'none') { $('stop').onclick = function () { R.dismiss(); }; return; }
-  $('stop').textContent = { math: 'Stop: solve 3 sums', type: 'Stop: type a sentence', memory: 'Stop: memory game', shake: 'Stop: shake your phone' }[task] || 'Stop';
+  $('stop').textContent = (RU ? { math: 'Стоп: реши 3 примера', type: 'Стоп: набери фразу', memory: 'Стоп: игра на память', shake: 'Стоп: потряси телефон' } : { math: 'Stop: solve 3 sums', type: 'Stop: type a sentence', memory: 'Stop: memory game', shake: 'Stop: shake your phone' })[task] || L('Stop', 'Стоп');
   $('note').textContent = 'The sound goes quiet while you do it.';
   $('stop').onclick = function () { quiet(); $('sun').style.display = 'none'; $('stop').hidden = true; $('note').hidden = true; $('task').hidden = false; start(); };
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
@@ -88,7 +90,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
         if (Math.random() < .5) { var c = rnd(23, 89), d = rnd(14, 79); return [c + ' + ' + d, c + d]; }
         var e = rnd(52, 99), f = rnd(14, e - 10); return [e + ' − ' + f, e - f];
       };
-      var draw = function () { T.innerHTML = '<p class="prog">Sum ' + (n + 1) + ' of 3</p><p class="q">' + cur[0] + ' =</p><div class="ans" id="ans">' + (typed || '&nbsp;') + '</div><div class="pad">' +
+      var draw = function () { T.innerHTML = '<p class="prog">' + L('Sum ', 'Пример ') + (n + 1) + L(' of 3', ' из 3') + '</p><p class="q">' + cur[0] + ' =</p><div class="ans" id="ans">' + (typed || '&nbsp;') + '</div><div class="pad">' +
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '<button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" aria-label="Check">✓</button></div>'; };
       cur = make(); draw();
       T.onclick = function (ev) {
@@ -101,20 +103,20 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
         draw();
       };
     } else if (task === 'type') {
-      var P = ['I am awake and getting up now', 'Today is going to be a good day', 'My feet are on the floor', 'Up I get, one step at a time', 'Good morning, time to rise'];
+      var P = RU ? ['Я проснулся и уже встаю', 'Сегодня будет хороший день', 'Мои ноги уже на полу', 'Встаю, шаг за шагом', 'Доброе утро, пора вставать'] : ['I am awake and getting up now', 'Today is going to be a good day', 'My feet are on the floor', 'Up I get, one step at a time', 'Good morning, time to rise'];
       var ph = P[rnd(0, P.length - 1)], norm = function (s) { return s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); };
-      T.innerHTML = '<p class="prog">Type this exactly</p><p class="phrase">' + ph + '</p><input class="typ" id="typ" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="Type the sentence"><button class="b stop" id="tok">Done</button>';
+      T.innerHTML = '<p class="prog">' + L('Type this exactly', 'Набери точно так') + '</p><p class="phrase">' + ph + '</p><input class="typ" id="typ" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="Type the sentence"><button class="b stop" id="tok">' + L('Done', 'Готово') + '</button>';
       var inp = $('typ'); inp.focus();
       inp.oninput = function () { quiet(); if (norm(inp.value) === norm(ph)) finish(); };
       $('tok').onclick = function () { if (norm(inp.value) === norm(ph)) finish(); else { inp.classList.remove('bad'); void inp.offsetWidth; inp.classList.add('bad'); } };
     } else if (task === 'memory') {
       var size = 3, round = 0, lit = [], hits = [], showing = false;
-      var draw2 = function () { T.innerHTML = '<p class="prog" id="mp">Round ' + (round + 1) + ' of 2: watch the squares</p><div class="grid" id="grid" style="grid-template-columns:repeat(' + size + ',1fr)">' +
+      var draw2 = function () { T.innerHTML = '<p class="prog" id="mp">' + L('Round ', 'Раунд ') + (round + 1) + L(' of 2: watch the squares', ' из 2: запомни квадраты') + '</p><div class="grid" id="grid" style="grid-template-columns:repeat(' + size + ',1fr)">' +
         Array.apply(null, Array(size * size)).map(function (_, i) { return '<button data-i="' + i + '" aria-label="Square ' + (i + 1) + '"></button>'; }).join('') + '</div>'; };
       var show = function () {
         lit = []; hits = []; while (lit.length < 4) { var r = rnd(0, size * size - 1); if (lit.indexOf(r) < 0) lit.push(r); }
         draw2(); showing = true; lit.forEach(function (i) { T.querySelector('[data-i="' + i + '"]').classList.add('lit'); });
-        setTimeout(function () { showing = false; T.querySelectorAll('.lit').forEach(function (b) { b.classList.remove('lit'); }); var m = $('mp'); if (m) m.textContent = 'Round ' + (round + 1) + ' of 2: tap the 4 squares'; }, 2200);
+        setTimeout(function () { showing = false; T.querySelectorAll('.lit').forEach(function (b) { b.classList.remove('lit'); }); var m = $('mp'); if (m) m.textContent = L('Round ', 'Раунд ') + (round + 1) + L(' of 2: tap the 4 squares', ' из 2: нажми 4 квадрата'); }, 2200);
       };
       show();
       T.onclick = function (ev) {
@@ -125,7 +127,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       };
     } else if (task === 'shake') {
       var need = 30, got = 0, last = 0, moved = false, C = 2 * Math.PI * 70;
-      T.innerHTML = '<p class="prog">Shake your phone</p><div class="ring"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#3a1826" stroke-width="14"/><circle id="arc" cx="80" cy="80" r="70" fill="none" stroke="#FFC23D" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 ' + C + '" style="opacity:0"/></svg><b id="cnt">' + need + '</b></div><button class="tapb" id="tapb" hidden>No shaking? Tap here 40 times</button>';
+      T.innerHTML = '<p class="prog">' + L('Shake your phone', 'Потряси телефон') + '</p><div class="ring"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#3a1826" stroke-width="14"/><circle id="arc" cx="80" cy="80" r="70" fill="none" stroke="#FFC23D" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 ' + C + '" style="opacity:0"/></svg><b id="cnt">' + need + '</b></div><button class="tapb" id="tapb" hidden>' + L('No shaking? Tap here 40 times', 'Не трясётся? Нажми сюда 40 раз') + '</button>';
       var upd = function () { $('cnt').textContent = Math.max(0, need - got); $('arc').setAttribute('stroke-dasharray', (C * Math.min(1, got / need)) + ' ' + C); $('arc').style.opacity = got ? 1 : 0; if (got >= need) finish(); };
       window.addEventListener('devicemotion', function (e) {
         var a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return; moved = true;

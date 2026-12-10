@@ -113,6 +113,18 @@ log('keep-awake service running:', 'KeepAliveService' in adb('shell', 'dumpsys',
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:false}).then(() => 'keep off')"))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('6_notifications.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
 
+section('calendar download, widget, card payments')
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','fetchText',{url:'https://raw.githubusercontent.com/swaggage/vasek/main/README.md'}).then(r => 'download: ' + r.status + ', ' + (r.text || '').length + ' characters')"))
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setWidget',{json: JSON.stringify({d: new Date().toISOString().slice(0, 10), day: 'Smoke test', left: 2, done: 0, rows: [{t: 'Stats lecture', at: '10:00'}], alarm: 'Alarm 07:30', lo: 'Lights out 23:30'})}).then(() => 'widget data set')"))
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setBank',{on:true}).then(r => 'card payments on, access: ' + r.bank)"))
+adb('shell', 'cmd', 'notification', 'allow_listener', PKG + '/' + PKG + '.BankListener'); time.sleep(3)
+log('access after allowing:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','permissions').then(r => String(r.bank))"))
+adb('shell', 'cmd', 'notification', 'post', '-S', 'bigtext', '-t', 'Card payment', 'smoke_bank', 'You paid £4.50 at Tesco Express with your card'); time.sleep(4)
+log('captured:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getCaptures').then(r => JSON.stringify(r.items))"))
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('7_card_payment.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setBank',{on:false}).then(() => 'card payments off')"))
+log('widget registered:', 'VasekWidget' in adb('shell', 'dumpsys', 'appwidget'))
+
 section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')
 log('crash log:', crash.strip()[:3000] or 'none')

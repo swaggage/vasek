@@ -111,6 +111,7 @@ public class VasekAlarmPlugin extends Plugin {
         r.put("exact", AlarmStore.exactOk(c));
         PowerManager pm = c.getSystemService(PowerManager.class);
         r.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+        r.put("bank", BankListener.allowed(c));
         return r;
     }
 
@@ -147,6 +148,10 @@ public class VasekAlarmPlugin extends Plugin {
             i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pk);
         } else if ("exact".equals(what) && Build.VERSION.SDK_INT >= 31) {
             i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pk);
+        } else if ("listener".equals(what)) {
+            i = Build.VERSION.SDK_INT >= 30
+                    ? new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new android.content.ComponentName(c, BankListener.class).flattenToString())
+                    : new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
         } else if ("battery".equals(what)) {
             i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pk);
         } else {
@@ -267,5 +272,86 @@ public class VasekAlarmPlugin extends Plugin {
         AlarmManager.AlarmClockInfo info = am == null ? null : am.getNextAlarmClock();
         r.put("at", info == null ? 0 : info.getTriggerTime());
         call.resolve(r);
+    }
+
+    /** Downloads a calendar (.ics) for the website, which isn't allowed to read other sites' files itself. */
+    @PluginMethod
+    public void fetchText(PluginCall call) {
+        String url = call.getString("url", "");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Only https links");
+            return;
+        }
+        new Thread(() -> {
+            java.net.HttpURLConnection h = null;
+            try {
+                String u = url;
+                int code = 0;
+                for (int hop = 0; hop < 5; hop++) {
+                    h = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                    h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setInstanceFollowRedirects(false);
+                    h.setRequestProperty("User-Agent", "Vasek calendar");
+                    code = h.getResponseCode();
+                    if (code >= 300 && code < 400 && h.getHeaderField("Location") != null) {
+                        String next = new java.net.URL(new java.net.URL(u), h.getHeaderField("Location")).toString();
+                        h.disconnect();
+                        if (!next.startsWith("https://")) throw new Exception("The link moved to a page that isn't secure");
+                        u = next;
+                        continue;
+                    }
+                    break;
+                }
+                JSObject r = new JSObject();
+                r.put("status", code);
+                if (code >= 200 && code < 300) {
+                    java.io.InputStream in = h.getInputStream();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 8 * 1024 * 1024) throw new Exception("That calendar is too big");
+                        out.write(buf, 0, n);
+                    }
+                    in.close();
+                    r.put("text", out.toString("UTF-8"));
+                }
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Couldn't download it" : e.getMessage());
+            } finally {
+                if (h != null) h.disconnect();
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void setWidget(PluginCall call) {
+        Context c = getContext();
+        c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).edit().putString("json", call.getString("json", "{}")).apply();
+        try { VasekWidget.updateAll(c); } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setBank(PluginCall call) {
+        Context c = getContext();
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        BankListener.prefs(c).edit().putBoolean("on", on).apply();
+        if (!on) BankListener.save(c, new JSONArray());
+        call.resolve(perms());
+    }
+
+    @PluginMethod
+    public void getCaptures(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("items", new JSArray(BankListener.list(getContext()).toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void dropCapture(PluginCall call) {
+        BankListener.drop(getContext(), call.getString("id", ""));
+        call.resolve();
     }
 }

@@ -172,6 +172,7 @@ public class RingActivity extends Activity {
                 int n = AlarmService.snoozes, max = a.optInt("snzMax", 3);
                 o.put("label", a.optString("label", ""));
                 o.put("task", a.optString("task", "none"));
+                o.put("ru", a.optInt("ru", 0));
                 o.put("lvl", a.optString("lvl", "normal"));
                 o.put("snz", a.optInt("snz", 10));
                 o.put("canSnooze", AlarmStore.canSnooze(a, n));

@@ -537,7 +537,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     fUpdate();
   }, () => {});
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid);
 }
 const queues = new Map();
 function queue(key, fn) {
@@ -577,7 +577,7 @@ function saveSettings() {
   if (store.planner) queue('planner', () => store.planner.set({ schema: 1, settings: S.settings }));
 }
 function putHabit(x) {
-  const b = { name: x.name || 'Habit', color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null,
+  const b = { name: x.name || 'Habit', color: COLORS[x.color] ? x.color : null, icon: ICONS[x.icon] ? x.icon : null, wk: hWk(x) || null,
     order: x.order || Date.now(), doneDates: x.doneDates || {}, createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.habits.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
@@ -634,6 +634,8 @@ function whenLabel(date, week) {
 /* ---------- deadlines ----------
    A deadline is when something is due; the planned day is when you'll do it (Things 3 / Todoist idea).
    Countdowns stay calm: a missed deadline just says "Was due Mon", never red. */
+// A clock time on a day, as milliseconds (V.toDate gives noon, which is right for counting days but not for times)
+function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, Math.floor(min / 60), min % 60).getTime(); }
 const dayDiff = (a, b) => Math.round((V.toDate(b) - V.toDate(a)) / 864e5);
 const shortDay = d => { const n = dayDiff(todayStr(), d); return n >= 0 && n < 7 ? V.DAY_SHORT[V.weekday(d)] : V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d); };
 function dueText(dl) {
@@ -739,7 +741,7 @@ function nowNext(d, timed) {
   if (d !== todayStr()) return '';
   const n = nowMin(), live = timed.filter(x => !x.o.done);
   const cur = live.find(x => x.s <= n && x.e > n), nxt = live.filter(x => x.s > n).sort((p, q) => p.s - q.s)[0];
-  const bit = (lbl, x, rest, pct) => { const L = look(x.o.t); return `<button class="nnb${pct != null ? ' live' : ''}" data-act="edit" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}${pct != null ? ';--p:' + pct + '%' : ''}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
+  const bit = (lbl, x, rest, pct) => { const L = look(x.o.t); return `<button class="nnb${pct != null ? ' live' : ''}" data-act="${x.o.ext ? 'ext-open' : 'edit'}" data-v="${esc(x.o.t.id)}" data-id="${esc(x.o.t.id)}" data-date="${d}" style="${tone(L.c)}${pct != null ? ';--p:' + pct + '%' : ''}"><span class="nl">${lbl}</span>${ico(L.icon)}<b>${esc(x.o.t.title)}</b><span class="num">${rest}</span></button>`; };
   let h = '';
   if (cur) { const left = cur.e - n; h += bit('Now', cur, `<em>${left < 60 ? left + ' min' : V.fmtDur(left)} left</em>${isWide() ? ' · until ' + V.fromMin(cur.e) : ''}`, Math.round((n - cur.s) / Math.max(1, cur.e - cur.s) * 100)); }
   if (nxt && (!cur || isWide())) { const m = nxt.s - n; h += bit('Next', nxt, (isWide() ? V.fromMin(nxt.s) + ' · ' : '') + 'in ' + (m < 60 ? m + ' min' : V.fmtDur(Math.round(m / 5) * 5))); }
@@ -749,7 +751,7 @@ function nowNext(d, timed) {
 }
 function dayHTML() {
   const d = S.day, td = todayStr(), items = itemsOn(d);
-  const timed0 = items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e }; });
+  const timed0 = items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e }; }).concat(extTimed(d));
   [TL.a, TL.b] = dayRange(d, timed0);
   const timed = layout(timed0.map(x => Object.assign(x, { ve: Math.max(x.e, x.s + (MINH - 3) / TL.ppm) })));
   const untimed = items.filter(o => !o.start), tray = trayFor(V.mondayOf(d)), nd = noDate(), nm = nowMin();
@@ -761,6 +763,7 @@ function dayHTML() {
   for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
+    if (x.o.ext) { h += extBlk(x, d); continue; }
     const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * TL.ppm);
     const tm = o.start + (o.dur ? '–' + V.fromMin(x.e) : '');
     const past = d < td || (d === td && x.e <= nm);
@@ -778,6 +781,7 @@ function dayHTML() {
   const n = untimed.length + tray.length, left = untimed.concat(tray).filter(o => !o.done).length;
   h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + lifeBlock() + habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${!n ? '' : left ? left : '<span class="alld">' + CHECK + 'all done</span>'}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
+  h += extOn(d).filter(e => e.all).map(extRow).join('');
   if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   const eve = untimed.filter(o => o.t.evening), day = untimed.filter(o => !o.t.evening);
   h += day.map(o => rowHTML(o, { drag: true })).join('');
@@ -805,22 +809,22 @@ function streaks(x, td) {
   for (const k of Object.keys(dd).filter(k => dd[k] && k <= td).sort()) { run = prev && V.addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; }
   return { cur, best };
 }
-const days = n => n + ' day' + (n === 1 ? '' : 's');
+const days = n => RUON ? n + ' ' + ruN(n, 'день', 'дня', 'дней') : n + ' day' + (n === 1 ? '' : 's');
 function streakText(s) { return s.cur ? days(s.cur) + ' in a row · best ' + s.best : s.best ? 'Best ' + days(s.best) : 'New habit'; }
 const habitList = () => [...S.habits.values()].sort((a, b) => (a.order || 0) - (b.order || 0));
 const CHECK = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function habitRow(x, d, act) {
   const L = look({ title: x.name, color: x.color, icon: x.icon }), on = !!(x.doneDates || {})[d];
   return `<div class="row hrow${on ? ' done' : ''}" data-hid="${esc(x.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
-    `<span class="rt"><span class="ti">${esc(x.name)}</span><span class="meta"><span>${streakText(streaks(x, todayStr()))}</span></span></span>` +
+    `<span class="rt"><span class="ti">${esc(x.name)}</span><span class="meta"><span>${habitMeta(x)}</span></span></span>` +
     `<button class="tick" data-act="${act}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${d > todayStr() ? ' disabled' : ''}><i>${I.check}</i></button></div>`;
 }
 // Habits as one row of tap-to-tick chips (phone: under the week strip; laptop: top of the side panel).
 function habitChips(d) {
-  const list = habitList(), open = list.filter(x => !(x.doneDates || {})[d]), done = list.filter(x => (x.doneDates || {})[d]);
+  const list = habitList(), open = list.filter(x => !hDone(x, d)), done = list.filter(x => hDone(x, d));
   const td = todayStr(), off = d > td ? ' disabled' : '';
   const chip = (x, on) => { const L = look({ title: x.name, color: x.color, icon: x.icon }), st = streaks(x, td);
-    return `<button class="hb${on ? ' on' : ''}" data-act="habit" data-hid="${esc(x.id)}" style="${tone(L.c)}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${off}><span class="cap">${on ? CHECK : ico(L.icon)}</span><span class="hbt"><b>${esc(x.name)}</b><small>${st.cur ? '🔥 ' + days(st.cur) : st.best ? 'Best ' + days(st.best) : 'New'}</small></span></button>`; };
+    return `<button class="hb${on ? ' on' : ''}" data-act="habit" data-hid="${esc(x.id)}" style="${tone(L.c)}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${off}><span class="cap">${on ? CHECK : ico(L.icon)}</span><span class="hbt"><b translate="no">${esc(x.name)}</b><small>${hWk(x) ? esc(Math.min(7, wkCount(x, td)) + '/' + hWk(x) + ' this week') : st.cur ? '🔥 ' + days(st.cur) : st.best ? 'Best ' + days(st.best) : 'New'}</small></span></button>`; };
   let h = '<div class="hbs" role="group" aria-label="Habits">';
   h += open.map(x => chip(x, false)).join('');
   if (list.length && !open.length) h += `<span class="hdone">${CHECK}All habits done</span>`;
@@ -830,7 +834,7 @@ function habitChips(d) {
   return h + '</div>';
 }
 function habitsBlock(d) {
-  const list = habitList(), done = list.filter(x => (x.doneDates || {})[d]).length;
+  const list = habitList(), done = list.filter(x => hDone(x, d)).length;
   return `<div class="hab"><div class="hab-h"><h2>Habits${list.length ? ` <span class="n">${done}/${list.length}</span>` : ''}</h2>${list.length ? '<button class="lnk" data-act="habits">Edit</button>' : ''}</div>${habitChips(d)}</div>`;
 }
 function toggleHabit(id, d, el) {
@@ -843,22 +847,23 @@ function toggleHabit(id, d, el) {
 }
 function addHabitNamed(v) {
   v = (v || '').trim(); if (!v) return false;
-  putHabit({ id: newId(), name: v, order: Date.now() });
-  toast('Habit added: ' + v + ' · every day');
+  const m = v.match(WKRE), wk = m ? (m[1] ? +m[1] : m[2].toLowerCase() === 'once' ? 1 : 2) : 0; if (m && v.replace(WKRE, '').trim()) v = cap(v.replace(WKRE, '').trim());
+  putHabit({ id: newId(), name: v, order: Date.now(), wk: wk > 0 && wk < 7 ? wk : 0 });
+  toast('Habit added: ' + v + ' · ' + (wk > 0 && wk < 7 ? (wk === 1 ? 'once' : wk + ' times') + ' a week' : 'every day'));
   return true;
 }
 function habitsSheetHTML() {
-  let h = `<div class="sh-h"><h2 id="shTitle">Edit habits</h2>${xBtn}</div><p class="sub">Habits repeat every day. Rename or delete them here.</p>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">Edit habits</h2>${xBtn}</div><p class="sub">Rename habits, choose how often, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.</p>`;
   h += habitList().map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon });
     return `<div class="row hrow" data-hid="${esc(x.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
-      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name"><button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button></div>`; }).join('');
-  h += '<div class="sub-in"><input id="h-new" placeholder="New habit, e.g. drink water" aria-label="New habit" enterkeyhint="done"><button class="btn" data-act="h-add">Add</button></div>';
+      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name">${habitFreqSel(x)}<button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button></div>`; }).join('');
+ h += '<div class="sub-in"><input id="h-new" placeholder="New habit, e.g. drink water, or gym 3 times a week" aria-label="New habit" enterkeyhint="done"><button class="btn" data-act="h-add">Add</button></div>';
   return h + '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>';
 }
 function addHabit() { const el = $('#h-new'); if (addHabitNamed(el && el.value)) { renderSheet(); const n = $('#h-new'); if (n) n.focus(); } }
 // The daily pop-up: today's unticked habits, once per day (remembered across devices)
 function habitsTodayHTML() {
-  const td = todayStr(), open = habitList().filter(x => !(x.doneDates || {})[td]);
+  const td = todayStr(), open = habitList().filter(x => !hDone(x, td));
   let h = `<div class="sh-h"><h2 id="shTitle">Today's habits</h2>${xBtn}</div>`;
   if (!open.length) return h + `<div class="alldone"><b>All done</b>Nice. See you tomorrow.</div><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>`;
   h += '<p class="sub">Tick what you’ve done. The rest stay on Today.</p>' + open.map(x => habitRow(x, td, 'habit')).join('');
@@ -870,7 +875,7 @@ function maybeHabits() {
   S.habitsChecked = true; // only when the app opens (or a new day starts), not after adding a habit
   if (S.view === 'home') return; // Home already shows today's habits
   if (S.settings.habitsPrompted === td) return;
-  if (!habitList().some(x => !(x.doneDates || {})[td])) return;
+  if (!habitList().some(x => !hDone(x, td))) return;
   S.settings.habitsPrompted = td; saveSettings();
   openSheet('habits-today');
 }
@@ -906,7 +911,7 @@ function fstate(f, now = Date.now()) {
   return { phase: 'done', left: 0, total: b, done: w };
 }
 const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s / 60)) + ':' + V.pad(s % 60); };
-const hm = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+const hm = m => RUON ? (m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '')) : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
 const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
 const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: true, focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
@@ -1291,7 +1296,7 @@ function stripHTML() {
     const d = V.addDays(mon, i), items = itemsOn(d);
     const dots = items.filter(o => !o.done).slice(0, 4).map(o => `<i style="background:${look(o.t).c}"></i>`).join('');
     h += `<button class="sd${d === S.day ? ' sel' : ''}${d === td ? ' td' : ''}" data-act="openday" data-d="${d}" aria-label="${V.DAY_LONG[i + 1]} ${V.ddmm(d)}, ${items.length} tasks"${d === S.day ? ' aria-current="date"' : ''}>` +
-      `<span class="sdw">${'MTWTFSS'[i]}</span><span class="sdn">${+d.slice(8)}</span><span class="sdots">${dots}</span></button>`;
+      `<span class="sdw">${V.DAY_SHORT[i + 1].slice(0, 1)}</span><span class="sdn">${+d.slice(8)}</span><span class="sdots">${dots}</span></button>`;
   }
   return h + '</div>';
 }
@@ -1306,7 +1311,8 @@ function weekHTML() {
     const d = V.addDays(mon, i), items = itemsOn(d);
     h += `<div class="wday${d === td ? ' today' : ''}"><button class="wd-h" data-act="openday" data-d="${d}" aria-label="Open ${V.DAY_LONG[i + 1]} ${V.ddmm(d)}"><b>${V.DAY_SHORT[i + 1]}</b><span>${V.ddmm(d)}</span><em>${I.chev}</em></button>`;
     const dues = [...S.tasks.values()].filter(t => t.deadline === d && !t.done && !t.repeat && !items.some(o => o.t.id === t.id));
-    h += items.length || dues.length ? items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
+    const xe = extOn(d);
+    h += items.length || dues.length || xe.length ? xe.map(extRow).join('') + items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
     h += '</div>';
   }
   h += '</div>';
@@ -1318,11 +1324,11 @@ function weekHTML() {
 function monthHTML() {
   const [y, m] = S.month.split('-').map(Number), first = S.month + '-01', start = V.mondayOf(first), td = todayStr();
   const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
-  let h = '<section class="month" data-keep><div class="mgrid">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<div class="mh">${x}</div>`).join('');
+  let h = '<section class="month" data-keep><div class="mgrid">' + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<div class="mh">${x}</div>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i), items = itemsOn(d), open = items.filter(o => !o.done).length;
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
-    const md = '<span class="mdots">' + items.filter(o => !o.done).slice(0, 4).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
+    const md = '<span class="mdots">' + extOn(d).slice(0, 2).map(e => `<i class="xd" style="background:${COLORS[e.c]}"></i>`).join('') + items.filter(o => !o.done).slice(0, 4 - Math.min(2, extOn(d).length)).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
     const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
     const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
     h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
@@ -1400,7 +1406,7 @@ function renderHeader() {
   $('#h1').textContent = h1; $('#sub').textContent = sub;
   document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = !isCal(S.view); });
   const cs = $('#cseg'); if (cs) { cs.hidden = !isCal(S.view); const ch = isCal(S.view) ? calSegHTML() : ''; if (cs.innerHTML !== ch) cs.innerHTML = ch; }
-  const bk = $('#back'); if (bk) { bk.hidden = !(S.view === 'life' && S.life); $('.top').classList.toggle('subv', !bk.hidden); }
+  const bk = $('#back'); if (bk) { bk.hidden = !(S.view === 'life' && S.life && !navTabs().includes(S.life)); $('.top').classList.toggle('subv', !bk.hidden); }
   const pg = $('#prog'); pg.innerHTML = '';
   if (S.view === 'day') {
     const items = itemsOn(S.day), n = items.length, k = items.filter(o => o.done).length;
@@ -1412,8 +1418,9 @@ function renderHeader() {
     if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
+  navSync(); const ct = curTab();
   document.querySelectorAll('[data-act=tab]').forEach(b => {
-    if (b.dataset.v === (isCal(S.view) ? 'cal' : S.view)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
@@ -1581,7 +1588,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (sleepSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1590,7 +1597,7 @@ function calHTML(ym, sel, act) {
   const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
   const prev = m === 1 ? (y - 1) + '-12' : y + '-' + V.pad(m - 1), next = m === 12 ? (y + 1) + '-01' : y + '-' + V.pad(m + 1);
   let h = `<div class="cal"><div class="cal-h"><button class="ib" data-act="calnav" data-ym="${prev}" aria-label="Previous month">${I.left}</button><span>${V.MONTH_LONG[m - 1]} ${y}</span>` +
-    `<button class="ib" data-act="calnav" data-ym="${next}" aria-label="Next month">${I.chev}</button></div><div class="cal-g">` + 'MTWTFSS'.split('').map(x => `<span>${x}</span>`).join('');
+    `<button class="ib" data-act="calnav" data-ym="${next}" aria-label="Next month">${I.chev}</button></div><div class="cal-g">` + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<span>${x}</span>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i);
     h += `<button class="${d.slice(0, 7) !== ym ? 'out' : ''}${d === td ? ' td' : ''}" data-act="${act}" data-d="${d}" aria-pressed="${d === sel}" aria-label="${V.fmtDay(d)}">${+d.slice(8)}</button>`;
@@ -1649,7 +1656,7 @@ function formHTML() {
     const wd = V.weekday(f.date), dom = +f.date.slice(8), cur = f.repeat ? f.repeat.type : 'none';
     const opts = [['none', "Doesn't repeat"], ['daily', 'Every day'], ['weekly', 'Every week on ' + V.DAY_LONG[wd]], ['weekdays', 'On chosen weekdays'], ['monthly', 'Every month on the ' + V.ordinal(dom)]];
     h += `<div class="fld"><label for="f-rep">Repeat</label><select class="sel" id="f-rep">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    if (cur === 'weekdays') h += '<div class="wdays">' + [1, 2, 3, 4, 5, 6, 7].map(i => `<button data-act="f-wd" data-v="${i}" aria-pressed="${f.repeat.days.includes(i)}" aria-label="${V.DAY_LONG[i]}">${'MTWTFSS'[i - 1]}</button>`).join('') + '</div>';
+    if (cur === 'weekdays') h += '<div class="wdays">' + [1, 2, 3, 4, 5, 6, 7].map(i => `<button data-act="f-wd" data-v="${i}" aria-pressed="${f.repeat.days.includes(i)}" aria-label="${V.DAY_LONG[i]}">${V.DAY_SHORT[i].slice(0, 1)}</button>`).join('') + '</div>';
     if (f.id && f.repeat) h += '<p class="note-s">Changes here apply to every repeat.</p>';
     h += '</div>';
   }
@@ -1792,7 +1799,7 @@ function exportAll() {
   const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {}, focusTags: (S.flog && S.flog.tags) || {}, life: lifeExport(), me: S.me };
   saveFile('vasek-backup-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'Your backup');
 }
-const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const plural = (n, w) => RUON && RUW[w] ? n + ' ' + ruN(n, ...RUW[w]) : n + ' ' + w + (n === 1 ? '' : 's');
 const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(id) ? id : newId();
 function readBackup(text) {
   let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Vasek backup."); }
@@ -1910,7 +1917,7 @@ function settingsHTML() {
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
     `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Vasek is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
     (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Vasek is closed.</p></div>' : '<p class="note-s">For a reminder when Vasek is closed, use the Vasek app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
-    `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
+    plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
     '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Vasek backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
@@ -2048,7 +2055,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!homeAct(act, b) && !sleepAct(act, b)) lifeAct(act, b, e);
+    default: if (!homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2067,7 +2074,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (homeInput(e) || sleepInput(e) || lifeInput(e)) return;
+  if (homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -2078,7 +2085,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (homeChange(e) || sleepChange(e) || lifeChange(e)) return;
+  if (homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -2273,7 +2280,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612100950'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612101106'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2381,14 +2388,14 @@ function lifeConnect(db, uid) {
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   LS.money.onSnapshot(s => {
     const x = s.data() || {};
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {} };
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {} };
     moneyCatchUp(); redraw();
   }, () => {});
   LS.months.onSnapshot(s => {
     const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.tx) || {}; }
     S.mtx = m; S.mtxLoaded = true; moneyCatchUp(); redraw();
   }, () => {});
-  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {} }; redraw(); }, () => {});
+  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
   LS.gym.onSnapshot(s => {
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
@@ -2402,6 +2409,7 @@ function lifeConnect(db, uid) {
 
 /* ---------- navigation ---------- */
 function lifeGo(sub) {
+  if (sub === 'insights' || sub === 'year') { S.rvt = sub === 'year' ? 'year' : 'patterns'; sub = 'review'; }
   S.view = 'life'; S.life = sub || null; S.night = false;
   render();
   const lv = $('#main .lv'); if (lv) lv.scrollTop = 0;
@@ -2412,7 +2420,7 @@ function lifeHead() {
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
   if (L === 'sleep') { const t = sleepTimes(), nx = nextAlarm(); return { h1: 'Sleep', sub: nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
-  if (L === 'insights') return { h1: 'Insights', sub: 'How your areas link up' };
+  if (L === 'review') return { h1: 'Review', sub: S.rvt === 'year' ? 'Every day of the year as a square' : S.rvt === 'patterns' ? 'What tends to go together' : 'This week so far' };
   if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
   return { h1: 'Life', sub: 'Your areas, insights and companion' };
 }
@@ -2423,7 +2431,7 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'insights' ? insightsHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : hubHTML();
+  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : hubHTML();
   return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
@@ -2590,7 +2598,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h += '<div class="mcols"><div>' + moneyWeek(sf) + subsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
+  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
   return h;
 }
 function moneyWeek(sf) {
@@ -2619,7 +2627,7 @@ function catCard() {
 function txRow(t) {
   const c = mcat(t.c);
   return `<button class="mrow" data-act="m-edit" data-tid="${esc(t.id)}" data-m="${esc(t.m)}" style="${tone(COLORS[c.c])}"><span class="cap">${lico(c.i)}</span>` +
-    `<span class="rt"><b>${esc(t.n || c.n)}</b><small>${t.s ? 'Subscription' : c.n}</small></span><span class="amt num${t.k === 'in' ? ' in' : ''}">${t.k === 'in' ? '+' : ''}${gbp(t.p)}</span></button>`;
+    `<span class="rt">${t.n ? `<b translate="no">${esc(t.n)}</b>` : `<b>${esc(c.n)}</b>`}<small>${t.s ? 'Subscription' : c.n}</small></span><span class="amt num${t.k === 'in' ? ' in' : ''}">${t.k === 'in' ? '+' : ''}${gbp(t.p)}</span></button>`;
 }
 function recentCard() {
   const all = allTx(), td = todayStr(), L = all.slice(0, S.mshow);
@@ -2636,7 +2644,7 @@ function subRow(s) {
   const n = dayDiff(todayStr(), s.next);
   const when = s.trial ? `Free trial ends ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : shortDay(s.next)}, then ${gbp(s.p)} ${CYC[s.cyc || 'm'][1]}` : (n === 0 ? 'Payment today' : n === 1 ? 'Renews tomorrow' : 'Renews ' + shortDay(s.next));
   return `<button class="mrow" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><span class="cap">${lico('rep')}</span>` +
-    `<span class="rt"><b>${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
+    `<span class="rt"><b translate="no">${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
 }
 function subsCard() {
   const L = subList(), mo = L.reduce((a, s) => a + perMonth(s), 0);
@@ -2662,8 +2670,9 @@ function spendHTML() {
   return `<div class="sh-h"><h2>${L.id ? (out ? 'Edit spending' : 'Edit money in') : out ? 'Log spending' : 'Money in'}</h2>${xBtn}</div>` +
     (L.s ? '<p class="sub">This was added automatically from your subscriptions.</p>' : '') +
     `<div class="seg" role="group" aria-label="Spent or received"><button data-act="m-k" data-v="out" aria-pressed="${out}">Spent</button><button data-act="m-k" data-v="in" aria-pressed="${!out}">Money in</button></div>` +
+    (!L.id && out ? usualChips() : '') +
     `<div class="fld"><label for="m-amt">Amount</label><div class="amt-in"><span>£</span><input id="m-amt" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
-    `<div class="fld"><label for="m-note">${out ? 'What for' : 'From'}</label><input id="m-note" class="tin tsm" autocomplete="off" maxlength="80" placeholder="${out ? 'e.g. meal deal' : 'e.g. student loan'}" value="${esc(L.note)}"></div>` +
+    `<div class="fld"><label for="m-note">${out ? 'What for' : 'From'}</label><input id="m-note" class="tin tsm" autocomplete="off" maxlength="80" placeholder="${out ? 'e.g. meal deal' : 'e.g. student loan'}" value="${esc(L.note)}"><p class="hint2" id="m-hint"></p></div>` +
     (out ? `<div class="fld"><span class="lb">Category${L.c ? '' : ' <span class="muted">· picked from what you typed</span>'}</span><div class="seg mcats" id="m-cats">${catChips(c)}</div></div>` : '') +
     `<div class="fld"><span class="lb">When</span><div class="seg">${dayChips('m-day', L.d)}<input type="date" id="m-date" class="datein" max="${td}" value="${L.d}" aria-label="Pick a date"></div></div>` +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="m-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="m-save">${L.id ? 'Save' : out ? 'Log it' : 'Add it'}</button></div>`;
@@ -2805,7 +2814,8 @@ function shopAdd(list) {
   for (const it of list) {
     const k = skey(it.n), ex = items.find(x => skey(x.n) === k);
     if (ex) { if (ex.done) { part[ex.id] = { done: false, at: Date.now() }; back++; } continue; }
-    part[newId()] = { n: it.n, q: it.q || 1, c: aisleFor(it.n), done: false, at: Date.now() + added };
+    const hh = (S.shop && S.shop.hist && S.shop.hist[k]) || {};
+    part[newId()] = { n: it.n, q: it.q || 1, c: aisleFor(it.n), done: false, at: Date.now() + added, p: hh.p || null, st: S.shopSt || hh.st || '' };
     added++;
   }
   if (added || back) saveShop({ items: part });
@@ -2817,7 +2827,7 @@ function buyAgain() {
 }
 function clearTicked() {
   const done = shopItems().filter(x => x.done), items = {}, hist = {}, H = (S.shop && S.shop.hist) || {};
-  for (const x of done) { const k = skey(x.n); items[x.id] = null; hist[k] = { n: x.n, c: x.c, k: ((H[k] && H[k].k) || 0) + 1, t: Date.now() }; }
+  for (const x of done) { const k = skey(x.n); items[x.id] = null; hist[k] = { n: x.n, c: x.c, k: ((H[k] && H[k].k) || 0) + 1, t: Date.now(), p: x.p || (H[k] && H[k].p) || null, st: x.st || '', ts: ((H[k] && H[k].ts) || []).slice(-5).concat(Date.now()) }; }
   if (done.length) saveShop({ items, hist });
   // tidy: once lots of deleted items have built up, rewrite the list without them
   const dead = Object.values((S.shop && S.shop.items) || {}).filter(v => !v).length;
@@ -2825,9 +2835,9 @@ function clearTicked() {
   return done.length;
 }
 function shopHTML() {
-  const items = shopItems(), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain();
-  let h = '';
-  if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x]) => `<button class="chip" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}</button>`).join('')}</div></div>`;
+  const fs = S.shopSt || '', items = shopItems().filter(x => !fs || x.st === fs || !x.st), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain2();
+  let h = shopTop();
+  if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x, due]) => `<button class="chip${due ? ' due' : ''}" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}${due ? ' <small>usually about now</small>' : ''}</button>`).join('')}</div></div>`;
   if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Vasek sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Vasek from your browser to add them all at once.</p></div>`;
   let list = '';
   for (const a of AISLES) {
@@ -2835,18 +2845,22 @@ function shopHTML() {
     list += `<h3 class="aisle">${a.n}<span class="n">${L.length}</span></h3>${L.map(shopRow).join('')}`;
   }
   if (list) h += `<div class="card slist">${list}</div>`;
-  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
+  const tro = done.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0);
+  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbp(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
     `<div class="sp-f"><button class="btn pri wide" data-act="sp-done">${lico('pound')}Done shopping, log what I spent</button></div>`;
   return h;
 }
 function shopRow(x) {
   return `<div class="srow${x.done ? ' done' : ''}" data-iid="${esc(x.id)}"><button class="tick" data-act="sp-tick" aria-label="${x.done ? 'Put back on the list' : 'Got it'}" style="${tone(COLORS.peach)}"><i>${I.check}</i></button>` +
-    `<button class="st" data-act="sp-edit"><b>${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}</button></div>`;
+    `<button class="st" data-act="sp-edit"><b translate="no">${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}${x.nt || (x.st && !S.shopSt) ? `<small>${esc([x.nt, S.shopSt ? '' : x.st].filter(Boolean).join(' · '))}</small>` : ''}${x.p ? `<span class="pr num">${gbp(x.p * (x.q || 1))}</span>` : ''}</button></div>`;
 }
 function itemHTML() {
   const L = S.lsh;
   return `<div class="sh-h"><h2>Item</h2>${xBtn}</div><div class="fld"><label for="it-n">Name</label><input id="it-n" class="tin tsm" maxlength="60" value="${esc(L.n)}"></div>` +
     `<div class="fld"><span class="lb">How many</span><div class="stepper"><button class="ib" data-act="it-q" data-v="-1" aria-label="Fewer"${L.q <= 1 ? ' disabled' : ''}>${lico('minus')}</button><b class="num">${L.q}</b><button class="ib" data-act="it-q" data-v="1" aria-label="More">${lico('plus')}</button></div></div>` +
+    `<div class="fld"><label for="it-p">Price each <span class="muted">Optional</span></label><div class="amt-in sm"><span>£</span><input id="it-p" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.p)}"></div></div>` +
+    `<div class="fld"><label for="it-nt">Note <span class="muted">Optional</span></label><input id="it-nt" class="tin tsm" maxlength="60" placeholder="e.g. the big pack, or brand" value="${esc(L.nt)}"></div>` +
+    `<div class="fld"><span class="lb">Shop <span class="muted">Optional</span></span><div class="chips">${STORES.map(n => `<button class="chip" data-act="it-st" data-v="${esc(n)}" aria-pressed="${L.st === n}">${esc(n)}</button>`).join('')}</div></div>` +
     `<div class="fld"><span class="lb">Aisle</span><div class="seg sm">${AISLES.map(a => `<button data-act="it-aisle" data-v="${a.k}" aria-pressed="${L.c === a.k}">${a.n}</button>`).join('')}</div></div>` +
     `<div class="sh-f"><button class="btn del" data-act="it-del">Remove</button><span class="sp"></span><button class="btn pri" data-act="it-save">Save</button></div>`;
 }
@@ -2885,7 +2899,7 @@ function workouts() {
 const exHistory = x => workouts().map(w => ({ w, e: (w.ex || []).find(e => e.x === x) })).filter(o => o.e && o.e.sets && o.e.sets.length);
 function exBest(x) { let b = 0, set = null; for (const o of exHistory(x)) for (const z of o.e.sets) { const v = e1(z.w, z.r); if (v > b) { b = v; set = z; } } return { b, set }; }
 const prevSets = x => { const h = exHistory(x)[0]; return h ? h.e.sets : []; };
-function gymWeek() { const mon = V.toDate(V.mondayOf(todayStr())).getTime(), L = workouts().filter(w => w.s >= mon); return { n: L.length, mins: L.reduce((a, w) => a + Math.max(1, Math.round(((w.e || w.s) - w.s) / 60000)), 0) }; }
+function gymWeek() { const mon = atMin(V.mondayOf(todayStr()), 0), L = workouts().filter(w => w.s >= mon); return { n: L.length, mins: L.reduce((a, w) => a + Math.max(1, Math.round(((w.e || w.s) - w.s) / 60000)), 0) }; }
 const gymWeekText = () => { const g = gymWeek(); return g.n ? plural(g.n, 'workout') + ' this week · ' + hm(g.mins) : 'No workouts yet this week'; };
 const planList = () => kept(S.gym && S.gym.plans).map(([id, p]) => Object.assign({}, p, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
 function saveGym(part) { S.gym = deep(S.gym || { plans: {}, custom: {} }, part); mergeTo(LS.gym, 'gym', part); scheduleRender(); }
@@ -2913,10 +2927,10 @@ function gymHomeHTML() {
   h += '<div class="gcols"><div><div class="card"><h2 class="ch">Your workouts</h2>';
   h += P.length ? P.map(p => {
     const names = (p.ex || []).map(e => exDef(e.x).n), last = W.find(w => w.plan === p.id || w.n === p.n);
-    return `<div class="gplan"><button class="gp-b" data-act="g-plan-edit" data-pid="${esc(p.id)}"><b>${esc(p.n)}</b><small>${esc(names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) : '')) || 'No exercises yet'}</small><small class="muted">${last ? 'Last done ' + shortDay(V.ymd(new Date(last.s))) : 'Not done yet'}</small></button>` +
+    return `<div class="gplan"><button class="gp-b" data-act="g-plan-edit" data-pid="${esc(p.id)}"><b translate="no">${esc(p.n)}</b><small>${esc(names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) : '')) || 'No exercises yet'}</small><small class="muted">${last ? 'Last done ' + shortDay(V.ymd(new Date(last.s))) : 'Not done yet'}</small></button>` +
       `<button class="btn pri" data-act="g-start" data-pid="${esc(p.id)}">Start</button></div>`;
   }).join('') : '<p class="muted">Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.</p>';
-  h += `<button class="btn wide" data-act="g-plan-new">${lico('plus')}New workout</button></div></div><div>`;
+  h += `<button class="btn wide" data-act="g-plan-new">${lico('plus')}New workout</button></div>${progressCard()}</div><div>`;
   if (W.length) {
     h += '<div class="card"><h2 class="ch">Recent</h2>' + W.slice(0, 8).map(w => {
       const sets = (w.ex || []).reduce((a, e) => a + e.sets.length, 0);
@@ -2935,12 +2949,12 @@ function liveHTML() {
   L.ex.forEach((e, i) => {
     const D = exDef(e.x), pv = prevSets(e.x), bw = D.k === 'b';
     h += `<div class="card gex"><div class="gx-h"><b>${esc(D.n)}</b><span class="muted">${e.rest ? 'Rest ' + mmss(e.rest * 1000) : 'No rest timer'}</span><button class="ib" data-act="g-exm" data-i="${i}" aria-label="Options for ${esc(D.n)}">${lico('more')}</button></div>` +
-      `<div class="gx-t"><span>Set</span><span>Last time</span><span>${bw ? '+kg' : 'kg'}</span><span>${e.x === 'plank' ? 'Secs' : 'Reps'}</span><span></span></div>`;
+      gymAimHTML(i) + `<div class="gx-t"><span>Set</span><span>Last time</span><span>${bw ? '+kg' : 'kg'}</span><span>${e.x === 'plank' ? 'Secs' : 'Reps'}</span><span></span></div>`;
     e.sets.forEach((z, j) => {
-      const p = pv[j] || pv[pv.length - 1];
+      const p = pv[j] || pv[pv.length - 1], sg = gSuggest(e.x, j);
       h += `<div class="gx-r${z.ok ? ' ok' : ''}"><span class="sn">${z.pr ? '<b class="prb">PR</b>' : j + 1}</span><span class="gpv num">${p ? esc(fmtSet(e.x, p)) : '–'}</span>` +
-        `<input id="gw-${i}-${j}" class="gin num" inputmode="decimal" autocomplete="off" placeholder="${p && p.w ? kg(p.w) : bw ? '0' : ''}" value="${esc(z.w)}" aria-label="Weight, set ${j + 1}">` +
-        `<input id="gr-${i}-${j}" class="gin num" inputmode="numeric" autocomplete="off" placeholder="${p ? p.r : ''}" value="${esc(z.r)}" aria-label="Reps, set ${j + 1}">` +
+        `<input id="gw-${i}-${j}" class="gin num" inputmode="decimal" autocomplete="off" placeholder="${sg && sg.w ? kg(sg.w) : p && p.w ? kg(p.w) : bw ? '0' : ''}" value="${esc(z.w)}" aria-label="Weight, set ${j + 1}">` +
+        `<input id="gr-${i}-${j}" class="gin num" inputmode="numeric" autocomplete="off" placeholder="${sg ? sg.r : p ? p.r : ''}" value="${esc(z.r)}" aria-label="Reps, set ${j + 1}">` +
         `<button class="tick" data-act="g-set" data-i="${i}" data-j="${j}" aria-label="${z.ok ? 'Undo this set' : 'Done this set'}" style="${tone(COLORS.sky)}"><i>${I.check}</i></button></div>`;
     });
     h += `<div class="gx-f"><button class="lnk" data-act="g-addset" data-i="${i}">${lico('plus')}Add set</button>${e.sets.length > 1 ? `<button class="lnk" data-act="g-rmset" data-i="${i}">${lico('minus')}Remove set</button>` : ''}</div></div>`;
@@ -2953,8 +2967,9 @@ function gSet(i, j) {
   const D = exDef(e.x), pv = prevSets(e.x), p = pv[j] || pv[pv.length - 1], before = j > 0 ? e.sets[j - 1] : null;
   if (z.ok) { z.ok = false; z.pr = false; saveLive(); render(); return; }
   const num = v => +String(v).replace(',', '.');
-  if (z.w === '' || z.w == null) z.w = p && p.w ? p.w : before && before.w !== '' ? before.w : D.k === 'b' ? 0 : '';
-  if (z.r === '' || z.r == null) z.r = p ? p.r : before && before.r !== '' ? before.r : '';
+  const sg = gSuggest(e.x, j);
+  if (z.w === '' || z.w == null) z.w = sg && sg.w ? sg.w : p && p.w ? p.w : before && before.w !== '' ? before.w : D.k === 'b' ? 0 : '';
+  if (z.r === '' || z.r == null) z.r = sg ? sg.r : p ? p.r : before && before.r !== '' ? before.r : '';
   if (!(num(z.r) > 0)) { toast(e.x === 'plank' ? 'Type how many seconds first' : 'Type how many reps first'); const el = $('#gr-' + i + '-' + j); if (el) el.focus(); return; }
   if (D.k === 'w' && !(num(z.w) >= 0 && String(z.w) !== '')) { toast('Type the weight first'); const el = $('#gw-' + i + '-' + j); if (el) el.focus(); return; }
   z.w = num(z.w) || 0; z.r = Math.round(num(z.r)); z.ok = true;
@@ -3047,8 +3062,9 @@ function pickDone(x) {
 }
 function exmHTML() {
   const L = S.glive, i = S.lsh.i, e = L && L.ex[i]; if (!e) return '';
-  const D = exDef(e.x), H = exHistory(e.x).slice(0, 4), B = exBest(e.x);
-  return `<div class="sh-h"><h2>${esc(D.n)}</h2>${xBtn}</div>` +
+  const D = exDef(e.x), H = exHistory(e.x).slice(0, 4), B = exBest(e.x), sg = gSuggest(e.x, 0), wu = sg && sg.w ? warmups(e.x, sg.w) : [], pl = sg && BAR.has(e.x) ? plates(sg.w) : null;
+  return `<div class="sh-h"><h2>${esc(D.n)}</h2>${xBtn}</div>` + sparkSVG(exTrend(e.x), COLORS.sky) +
+    (sg ? `<div class="fld"><span class="lb">Today</span><p class="brow"><span>Aim</span><b class="num">${sg.w ? kg(sg.w) + ' kg × ' : ''}${sg.r}</b></p><p class="note-s">${esc(sg.why)}.</p>${wu.length ? `<p class="brow"><span>Warm-up</span><span class="num">${wu.map(([w, r]) => kg(w) + ' × ' + r).join(', ')}</span></p>` : ''}${pl && pl.length ? `<p class="brow"><span>Plates each side</span><span class="num">${pl.map(kg).join(' + ')}</span></p>` : ''}</div>` : '') +
     `<div class="fld"><span class="lb">Rest after each set</span><div class="seg sm">${[[0, 'Off'], [60, '1:00'], [90, '1:30'], [120, '2:00'], [180, '3:00'], [240, '4:00']].map(([v, l]) => `<button data-act="exm-rest" data-v="${v}" aria-pressed="${(e.rest || 0) === v}">${l}</button>`).join('')}</div></div>` +
     `<div class="fld"><span class="lb">History</span>${B.set ? `<p class="brow"><span>Best</span><b class="num">${esc(fmtSet(e.x, B.set))}</b></p>` : ''}${H.length ? H.map(o => `<p class="brow"><span>${V.fmtDay(V.ymd(new Date(o.w.s)))}</span><span class="num">${o.e.sets.map(z => esc(fmtSet(e.x, z))).join(', ')}</span></p>`).join('') : '<p class="muted">First time doing this one.</p>'}</div>` +
     `<div class="sh-f"><button class="btn del" data-act="exm-rm">Remove exercise</button><span class="sp"></span>${i ? '<button class="btn" data-act="exm-up">Move up</button>' : ''}</div>`;
@@ -3063,7 +3079,7 @@ function wviewHTML() {
 /* =====================================================================================================
    SLEEP
    ===================================================================================================== */
-const SLP = () => Object.assign({ wake: '07:30', need: 480, sound: 'rain', vol: 0.3, timer: 45 }, S.settings.sleep || {});
+const SLP = () => Object.assign({ wake: '07:30', need: 480, sound: 'rain', vol: 0.3, timer: 45, caf: '14:00' }, S.settings.sleep || {});
 function sleepTimes() { const s = SLP(), w = V.toMin(s.wake), lo = (w - s.need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need: s.need }; }
 function windState() {
   const n = nowMin(), { lo, wd } = sleepTimes(), within = (a, b) => a <= b ? n >= a && n < b : n >= a || n < b;
@@ -3126,6 +3142,7 @@ function sleepSetHTML() {
     `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
     `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
+    `<div class="fld"><label for="sl-caf">Last coffee or tea by</label><input type="time" id="sl-caf" class="tin tsm" value="${esc(L.caf || '14:00')}"><p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="sl-save">Save</button></div>`;
 }
 const BREATH = {
@@ -3324,10 +3341,10 @@ function lifeAct(act, b) {
     case 'sub-del': { const s0 = M().subs[L.id], id = L.id; closeSheet(); if (s0) { saveMoney({ subs: { [id]: null } }); toast(s0.n + ' deleted', () => saveMoney({ subs: { [id]: s0 } })); } break; }
     // shopping
     case 'sp-tick': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) saveShop({ items: { [id]: { done: !x.done, at: x.done ? Date.now() : x.at } } }); break; }
-    case 'sp-edit': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) { S.lsh = { id, n: x.n, q: x.q || 1, c: x.c || 'other' }; openSheet('item'); } break; }
+    case 'sp-edit': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) { S.lsh = { id, n: x.n, q: x.q || 1, c: x.c || 'other', p: x.p ? (x.p / 100).toFixed(2) : '', nt: x.nt || '', st: x.st || '' }; openSheet('item'); } break; }
     case 'sp-again': { const h = S.shop.hist[b.dataset.k]; if (h) shopAdd([{ n: h.n, q: 1 }]); break; }
     case 'sp-clear': { const n = clearTicked(); toast(plural(n, 'item') + ' cleared'); break; }
-    case 'sp-done': S.lsh = { amt: '', store: '' }; openSheet('shopdone'); setTimeout(() => { const el = $('#sp-amt'); if (el) el.focus(); }, 80); break;
+    case 'sp-done': { const tro = shopItems().filter(x => x.done).reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0); S.lsh = { amt: tro ? (tro / 100).toFixed(2) : '', store: S.shopSt || '' }; } openSheet('shopdone'); setTimeout(() => { const el = $('#sp-amt'); if (el) el.focus(); }, 80); break;
     case 'sp-skip': { const n = clearTicked(); closeSheet(); toast(plural(n, 'item') + ' cleared'); break; }
     case 'sp-donesave': {
       const p = pence(L.amt); if (!p || p < 0) { toast('Type what you paid, like 23.40'); break; }
@@ -3336,7 +3353,7 @@ function lifeAct(act, b) {
     }
     case 'it-q': L.q = Math.max(1, Math.min(99, L.q + num(v))); renderSheet(); break;
     case 'it-aisle': L.c = v; renderSheet(); break;
-    case 'it-save': { if (!L.n.trim()) { toast('Give it a name'); break; } const x = S.shop.items[L.id], part = { items: { [L.id]: { n: cap(L.n.trim()), q: L.q, c: L.c } } }; if (x && x.c !== L.c) part.cat = { [skey(L.n)]: L.c }; saveShop(part); closeSheet(); break; }
+    case 'it-save': { if (!L.n.trim()) { toast('Give it a name'); break; } const x = S.shop.items[L.id], pp = pence(L.p), part = { items: { [L.id]: { n: cap(L.n.trim()), q: L.q, c: L.c, p: pp && pp > 0 ? pp : null, nt: (L.nt || '').trim().slice(0, 60), st: L.st || '' } } }; if (pp > 0) part.hist = { [skey(L.n)]: { n: cap(L.n.trim()), c: L.c, p: pp } }; if (x && x.c !== L.c) part.cat = { [skey(L.n)]: L.c }; saveShop(part); closeSheet(); break; }
     case 'it-del': { const id = L.id, x0 = S.shop.items[id]; closeSheet(); saveShop({ items: { [id]: null } }); if (x0) toast(x0.n + ' removed', () => saveShop({ items: { [id]: x0 } })); break; }
     // gym
     case 'g-start': gStart(b.dataset.pid); break;
@@ -3373,9 +3390,9 @@ function lifeAct(act, b) {
     case 'sl-stop': sleepStop(); break;
     case 'sl-night': S.night = true; render(); break;
     case 'sl-nightoff': S.night = false; render(); break;
-    case 'sl-set': { const s = SLP(); S.lsh = { wake: s.wake, need: s.need }; openSheet('sleepset'); break; }
+    case 'sl-set': { const s = SLP(); S.lsh = { wake: s.wake, need: s.need, caf: s.caf || '14:00' }; openSheet('sleepset'); break; }
     case 'sl-need': L.need = num(v); renderSheet(); break;
-    case 'sl-save': if (/^\d{2}:\d{2}$/.test(L.wake)) { setSleep({ wake: L.wake, need: L.need }); closeSheet(); render(); } else toast('Pick a time to get up'); break;
+    case 'sl-save': if (/^\d{2}:\d{2}$/.test(L.wake)) { setSleep({ wake: L.wake, need: L.need, caf: /^\d{2}:\d{2}$/.test(L.caf || '') ? L.caf : '14:00' }); closeSheet(); render(); remindSync(); } else toast('Pick a time to get up'); break;
     case 'sl-tomorrow': go('day', V.addDays(todayStr(), 1)); break;
     case 'br-start': brStart(v); break;
     // shared
@@ -3407,6 +3424,7 @@ function lifeInput(e) {
   if (g && S.glive) { const z = S.glive.ex[+g[2]] && S.glive.ex[+g[2]].sets[+g[3]]; if (z) { z[g[1]] = t.value.replace(/[^\d.,]/g, '').slice(0, 6); saveLive(true); } return true; }
   if (id === 'sl-vol') { setSleep({ vol: +t.value }, true); clearTimeout(S.slvT); S.slvT = setTimeout(saveSettings, 600); if (S.ssnd) sleepFade(); return true; }
   if (id === 'sl-wake' && L) { L.wake = t.value; return true; }
+  if (id === 'sl-caf' && L) { L.caf = t.value; return true; }
   return false;
 }
 function lifeChange(e) {
@@ -3415,6 +3433,7 @@ function lifeChange(e) {
   if (id === 'sub-trial' && L) { L.trial = t.checked; renderSheet(); return true; }
   if (id === 'gd-plan' && L) { L.saveAs = t.checked; renderSheet(); return true; }
   if (id === 'sl-wake' && L) { L.wake = t.value; return true; }
+  if (id === 'sl-caf' && L) { L.caf = t.value; return true; }
   return ['m-amt', 'm-note', 'ms-bal', 'ms-payp', 'ms-payd', 'sub-n', 'sub-p', 'sub-next', 'it-n', 'sp-amt', 'sp-store', 'pl-n', 'ex-q', 'gd-name', 'g-name', 'sl-vol'].includes(id) || /^g[wr]-/.test(id);
 }
 function lifeKey(e) {
@@ -3503,7 +3522,7 @@ function homeConnect(db, uid) {
   try { HS.me = db.doc('data/users/' + uid + '/me'); } catch (_) { return; }
   HS.me.onSnapshot(s => {
     const x = s.data() || {};
-    S.me = { days: x.days || {}, weeks: x.weeks || {} };
+    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd: x.cd || {} };
     if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
   }, () => {});
 }
@@ -3519,7 +3538,7 @@ const HCARDS = [['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pe
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
-  for (const k of all) if (!order.includes(k)) order.push(k);
+  for (const k of all) if (!order.includes(k)) { const prev = all.slice(0, all.indexOf(k)).reverse().find(x => order.includes(x)); order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, k); }
   return { order, hide: Object.assign({}, h.hide || {}), chips: Array.isArray(h.chips) ? h.chips.filter(k => GLANCE[k]) : DEFCHIPS.slice() };
 }
 const cardArea = k => { const c = HCARDS.find(x => x[0] === k); return c && c[2]; };
@@ -3536,7 +3555,8 @@ function tabGo(v) {
   }
   if (v === 'cal') return go(isCal(S.view) ? S.view : S.calv, todayStr());
   if (v === 'focus') return go('focus');
-  if (v === 'life') return lifeGo(S.view === 'life' ? null : S.life);
+  if (v === 'life') return lifeGo(S.view === 'life' || navTabs().includes(S.life) ? null : S.life);
+  if (NAVP[v]) { const was = S.view === 'life' && S.life === v; lifeGo(v); if (was) { const lv = $('#main .lv'); if (lv) lv.scrollTo({ top: 0, behavior: 'smooth' }); } return; }
   go(v, v === 'day' ? todayStr() : focusDate());
 }
 function calGo(v) {
@@ -3711,12 +3731,14 @@ function mornHTML() {
     '<div class="row2"><button class="btn" data-act="hm-movetoday">Move all to today</button><button class="btn" data-act="hm-sort">Choose for each</button></div>');
   h += hrow(I.list, open.length ? plural(open.length, 'task') + ' to do today' : 'Nothing planned for today',
     (first ? 'Next: ' + first.start + ' ' + esc(first.t.title) : open.length ? 'None at a set time' : 'Tap + to add something') + (e ? ' · finish around ' + (e.fin >= 1440 ? 'midnight' : V.fromMin(e.fin)) : ''));
+  h += planWarnRow();
+  { const ev = extOn(td).filter(x => x.all || x.e > n); if (ev.length) h += hrow(I.cal, plural(ev.length, 'calendar event') + ' today', esc(ev.slice(0, 3).map(x => (x.all ? '' : V.fromMin(x.s) + ' ') + x.t).join(', ') + (ev.length > 3 ? '…' : ''))); }
   if (areaOn('money')) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
   if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(I.moon, 'Lights out ' + V.fromMin(t.lo) + ' tonight', 'For ' + hm(t.need) + ' of sleep before ' + V.fromMin(t.w)); }
   return h + `</div><div class="row2 hm-f"><button class="btn" data-act="hm-openday">Open today</button><button class="btn pri" data-act="hm-plan">${CHECK}Plan done</button></div></div>`;
 }
 function eveHTML() {
-  const td = todayStr(), tm = V.addDays(td, 1), items = itemsOn(td), done = items.filter(o => o.done).length, H = habitList(), hd = H.filter(x => (x.doneDates || {})[td]).length;
+  const td = todayStr(), tm = V.addDays(td, 1), items = itemsOn(td), done = items.filter(o => o.done).length, H = habitList(), hd = H.filter(x => hDone(x, td)).length;
   const st = [[done + '/' + items.length, 'tasks done']];
   if (H.length) st.push([hd + '/' + H.length, 'habits']);
   const fm = focusStats().mins; if (fm) st.push([hm(fm), 'focus']);
@@ -3736,7 +3758,7 @@ function eveHTML() {
 const GLANCE = {
   next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
-  habits: { n: 'Habits', get() { const H = habitList(), td = todayStr(); return H.length ? { v: H.filter(x => (x.doneDates || {})[td]).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
+  habits: { n: 'Habits', get() { const H = habitList(), td = todayStr(); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
   left: { n: 'Money left today', area: 'money', get() { const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
   spent: { n: 'Spent today', area: 'money', get() { const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
@@ -3804,6 +3826,7 @@ function homeCard(k) {
     case 'gym': case 'money': case 'shop': case 'sleep': return areaTile(k, 'hc half');
     case 'week': return weekCard();
     case 'insight': return insightCard();
+    case 'count': return countCard();
   }
   return '';
 }
@@ -3955,7 +3978,7 @@ function dayRows(n = 56) {
   const rows = [];
   for (let i = n; i >= 1; i--) {
     const d = V.addDays(td, -i), o = X[d] || {}; let hn = 0, h = 0;
-    for (const x of H) if (st[x.id] && st[x.id] <= d) { hn++; if ((x.doneDates || {})[d]) h++; }
+    for (const x of H) if (!hWk(x) && st[x.id] && st[x.id] <= d) { hn++; if ((x.doneDates || {})[d]) h++; }
     rows.push({ d, wd: V.weekday(d), t: o.t || 0, h, hn, f: o.f || 0, w: o.w || 0, m: sp[d] || 0, br: o.br || 0, any: !!X[d] || !!sp[d] });
   }
   const f = rows.findIndex(r => r.any); return f < 0 ? [] : rows.slice(f);
@@ -3968,7 +3991,7 @@ function vizCmp(rows, col) {
 }
 function vizDays(vals, col, fmt) {
   const mx = Math.max(...vals) || 1, hi = vals.indexOf(Math.max(...vals));
-  return `<div class="iv-d" style="${col ? tone(col) : '--tc:var(--acc)'}">` + vals.map((v, i) => `<div class="ivd${i === hi && v ? ' hi' : ''}"><em class="num">${fmt(v)}</em><i style="height:${Math.max(3, Math.round(v / mx * 56))}px"></i><span>${'MTWTFSS'[i]}</span></div>`).join('') + '</div>';
+  return `<div class="iv-d" style="${col ? tone(col) : '--tc:var(--acc)'}">` + vals.map((v, i) => `<div class="ivd${i === hi && v ? ' hi' : ''}"><em class="num">${fmt(v)}</em><i style="height:${Math.max(3, Math.round(v / mx * 56))}px"></i><span>${V.DAY_SHORT[i + 1].slice(0, 1)}</span></div>`).join('') + '</div>';
 }
 function vizWeeks(W, col, fmt) {
   const mx = Math.max(...W.map(w => w[1])) || 1;
@@ -4033,7 +4056,7 @@ function insights() {
         viz: vizCmp([[mn(ym), sa, gbp(sa, true)], [mn(pm) + ' by now', sb, gbp(sb, true)]], COLORS.mint) });
     }
   }
-  INC = out; INT = Date.now(); return out;
+  sleepInsights(out); INC = out; INT = Date.now(); return out;
 }
 function insightsHTML() {
   const L = insights();
@@ -4046,10 +4069,8 @@ function insightsHTML() {
 function hubMore() {
   const P = petInfo(), row = (v, ic, col, t, s) => `<button class="mrow" data-act="${v === 'wrev' ? 'wr-open' : v === 'year' ? 'h-year' : 'life-go'}" data-v="${v}" style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${t}</b><small>${s}</small></span>${I.chev}</button>`;
   return '<div class="card hubm">' +
-    row('pet', hico('paw'), tone(COLORS.butter), esc(petName()), `Your companion · Level ${P.lvl} · ${P.stage}`) +
-    row('insights', hico('bulb'), '--tc:var(--acc)', 'Insights', 'Patterns between your areas') +
-    row('wrev', hico('review'), tone(COLORS.peri), 'Weekly review', reviewDueW() ? 'Ready for this week' : 'Look back, sort what’s left, set goals') +
-    row('year', hico('pix'), tone(COLORS.sage), 'Year in pixels', 'Every day of the year as a square') + '</div>';
+    row('review', hico('review'), tone(COLORS.peri), 'Review', reviewDueW() ? 'Your weekly review is ready' : 'Your week, patterns between areas, and the year in squares') +
+    row('pet', hico('paw'), tone(COLORS.butter), esc(petName()), `Your companion · Level ${P.lvl} · ${P.stage}`) + '</div>';
 }
 
 /* ---------- year in pixels: everything, or one area ---------- */
@@ -4173,6 +4194,1909 @@ function homeChange(e) {
 }
 
 /* =====================================================================================================
+   PLUS: what was added in December 2026, after research into other "life OS" apps.
+   - Bottom bar: Sleep gets its own place next to Focus (Material 3 allows 3 to 5 places, plus the add button).
+     Which places sit there can be changed in Settings, like Samsung Health and Google Fit let you pick tabs.
+   - Review: Insights, the weekly review and Year in pixels in one place, with three switches (This week,
+     Patterns, Year). Patterns now include one-tap day tags (coffee late, alcohol, a late meal...) compared with
+     the night's sleep, the way Sleep Cycle's "sleep notes" and Exist's correlations work. Patterns, not causes.
+   - Countdowns to exams and key dates on Home (Rise and Structured both show "days until").
+   - Plan your day warns when there's more planned than free time before you wind down (Sunsama's daily limit).
+   - Habits can be "x times a week" instead of every day (Streaks, Habitify, Loop all offer this).
+   - One morning summary notification instead of many, and nothing during sleep hours (Android's Bedtime mode idea).
+   Data: me { cd:{id:{n,d}}, days:{date:{tg:{caf:true}}} }; habits get wk (times a week); settings get tabs, lang,
+   msum (morning summary), quiet (sleep hours), bank (card payments from bank notifications).
+   ===================================================================================================== */
+const PX = { ext: null };
+
+/* ---------- the bottom bar and the rail ---------- */
+const NAVP = {
+  cal: ['Calendar', '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg>'],
+  focus: ['Focus', '<img class="ticon" src="data:image/jpeg;base64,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" alt="">'],
+  sleep: ['Sleep', '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'],
+  life: ['Life', '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="3.5"/></svg>'],
+  money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], review: ['Review', null],
+};
+const NAVI = { money: 'pound', shop: 'cart', gym: 'gym', review: 'review' };
+const DEFTABS = ['cal', 'focus', 'sleep', 'life'];
+const navIcon = k => NAVP[k][1] || hico(NAVI[k]);
+function navTabs() {
+  const t = S.settings && Array.isArray(S.settings.tabs) ? S.settings.tabs : DEFTABS;
+  const L = t.filter((k, i) => NAVP[k] && t.indexOf(k) === i && (!['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k))).slice(0, 4);
+  return L.length >= 2 ? L : DEFTABS.filter(k => k !== 'sleep' || areaOn('sleep'));
+}
+function curTab() {
+  if (S.view === 'home') return 'home';
+  if (isCal(S.view)) return 'cal';
+  if (S.view === 'focus') return 'focus';
+  if (S.view === 'life') return S.life && navTabs().includes(S.life) ? S.life : 'life';
+  return S.view;
+}
+let NAVSIG = '';
+function navSync() {
+  ruSync(); widgetSync();
+  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '');
+  if (sig === NAVSIG) return; NAVSIG = sig;
+  const nb = (k, rail) => `<button data-act="tab" data-v="${k}">${k === 'home' ? '<svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>' : navIcon(k)}${rail ? '<span>' + (k === 'home' ? 'Home' : NAVP[k][0]) + '</span>' : (k === 'home' ? 'Home' : NAVP[k][0])}</button>`;
+  const tb = $('.tabs');
+  if (tb) {
+    const plus = tb.querySelector('.tplus'), open = plus ? plus.getAttribute('aria-expanded') : 'false';
+    tb.innerHTML = nb('home') + nb(T[0]) + `<button class="tplus" data-act="plus" aria-label="Add" aria-expanded="${open}"><span class="pl"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>` + T.slice(1).map(k => nb(k)).join('');
+    tb.style.gridTemplateColumns = `repeat(${T.length + 2},minmax(0,1fr))`;
+    tb.classList.toggle('t6', T.length >= 4);
+  }
+  const rl = $('.rail');
+  if (rl) {
+    rl.querySelectorAll('[data-act=tab]').forEach(b => b.remove());
+    const at = rl.querySelector('.rsp'), more = ['money', 'shop', 'gym', 'review'].filter(k => !T.includes(k) && (k === 'review' || areaOn(k)));
+    at.insertAdjacentHTML('beforebegin', ['home'].concat(T).map(k => nb(k, true)).join(''));
+    if (isWide() && window.innerHeight > 760) at.insertAdjacentHTML('beforebegin', more.map(k => nb(k, true)).join(''));
+  }
+}
+function tabsSetHTML() {
+  const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym'].filter(k => !['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k));
+  return `<div class="fld"><span class="lb">Bottom bar</span><div class="chips tabpick">${all.map(k => { const i = T.indexOf(k);
+    return `<button class="chip" data-act="tab-pick" data-v="${k}" aria-pressed="${i >= 0}">${i >= 0 ? '<b class="num">' + (i + 1) + '</b>' : ''}${navIcon(k)}${NAVP[k][0]}</button>`; }).join('')}</div>` +
+    `<p class="note-s">Home is always first, then up to four places in the order you tap them: ${['Home'].concat(T.map(k => NAVP[k][0])).join(', ')}. Tap a place to take it off or put it back.</p></div>`;
+}
+function tabPick(k) {
+  let T = navTabs().slice();
+  if (T.includes(k)) { if (T.length <= 2) return toast('Keep at least two places'); T = T.filter(x => x !== k); }
+  else { if (T.length >= 4) return toast('Four places at most. Take one off first.'); T.push(k); }
+  S.settings.tabs = T; saveSettings(); render(); renderSheet();
+}
+
+/* ---------- day tags: one tap for things that might affect sleep ---------- */
+const TAGS = [['caf', 'Caffeine late'], ['alc', 'Alcohol'], ['meal', 'Big meal late'], ['ex', 'Evening workout'], ['scr', 'Screens in bed'], ['str', 'Stressed'], ['nap', 'Napped'], ['ill', 'Unwell']];
+const tagLabel = k => k === 'caf' ? 'Caffeine after ' + cafTime() : (TAGS.find(t => t[0] === k) || [k, k])[1];
+const tagsOn = d => (meDay(d).tg) || {};
+function tagOn(d, k) {
+  if (tagsOn(d)[k]) return true;
+  if (k === 'ex' && areaOn('gym')) { const lo = sleepTimes().lo; return workouts().some(w => V.ymd(new Date(w.s)) === d && new Date(w.s).getHours() * 60 + new Date(w.s).getMinutes() >= (lo - 180 + 1440) % 1440 && new Date(w.s).getHours() >= 17); }
+  return false;
+}
+function tagToggle(d, k) { const on = !!tagsOn(d)[k]; saveMe({ days: { [d]: { tg: { [k]: on ? null : true } } } }); buzz(8); }
+const tagChips = d => `<div class="chips tagc" role="group" aria-label="Tags">${TAGS.map(([k]) => `<button class="chip" data-act="tg" data-d="${d}" data-v="${k}" aria-pressed="${!!tagsOn(d)[k]}">${esc(tagLabel(k))}</button>`).join('')}</div>`;
+function tagsCard(d) {
+  return `<div class="card"><h2 class="ch">Today<span class="cn">Tap anything that happened</span></h2>${tagChips(d)}<p class="note-s">Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.</p></div>`;
+}
+
+/* ---------- Review: this week, patterns, the year ---------- */
+function reviewPageHTML() {
+  const t = S.rvt || 'week';
+  let h = `<div class="seg rvseg" role="group" aria-label="Review">${[['week', 'This week'], ['patterns', 'Patterns'], ['year', 'Year']].map(([k, l]) => `<button data-act="rv-t" data-v="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>`;
+  if (t === 'patterns') return h + (areaOn('sleep') ? tagsCard(todayStr()) : '') + insightsHTML();
+  if (t === 'year') {
+    if (!S.year) S.year = +todayStr().slice(0, 4);
+    return h + `<div class="rvy"><button class="ib" data-act="rv-y" data-v="-1" aria-label="Previous year">${I.left}</button><b class="num">${S.year}</b><button class="ib" data-act="rv-y" data-v="1" aria-label="Next year"${S.year >= +todayStr().slice(0, 4) ? ' disabled' : ''}>${I.chev}</button></div>` + yearHTML();
+  }
+  return h + weekReviewHTML();
+}
+function weekNums(mon, upto) {
+  const X = xpDays(), o = { t: 0, f: 0, w: 0, pr: 0, h: 0, hn: 0, m: 0, sl: [], best: null };
+  const H = habitList().filter(x => !hWk(x)), st = habitStarts(), sp = {};
+  for (const t of allTx()) if (t.k === 'out' && t.d >= mon && t.d <= upto) sp[t.d] = (sp[t.d] || 0) + t.p;
+  for (let i = 0; i < 7; i++) {
+    const d = V.addDays(mon, i); if (d > upto) break;
+    const x = X[d] || {};
+    o.t += x.t || 0; o.f += x.f || 0; o.w += x.w || 0; o.pr += x.pr || 0; o.m += sp[d] || 0;
+    for (const y of H) if (st[y.id] && st[y.id] <= d) { o.hn++; if ((y.doneDates || {})[d]) o.h++; }
+    if (!o.best || (x.t || 0) > (X[o.best] || {}).t) o.best = (x.t || 0) ? d : o.best;
+    const n = S.sleep && S.sleep.nights && S.sleep.nights[d], c = n && nightCalc(n); if (c) o.sl.push(c.tst);
+  }
+  o.slAvg = o.sl.length ? Math.round(o.sl.reduce((a, b) => a + b, 0) / o.sl.length) : null;
+  return o;
+}
+function weekReviewHTML() {
+  const td = todayStr(), mon = V.mondayOf(td), lmon = V.addDays(mon, -7), dIn = dayDiff(mon, td);
+  const A = weekNums(mon, td), B = weekNums(lmon, V.addDays(lmon, dIn)), BF = weekNums(lmon, V.addDays(lmon, 6));
+  const cmp = (a, b, f, unit) => b == null ? '' : a === b ? 'Same as last week' : (a > b ? f(a - b) + ' more' : f(b - a) + ' less') + ' than by now last week';
+  const tiles = [[A.t, 'tasks done', cmp(A.t, B.t, String), I.ok]];
+  if (A.hn) tiles.push([Math.round(A.h / A.hn * 100) + '%', 'of daily habits ticked', B.hn ? cmp(Math.round(A.h / A.hn * 100), Math.round(B.h / B.hn * 100), x => x + ' points') : '']);
+  tiles.push([hm(A.f), 'of focus', cmp(A.f, B.f, hm)]);
+  if (areaOn('gym')) tiles.push([A.w, A.w === 1 ? 'workout' : 'workouts', cmp(A.w, B.w, String) + (A.pr ? ' · ' + plural(A.pr, 'new best') : '')]);
+  if (areaOn('sleep') && A.slAvg != null) tiles.push([hm(A.slAvg), 'asleep a night, on average', B.slAvg != null ? cmp(A.slAvg, B.slAvg, hm) : '']);
+  if (areaOn('money')) tiles.push([gbp(A.m, true), 'spent', cmp(A.m, B.m, x => gbp(x, true))]);
+  let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
+    tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
+  if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
+  h += '</div>';
+  const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
+  h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
+    : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
+  h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.</p></div>`;
+  h += `<div class="card"><h2 class="ch">Last week<span class="cn">${V.ddmm(lmon)} to ${V.ddmm(V.addDays(lmon, 6))}</span></h2><div class="rvt sm">` +
+    [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') ? [[gbp(BF.m, true), 'spent']] : [])
+      .map(([v, l]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span></div>`).join('') + '</div></div>';
+  return h;
+}
+function sleepInsights(out) { // nights after tagged days, and how sleep goes with the next day
+  if (!areaOn('sleep') || !S.sleep) return;
+  const N = {}; for (const n of nightList()) { const c = nightCalc(n); if (c) N[n.d] = Object.assign({ q: n.q, lat: n.lat }, c); }
+  const td = todayStr(), D = []; for (let i = 70; i >= 1; i--) D.push(V.addDays(td, -i));
+  const avg = (L, k) => L.reduce((a, x) => a + (x[k] || 0), 0) / L.length, found = [];
+  for (const [k] of TAGS) {
+    const A = [], B = [];
+    for (const d of D) { const n = N[V.addDays(d, 1)]; if (n) (tagOn(d, k) ? A : B).push(n); }
+    if (A.length < 3 || B.length < 3) continue;
+    const a = Math.round(avg(A, 'tst')), b = Math.round(avg(B, 'tst')), la = A.filter(x => x.lat != null), lb = B.filter(x => x.lat != null);
+    const lat = la.length >= 2 && lb.length >= 2 ? [Math.round(avg(la, 'lat')), Math.round(avg(lb, 'lat'))] : null;
+    found.push({ k, d: Math.abs(a - b), out: { cross: true, title: tagLabel(k) + ' and sleep',
+      text: (Math.abs(a - b) < 10 ? `After days tagged “${esc(tagLabel(k).toLowerCase())}”, you slept about the same as usual (${hm(Math.round((a + b) / 2))}).` : `After days tagged “${esc(tagLabel(k).toLowerCase())}”, you slept ${hm(Math.abs(a - b))} ${a < b ? 'less' : 'more'} on average: ${hm(a)}, against ${hm(b)} after other days.`) +
+        (lat && Math.abs(lat[0] - lat[1]) >= 5 ? ` Falling asleep took about ${lat[0]} min, against ${lat[1]}.` : '') + ` From ${plural(A.length, 'tagged day')}.`,
+      viz: vizCmp([['After ' + tagLabel(k).toLowerCase(), a, hm(a)], ['Other nights', b, hm(b)]], COLORS.lav) } });
+  }
+  found.sort((x, y) => y.d - x.d).slice(0, 4).forEach(f => out.unshift(f.out));
+  const X = xpDays(), need = SLP().need, G = [], Bd = [];
+  for (const d of D) { const n = N[d]; if (!n) continue; (n.tst >= need - 30 ? G : Bd).push({ t: (X[d] || {}).t || 0, f: (X[d] || {}).f || 0 }); }
+  if (G.length >= 3 && Bd.length >= 3) {
+    const a = avg(G, 't'), b = avg(Bd, 't'), fa = Math.round(avg(G, 'f')), fb = Math.round(avg(Bd, 'f'));
+    out.push({ cross: true, title: 'Sleep and the next day', text: `On days after a full night (within 30 min of your ${hm(need)}), you finished ${one(a)} tasks and focused ${hm(fa)} on average. After shorter nights: ${one(b)} tasks and ${hm(fb)}.`,
+      viz: vizCmp([['After a full night', a, one(a)], ['After a short night', b, one(b)]], COLORS.lav) });
+  }
+}
+
+/* ---------- countdowns to exams and key dates ---------- */
+const cdList = () => kept(S.me.cd).map(([id, c]) => Object.assign({ id }, c)).filter(c => c.d && c.d >= todayStr()).sort((a, b) => a.d.localeCompare(b.d));
+const EXAMW = /\b(exam|exams|test|deadline|assessment|submission|coursework|essay due|viva|presentation|quiz|mock)\b|экзамен|зач[её]т|дедлайн|контрольн/i;
+function countCard() {
+  const L = cdList();
+  if (!L.length) return `<div class="hc hcd"><div class="hc-h"><h2>Countdowns</h2></div><p class="hc-e">Add an exam, a deadline or a trip, and see the days left here.</p><div class="row2"><button class="btn" data-act="cd-new">${lico('plus')}Add a countdown</button></div></div>`;
+  return `<div class="hc hcd"><div class="hc-h"><h2>Countdowns</h2><button class="lnk" data-act="cd-new">+ Add</button></div><div class="cdl">` + L.slice(0, 5).map(c => { const n = dayDiff(todayStr(), c.d);
+    return `<button class="cdr" data-act="cd-edit" data-v="${esc(c.id)}"><b class="num">${n === 0 ? 'Today' : n}</b><span><b translate="no">${esc(c.n)}</b><small>${n === 0 ? '' : n === 1 ? 'day left · ' : 'days left · '}${esc(V.DAY_SHORT[V.weekday(c.d)] + ' ' + V.ddmm(c.d))}${c.t ? ' ' + esc(c.t) : ''}</small></span></button>`; }).join('') + '</div></div>';
+}
+function cdSuggest() {
+  const td = todayStr(), out = [], have = new Set(kept(S.me.cd).map(([, c]) => c.n + c.d));
+  for (const e of extAll()) if (e.d >= td && e.d <= V.addDays(td, 180) && EXAMW.test(e.t) && !have.has(e.t + e.d)) out.push({ n: e.t, d: e.d, t: e.all ? '' : V.fromMin(e.sm) });
+  for (const t of S.tasks.values()) if (t.deadline && t.deadline >= td && !t.done && !have.has(t.title + t.deadline)) out.push({ n: t.title, d: t.deadline, t: '' });
+  const seen = new Set(); return out.filter(x => { const k = x.n + x.d; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
+}
+function openCd(id) { const c = id && S.me.cd && S.me.cd[id]; S.pcd = c ? { id, n: c.n, d: c.d, t: c.t || '' } : { n: '', d: '', t: '' }; openSheet('cd'); if (!c) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
+function cdHTML() {
+  const C = S.pcd, sg = C.id ? [] : cdSuggest();
+  return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
+    (sg.length ? `<div class="fld"><span class="lb">From your calendar and deadlines</span><div class="chips">${sg.map((x, i) => `<button class="chip" data-act="cd-sg" data-v="${i}">${esc(x.n)} · ${esc(V.ddmm(x.d))}</button>`).join('')}</div></div>` : '') +
+    `<div class="fld"><label for="cd-n">What</label><input id="cd-n" class="tin tsm" maxlength="60" placeholder="e.g. Statistics exam" value="${esc(C.n)}"></div>` +
+    `<div class="ck-t"><label><span>Date</span><input type="date" id="cd-d" class="tin tsm" min="${todayStr()}" value="${esc(C.d)}"></label><label><span>Time <span class="muted">optional</span></span><input type="time" id="cd-t" class="tin tsm num" value="${esc(C.t)}"></label></div>` +
+    `<div class="sh-f">${C.id ? '<button class="btn del" data-act="cd-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="cd-save">Save</button></div>`;
+}
+GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
+HCARDS.splice(3, 0, ['count', 'Countdowns']);
+EST.count = 1.4;
+
+/* ---------- Plan your day: is there more planned than time? ---------- */
+function planLoad(d = todayStr()) {
+  const n = d === todayStr() ? nowMin() : 0, items = itemsOn(d).filter(o => !o.done);
+  let planned = 0, nolen = 0;
+  for (const o of items) {
+    if (o.start) { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); if (e > n) planned += e - Math.max(s, n); }
+    else if (o.dur) planned += o.dur; else nolen++;
+  }
+  let end = areaOn('sleep') && S.settings.sleep ? sleepTimes().wd : 22 * 60; if (end < 240) end += 1440;
+  let busy = 0; for (const e of extOn(d)) if (!e.all) { const s = Math.max(n, e.s), f = Math.min(end, e.e); if (f > s) busy += f - s; }
+  return { planned, nolen, end: end % 1440, free: Math.max(0, end - n - busy), busy };
+}
+function planWarnRow() {
+  const P = planLoad();
+  if (P.planned < 60 || P.planned <= P.free + 15) return '';
+  return hrow(I.clock, `About ${hm(Math.round(P.planned / 15) * 15)} planned, ${P.free < 15 ? 'almost no time' : 'about ' + hm(Math.round(P.free / 15) * 15)} free`,
+    `Before you wind down at ${V.fromMin(P.end)}${P.busy ? ', after your calendar' : ''}. Pick what can move to another day, so today stays doable.`, '<div class="row2"><button class="btn" data-act="hm-openday">Open today</button></div>');
+}
+
+/* ---------- habits: every day, or a few times a week ---------- */
+const hWk = x => x && x.wk > 0 && x.wk < 7 ? +x.wk : 0;
+function wkCount(x, d) { const mon = V.mondayOf(d), dd = x.doneDates || {}; let n = 0; for (let i = 0; i < 7; i++) if (dd[V.addDays(mon, i)]) n++; return n; }
+const hDone = (x, d) => !!(x.doneDates || {})[d] || (hWk(x) > 0 && wkCount(x, d) >= hWk(x));
+function wkStreak(x, td) { // weeks in a row that hit the target; this week counts once it's reached
+  const k = hWk(x); let mon = V.mondayOf(td), cur = 0;
+  if (wkCount(x, td) < k) mon = V.addDays(mon, -7);
+  while (wkCount(x, mon) >= k && cur < 520) { cur++; mon = V.addDays(mon, -7); }
+  return cur;
+}
+function habitMeta(x) {
+  const td = todayStr();
+  if (!hWk(x)) return streakText(streaks(x, td));
+  const n = wkCount(x, td), s = wkStreak(x, td);
+  return `${Math.min(n, 7)}/${hWk(x)} this week${s ? ' · ' + s + (s === 1 ? ' week' : ' weeks') + ' in a row' : ''}`;
+}
+const WKRE = /\s*(?:(\d)\s*(?:x|×|times?|раза?)\s*(?:a|per|в)?\s*(?:week|wk|неделю)|(once|twice)\s*(?:a|per)\s*week)\s*$/i;
+function habitFreqSel(x) {
+  return `<select class="sel hfreq" data-hid="${esc(x.id)}" aria-label="How often">${[[0, 'Every day'], [1, 'Once a week'], [2, '2 times a week'], [3, '3 times a week'], [4, '4 times a week'], [5, '5 times a week'], [6, '6 times a week']].map(([v, l]) => `<option value="${v}"${hWk(x) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+
+/* ---------- morning summary and quiet sleep hours (phone app) ---------- */
+function inSleepHours(at) {
+  if (!areaOn('sleep') || !S.settings.sleep || S.settings.quiet === false) return false;
+  const d = new Date(at), m = d.getHours() * 60 + d.getMinutes(), t = sleepTimes();
+  return t.lo < t.w ? m >= t.lo && m < t.w : m >= t.lo || m < t.w;
+}
+function morningText(d) {
+  const items = itemsOn(d).filter(o => !o.done), first = items.find(o => o.start), ev = extOn(d).filter(e => !e.all), H = habitList().filter(x => !hDone(x, d));
+  const bits = [];
+  bits.push(items.length ? plural(items.length, 'task') + (first ? ', first ' + first.start + ' ' + first.t.title : '') : 'No tasks yet');
+  if (ev.length) bits.push(plural(ev.length, 'event') + ', first ' + V.fromMin(ev[0].s) + ' ' + ev[0].t);
+  if (H.length) bits.push(plural(H.length, 'habit') + ' to tick');
+  const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')); }
+  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + ' ' + gbp(x.s.p)).join(', ') + ' today'); }
+  if (areaOn('sleep')) bits.push('Coffee until ' + cafTime() + ', lights out ' + V.fromMin(sleepTimes().lo));
+  return bits.join(' · ');
+}
+function morningItems(now) {
+  const out = [];
+  if (S.settings.msum === false) return out;
+  const wake = V.toMin(SLP().wake);
+  for (let i = 0; i < 7; i++) {
+    const d = V.addDays(todayStr(), i), at = atMin(d, wake + 15);
+    if (at > now) out.push({ id: 'ms' + d, at, title: 'Good morning · ' + V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d), text: morningText(d), kind: 'task' });
+  }
+  return out;
+}
+function billItems(now) {
+  const out = []; if (!areaOn('money') || !S.money) return out;
+  for (const x of subsDue(todayStr(), V.addDays(todayStr(), 10))) {
+    const lead = x.s.trial ? 3 : 1, at = atMin(V.addDays(x.d, -lead), 18 * 60);
+    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: x.s.trial ? 'Then ' + gbp(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbp(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
+  }
+  return out;
+}
+
+/* ---------- clicks, typing ---------- */
+function plusAct(act, b) {
+  const v = b && b.dataset ? b.dataset.v : undefined;
+  switch (act) {
+    case 'tab-pick': tabPick(v); break;
+    case 'rv-t': S.rvt = v; render(); { const lv = $('#main .lv'); if (lv) lv.scrollTop = 0; } break;
+    case 'rv-y': S.year = Math.min(+todayStr().slice(0, 4), (S.year || +todayStr().slice(0, 4)) + +v); render(); break;
+    case 'rv-goal': { const mon = V.mondayOf(todayStr()), G = clone(((S.me.weeks || {})[mon] || {}).goals || []), g = G[+v]; if (g) { g.done = !g.done; saveMe({ weeks: { [mon]: { goals: G } } }); } break; }
+    case 'tg': tagToggle(b.dataset.d, v); if (S.sheet === 'slchk') renderSheet(); break;
+    case 'cd-new': openCd(null); break;
+    case 'cd-edit': openCd(v); break;
+    case 'cd-sg': { const x = cdSuggest()[+v]; if (x) { Object.assign(S.pcd, x); renderSheet(); } break; }
+    case 'cd-save': { const C = S.pcd; if (!C.n.trim()) { toast('Give it a name'); break; } if (!/^\d{4}-\d\d-\d\d$/.test(C.d)) { toast('Pick a date'); break; }
+      saveMe({ cd: { [C.id || newId()]: { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' } } }); closeSheet(); toast('Countdown saved'); break; }
+    case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id]; saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => saveMe({ cd: { [id]: old } })); break; }
+    default: return plusAct2(act, b, v);
+  }
+  return true;
+}
+function plusInput(e) {
+  const t = e.target, id = t.id || '';
+  if (S.pcd && (id === 'cd-n' || id === 'cd-d' || id === 'cd-t')) { S.pcd[id.slice(3)] = t.value; return true; }
+  return plusInput2(e);
+}
+function plusChange(e) {
+  const t = e.target;
+  if (t.classList && t.classList.contains('hfreq')) { const x = S.habits.get(t.dataset.hid); if (x) { putHabit(Object.assign(clone(x), { wk: +t.value || 0 })); toast(+t.value ? 'Now ' + t.selectedOptions[0].text.toLowerCase() : 'Now every day'); } return true; }
+  if (t.id === 'cd-d' && S.pcd) { S.pcd.d = t.value; return true; }
+  return plusChange2(e);
+}
+function plusSheet(k) {
+  if (k === 'cd') return S.pcd ? cdHTML() : '';
+  return plusSheet2(k);
+}
+function plusConnect(db, uid) {
+  try { PX.ext = db.doc('data/users/' + uid + '/ext'); } catch (_) { return; }
+  PX.ext.onSnapshot(s => { S.ext = s.data() || {}; EXI = null; S.extLoaded = true; scheduleRender(); if (NATIVE) setTimeout(() => calRefresh(false), 1500); }, () => {});
+}
+
+/* =====================================================================================================
+   PLUS 2: Money, Shopping and Gym upgrades, the home-screen widget and card payments from bank notifications.
+   - Money: "Your usual" one-tap spends and autofill from the last time you typed the same thing (Cashew, Budgy);
+     savings goals (Monzo pots, Cashew goals); bill and free-trial notifications the day before (Fineyo).
+   - Card payments (opt-in, phone app only): Vasek can read bank app notifications such as "£4.50 at Tesco" and
+     offer "Log it?". Nothing is saved until you tap; the notification text stays on the phone.
+   - Shopping: prices with a running total (AnyList), shops (Bring!'s lists per store), notes, your usual shop,
+     loyalty cards with a barcode (Bring!, Stocard), sharing, and "Buy again" that knows what's due.
+   - Gym: suggested weight and reps from last time (double progression: add reps until the top of the range, then
+     add weight; Hevy Pro and Strong do the same), warm-up sets and plates per side (Strong's calculators),
+     and progress per exercise.
+   ===================================================================================================== */
+
+/* ---------- Money: usual spends, autofill, savings goals ---------- */
+function usualSpends() {
+  const from = V.addDays(todayStr(), -120), by = {};
+  for (const t of allTx()) {
+    if (t.k !== 'out' || t.s || t.d < from || !t.n || /^\S+ · \d+ items?$/.test(t.n)) continue;
+    const k = skey(t.n) + '|' + t.p, o = by[k] || (by[k] = { n: t.n, p: t.p, c: t.c, k: 0, last: '' });
+    o.k++; if (t.d > o.last) o.last = t.d;
+  }
+  return Object.values(by).filter(o => o.k >= 2).sort((a, b) => b.k - a.k || b.last.localeCompare(a.last)).slice(0, 6);
+}
+function usualChips() {
+  const L = usualSpends(); if (!L.length) return '';
+  return `<div class="fld"><span class="lb">Your usual <span class="muted">· one tap logs it for today</span></span><div class="chips">${L.map((o, i) => `<button class="chip" data-act="m-usual" data-v="${i}" style="${tone(COLORS[mcat(o.c).c])}">${esc(o.n)} <b class="num">${gbp(o.p)}</b></button>`).join('')}</div></div>`;
+}
+function lastSpendLike(note) {
+  const k = skey(note); if (k.length < 2) return null;
+  return allTx().find(t => t.k === 'out' && !t.s && skey(t.n) === k) || null;
+}
+const goalList = () => kept(M().goals).map(([id, g]) => Object.assign({ id }, g)).sort((a, b) => (a.at || 0) - (b.at || 0));
+function goalsCard() {
+  const L = goalList();
+  let h = `<div class="card"><h2 class="ch">Savings goals${L.length ? `<button class="lnk cn" data-act="gl-new">+ Add</button>` : ''}</h2>`;
+  if (!L.length) return h + `<p class="muted">Saving for something, like a trip or a laptop? Add a goal and tick off what you put aside.</p><button class="btn wide" data-act="gl-new">${lico('plus')}Add a savings goal</button></div>`;
+  return h + L.map(g => { const pc = Math.min(100, Math.round((g.saved || 0) / Math.max(1, g.target) * 100)), left = Math.max(0, g.target - (g.saved || 0));
+    let per = ''; if (g.by && left) { const wks = Math.max(1, Math.ceil(dayDiff(todayStr(), g.by) / 7)); per = dayDiff(todayStr(), g.by) > 0 ? ` · ${gbp(Math.ceil(left / wks), true)} a week to reach it by ${shortDay(g.by)}` : ' · the date has passed'; }
+    return `<button class="goal" data-act="gl-edit" data-v="${esc(g.id)}" style="${tone(COLORS.mint)}"><span class="gl-t"><b translate="no">${esc(g.n)}</b><span class="num">${gbp(g.saved || 0, true)} of ${gbp(g.target, true)}</span></span><i class="mc-bar"><i style="width:${Math.max(2, pc)}%"></i></i><small>${pc >= 100 ? 'Reached. Well done.' : gbp(left, true) + ' to go' + per}</small></button>`; }).join('') + '</div>';
+}
+function openGoal(id) {
+  const g = id && M().goals && M().goals[id];
+  S.pgl = g ? { id, n: g.n, t: (g.target / 100).toFixed(2).replace(/\.00$/, ''), by: g.by || '', add: '' } : { n: '', t: '', by: '', add: '' };
+  openSheet('goal');
+}
+function goalHTML() {
+  const G = S.pgl, g = G.id && M().goals[G.id];
+  return `<div class="sh-h"><h2 id="shTitle">${G.id ? esc(g.n) : 'Add a savings goal'}</h2>${xBtn}</div>` +
+    (G.id ? `<p class="sub">${gbp(g.saved || 0)} saved of ${gbp(g.target)}.</p><div class="fld"><span class="lb">Put money aside</span><div class="chips">${[500, 1000, 2500, 5000].map(p => `<button class="chip" data-act="gl-add" data-v="${p}">+${gbp(p, true)}</button>`).join('')}</div>` +
+      `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
+    `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
+    `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
+    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
+    `<div class="sh-f">${G.id ? '<button class="btn del" data-act="gl-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="gl-save">Save</button></div>`;
+}
+
+/* ---------- card payments from bank notifications (phone app) ---------- */
+async function bankSync() {
+  if (!NATIVE || !S.settings.bank) return;
+  try { const r = await nat('getCaptures'); const L = (r && r.items) || []; const sig = JSON.stringify(L); if (sig !== S.capSig) { S.capSig = sig; S.caps = L; scheduleRender(); } } catch (_) {}
+}
+function capsCard() {
+  const L = (S.caps || []).slice(0, 5); if (!L.length || !S.settings.bank) return '';
+  return `<div class="card capc"><h2 class="ch">Card payments to log<span class="cn">From your bank’s notifications</span></h2>` + L.map(c => `<div class="caprow"><span class="rt"><b class="num">${gbp(c.p)}</b><small>${esc(c.who || 'Card payment')} · ${esc(hhmm(c.at))}${V.ymd(new Date(c.at)) !== todayStr() ? ' ' + esc(shortDay(V.ymd(new Date(c.at)))) : ''}</small></span>` +
+    `<button class="btn" data-act="cap-no" data-v="${esc(c.id)}">Skip</button><button class="btn pri" data-act="cap-log" data-v="${esc(c.id)}">Log it</button></div>`).join('') + '</div>';
+}
+function capLog(id) {
+  const c = (S.caps || []).find(x => x.id === id); if (!c) return;
+  const d = V.ymd(new Date(c.at)), n = cap(String(c.who || 'Card payment').slice(0, 60)), tid = newId(), t = { k: 'out', p: c.p, c: guessCat(n), n, d, at: c.at };
+  putTx(tid, t); capDrop(id); toast('Logged ' + gbp(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(d)));
+}
+function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSig = ''; nat('dropCapture', { id }).catch(() => {}); scheduleRender(); }
+function bankSetHTML() {
+  if (!NATIVE || !areaOn('money')) return '';
+  const on = !!S.settings.bank, P = S.perm || {};
+  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
+    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
+}
+
+/* ---------- Shopping ---------- */
+const STORES = ['Tesco', 'Sainsbury’s', 'Aldi', 'Lidl', 'Asda', 'Waitrose', 'M&S', 'Co-op', 'Boots', 'Superdrug'];
+const usedStores = () => [...new Set(shopItems().map(x => x.st).filter(Boolean))];
+function shopTop() {
+  const items = shopItems(), todo = items.filter(x => !x.done), st = usedStores(), Sh = S.shop || {}, cards = kept(Sh.cards), usual = kept(Sh.usual);
+  const sum = L => L.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0), priced = todo.filter(x => x.p).length;
+  let h = '<div class="shtop">';
+  if (st.length) h += `<div class="chips stf" role="group" aria-label="Shop">${['', ...st].map(s => `<button class="chip" data-act="sp-st" data-v="${esc(s)}" aria-pressed="${(S.shopSt || '') === s}">${s ? esc(s) : 'All shops'}</button>`).join('')}</div>`;
+  h += '<div class="chips shact">' +
+    (usual.length ? `<button class="chip" data-act="sp-usual">${lico('plus')}Usual shop</button>` : todo.length >= 3 ? `<button class="chip" data-act="sp-usave">Save as usual shop</button>` : '') +
+    (cards.length ? cards.map(([id, c]) => `<button class="chip" data-act="lc-show" data-v="${esc(id)}">${lico('ticket')}${esc(c.n)}</button>`).join('') : '') +
+    `<button class="chip" data-act="lc-new">${lico('ticket')}${cards.length ? '+' : 'Add a loyalty card'}</button>` +
+    (todo.length ? `<button class="chip" data-act="sp-share">${lico('share')}Share list</button>` : '') + '</div>';
+  if (priced) h += `<p class="shsum num">About ${gbp(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
+  return h + '</div>';
+}
+function buyAgain2() { // what's usually bought again around now comes first
+  const on = new Set(shopItems().map(x => skey(x.n))), now = Date.now();
+  return kept(S.shop && S.shop.hist).filter(([k]) => !on.has(k)).map(([k, x]) => {
+    const ts = (x.ts || []).filter(Boolean).sort(), gaps = ts.slice(1).map((t, i) => t - ts[i]), every = gaps.length >= 1 ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+    const due = every && x.t && now - x.t >= every * 0.85;
+    return [k, x, due, every];
+  }).sort((a, b) => (b[2] - a[2]) || ((b[1].k || 0) - (a[1].k || 0)) || ((b[1].t || 0) - (a[1].t || 0))).slice(0, 12);
+}
+function shareList() {
+  const todo = shopItems().filter(x => !x.done && (!S.shopSt || x.st === S.shopSt));
+  const txt = 'Shopping list\n' + AISLES.map(a => todo.filter(x => (x.c || 'other') === a.k)).filter(L => L.length).flat().map(x => '• ' + x.n + (x.q > 1 ? ' × ' + x.q : '') + (x.nt ? ' (' + x.nt + ')' : '')).join('\n');
+  if (navigator.share) navigator.share({ text: txt }).catch(() => {});
+  else navigator.clipboard.writeText(txt).then(() => toast('List copied. Paste it into a message.')).catch(() => toast('Couldn’t copy'));
+}
+// Loyalty cards: the number shown as a Code 128 barcode (what Tesco Clubcard, Nectar and Boots use at the till)
+function code128(txt) {
+  const P = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+  const digits = /^\d+$/.test(txt) && txt.length % 2 === 0;
+  const codes = digits ? [105].concat(txt.match(/\d\d/g).map(Number)) : [104].concat([...txt].map(c => Math.max(0, Math.min(94, c.charCodeAt(0) - 32))));
+  let sum = codes[0]; for (let i = 1; i < codes.length; i++) sum += codes[i] * i;
+  codes.push(sum % 103, 106);
+  let x = 10, bars = ''; const W = codes.reduce((a, c) => a + P[c].split('').reduce((s, n) => s + +n, 0), 0) + 20;
+  for (const c of codes) P[c].split('').forEach((n, i) => { if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${n}" height="60"/>`; x += +n; });
+  return `<svg class="bcode" viewBox="0 0 ${W} 60" preserveAspectRatio="none" role="img" aria-label="Barcode ${esc(txt)}">${bars}</svg>`;
+}
+function lcHTML() {
+  const C = S.plc;
+  if (C.show) { const c = S.shop.cards[C.show]; if (!c) return '';
+    return `<div class="sh-h"><h2 id="shTitle">${esc(c.n)}</h2>${xBtn}</div><div class="lcard">${code128(String(c.num).replace(/\s+/g, ''))}<b class="num">${esc(c.num)}</b></div><p class="note-s">Turn your screen brightness up if the scanner struggles.</p>` +
+      `<div class="sh-f"><button class="btn del" data-act="lc-del">Delete</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`; }
+  return `<div class="sh-h"><h2 id="shTitle">Add a loyalty card</h2>${xBtn}</div><div class="fld"><span class="lb">Which card</span><div class="chips">${['Tesco Clubcard', 'Nectar', 'Boots Advantage', 'Lidl Plus', 'Co-op', 'Waitrose'].map(n => `<button class="chip" data-act="lc-name" data-v="${esc(n)}" aria-pressed="${C.n === n}">${esc(n)}</button>`).join('')}</div></div>` +
+    `<div class="fld"><label for="lc-n">Name</label><input id="lc-n" class="tin tsm" maxlength="30" value="${esc(C.n)}"></div><div class="fld"><label for="lc-num">Card number</label><input id="lc-num" class="tin tsm num" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="The long number on the card" value="${esc(C.num)}"></div>` +
+    `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="lc-save">Save</button></div>`;
+}
+
+/* ---------- Gym: what to lift next time ---------- */
+const BIG = new Set(['bench', 'squat', 'deadlift', 'ohp', 'row']), LEGBIG = new Set(['squat', 'deadlift', 'legpress', 'rdl', 'hipthrust']);
+const DB = new Set(['dbbench', 'incdb', 'dbrow', 'goblet', 'bss', 'lunge', 'dbohp', 'latraise', 'reardelt', 'shrug', 'dbcurl', 'hammer', 'ohext']);
+const BAR = new Set(['bench', 'squat', 'deadlift', 'ohp', 'row', 'rdl', 'hipthrust', 'curl', 'skull']);
+const repRange = x => x === 'plank' ? [30, 60] : BIG.has(x) ? [5, 8] : [8, 12];
+const wStep = (x, w = 0) => LEGBIG.has(x) ? 5 : ['latraise', 'reardelt', 'fly'].includes(x) || (DB.has(x) && w < 10) ? 1 : DB.has(x) ? 2 : 2.5;
+function gSuggest(x, j) {
+  const D = exDef(x), pv = prevSets(x); if (!pv.length) return null;
+  const work = pv.filter(z => z.r > 0), [lo, hi] = repRange(x), p = pv[j] || pv[pv.length - 1];
+  if (!work.length || !p) return null;
+  if (D.k === 'b' && !(p.w > 0)) { const top = x === 'plank' ? 5 : 1; return { w: 0, r: p.r + top, why: x === 'plank' ? 'Try 5 seconds more than last time' : 'Try one more rep than last time' }; }
+  const allTop = work.every(z => z.r >= hi), w = Math.max(...work.map(z => z.w || 0));
+  if (allTop) return { w: Math.round((w + wStep(x, w)) * 100) / 100, r: lo, up: true, why: `You hit ${hi} reps on every set last time, so add ${kg(wStep(x, w))} kg and start again at ${lo}` };
+  return { w: p.w, r: Math.min(hi, p.r + 1), why: `Same weight, aim for one more rep (${lo} to ${hi} reps, then add weight)` };
+}
+const roundTo = (v, s) => Math.round(v / s) * s;
+function warmups(x, w) {
+  if (!(w > 0) || !(BIG.has(x) || LEGBIG.has(x) || ['dbbench', 'incdb', 'dbohp', 'goblet'].includes(x))) return [];
+  const bar = BAR.has(x), base = bar ? 20 : 0, st = bar ? 2.5 : wStep(x, w);
+  if (w <= base + 5) return [];
+  return [[0.5, 5], [0.7, 3], [0.85, 1]].map(([f, r]) => [Math.max(base, roundTo(w * f, st)), r]).filter(([v], i, A) => v < w && (!i || v > A[i - 1][0]));
+}
+function plates(w) { // per side on a 20 kg bar
+  let side = (w - 20) / 2; if (side <= 0) return null;
+  const out = []; for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= p - 1e-6) { out.push(p); side -= p; }
+  return side > 0.01 ? null : out;
+}
+function exTrend(x) { // best estimated one-rep max per workout, oldest first
+  return exHistory(x).slice(0, 16).reverse().map(o => ({ d: V.ymd(new Date(o.w.s)), v: Math.max(...o.e.sets.map(z => e1(z.w, z.r))) }));
+}
+function sparkSVG(P, col) {
+  if (P.length < 2) return '';
+  const mn = Math.min(...P.map(p => p.v)), mx = Math.max(...P.map(p => p.v)), r = mx - mn || 1, W = 280, H = 70;
+  const pts = P.map((p, i) => [8 + i / (P.length - 1) * (W - 16), H - 10 - (p.v - mn) / r * (H - 22)]);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" style="${tone(col)}" role="img" aria-label="Progress from ${esc(one(P[0].v))} to ${esc(one(P[P.length - 1].v))}"><polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 4 : 2.5}"/>`).join('')}</svg>`;
+}
+function progressCard() {
+  const W = workouts(); if (W.length < 2) return '';
+  const cnt = {}; for (const w of W.slice(0, 40)) for (const e of w.ex || []) if (e.sets && e.sets.length) cnt[e.x] = (cnt[e.x] || 0) + 1;
+  const L = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x]) => x), cut = Date.now() - 28 * 864e5;
+  if (!L.length) return '';
+  return '<div class="card"><h2 class="ch">Progress<span class="cn">Last 4 weeks</span></h2>' + L.map(x => {
+    const H = exHistory(x), now = H[0], old = H.find(o => o.w.s < cut) || H[H.length - 1], v = o => Math.max(...o.e.sets.map(z => e1(z.w, z.r))), d = now && old && now !== old ? v(now) - v(old) : 0, D = exDef(x);
+    return `<button class="brow prow" data-act="ex-hist" data-v="${esc(x)}"><span>${esc(D.n)}</span><b class="num${d > 0.5 ? ' up' : ''}">${d > 0.5 ? '+' + (D.k === 'b' && !(now.e.sets[0].w > 0) ? Math.round(d) + ' reps' : kg(Math.round(d * 10) / 10) + ' kg') : now === old ? 'New' : 'Steady'}</b>${I.chev}</button>`;
+  }).join('') + '<p class="muted">Change in your best set’s estimated one-rep max. Tap one for its history.</p></div>';
+}
+function exHistHTML() {
+  const x = S.pexh, D = exDef(x), T = exTrend(x), B = exBest(x), H = exHistory(x).slice(0, 12), sg = gSuggest(x, 0);
+  return `<div class="sh-h"><h2 id="shTitle">${esc(D.n)}</h2>${xBtn}</div>` + sparkSVG(T, COLORS.sky) +
+    (B.set ? `<p class="brow"><span>Best set</span><b class="num">${esc(fmtSet(x, B.set))}</b></p>` : '') +
+    (sg ? `<p class="brow"><span>Next time</span><b class="num">${sg.w ? kg(sg.w) + ' kg × ' : ''}${sg.r}${x === 'plank' ? 's' : ''}</b></p><p class="note-s">${esc(sg.why)}.</p>` : '') +
+    (H.length ? H.map(o => `<p class="brow"><span>${esc(V.fmtDay(V.ymd(new Date(o.w.s))))}</span><span class="num">${o.e.sets.map(z => esc(fmtSet(x, z))).join(', ')}</span></p>`).join('') : '<p class="muted">No sets yet.</p>') +
+    '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>';
+}
+function gymAimHTML(i) { // the line under an exercise's name in a workout
+  const e = S.glive.ex[i], sg = gSuggest(e.x, 0); if (!sg) return '';
+  const pl = BAR.has(e.x) && sg.w > 20 ? plates(sg.w) : null, wu = sg.w ? warmups(e.x, sg.w) : [];
+  return `<p class="gaim">${sg.up ? '<b class="upb">Add weight</b> ' : ''}Aim: ${sg.w ? kg(sg.w) + ' kg × ' : ''}${sg.r}${e.x === 'plank' ? ' s' : ''}${pl && pl.length ? ` · plates each side: ${pl.map(kg).join(' + ')}` : ''}` +
+    (wu.length && !e.sets.some(z => z.ok) ? `<br><span class="muted">Warm up first: ${wu.map(([w, r]) => kg(w) + '×' + r).join(', ')}</span>` : '') + '</p>';
+}
+
+/* ---------- the home-screen widget (phone app) ---------- */
+let WGT = 0, WGS = '';
+function widgetSync() {
+  if (!NATIVE || !S.loaded) return;
+  clearTimeout(WGT);
+  WGT = setTimeout(() => {
+    const td = todayStr(), items = itemsOn(td), ev = extOn(td).filter(e => !e.all && e.e > nowMin()), nx = typeof nextAlarm === 'function' ? nextAlarm() : null;
+    const rows = items.filter(o => !o.done).slice(0, 6).map(o => ({ t: o.t.title, at: o.start || '' })).concat(ev.slice(0, 3).map(e => ({ t: e.t, at: V.fromMin(e.s), ev: 1 }))).sort((a, b) => (a.at || '99').localeCompare(b.at || '99')).slice(0, 6);
+    const data = { d: td, day: V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td), left: items.filter(o => !o.done).length, done: items.filter(o => o.done).length, rows,
+      alarm: nx && nx.at - Date.now() < 24 * 3600e3 ? 'Alarm ' + hhmm(nx.at) : '', lo: areaOn('sleep') ? 'Lights out ' + V.fromMin(sleepTimes().lo) : '', ru: S.settings.lang === 'ru' ? 1 : 0 };
+    const sig = JSON.stringify(data); if (sig === WGS) return; WGS = sig;
+    nat('setWidget', { json: sig }).catch(() => {});
+  }, 2500);
+}
+
+/* ---------- Settings: the new parts ---------- */
+function plusSetHTML() {
+  return tabsSetHTML() +
+    `<div class="fld"><span class="lb">Language</span><div class="seg">${[['en', 'English'], ['ru', 'Русский']].map(([k, l]) => `<button data-act="lang" data-v="${k}" aria-pressed="${(S.settings.lang || 'en') === k}" lang="${k}">${l}</button>`).join('')}</div><p class="note-s">Menus and buttons. You can type in either language whichever you choose.</p></div>` +
+    calSetHTML() +
+    (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
+      (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
+    bankSetHTML();
+}
+
+/* ---------- clicks and typing ---------- */
+function plusAct2(act, b, v) {
+  if (calAct(act, b, v)) return true;
+  const L = S.lsh;
+  switch (act) {
+    case 'lang': setLang(v); break;
+    case 'm-usual': { const o = usualSpends()[+v]; if (!o) break; const id = newId(), t = { k: 'out', p: o.p, c: o.c, n: o.n, d: (L && L.d) || todayStr(), at: Date.now() }; putTx(id, t); closeSheet(); buzz(10); toast('Logged ' + gbp(o.p) + ' · ' + o.n, () => dropTx(id, ymOf(t.d))); break; }
+    case 'm-fill': { const t = L && lastSpendLike(L.note); if (!t) break; L.amt = (t.p / 100).toFixed(2).replace(/\.00$/, ''); L.c = t.c; renderSheet(); break; }
+    case 'gl-new': openGoal(null); setTimeout(() => { const el = $('#gl-n'); if (el && !isTouch) el.focus(); }, 80); break;
+    case 'gl-edit': openGoal(v); break;
+    case 'gl-save': { const G = S.pgl, t = pence(G.t); if (!G.n.trim()) { toast('Give it a name'); break; } if (!t || t <= 0) { toast('Type a target, like 500'); break; }
+      saveMoney({ goals: { [G.id || newId()]: Object.assign({ n: G.n.trim().slice(0, 40), target: t, by: G.by || null }, G.id ? {} : { saved: 0, at: Date.now() }) } }); closeSheet(); toast('Goal saved'); break; }
+    case 'gl-add': case 'gl-addx': case 'gl-take': { const G = S.pgl, g = M().goals[G.id], p = act === 'gl-add' ? +v : pence(G.add); if (!g || !p || p <= 0) { toast('Type an amount'); break; }
+      const nv = Math.max(0, (g.saved || 0) + (act === 'gl-take' ? -p : p)); saveMoney({ goals: { [G.id]: { saved: nv } } }); G.add = ''; renderSheet(); buzz(10);
+      toast(act === 'gl-take' ? 'Took out ' + gbp(p) : nv >= g.target && (g.saved || 0) < g.target ? 'Goal reached! ' + gbp(nv) + ' saved' : 'Added ' + gbp(p) + ' · ' + gbp(nv) + ' saved'); break; }
+    case 'gl-del': { const id = S.pgl.id, old = M().goals[id]; saveMoney({ goals: { [id]: null } }); closeSheet(); toast('Goal deleted', () => saveMoney({ goals: { [id]: old } })); break; }
+    case 'cap-log': capLog(v); break;
+    case 'cap-no': capDrop(v); break;
+    case 'cap-perm': nat('openSettings', { what: 'listener' }).catch(() => {}); setTimeout(refreshPerm, 4000); break;
+    case 'sp-st': S.shopSt = v || ''; render(); break;
+    case 'sp-share': shareList(); break;
+    case 'sp-usave': { const u = {}; for (const x of shopItems().filter(x => !x.done)) u[skey(x.n)] = { n: x.n, q: x.q || 1 }; saveShop({ usual: u }); toast('Saved as your usual shop: ' + plural(Object.keys(u).length, 'item')); break; }
+    case 'sp-usual': { const n = shopAdd(kept(S.shop.usual).map(([, x]) => ({ n: x.n, q: x.q || 1 }))); toast(n ? plural(n, 'item') + ' added from your usual shop' : 'Everything from your usual shop is already on the list', () => {}, 'OK'); break; }
+    case 'sp-uclear': saveShop({ usual: null }); toast('Usual shop cleared'); break;
+    case 'it-st': L.st = L.st === v ? '' : v; renderSheet(); break;
+    case 'lc-new': S.plc = { n: '', num: '' }; openSheet('lcard'); break;
+    case 'lc-name': S.plc.n = v; renderSheet(); break;
+    case 'lc-show': S.plc = { show: v }; openSheet('lcard'); break;
+    case 'lc-save': { const C = S.plc, num = String(C.num || '').trim(); if (!C.n.trim() || !/^[\w -]{4,40}$/.test(num)) { toast('Type the name and the card number'); break; } saveShop({ cards: { [newId()]: { n: C.n.trim().slice(0, 30), num } } }); closeSheet(); toast('Card saved'); break; }
+    case 'lc-del': { const id = S.plc.show, old = S.shop.cards[id]; saveShop({ cards: { [id]: null } }); closeSheet(); toast('Card deleted', () => saveShop({ cards: { [id]: old } })); break; }
+    case 'ex-hist': S.pexh = v; openSheet('exh'); break;
+    default: return false;
+  }
+  return true;
+}
+function plusInput2(e) {
+  const t = e.target, id = t.id || '', L = S.lsh;
+  if (id === 'm-note' && L && !L.id) { const h = $('#m-hint'); if (h) { const x = lastSpendLike(t.value); h.innerHTML = x ? `Last time ${gbp(x.p)} · ${esc(mcat(x.c).n)} <button class="lnk" data-act="m-fill">Use it</button>` : ''; } return false; }
+  if (S.pgl && ['gl-n', 'gl-t', 'gl-by', 'gl-add'].includes(id)) { S.pgl[{ 'gl-n': 'n', 'gl-t': 't', 'gl-by': 'by', 'gl-add': 'add' }[id]] = t.value; return true; }
+  if (S.pcal && (id === 'cal-n' || id === 'cal-u')) { S.pcal[id === 'cal-n' ? 'n' : 'u'] = t.value; return true; }
+  if (S.plc && (id === 'lc-n' || id === 'lc-num')) { S.plc[id === 'lc-n' ? 'n' : 'num'] = t.value; return true; }
+  if (L && (id === 'it-p' || id === 'it-nt')) { L[id === 'it-p' ? 'p' : 'nt'] = t.value; return true; }
+  return ruInput(e);
+}
+function plusChange2(e) {
+  const t = e.target, id = t.id || '';
+  if (id === 'gl-by' && S.pgl) { S.pgl.by = t.value; return true; }
+  if (t.dataset && t.dataset.cal) { const part = { cals: { [t.dataset.cal]: { on: t.checked } } }; S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); render(); return true; }
+  if (id === 's-msum') { S.settings.msum = t.checked; saveSettings(); remindSync(); return true; }
+  if (id === 's-quiet') { S.settings.quiet = t.checked; saveSettings(); remindSync(); return true; }
+  if (id === 's-bank') { S.settings.bank = t.checked; saveSettings(); nat('setBank', { on: t.checked }).then(refreshPerm).catch(() => {}); if (t.checked && (S.perm || {}).bank === false) nat('openSettings', { what: 'listener' }).catch(() => {}); renderSheet(); return true; }
+  return ['gl-n', 'gl-t', 'gl-add', 'cal-n', 'cal-u', 'lc-n', 'lc-num', 'it-p', 'it-nt', 'cd-n', 'cd-t'].includes(id);
+}
+function plusSheet2(k) {
+  if (k === 'goal') return S.pgl ? goalHTML() : '';
+  if (k === 'calimp') return S.pcal ? calImpHTML() : '';
+  if (k === 'extinfo') return extInfoHTML();
+  if (k === 'lcard') return S.plc ? lcHTML() : '';
+  if (k === 'exh') return S.pexh ? exHistHTML() : '';
+  return null;
+}
+// Android 13+ blocks "notification access" for apps installed outside the Play Store until you allow it once.
+const BANKHELP = '<p class="note-s">If Android says it’s a <b>restricted setting</b>: open <b>Settings → Apps → Vasek</b>, tap the <b>⋮</b> menu at the top right, choose <b>Allow restricted settings</b>, then come back and tap the button again.</p>';
+
+/* =====================================================================================================
+   OTHER CALENDARS: Google Calendar and the uni timetable, shown read-only next to your tasks.
+   Both give a private "iCal" (.ics) link. Browsers aren't allowed to read those links from another site, so the
+   Vasek phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
+   dates for the next 6 months and saves a copy, so the laptop shows the same events.
+   Data: data/users/<uid>/ext { cals:{id:{n,u,c,on,at,err,cnt}}, ev:{id:[[startMs,endMs,title,place,allDay]]} }
+   ===================================================================================================== */
+const CALCOL = ['sky', 'peach', 'sage', 'rose', 'butter', 'mint', 'lav', 'peri'];
+const calList = () => kept(S.ext && S.ext.cals).map(([id, c]) => Object.assign({ id }, c)).sort((a, b) => (a.at0 || 0) - (b.at0 || 0));
+let EXI = null;
+function extReset() { EXI = null; }
+function extIndex() { // events by day, worked out again when the saved copy changes
+  if (EXI) return EXI;
+  EXI = {};
+  const ev = (S.ext && S.ext.ev) || {};
+  for (const c of calList()) {
+    if (c.on === false) continue;
+    let L = ev[c.id]; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (_) { L = []; } }
+    for (const [s, e0, t, l, all] of (Array.isArray(L) ? L : [])) {
+      const e = Math.max(e0, s + (all ? 864e5 : 15 * 60000));
+      let d = V.ymd(new Date(s)), k = 0;
+      while (k++ < 40) {
+        const ds = atMin(d, 0), de = atMin(V.addDays(d, 1), 0); if (ds >= e) break;
+        const sm = Math.max(0, Math.round((s - ds) / 60000)), em = Math.min(1440, Math.round((e - ds) / 60000));
+        (EXI[d] || (EXI[d] = [])).push({ id: 'x' + c.id + s + k, cal: c.id, c: COLORS[c.c] ? c.c : 'sky', cn: c.n, t: String(t || 'Busy'), l: l || '', all: !!all || (sm === 0 && em === 1440 && e - s >= 864e5), s: sm, e: em, sm, d, at: s, end: e });
+        d = V.addDays(d, 1); if (de >= e) break;
+      }
+    }
+  }
+  for (const d in EXI) EXI[d].sort((a, b) => (b.all - a.all) || a.s - b.s);
+  return EXI;
+}
+const extOn = d => extIndex()[d] || [];
+const extAll = () => Object.values(extIndex()).flat();
+function extTimed(d) { // as timeline blocks
+  return extOn(d).filter(e => !e.all).map(e => ({ o: { ext: e, start: V.fromMin(e.s), dur: e.e - e.s, done: false, t: { id: e.id, title: e.t, color: e.c } }, s: e.s, e: Math.max(e.e, e.s + 15) }));
+}
+function extBlk(x, d) {
+  const e = x.o.ext, ht = Math.max(MINH, (x.e - x.s) * TL.ppm), sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
+  return `<div class="blk ext${x.ncol > 1 ? ' cols' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
+    `<div class="bt"><span class="ti">${esc(e.t)}</span><span class="tm">${V.fromMin(e.s)}–${V.fromMin(Math.min(1439, e.e))}${e.l ? ' · ' + esc(e.l) : ''}</span></div></div>`;
+}
+const extRow = e => `<button class="row xrow" data-act="ext-open" data-v="${esc(e.id)}" data-date="${e.d}" style="${tone(COLORS[e.c])}"><span class="xr-t num">${e.all ? 'All day' : V.fromMin(e.s)}</span><span class="rt"><span class="ti">${esc(e.t)}</span>${e.l ? `<span class="meta"><span>${esc(e.l)}</span></span>` : ''}</span></button>`;
+function extFind(id) { for (const L of Object.values(extIndex())) { const e = L.find(x => x.id === id); if (e) return e; } return null; }
+function extInfoHTML() {
+  const e = extFind(S.pxe); if (!e) return `<div class="sh-h"><h2 id="shTitle">Event</h2>${xBtn}</div><p class="muted">This event is no longer in the calendar.</p>`;
+  const sd = V.ymd(new Date(e.at)), ed = V.ymd(new Date(e.end - 1));
+  return `<div class="sh-h"><h2 id="shTitle">${esc(e.t)}</h2>${xBtn}</div>` +
+    `<p class="sub">${esc(V.fmtDay(sd))}${e.all ? (ed !== sd ? ' to ' + esc(V.fmtDay(ed)) : ', all day') : ', ' + hhmm(e.at) + '–' + hhmm(e.end)}${e.l ? '<br>' + esc(e.l) : ''}</p>` +
+    `<p class="note-s">From your calendar “${esc(e.cn)}”. Change it there; Vasek shows a copy.</p>` +
+    `<div class="sh-f"><button class="btn" data-act="ext-task">Add a task for it</button><button class="btn" data-act="ext-cd">Count down to it</button><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>`;
+}
+
+/* ---------- reading .ics files ---------- */
+const WINTZ = { 'GMT Standard Time': 'Europe/London', 'Greenwich Standard Time': 'Europe/London', 'W. Europe Standard Time': 'Europe/Berlin', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest', 'Russian Standard Time': 'Europe/Moscow', 'Eastern Standard Time': 'America/New_York', 'Pacific Standard Time': 'America/Los_Angeles', 'UTC': 'UTC', 'Coordinated Universal Time': 'UTC' };
+function tzOffset(ms, tz) { // minutes ahead of UTC in that zone at that moment
+  const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).forEach(x => { p[x.type] = +x.value; });
+  return (Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - ms) / 60000;
+}
+function icsDate(v, P) {
+  const m = String(v).trim().match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?/); if (!m) return null;
+  const [y, mo, d] = [+m[1], +m[2] - 1, +m[3]];
+  if (!m[4] || (P && P.VALUE === 'DATE')) return { ms: new Date(y, mo, d).getTime(), all: true, w: [y, mo, d, 0, 0] };
+  const h = +m[4], mi = +m[5], sc = +(m[6] || 0);
+  if (m[7]) return { ms: Date.UTC(y, mo, d, h, mi, sc), all: false, w: null };
+  let tz = P && P.TZID ? String(P.TZID).replace(/^\/+/, '') : null; tz = tz && (WINTZ[tz] || tz);
+  if (tz && !/^Europe\/London$/i.test(tz)) {
+    try { const g = Date.UTC(y, mo, d, h, mi, sc); let ms = g - tzOffset(g, tz) * 60000; ms = g - tzOffset(ms, tz) * 60000; return { ms, all: false, w: null, tz }; } catch (_) {}
+  }
+  return { ms: new Date(y, mo, d, h, mi, sc).getTime(), all: false, w: [y, mo, d, h, mi] };
+}
+const icsText = v => String(v).replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+function icsDur(v) { const m = String(v).match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/); if (!m) return 0; return ((+m[2] || 0) * 7 * 1440 + (+m[3] || 0) * 1440 + (+m[4] || 0) * 60 + (+m[5] || 0) + (+m[6] || 0) / 60) * 60000; }
+function icsParse(txt) {
+  const lines = String(txt).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), out = [];
+  let cur = null, depth = 0;
+  for (const ln of lines) {
+    if (/^BEGIN:VEVENT/i.test(ln)) { cur = { ex: [] }; depth = 0; continue; }
+    if (/^END:VEVENT/i.test(ln)) { if (cur && cur.s) out.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    if (/^BEGIN:/i.test(ln)) { depth++; continue; } if (/^END:/i.test(ln)) { depth--; continue; } if (depth > 0) continue; // skip alarms inside events
+    const i = ln.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/); if (i < 0) continue;
+    const head = ln.slice(0, i), val = ln.slice(i + 1), parts = head.split(';'), name = parts[0].toUpperCase(), P = {};
+    for (const p of parts.slice(1)) { const j = p.indexOf('='); if (j > 0) P[p.slice(0, j).toUpperCase()] = p.slice(j + 1).replace(/^"|"$/g, ''); }
+    if (name === 'DTSTART') cur.s = icsDate(val, P);
+    else if (name === 'DTEND') cur.e = icsDate(val, P);
+    else if (name === 'DURATION') cur.dur = icsDur(val);
+    else if (name === 'SUMMARY') cur.t = icsText(val);
+    else if (name === 'LOCATION') cur.l = icsText(val);
+    else if (name === 'RRULE') cur.rr = val;
+    else if (name === 'EXDATE') for (const x of val.split(',')) { const z = icsDate(x, P); if (z) cur.ex.push(z.ms); }
+    else if (name === 'RECURRENCE-ID') { const z = icsDate(val, P); if (z) cur.rid = z.ms; }
+    else if (name === 'UID') cur.uid = val;
+    else if (name === 'STATUS') cur.st = val.toUpperCase();
+  }
+  return out;
+}
+const ICSDOW = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 };
+function icsStarts(ev, from, to) { // every start time of one event between two moments
+  const s0 = ev.s.ms, R = {}; String(ev.rr || '').split(';').forEach(p => { const [k, v] = p.split('='); if (k) R[k.toUpperCase()] = v || ''; });
+  if (!ev.rr) return s0 < to ? [s0] : [];
+  const iv = Math.max(1, +R.INTERVAL || 1), cnt = +R.COUNT || 0, until = R.UNTIL ? (icsDate(R.UNTIL, {}) || {}).ms : Infinity, freq = R.FREQ, tz = ev.s.tz;
+  // the start's date and time where the event lives: on this phone (most), in UTC, or in another time zone
+  const local = !!ev.s.w, off0 = tz ? tzOffset(s0, tz) : 0, b = local ? new Date(s0) : new Date(s0 + off0 * 60000);
+  const y0 = local ? b.getFullYear() : b.getUTCFullYear(), m0 = local ? b.getMonth() : b.getUTCMonth(), d0 = local ? b.getDate() : b.getUTCDate();
+  const H = local ? b.getHours() : 0, Mi = local ? b.getMinutes() : 0, Sc = local ? b.getSeconds() : 0;
+  const at = (y, m, d) => {
+    if (local) return new Date(y, m, d, H, Mi, Sc).getTime();
+    const g = s0 + off0 * 60000 + Math.round((Date.UTC(y, m, d) - Date.UTC(y0, m0, d0)) / 864e5) * 864e5; // same wall-clock time, n days later
+    if (!tz) return g;
+    try { const ms = g - tzOffset(g, tz) * 60000; return g - tzOffset(ms, tz) * 60000; } catch (_) { return g; }
+  };
+  const wday = (y, m, d) => ((new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7) + 1; // 1 = Monday
+  const byday = R.BYDAY ? R.BYDAY.split(',').map(x => { const m = x.match(/^([+-]?\d+)?([A-Z]{2})$/); return m ? { n: +m[1] || 0, d: ICSDOW[m[2]] } : null; }).filter(Boolean) : [];
+  const bymd = R.BYMONTHDAY ? R.BYMONTHDAY.split(',').map(Number) : [];
+  const ex = new Set(ev.ex.map(x => Math.round(x / 60000))), out = []; let n = 0, guard = 0;
+  const push = ms => { if (ms < s0) return true; if (ms > until || (cnt && n >= cnt)) return false; n++; if (ms >= from - 864e5 * 2 && ms < to && !ex.has(Math.round(ms / 60000))) out.push(ms); return ms < to; };
+  if (freq === 'DAILY') { for (let k = 0; guard++ < 4000; k += iv) if (!push(at(y0, m0, d0 + k))) break; }
+  else if (freq === 'WEEKLY') {
+    const days = byday.length ? byday.map(x => x.d).sort((a, c) => a - c) : [wday(y0, m0, d0)], mon = d0 - wday(y0, m0, d0) + 1;
+    outer: for (let w = 0; guard++ < 2000; w += iv) for (const wd of days) if (!push(at(y0, m0, mon + w * 7 + wd - 1))) break outer;
+  } else if (freq === 'MONTHLY') {
+    outer2: for (let k = 0; guard++ < 600; k += iv) {
+      const y = y0 + Math.floor((m0 + k) / 12), m = (m0 + k) % 12, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), L = [];
+      if (bymd.length) for (const md of bymd) { const dd = md < 0 ? dim + md + 1 : md; if (dd >= 1 && dd <= dim) L.push(dd); }
+      else if (byday.length) for (const x of byday) { const all = []; for (let dd = 1; dd <= dim; dd++) if (wday(y, m, dd) === x.d) all.push(dd); const pick = x.n > 0 ? [all[x.n - 1]] : x.n < 0 ? [all[all.length + x.n]] : all; for (const dd of pick) if (dd) L.push(dd); }
+      else if (d0 <= dim) L.push(d0);
+      for (const dd of L.sort((a, c) => a - c)) if (!push(at(y, m, dd))) break outer2;
+    }
+  } else if (freq === 'YEARLY') { for (let k = 0; guard++ < 60; k += iv) if (!push(at(y0 + k, m0, d0))) break; }
+  else if (s0 < to) out.push(s0);
+  return out;
+}
+function icsEvents(txt, from, to) {
+  const E = icsParse(txt), over = {}, out = [];
+  for (const e of E) if (e.rid != null && e.uid) (over[e.uid] || (over[e.uid] = {}))[Math.round(e.rid / 60000)] = e;
+  for (const e of E) {
+    if (e.rid != null) continue;
+    const len = e.e ? e.e.ms - e.s.ms : e.dur || (e.s.all ? 864e5 : 0), O = (e.uid && over[e.uid]) || {};
+    for (const s of icsStarts(e, from, to)) {
+      const o = O[Math.round(s / 60000)];
+      if (o) { if (o.st === 'CANCELLED') continue; const ol = o.e ? o.e.ms - o.s.ms : o.dur || len; if (o.s.ms < to && o.s.ms + ol > from) out.push([o.s.ms, o.s.ms + ol, o.t || e.t || 'Busy', o.l || e.l || '', o.s.all ? 1 : 0]); continue; }
+      if (e.st === 'CANCELLED') continue;
+      if (s + len > from) out.push([s, s + len, e.t || 'Busy', e.l || '', e.s.all ? 1 : 0]);
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0]).slice(0, 2500);
+}
+
+/* ---------- fetching (phone app only) ---------- */
+let CALBUSY = false;
+async function calRefresh(force, only) {
+  if (!NATIVE || !PX.ext || CALBUSY) return;
+  const L = calList().filter(c => c.u && (!only || c.id === only) && (force || !c.at || Date.now() - c.at > 3 * 3600e3));
+  if (!L.length) return;
+  CALBUSY = true;
+  for (const c of L) {
+    try {
+      const r = await nat('fetchText', { url: c.u.replace(/^webcal:/i, 'https:') });
+      if (!r || !r.text || !/BEGIN:VCALENDAR/i.test(r.text)) throw new Error(r && r.status ? 'The link answered ' + r.status : 'That link isn’t a calendar file');
+      const from = Date.now() - 21 * 864e5, to = Date.now() + 200 * 864e5, ev = icsEvents(r.text, from, to);
+      const part = { cals: { [c.id]: { at: Date.now(), err: null, cnt: ev.length } }, ev: { [c.id]: JSON.stringify(ev) } };
+      S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part);
+    } catch (e) {
+      const part = { cals: { [c.id]: { at: Date.now(), err: String(e && e.message || e).slice(0, 120) } } };
+      S.ext = deep(S.ext || {}, part); mergeTo(PX.ext, 'ext', part);
+    }
+  }
+  CALBUSY = false; scheduleRender(); if (S.sheet === 'settings' || S.sheet === 'calimp') renderSheet();
+}
+function calSetHTML() {
+  const L = calList();
+  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Vasek app on your phone'}</small></span>` +
+    `<label class="tog"><input type="checkbox" data-cal="${esc(c.id)}"${c.on !== false ? ' checked' : ''} aria-label="Show ${esc(c.n)}"><span class="tg"></span></label><button class="ib" data-act="cal-del" data-v="${esc(c.id)}" aria-label="Remove ${esc(c.n)}">${I.x}</button></div>`).join('') +
+    `<div class="line"><button class="btn" data-act="cal-add">${lico('plus')}Add a calendar</button>${L.length && NATIVE ? '<button class="btn" data-act="cal-now">Update now</button>' : ''}</div>` +
+    '<p class="note-s">Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.</p></div>';
+}
+const agoText = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : V.fmtDay(V.ymd(new Date(ms))); };
+function calImpHTML() {
+  const C = S.pcal;
+  return `<div class="sh-h"><h2 id="shTitle">Add a calendar</h2>${xBtn}</div>` +
+    `<div class="fld"><span class="lb">Which one</span><div class="seg">${[['g', 'Google Calendar'], ['uni', 'Uni timetable'], ['o', 'Other']].map(([k, l]) => `<button data-act="cal-kind" data-v="${k}" aria-pressed="${C.k === k}">${l}</button>`).join('')}</div></div>` +
+    (C.k === 'g' ? '<ol class="steps"><li>On your laptop, open <b translate="no">calendar.google.com</b> and sign in.</li><li>On the left, point at your calendar, tap the <b translate="no">three dots</b>, then <b translate="no">Settings and sharing</b>.</li><li>Scroll down to <b translate="no">Integrate calendar</b> and copy <b translate="no">Secret address in iCal format</b> (it ends in .ics).</li><li>Paste it below. Keep it private: anyone with the link can see your calendar.</li></ol>'
+      : C.k === 'uni' ? '<ol class="steps"><li>Your Reading timetable is in your uni <b translate="no">Outlook calendar</b>. Open <b translate="no">outlook.office.com</b> on your laptop and sign in with your uni account.</li><li>Tap the <b translate="no">cog</b> (Settings), then <b translate="no">Calendar</b>, then <b translate="no">Shared calendars</b>.</li><li>Under <b translate="no">Publish a calendar</b>, choose <b translate="no">Calendar</b> and <b translate="no">Can view all details</b>, then <b translate="no">Publish</b>.</li><li>Copy the <b translate="no">ICS</b> link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from the Uni of Reading app.</li></ol>'
+      : '<p class="sub">Paste any calendar link that ends in .ics (it may start with webcal://).</p>') +
+    `<div class="fld"><label for="cal-n">Name</label><input id="cal-n" class="tin tsm" maxlength="30" value="${esc(C.n)}"></div>` +
+    `<div class="fld"><label for="cal-u">Calendar link</label><input id="cal-u" class="tin tsm" inputmode="url" autocomplete="off" placeholder="https://… .ics" value="${esc(C.u)}"></div>` +
+    `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="cal-save">Add</button></div>`;
+}
+function calAct(act, b, v) {
+  switch (act) {
+    case 'cal-add': S.pcal = { k: 'g', n: 'Google Calendar', u: '' }; openSheet('calimp'); break;
+    case 'cal-kind': S.pcal.k = v; if (!S.pcal.n || ['Google Calendar', 'Timetable', 'Calendar'].includes(S.pcal.n)) S.pcal.n = v === 'g' ? 'Google Calendar' : v === 'uni' ? 'Timetable' : 'Calendar'; renderSheet(); break;
+    case 'cal-save': { const C = S.pcal, u = C.u.trim();
+      if (!/^(https|webcal):\/\/\S+$/i.test(u)) { toast('Paste the full link, starting with https:// or webcal://'); break; }
+      const id = newId(), used = calList().map(c => c.c), c = CALCOL.find(x => !used.includes(x)) || 'sky';
+      const part = { cals: { [id]: { n: (C.n || 'Calendar').trim().slice(0, 30), u, c, on: true, at0: Date.now() } } };
+      S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); closeSheet(); openSheet('settings');
+      toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Vasek app on your phone.'); calRefresh(true, id); break; }
+    case 'cal-del': { const id = v, c = S.ext && S.ext.cals && S.ext.cals[id]; if (!c) break; const part = { cals: { [id]: null }, ev: { [id]: null } };
+      S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); renderSheet(); render(); toast('Calendar removed'); break; }
+    case 'cal-now': calRefresh(true); toast('Updating…'); break;
+    case 'ext-open': S.pxe = v; openSheet('extinfo'); break;
+    case 'ext-task': { const e = extFind(S.pxe); if (!e) break; closeSheet(); openForm({ title: e.t, date: e.d }); break; }
+    case 'ext-cd': { const e = extFind(S.pxe); if (!e) break; closeSheet(); openCd(null); Object.assign(S.pcd, { n: e.t, d: e.d, t: e.all ? '' : V.fromMin(e.s) }); renderSheet(); break; }
+    default: return false;
+  }
+  return true;
+}
+// "Next up" on Home also looks at calendar events
+{ const g0 = GLANCE.next.get;
+  GLANCE.next.get = function () {
+    const r = g0(), n = nowMin(), e = extOn(todayStr()).find(x => !x.all && x.e > n);
+    if (e && (r.v === 'Free' || V.toMin(r.v) > e.s)) return { v: e.s <= n ? 'Now' : V.fromMin(e.s), l: e.t, go: 'day', c: COLORS[e.c] };
+    return r;
+  }; }
+
+/* =====================================================================================================
+   SLEEP, round two (December 2026). What the research and paid sleep apps (Rise, Sleep Cycle Premium) do:
+   - Your sleep day: times worked out back from your get-up time, with your own caffeine cut-off (14:00 by default).
+     Morning daylight within an hour of waking (5–10 min if sunny, about 20 if cloudy); naps of 20–30 min before
+     15:00; hard exercise finished 2 hours before bed; the last big meal 3 hours before; alcohol stopped 4 hours
+     before; screens away 30 minutes before lights out. Sources: Gardiner 2023 (caffeine meta-analysis), Sleep
+     Foundation and NHS guidance, Huberman/Stanford on morning light, Stutz 2019 (evening exercise).
+   - Sleep debt over the last 7 nights and how regular your times are. Regular timing predicted health better
+     than sleep length in UK Biobank (Windred 2023).
+   - Alarm sound: a melody you can hum, around 500 Hz (the key of C), 100–120 beats a minute. RMIT's studies
+     (McFarlane 2020, 2022) found melodic alarms like this leave people less groggy than beeps.
+   - Logging in about 10 seconds: times and how rested, then optional detail and tags for the day before.
+   ===================================================================================================== */
+const cafTime = () => SLP().caf || '14:00';
+const MELODY = [[72, 1], [76, 1], [74, 1], [72, 1], [67, 1], [69, 1], [72, 2], [76, 1], [74, 1], [72, 1], [69, 1], [67, 1], [71, 1], [72, 2]]; // MIDI note, beats
+const MBASS = [[60, 0], [60, 2], [65, 4], [65, 6], [64, 8], [64, 10], [55, 12], [60, 14]]; // note, beat
+let MCTX = null, MSTOP = 0;
+function melodyPlay() { // a preview of the alarm sound, made the same way as the file on the phone
+  try {
+    if (MCTX && MSTOP > Date.now()) { MCTX.close(); MCTX = null; MSTOP = 0; toast('Stopped'); return; }
+    MCTX = new (window.AudioContext || window.webkitAudioContext)();
+    const c = MCTX, b = 60 / 110, t0 = c.currentTime + 0.05, out = c.createGain(); out.gain.value = 0.25; out.connect(c.destination);
+    const note = (m, at, len, amp) => {
+      const f = 440 * 2 ** ((m - 69) / 12);
+      [[1, 1, 3.2], [2, .35, 4.5], [3.01, .12, 6], [4.2, .05, 9]].forEach(([k, a, dk]) => {
+        const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * k; o.connect(g); g.connect(out);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(amp * a, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, at + Math.max(0.5, len * 1.6) * (3.2 / dk)); o.start(at); o.stop(at + 2);
+      });
+    };
+    for (let rep = 0; rep < 2; rep++) { const r0 = t0 + rep * 16 * b; let t = r0; for (const [m, d] of MELODY) { note(m, t, d * b, 0.55); t += d * b; } for (const [m, at] of MBASS) note(m - 12, r0 + at * b, 2 * b, 0.22); }
+    MSTOP = Date.now() + 32 * b * 1000; setTimeout(() => { if (MSTOP && Date.now() >= MSTOP - 50 && MCTX) { MCTX.close(); MCTX = null; MSTOP = 0; } }, 32 * b * 1000 + 300);
+  } catch (_) { toast('Your browser can’t play this'); }
+}
+
+/* ---------- your sleep day ---------- */
+function sleepDay() {
+  const s = SLP(), t = sleepTimes(), w = t.w, lo = t.lo, m = x => (x + 1440) % 1440;
+  return [
+    [w, m(w + 60), hico('sun'), 'Get daylight', 'Within an hour of getting up: 5–10 min outside if it’s sunny, about 20 if it’s cloudy. It sets your body clock for tonight.'],
+    [V.toMin(cafTime()), null, I.clock, 'Last coffee or tea', 'Caffeine keeps working for hours, so stop by ' + cafTime() + '. Energy drinks and pre-workout count too.', 'caf'],
+    [13 * 60, 15 * 60, lico('rest'), 'Nap window', 'If you need one: 20–30 min, finished before 15:00. Longer or later naps make it harder to fall asleep.'],
+    [m(lo - 240), null, lico('glass'), 'Last alcoholic drink', 'Alcohol helps you drop off but breaks up sleep later in the night. Stop 4 hours before bed, or skip it.'],
+    [m(lo - 180), null, hico('food'), 'Last big meal', 'Finish eating properly 3 hours before lights out. A small snack later is fine.'],
+    [m(lo - 120), null, hico('gym'), 'Hard workouts done', 'Exercise helps you sleep, but hard sessions in the last 2 hours before bed can keep you wired.'],
+    [t.wd, null, lico('wind'), 'Wind down', 'Dim the lights, put work away, something calm.'],
+    [m(lo - 30), null, hico('timer'), 'Phone away', 'Screens off and out of reach of the bed. Set your alarm first.'],
+    [lo, null, I.moon, 'Lights out', 'For ' + hm(t.need) + ' of sleep before ' + s.wake + '.'],
+  ];
+}
+function dayPlanCard() {
+  const s = SLP(), w = sleepTimes().w, rel = x => (x - w + 1440) % 1440, L = sleepDay().sort((a, b) => rel(a[0]) - rel(b[0])), n = nowMin(), nr = rel(n);
+  let next = L.findIndex(r => rel(r[0]) >= nr); if (next < 0) next = L.length - 1;
+  const t = sleepTimes();
+  return `<div class="card"><h2 class="ch">Your sleep day<button class="lnk cn" data-act="sl-set">Change</button></h2><ol class="sday2">` + L.map(([a, b, ic, l, why, k], i) =>
+    `<li class="${i === next ? 'nx' : rel(a) < nr && (b == null || rel(b) < nr) ? 'past' : ''}"><span class="sd-t num">${V.fromMin(a)}${b != null ? '–' + V.fromMin(b) : ''}</span><span class="sd-i">${ic}</span><span class="sd-b"><b>${l}</b><small>${why}</small></span></li>`).join('') + '</ol>' +
+    (NATIVE ? `<label class="tog"><input type="checkbox" id="sl-remw"${s.remWind !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Wind-down reminder</b><small>A notification at ${V.fromMin(t.wd)}</small></span></label>` +
+      `<label class="tog"><input type="checkbox" id="sl-reml"${s.remLights ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Lights-out reminder</b><small>A notification at ${V.fromMin(t.lo)}</small></span></label>` +
+      `<label class="tog"><input type="checkbox" id="sl-remc"${s.remCaf ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Caffeine cut-off reminder</b><small>A notification at ${cafTime()}</small></span></label>` : '') + '</div>';
+}
+
+/* ---------- debt and regularity ---------- */
+function sleepMore(st) {
+  if (!st || st.n < 3) return null;
+  const td = todayStr(), from = V.addDays(td, -7), L = st.L.filter(x => x.d > from), need = st.need;
+  const debt = L.length >= 3 ? Math.max(0, L.reduce((a, x) => a + (need - x.c.tst), 0)) : null;
+  const bedM = st.L.filter(x => x.bed).map(x => { const d = new Date(x.bed); let m = d.getHours() * 60 + d.getMinutes(); if (m < 720) m += 1440; return m; });
+  const mb = bedM.reduce((a, b) => a + b, 0) / Math.max(1, bedM.length), bsd = bedM.length >= 3 ? Math.round(Math.sqrt(bedM.reduce((s, v) => s + (v - mb) ** 2, 0) / bedM.length)) : null;
+  const worst = Math.max(st.wsd, bsd || 0);
+  return { debt, n7: L.length, bsd, reg: worst <= 30 ? 'Steady' : worst <= 60 ? 'Fairly steady' : 'Varies a lot' };
+}
+
+/* ---------- the log ---------- */
+function sleepLogHTML() {
+  const L = nightList().slice(0, 90), need = SLP().need;
+  let h = `<div class="sh-h"><h2 id="shTitle">Sleep log</h2>${xBtn}</div>`;
+  if (!L.length) return h + '<p class="muted">No nights yet. Log one with the button below, or tap “I’m up” in the morning.</p>' + `<div class="sh-f"><button class="btn pri" data-act="ck-new">Add a night</button><span class="sp"></span></div>`;
+  const wk = {}; for (const n of L) (wk[V.mondayOf(n.d)] || (wk[V.mondayOf(n.d)] = [])).push(n);
+  for (const mon of Object.keys(wk).sort().reverse()) {
+    const N = wk[mon], C = N.map(nightCalc).filter(Boolean), avg = C.length ? Math.round(C.reduce((a, c) => a + c.tst, 0) / C.length) : 0;
+    h += `<h3 class="mday">${mon === V.mondayOf(todayStr()) ? 'This week' : 'Week of ' + esc(V.ddmm(mon))}<span class="num">${C.length ? hm(avg) + ' a night' : ''}</span></h3>`;
+    h += N.map(n => { const c = nightCalc(n), tg = Object.keys(tagsOn(V.addDays(n.d, -1))).filter(k => tagsOn(V.addDays(n.d, -1))[k]);
+      const bar = c ? Math.max(4, Math.min(100, Math.round(c.tst / Math.max(need, 1) * 100))) : 0;
+      return `<button class="mrow slrow" data-act="ck-open" data-v="${n.d}" style="${tone(COLORS.lav)}"><span class="sl-d"><b>${esc(V.DAY_SHORT[V.weekday(n.d)])}</b><small class="num">${esc(V.ddmm(n.d))}</small></span>` +
+        `<span class="rt"><b class="num">${n.bed ? hhmm(n.bed) + ' – ' : ''}${hhmm(n.wake)}</b><small>${c ? c.se + '% asleep in bed' : ''}${n.q ? ' · ' + RESTED.find(r => r[0] === n.q)[1].toLowerCase() : ''}${n.snz ? ' · ' + plural(n.snz, 'snooze') : ''}${tg.length ? ' · ' + esc(tg.map(tagLabel).join(', ').toLowerCase()) : ''}${n.chk ? '' : ' · tap to add detail'}</small><i class="slbar"><i style="width:${bar}%"></i></i></span><span class="amt num">${c ? hm(c.tst) : '–'}</span></button>`; }).join('');
+  }
+  return h + `<div class="sh-f"><button class="btn" data-act="ck-new">Add a night</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
+}
+function usualTimes() { // the usual bed and wake times of the last 14 nights
+  const L = nightList().slice(0, 14).filter(n => n.bed && n.wake); if (L.length < 3) return null;
+  const med = A => { const s = A.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  const bm = med(L.map(n => { const d = new Date(n.bed); let m = d.getHours() * 60 + d.getMinutes(); if (m < 720) m += 1440; return m; })) % 1440;
+  const wm = med(L.map(n => { const d = new Date(n.wake); return d.getHours() * 60 + d.getMinutes(); }));
+  return { bed: V.fromMin(Math.round(bm / 5) * 5 % 1440), wake: V.fromMin(Math.round(wm / 5) * 5 % 1440) };
+}
+// Before 10/12/2026, nights edited in the check-in were saved 12 hours late (19:20 instead of 07:20). Put them back once.
+function sleepFix12(k = 0) {
+  if (!S.settingsLoaded) { if (k < 15) setTimeout(() => sleepFix12(k + 1), 2000); return; }
+  if (!S.sleep || (S.settings.fixes || {}).night12) return;
+  const fix = {};
+  for (const [d, n] of kept(S.sleep.nights)) {
+    if (!n.chk || !n.wake) continue;
+    const w = new Date(n.wake), b = n.bed ? new Date(n.bed) : null;
+    if (V.ymd(w) === d && w.getHours() >= 15 && (!b || (b.getHours() >= 8 && b.getHours() < 20))) fix[d] = Object.assign({}, n, { wake: n.wake - 12 * 3600e3, bed: n.bed ? n.bed - 12 * 3600e3 : null });
+  }
+  if (Object.keys(fix).length) saveSleep({ nights: fix });
+  S.settings.fixes = Object.assign({}, S.settings.fixes, { night12: Date.now() }); saveSettings();
+}
+
+/* =====================================================================================================
+   RUSSIAN: menus and buttons in Russian, switched in Settings → Language.
+   How it works: the screens are still built in English, then every piece of text is swapped for its Russian
+   version just before it's drawn (a MutationObserver runs before the browser paints, so English never flashes).
+   Day and month names, durations ("7 ч 30 мин") and counts ("3 задачи", with Russian plural rules) are made in
+   Russian directly. Things you typed yourself (task names, notes, shopping items) are never changed.
+   ===================================================================================================== */
+let RUON = false;
+const ruN = (n, a, b, c) => { const k = Math.abs(n) % 100, j = k % 10; return k > 10 && k < 20 ? c : j > 1 && j < 5 ? b : j === 1 ? a : c; };
+const RUW = { task: ['задача', 'задачи', 'задач'], item: ['товар', 'товара', 'товаров'], workout: ['тренировка', 'тренировки', 'тренировок'], thing: ['вещь', 'вещи', 'вещей'],
+  habit: ['привычка', 'привычки', 'привычек'], time: ['раз', 'раза', 'раз'], step: ['шаг', 'шага', 'шагов'], snooze: ['откладывание', 'откладывания', 'откладываний'], set: ['подход', 'подхода', 'подходов'],
+  night: ['ночь', 'ночи', 'ночей'], 'tagged day': ['отмеченный день', 'отмеченных дня', 'отмеченных дней'], 'priced item': ['товар с ценой', 'товара с ценой', 'товаров с ценой'],
+  'new personal best': ['новый личный рекорд', 'новых личных рекорда', 'новых личных рекордов'], 'new best': ['новый рекорд', 'новых рекорда', 'новых рекордов'], exercise: ['упражнение', 'упражнения', 'упражнений'],
+  event: ['событие', 'события', 'событий'], day: ['день', 'дня', 'дней'], 'calendar event': ['событие в календаре', 'события в календаре', 'событий в календаре'] };
+const EN_DAYS = { DAY_SHORT: V.DAY_SHORT.slice(), DAY_LONG: V.DAY_LONG.slice(), MONTH_LONG: V.MONTH_LONG.slice() };
+const RU_DAYS = { DAY_SHORT: ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], DAY_LONG: ['', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
+  MONTH_LONG: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'] };
+const FMTDUR = V.fmtDur;
+
+// "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
+const RUTXT = `Home|Главная
+Calendar|Календарь
+Focus|Фокус
+Sleep|Сон
+Life|Жизнь
+Money|Деньги
+Shopping|Покупки
+Gym|Зал
+Review|Обзор
+=Day|День
+=Week|Неделя
+If Android says it’s a|Если Android пишет, что это
+restricted setting|ограниченная настройка
+: open|: открой
+Settings → Apps → Vasek|Настройки → Приложения → Vasek
+, tap the|, нажми
+menu at the top right, choose|в правом верхнем углу и выбери
+Allow restricted settings|Разрешить ограниченные настройки
+, then come back and tap the button again.|, затем вернись и нажми кнопку ещё раз.
+=Month|Месяц
+=Year|Год
+=Today|Сегодня
+=Tomorrow|Завтра
+=Yesterday|Вчера
+This week|Эта неделя
+Last week|Прошлая неделя
+Next week|Следующая неделя
+This month|Этот месяц
+This year|Этот год
+=Add|Добавить
++ Add|+ Добавить
+=Save|Сохранить
+=Cancel|Отмена
+=Close|Закрыть
+=Delete|Удалить
+=Done|Готово
+=Edit|Изменить
+=Change|Изменить
+=Undo|Отменить
+=Open|Открыть
+=Back|Назад
+=Next|Далее
+=Previous|Назад
+=Skip|Пропустить
+=Stop|Стоп
+=Start|Начать
+=Finish|Закончить
+=Later|Позже
+=Search|Поиск
+=Settings|Настройки
+=Remove|Убрать
+=Optional|Необязательно
+=optional|необязательно
+=Show more|Показать ещё
+=More|Ещё
+=Less|Меньше
+=Other|Другое
+=None|Нет
+=Never|Никогда
+=Off|Выкл
+=Once|Один раз
+=OK|Нормально
+=Any time|В любое время
+=Not set|Не задано
+=Try it|Попробовать
+=Log it|Записать
+=Add it|Добавить
+=Ready|Готово
+=Free|Свободно
+=Notes|Заметки
+=Name|Название
+=Label|Подпись
+=Date|Дата
+=Time|Время
+=When|Когда
+=What|Что
+=From|От
+=By|К дате
+=Amount|Сумма
+=Price|Цена
+=Target|Цель
+=Category|Категория
+=Colour|Цвет
+=Colours|Цвета
+=Icon|Значок
+=Sound|Звук
+=Volume|Громкость
+=Snooze|Отложить
+=Repeat|Повтор
+=Length|Длительность
+=Priority|Приоритет
+=High|Высокий
+=Medium|Средний
+=Low|Низкий
+=Subtasks|Подзадачи
+=Deadline|Срок
+=Task|Задача
+=Tasks|Задачи
+=Habit|Привычка
+=Habits|Привычки
+=Alarm|Будильник
+=Alarms|Будильники
+=Workout|Тренировка
+=Spending|Траты
+=Spent|Потрачено
+=Money in|Поступление
+=Recent|Недавние
+=Progress|Прогресс
+=History|История
+=Best|Лучший
+=Patterns|Связи
+=Tags|Метки
+=Countdowns|Обратный отсчёт
+=Companion|Питомец
+=Routines|Распорядки
+=Insight|Наблюдение
+=Highlights|Главное
+=Leftovers|Остатки
+=Areas|Разделы
+=Main|Главное
+=Legend|Легенда
+=Days|Дни
+=Hour|Час
+=Minutes|Минуты
+=Timer|Таймер
+=Stopwatch|Секундомер
+=Break|Перерыв
+=Rest|Отдых
+=Set|Подход
+=Reps|Повторы
+=kg|кг
+=Weekly|Каждую неделю
+=Monthly|Каждый месяц
+=Yearly|Каждый год
+=Weekdays|По будням
+=Every day|Каждый день
+=Once a week|Раз в неделю
+=2 times a week|2 раза в неделю
+=3 times a week|3 раза в неделю
+=4 times a week|4 раза в неделю
+=5 times a week|5 раз в неделю
+=6 times a week|6 раз в неделю
+=Every 3 months|Раз в 3 месяца
+=Doesn't repeat|Без повтора
+=On a day|В определённый день
+=At a time|В определённое время
+=On chosen weekdays|По выбранным дням
+=No date|Без даты
+=Unscheduled today|Без времени сегодня
+=Unscheduled|Без времени
+=This evening|Этим вечером
+=Nothing planned|Ничего не запланировано
+=Mark done|Отметить выполненным
+=Edit task|Изменить задачу
+=New task|Новая задача
+=Task name|Название задачи
+=New subtask|Новая подзадача
+=Add a step|Добавить шаг
+=Add a task…|Добавить задачу…
+=Quick add a task|Быстро добавить задачу
+=Add with the full form|Добавить через полную форму
+=Close the add box|Закрыть поле добавления
+=What to add|Что добавить
+=Add to Google Calendar|Добавить в Google Календарь
+=Phone reminder|Напоминание на телефоне
+=Drag to change length|Потяни, чтобы изменить длительность
+=Calendar view|Вид календаря
+Next up|Дальше
+=Up next:|Дальше:
+Nothing else with a time today|Сегодня больше ничего со временем
+nothing else at a set time|больше ничего со временем
+Press and hold a task, then drag it onto the timeline.|Нажми и удерживай задачу, затем перетащи её на шкалу времени.
+Drag a task onto the timeline to give it a time.|Перетащи задачу на шкалу времени, чтобы задать время.
+Nothing waiting. Tasks for this day without a time show up here.|Пусто. Здесь появляются задачи на этот день без времени.
+Time left on today's tasks, and roughly when you'll finish|Сколько времени осталось на сегодняшние задачи и когда примерно закончишь
+Good morning|Доброе утро
+Good afternoon|Добрый день
+Good evening|Добрый вечер
+Good night|Спокойной ночи
+Plan your day|Спланируй день
+Catch up|Наверстать
+Plan done|План готов
+Open today|Открыть сегодня
+Close the day|Завершить день
+Done for the day|День завершён
+Here’s how today went|Вот как прошёл день
+Move all to today|Перенести всё на сегодня
+Move all to tomorrow|Перенести всё на завтра
+Choose for each|Выбрать для каждой
+See tomorrow|Посмотреть завтра
+Nothing left over|Ничего не осталось
+Everything for today is done or has a new date|Всё на сегодня сделано или перенесено
+Nothing planned for today|На сегодня ничего не запланировано
+None at a set time|Ни одной со временем
+Tap + to add something|Нажми +, чтобы что-то добавить
+A free day so far|Пока свободный день
+At a glance|Коротко
+Morning and evening|Утро и вечер
+Next alarm|Следующий будильник
+Next countdown|Ближайший отсчёт
+Tasks left today|Осталось задач сегодня
+tasks left today|задач осталось сегодня
+all done today|всё сделано сегодня
+habits ticked|привычек отмечено
+Focus today|Фокус сегодня
+focus today|фокуса сегодня
+focused today|фокуса сегодня
+Money left today|Осталось денег на сегодня
+left to spend today|можно потратить сегодня
+Spent today|Потрачено сегодня
+spent today|потрачено сегодня
+spent this week|потрачено за неделю
+Workouts this week|Тренировки за неделю
+workouts this week|тренировок за неделю
+workout this week|тренировка за неделю
+things to buy|вещей купить
+thing to buy|вещь купить
+to buy|купить
+Lights out|Отбой
+lights out|отбой
+Best habit streak|Лучшая серия привычки
+best habit streak|лучшая серия привычки
+Done this week|Сделано за неделю
+tasks done this week|задач сделано за неделю
+Companion energy|Энергия питомца
+energy today|энергии сегодня
+Next payment|Следующий платёж
+no alarm set|будильник не установлен
+No alarm set|Будильник не установлен
+Sleep last night|Сон прошлой ночью
+asleep last night|сна прошлой ночью
+Edit Home|Настроить главную
+Reset layout|Сбросить порядок
+Cards on Home|Карточки на главной
+Switch cards on or off, and use the arrows to change the order.|Включай и выключай карточки, а стрелками меняй порядок.
+Companion’s name|Имя питомца
+Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.|Выключи то, чем не пользуешься. Оно пропадёт с главной, из «Жизни» и с кнопки +. Ничего не удаляется, и включить можно здесь же.
+Your areas, insights and companion|Твои разделы, наблюдения и питомец
+Your companion|Твой питомец
+Grows with everything you do|Растёт от всего, что ты делаешь
+Your den|Твоё логово
+How it grows|Как он растёт
+Energy today:|Энергия сегодня:
+Energy only ever goes up. Days off are fine: it just rests and waits for you.|Энергия только растёт. Выходные — это нормально: он просто отдыхает и ждёт тебя.
+Nothing yet today. Tick off a task or a habit to start.|Сегодня пока ничего. Отметь задачу или привычку, чтобы начать.
+Kid|Малыш
+Teen|Подросток
+Baby|Младенец
+Little|Маленький
+Growing up|Подрастает
+Grown-up|Взрослый
+Level|Уровень
+Each minute of focus|Каждая минута фокуса
+Finish a workout|Закончить тренировку
+Tick off a task|Отметить задачу
+Tick off a habit|Отметить привычку
+Log your night’s sleep|Записать сон
+Log spending|Записать трату
+Breathing or a sleep sound|Дыхание или звук для сна
+Do a weekly review and set goals|Сделать обзор недели и поставить цели
+Finish a focus session of 10 minutes or more and its creature moves in here.|Закончи сеанс фокуса от 10 минут, и его зверёк поселится здесь.
+Countdowns|Обратный отсчёт
+Add a countdown|Добавить отсчёт
+Add an exam, a deadline or a trip, and see the days left here.|Добавь экзамен, дедлайн или поездку и смотри, сколько осталось дней.
+From your calendar and deadlines|Из календаря и сроков
+days left|дней осталось
+day left|день остался
+Insights|Наблюдения
+All insights|Все наблюдения
+Patterns from your last 8 weeks. They show what tends to go together, not what causes what.|Закономерности за последние 8 недель. Они показывают, что обычно идёт вместе, а не что чем вызвано.
+What tends to go together|Что обычно идёт вместе
+Every day of the year as a square|Каждый день года — квадратик
+Every square is a day|Каждый квадрат — день
+What the squares show|Что показывают квадраты
+Everything|Всё
+Your week, patterns between areas, and the year in squares|Твоя неделя, связи между разделами и год в квадратиках
+Your weekly review is ready|Обзор недели готов
+This week so far|Эта неделя пока
+This week’s goals|Цели на неделю
+No goals set for this week. The weekly review asks for up to three, and they sit on Home.|Целей на эту неделю нет. В обзоре недели можно поставить до трёх, и они будут на главной.
+Do the weekly review|Сделать обзор недели
+Do the weekly review again|Сделать обзор недели ещё раз
+About 5 minutes: look back, sort what’s left over, then plan next week. Vasek offers it on Sunday from 16:00 and on Monday.|Около 5 минут: оглянись назад, разбери остатки и спланируй следующую неделю. Vasek предлагает это в воскресенье с 16:00 и в понедельник.
+Weekly review|Обзор недели
+Same as last week|Как на прошлой неделе
+tasks done|задач сделано
+of focus|фокуса
+of daily habits ticked|ежедневных привычек отмечено
+asleep a night, on average|сна за ночь в среднем
+sleep a night|сна за ночь
+Tap anything that happened|Отметь, что было
+Vasek compares the nights after these days with your other nights. You can also tag yesterday when you log your sleep.|Vasek сравнивает ночи после таких дней с остальными ночами. Вчерашний день можно отметить, когда записываешь сон.
+Caffeine late|Кофеин поздно
+Alcohol|Алкоголь
+Big meal late|Плотная еда поздно
+Evening workout|Вечерняя тренировка
+Screens in bed|Экран в кровати
+Stressed|Стресс
+Napped|Дневной сон
+Unwell|Плохое самочувствие
+Other nights|Другие ночи
+Sleep and the next day|Сон и следующий день
+Habit consistency|Постоянство привычек
+Workouts each week|Тренировки по неделям
+Focus each week|Фокус по неделям
+Spending by day|Траты по дням недели
+This month so far|Этот месяц пока
+Your busiest day|Твой самый продуктивный день
+Gym and focus|Зал и фокус
+Habits and tasks|Привычки и задачи
+Winding down|Подготовка ко сну
+Not enough yet|Пока мало данных
+Previous year|Предыдущий год
+Next year|Следующий год
+Tasks and habits ticked each day|Задачи и привычки, отмеченные за день
+Bottom bar|Нижняя панель
+Language|Язык
+Menus and buttons. You can type in either language whichever you choose.|Меню и кнопки. Печатать можно на любом языке, что бы ты ни выбрал.
+Evening starts at|Вечер начинается в
+From this time, Home switches to evening: what got done, moving what’s left, tomorrow and winding down. Anything you miss shows up the next morning.|С этого времени главная переходит в вечерний режим: что сделано, перенос остатков, завтра и подготовка ко сну. Пропущенное покажется утром.
+Hide or reorder cards, choose the numbers at the top, turn off areas you don’t use, and name your companion.|Скрывай и переставляй карточки, выбирай цифры сверху, выключай ненужные разделы и назови питомца.
+Today’s timeline shows|Шкала дня показывает
+Timeline starts at|Шкала начинается в
+Timeline ends at|Шкала заканчивается в
+Hours outside this are hidden so your whole day fits on the screen. If a task is earlier or later, the timeline stretches to show it.|Часы вне этого скрыты, чтобы весь день помещался на экран. Если задача раньше или позже, шкала растянется.
+Focus timer|Таймер фокуса
+These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.|Это начальные длительности на вкладке «Фокус». Фокус можно начать и из задачи: нажми на неё, затем «Фокус».
+Task reminders|Напоминания о задачах
+Reminder while Vasek is open|Напоминание, пока Vasek открыт
+At the start time|Во время начала
+Sent as phone notifications, even when Vasek is closed.|Приходят уведомлениями на телефон, даже когда Vasek закрыт.
+Your data|Твои данные
+Saved to your Claude account. Your phone and laptop show the same tasks.|Сохраняется в твоём аккаунте. На телефоне и ноутбуке одни и те же задачи.
+Signed in as|Вход выполнен как
+Sign out|Выйти
+Export all|Экспортировать всё
+Import|Импорт
+Paste backup text instead|Вставить текст резервной копии
+Paste the text of a Vasek backup here|Вставь сюда текст резервной копии Vasek
+Import pasted text|Импортировать вставленный текст
+Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.|Экспорт сохраняет всё (задачи, привычки, историю фокуса, настройки) одним файлом. Храни его в надёжном месте, например в Google Диске.
+Vasek version|Версия Vasek
+Garnet|Гранат
+Ginger|Имбирь
+Arc|Дуга
+Grape|Виноград
+Forest|Лес
+Notifications|Уведомления
+Morning summary|Утренняя сводка
+Quiet while you sleep|Тишина, пока ты спишь
+No task reminders between lights out and getting up. Alarms still ring.|Никаких напоминаний о задачах между отбоем и подъёмом. Будильники звонят как обычно.
+Card payments|Оплаты картой
+Offer to log card payments|Предлагать записать оплаты картой
+Allow notification access|Разрешить доступ к уведомлениям
+Other calendars|Другие календари
+Add a calendar|Добавить календарь
+Update now|Обновить сейчас
+Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.|Показывает Google Календарь или университетское расписание на «Сегодня», «Неделе» и «Месяце», только для просмотра. Использует личную ссылку на календарь.
+Updates when you open the Vasek app on your phone|Обновится, когда откроешь приложение Vasek на телефоне
+Updating…|Обновляется…
+Which one|Какой
+Google Calendar|Google Календарь
+Uni timetable|Расписание в универе
+Timetable|Расписание
+Calendar link|Ссылка на календарь
+Paste any calendar link that ends in .ics (it may start with webcal://).|Вставь любую ссылку на календарь, которая заканчивается на .ics (может начинаться с webcal://).
+From your calendar|Из твоего календаря
+Add a task for it|Добавить задачу
+Count down to it|Отсчитывать дни
+All day|Весь день
+Edit habits|Изменить привычки
+Rename habits, choose how often, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.|Переименовывай привычки, выбирай частоту или удаляй их. Привычка «3 раза в неделю» считается выполненной за неделю после трёх отметок.
+New habit, e.g. drink water, or gym 3 times a week|Новая привычка, напр. пить воду или зал 3 раза в неделю
+Habit name|Название привычки
+Delete habit|Удалить привычку
+How often|Как часто
+Today's habits|Привычки на сегодня
+Tick what you’ve done. The rest stay on Today.|Отметь, что сделал. Остальное останется на «Сегодня».
+All habits done|Все привычки выполнены
+Add a daily habit|Добавить ежедневную привычку
+New habit|Новая привычка
+New routine|Новый распорядок
+No routines yet|Распорядков пока нет
+A routine is a set of steps you add to a day in one tap, like a morning routine. Each time you add it, you get a fresh checklist.|Распорядок — это набор шагов, который добавляется на день одним нажатием, например утренний распорядок. Каждый раз получаешь новый чек-лист.
+Make one below, or open a task with steps and tap “Save as routine”.|Создай ниже или открой задачу с шагами и нажми «Сохранить как распорядок».
+Search everything|Искать везде
+Search tasks, notes, spending, subscriptions, shopping, workouts, exercises and habits. Type a screen’s name, like Sleep or Settings, to jump there.|Ищи задачи, заметки, траты, подписки, покупки, тренировки, упражнения и привычки. Напиши название экрана, например «Сон» или «Настройки», чтобы перейти туда.
+Start focus|Начать фокус
+Sound while focusing|Звук во время фокуса
+Timer or stopwatch|Таймер или секундомер
+Timer settings|Настройки таймера
+Daily goal|Цель на день
+More focus time|Больше времени фокуса
+Less focus time|Меньше времени фокуса
+More break time|Больше перерыва
+Less break time|Меньше перерыва
+What are you focusing on? (optional)|На чём фокусируешься? (необязательно)
+What are you focusing on (optional)|На чём фокусируешься (необязательно)
+No sessions yet today|Сегодня сеансов пока нет
+sessions today|сеансов сегодня
+Full screen|Во весь экран
+Auto|Авто
+Rain|Дождь
+Waves|Волны
+Fire|Огонь
+Brown noise|Коричневый шум
+White noise|Белый шум
+Pink noise|Розовый шум
+Forest night|Ночной лес
+Safe to spend|Можно тратить
+In your account|На счёте
+See what's safe to spend|Узнай, сколько можно тратить
+Set it up|Настроить
+Just log spending|Просто записывать траты
+Add next payment|Дата поступления
+Update|Обновить
+Spending and subscriptions|Траты и подписки
+Left to spend today|Можно потратить сегодня
+Over today’s amount by|Сегодня превышено на
+Subscriptions|Подписки
+Add a subscription|Добавить подписку
+Add Spotify, Netflix, your phone contract and any free trials. Vasek adds each payment to your spending on its date, and warns you on Today the day before, or 3 days before a free trial ends.|Добавь Spotify, Netflix, мобильный тариф и пробные периоды. Vasek добавляет каждый платёж в траты в его день и предупреждает накануне, а о конце пробного периода — за 3 дня.
+Payments coming up|Скоро платежи
+Renews tomorrow|Продлится завтра
+Payment today|Платёж сегодня
+Spent or received|Потрачено или получено
+What for|На что
+picked from what you typed|выбрано по тому, что ты написал
+Your usual|Твоё обычное
+one tap logs it for today|одно нажатие — и записано на сегодня
+Use it|Использовать
+Last time|В прошлый раз
+Groceries|Продукты
+Eating out|Еда вне дома
+Going out|Развлечения
+Transport|Транспорт
+Bills and rent|Счета и аренда
+Health|Здоровье
+Fun|Удовольствия
+Your money|Твои деньги
+Only you can see this. Check your banking app for the exact figure.|Это видишь только ты. Точную сумму проверь в банковском приложении.
+How much is in your account right now?|Сколько сейчас на счёте?
+When does money next come in?|Когда следующее поступление денег?
+How much will it be?|Сколько придёт?
+If you add it, Vasek adds it to your balance on the day, then asks for the next date.|Если укажешь, Vasek в этот день добавит сумму к балансу и спросит следующую дату.
+Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.|Student Finance England выплачивает кредит на проживание в начале каждого семестра: в конце сентября или начале октября, в январе и апреле. Точные даты — в твоём аккаунте Student Finance.
+Add when money next comes in, and Vasek will show how much you can spend each day until then.|Укажи, когда придут деньги, и Vasek покажет, сколько можно тратить в день до этого.
+Add your next payment date to see a daily amount|Укажи дату следующего поступления, чтобы видеть сумму на день
+Set up your balance for a daily amount|Укажи баланс, чтобы видеть сумму на день
+It's a free trial|Это пробный период
+Vasek warns you 3 days before it ends, so you can cancel in time.|Vasek предупредит за 3 дня до конца, чтобы ты успел отменить.
+Phone contract|Мобильный тариф
+Savings goals|Цели накоплений
+Add a savings goal|Добавить цель накоплений
+Saving for something, like a trip or a laptop? Add a goal and tick off what you put aside.|Копишь на что-то, например на поездку или ноутбук? Добавь цель и отмечай, сколько отложил.
+Put money aside|Отложить деньги
+Other amount|Другая сумма
+Take out|Забрать
+Vasek works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.|Vasek посчитает, сколько это в неделю. Цели не меняют баланс: это учёт того, что ты отложил.
+Reached. Well done.|Цель достигнута. Молодец.
+Card payments to log|Оплаты картой для записи
+From your bank’s notifications|Из уведомлений банка
+Card payment|Оплата картой
+Shopping list|Список покупок
+Your list is empty|Список пуст
+Type what you need in the box below, separated by commas:|Напиши, что нужно, в поле ниже через запятую:
+Vasek sorts it into supermarket aisles.|Vasek разложит по отделам магазина.
+You can also share a recipe's ingredients to Vasek from your browser to add them all at once.|Можно также поделиться ингредиентами рецепта из браузера, чтобы добавить всё сразу.
+Buy again|Купить снова
+usually about now|обычно примерно сейчас
+In the trolley|В тележке
+Done shopping, log what I spent|Покупки сделаны, записать трату
+Done shopping|Покупки сделаны
+Total paid|Всего заплачено
+Just clear the list|Просто очистить список
+All shops|Все магазины
+Usual shop|Обычные покупки
+Save as usual shop|Сохранить как обычные покупки
+Add a loyalty card|Добавить карту лояльности
+Share list|Поделиться списком
+Which card|Какая карта
+Card number|Номер карты
+The long number on the card|Длинный номер на карте
+Turn your screen brightness up if the scanner struggles.|Прибавь яркость экрана, если сканер не считывает.
+Price each|Цена за штуку
+Note|Заметка
+Shop|Магазин
+Aisle|Отдел
+How many|Сколько
+Fewer|Меньше
+Item|Товар
+Bakery|Выпечка
+Fruit and veg|Фрукты и овощи
+Meat and fish|Мясо и рыба
+Dairy and eggs|Молочное и яйца
+Frozen|Заморозка
+Cupboard|Бакалея
+Snacks|Снеки
+Drinks|Напитки
+Household|Для дома
+Toiletries|Гигиена
+Start an empty workout|Начать пустую тренировку
+Your workouts|Твои тренировки
+New workout|Новая тренировка
+Edit workout|Изменить тренировку
+Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.|Сохрани повторяющиеся тренировки, например «Жим», «Тяга» и «Ноги», и запускай одним нажатием с весами с прошлого раза.
+Nothing yet this week.|На этой неделе пока ничего.
+No workouts yet this week|На этой неделе тренировок пока нет
+No workouts logged yet|Тренировок пока нет
+Workout in progress|Идёт тренировка
+workout in progress|идёт тренировка
+Best sets|Лучшие подходы
+Ranked by estimated one-rep max.|По оценке максимума на один повтор.
+How it works|Как это работает
+Last 4 weeks|Последние 4 недели
+Steady|Без изменений
+New|Новое
+Change in your best set’s estimated one-rep max. Tap one for its history.|Изменение расчётного максимума лучшего подхода. Нажми, чтобы увидеть историю.
+Add exercise|Добавить упражнение
+Add set|Добавить подход
+Remove set|Убрать подход
+Remove exercise|Убрать упражнение
+Discard workout|Удалить тренировку
+Workout name|Название тренировки
+Rest after each set|Отдых после подхода
+No rest timer|Без таймера отдыха
+Last time|В прошлый раз
+Finish workout?|Закончить тренировку?
+Keep going|Продолжить
+Save workout|Сохранить тренировку
+Save as a workout|Сохранить как тренировку
+Start the same exercises next time in one tap.|В следующий раз эти упражнения запустятся одним нажатием.
+No sets logged, but you can still save it and it counts as a workout.|Подходов нет, но можно сохранить — тренировка засчитается.
+kg lifted|кг поднято
+new bests|новых рекордов
+new best|новый рекорд
+Exercises|Упражнения
+No exercises yet.|Упражнений пока нет.
+Search, e.g. bench|Поиск, напр. жим
+Aim|Цель
+Next time|В следующий раз
+Add weight|Добавь вес
+Warm-up|Разминка
+Plates each side|Блины с каждой стороны
+Best set|Лучший подход
+Chest|Грудь
+Back|Спина
+Legs|Ноги
+Shoulders|Плечи
+Arms|Руки
+Core|Пресс
+All|Все
+body weight|свой вес
+Bench press|Жим лёжа
+Dumbbell bench press|Жим гантелей лёжа
+Incline dumbbell press|Жим гантелей на наклонной
+Chest press machine|Жим в тренажёре
+Cable fly|Сведение в кроссовере
+Push-up|Отжимания
+Dips|Брусья
+Deadlift|Становая тяга
+Barbell row|Тяга штанги в наклоне
+Dumbbell row|Тяга гантели в наклоне
+Pull-up|Подтягивания
+Chin-up|Подтягивания обратным хватом
+Lat pulldown|Тяга верхнего блока
+Seated cable row|Тяга нижнего блока
+Face pull|Тяга к лицу
+Back squat|Приседания со штангой
+Leg press|Жим ногами
+Romanian deadlift|Румынская тяга
+Goblet squat|Гоблет-присед
+Bulgarian split squat|Болгарские выпады
+Walking lunge|Выпады в ходьбе
+Hip thrust|Ягодичный мост
+Leg extension|Разгибание ног
+Leg curl|Сгибание ног
+Calf raise|Подъём на носки
+Overhead press|Жим стоя
+Dumbbell shoulder press|Жим гантелей сидя
+Lateral raise|Махи в стороны
+Rear delt fly|Разводка на заднюю дельту
+Shrug|Шраги
+Barbell curl|Подъём штанги на бицепс
+Dumbbell curl|Подъём гантелей на бицепс
+Hammer curl|Молотки
+Triceps pushdown|Разгибание на трицепс в блоке
+Skull crusher|Французский жим
+Overhead triceps extension|Разгибание из-за головы
+Plank (seconds)|Планка (секунды)
+Crunch|Скручивания
+Hanging leg raise|Подъём ног в висе
+Ab wheel|Ролик для пресса
+Cable crunch|Скручивания в блоке
+Lights out|Отбой
+Going to sleep|Ложусь спать
+Change times|Изменить время
+Just woke up? Log it|Только проснулся? Запиши
+Make sure alarms ring|Чтобы будильники звонили
+Allow notifications|Разрешить уведомления
+So alarms and bedtime reminders can show up|Чтобы появлялись будильники и напоминания о сне
+Allow full-screen alarms|Разрешить будильник на весь экран
+So the alarm shows over the lock screen|Чтобы будильник показывался поверх экрана блокировки
+Allow alarms and reminders|Разрешить будильники и напоминания
+So alarms ring at the exact minute|Чтобы будильники звонили минута в минуту
+Let Vasek run in the background|Разрешить Vasek работать в фоне
+Samsung can put apps to sleep. Choose “Unrestricted”.|Samsung может усыплять приложения. Выбери «Без ограничений».
+Add an alarm|Добавить будильник
+New alarm|Новый будильник
+Edit alarm|Изменить будильник
+Alarm time|Время будильника
+Alarms ring from the Vasek app on your phone. You can set them here and they sync.|Будильники звонят из приложения Vasek на телефоне. Здесь их можно настроить — они синхронизируются.
+Pick from your phone’s alarm sounds in the Vasek app on your phone.|Выбрать звук из мелодий телефона можно в приложении Vasek на телефоне.
+Morning melody|Утренняя мелодия
+Use Morning melody|Вернуть утреннюю мелодию
+Hear it|Послушать
+A tune you can hum, in the key of C at 110 beats a minute. Studies at RMIT found melodic alarms like this leave people less groggy than beeping ones.|Мелодия, которую можно напеть, в до мажоре, 110 ударов в минуту. Исследования RMIT показали, что после таких мелодичных будильников люди меньше «ватные», чем после пищащих.
+Start quietly|Начинать тихо
+Gets louder over the first minute|Становится громче в течение первой минуты
+Vibrate|Вибрация
+Snoozes allowed|Сколько раз можно отложить
+No limit|Без ограничений
+To stop it|Чтобы выключить
+Maths|Примеры
+Type a sentence|Набрать фразу
+Memory|Память
+Shake|Потрясти
+How hard|Сложность
+Easy|Легко
+Normal|Обычно
+Hard|Сложно
+Wake-up check|Проверка подъёма
+After you stop the alarm, Vasek asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.|После выключения будильника Vasek спросит, встал ли ты. Если не нажмёшь «Я встал» за 100 секунд, он зазвонит снова.
+Skip next time|Пропустить следующий раз
+Test it now|Проверить сейчас
+Your sleep|Твой сон
+Your sleep day|Твой день для сна
+Get daylight|Выйди на свет
+Within an hour of getting up: 5–10 min outside if it’s sunny, about 20 if it’s cloudy. It sets your body clock for tonight.|В течение часа после подъёма: 5–10 минут на улице, если солнечно, и около 20, если пасмурно. Это настраивает внутренние часы на ночь.
+Last coffee or tea|Последний кофе или чай
+Last coffee or tea by|Последний кофе или чай до
+Nap window|Время для дневного сна
+If you need one: 20–30 min, finished before 15:00. Longer or later naps make it harder to fall asleep.|Если нужно: 20–30 минут и закончить до 15:00. Более долгий или поздний сон мешает уснуть вечером.
+Last alcoholic drink|Последний алкоголь
+Alcohol helps you drop off but breaks up sleep later in the night. Stop 4 hours before bed, or skip it.|Алкоголь помогает заснуть, но разбивает сон во второй половине ночи. Остановись за 4 часа до сна или обойдись без него.
+Last big meal|Последний плотный приём пищи
+Finish eating properly 3 hours before lights out. A small snack later is fine.|Плотно поешь за 3 часа до отбоя. Небольшой перекус позже — нормально.
+Hard workouts done|Тяжёлые тренировки закончены
+Exercise helps you sleep, but hard sessions in the last 2 hours before bed can keep you wired.|Спорт помогает спать, но тяжёлая тренировка за 2 часа до сна может не дать успокоиться.
+Wind down|Подготовка ко сну
+Dim the lights, put work away, something calm.|Приглуши свет, убери работу, займись чем-то спокойным.
+Phone away|Телефон в сторону
+Screens off and out of reach of the bed. Set your alarm first.|Экраны выключены и подальше от кровати. Сначала заведи будильник.
+Wind-down reminder|Напоминание о подготовке ко сну
+Lights-out reminder|Напоминание об отбое
+Caffeine cut-off reminder|Напоминание о последнем кофе
+Sleep times|Время сна
+Pick the time you want to get up every day, then how much sleep you need. Vasek works back to a lights-out time.|Выбери, во сколько хочешь вставать каждый день, и сколько тебе нужно спать. Vasek рассчитает время отбоя.
+Get up at|Подъём в
+Most adults need 7 to 9 hours. Lights out is that long before you get up.|Большинству взрослых нужно 7–9 часов. Отбой — на столько раньше подъёма.
+Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.|Кофеин действует часами: обзор 2023 года показал, что кофе нужно пить примерно за 9 часов до сна, чтобы он не сокращал сон.
+Log last night|Записать прошлую ночь
+Log a night|Записать ночь
+Add a night|Добавить ночь
+Sleep log|Дневник сна
+Sleep diary|Дневник сна
+Last night|Прошлая ночь
+About 10 seconds. Best guesses are fine: this is for spotting patterns, not getting it perfect.|Около 10 секунд. Примерные ответы подойдут: это для поиска закономерностей, а не для точности.
+Into bed|Лёг
+Woke up|Проснулся
+How rested do you feel?|Насколько ты отдохнул?
+Very tired|Очень устал
+Tired|Устал
+Rested|Отдохнул
+Very rested|Отлично отдохнул
+More detail: falling asleep, waking in the night, the day before|Подробнее: засыпание, пробуждения ночью, день накануне
+How long did it take to fall asleep?|Сколько засыпал?
+Under 10 min|Меньше 10 мин
+10–30 min|10–30 мин
+30–60 min|30–60 мин
+Over an hour|Больше часа
+How many times did you wake up in the night?|Сколько раз просыпался ночью?
+3 or more|3 и больше
+Awake in total|Всего не спал
+Under 15 min|Меньше 15 мин
+15–30 min|15–30 мин
+The day before, did any of these happen?|Было ли что-то из этого накануне?
+Delete night|Удалить ночь
+in bed|в кровати
+asleep, about|сна, примерно
+of the time in bed asleep|времени в кровати во сне
+asleep a night|сна за ночь
+of time in bed spent asleep (aim for 85%+)|времени в кровати во сне (цель — 85%+)
+how much your wake-up time varies|насколько меняется время подъёма
+to fall asleep|чтобы уснуть
+Fairly steady|Довольно стабильно
+Varies a lot|Сильно скачет
+About the sleep you’re aiming for.|Примерно столько, сколько ты хочешь спать.
+To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.|Чтобы вернуть недосып, ложись немного раньше несколько ночей, а не отсыпайся утром: подъём в одно время держит внутренние часы стабильными.
+Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.|Каждое утро Vasek спрашивает, как ты спал. Через несколько ночей здесь появятся закономерности.
+When you can’t sleep|Когда не спится
+Can’t sleep|Не спится
+What to do, and it notes the time you were awake|Что делать — и отметит, сколько ты не спал
+Write tomorrow’s to-do list|Записать дела на завтра
+Gets it out of your head|Чтобы выбросить из головы
+Write down what’s on your mind|Запиши, что крутится в голове
+It goes on tomorrow’s list|Это попадёт в список на завтра
+Slow breathing|Медленное дыхание
+4-7-8, three minutes|4-7-8, три минуты
+Cyclic sighing|Циклические вздохи
+Box breathing|Квадратное дыхание
+4-7-8 breathing|Дыхание 4-7-8
+In, hold, out, hold, four seconds each.|Вдох, задержка, выдох, задержка — по четыре секунды.
+In for 4, hold for 7, out for 8. A slow one for falling asleep.|Вдох на 4, задержка на 7, выдох на 8. Медленное, для засыпания.
+In through the nose, a second top-up breath, then a long breath out. Lifted mood more than meditation in a Stanford study.|Вдох носом, второй короткий довдох, затем долгий выдох. В исследовании Стэнфорда улучшал настроение сильнее медитации.
+Get comfortable|Устройся поудобнее
+Breathe in|Вдох
+Breathe out|Выдох
+Hold|Задержка
+Top up|Довдох
+Slowly out|Медленный выдох
+Done. Well breathed.|Готово. Хорошо подышал.
+Sleep sounds|Звуки для сна
+Turn off after|Выключить через
+1 hour|1 час
+1½ hours|1,5 часа
+Keeps playing with the screen off, then fades out gently.|Играет с выключенным экраном, затем плавно затихает.
+Night screen|Ночной экран
+Close the night screen|Закрыть ночной экран
+Stop sound|Остановить звук
+I’m up|Я встал
+In bed since|В кровати с
+The screen gets brighter in the last 15 minutes before your alarm.|За 15 минут до будильника экран становится ярче.
+What helps|Что помогает
+Get up at the same time every day, weekends too, even after a bad night. It’s the strongest signal to your body clock.|Вставай в одно и то же время каждый день, и в выходные тоже, даже после плохой ночи. Это самый сильный сигнал для внутренних часов.
+Only go to bed when you feel sleepy. If you’re still awake after about 20 minutes, get up and do something calm until you are.|Ложись, только когда хочется спать. Если через 20 минут не уснул, встань и займись чем-то спокойным, пока не захочется спать.
+An hour before lights out: dim lights, no work, phone away from the bed.|За час до отбоя: приглушённый свет, никакой работы, телефон подальше от кровати.
+If sleep has been hard for a few months or is affecting your days, talk to a GP. Therapy for insomnia (CBT-I) works well, and the NHS offers a free online course called Sleepio in many areas.|Если со сном тяжело уже несколько месяцев или это мешает днём, обратись к GP. Терапия бессонницы (КПТ-И) хорошо работает, и NHS во многих районах бесплатно предлагает онлайн-курс Sleepio.
+Anything on your mind for tomorrow?|Что-то на завтра крутится в голове?
+One per line. They go on tomorrow’s list, so you can stop holding them in your head.|По одному в строке. Они попадут в список на завтра, и можно перестать держать их в голове.
+Writing tomorrow’s to-do list at bedtime helped people fall asleep faster in a sleep-lab study.|В исследовании сомнологов список дел на завтра перед сном помогал засыпать быстрее.
+Tomorrow’s list|Список на завтра
+Add to tomorrow|Добавить на завтра
+Back to bed|Обратно в кровать
+Awake for|Не сплю уже
+It’s OK.|Это нормально.
+Everyone has nights like this, and one bad night won’t hurt you. Try not to check the time.|У всех бывают такие ночи, и одна плохая ночь тебе не навредит. Постарайся не смотреть на время.
+Still awake after about 20 minutes?|Не спишь уже минут 20?
+Get up and sit somewhere else in dim light. Do something calm: read, gentle stretching, quiet music.|Встань и посиди в другом месте при тусклом свете. Займись чем-то спокойным: чтение, лёгкая растяжка, тихая музыка.
+Go back to bed when you feel sleepy|Возвращайся в кровать, когда захочется спать
+, not before. Your bed stays a place for sleeping, not lying awake.|, не раньше. Кровать — место для сна, а не для лежания без сна.
+Keep tomorrow’s alarm.|Не меняй завтрашний будильник.
+Getting up at your usual time, even after a bad night, helps you sleep better the next night.|Подъём в обычное время даже после плохой ночи помогает лучше спать следующей ночью.
+Get up at the same time each day, even after a bad night|Вставай в одно время каждый день, даже после плохой ночи
+Past lights out. Phone down, sleep well.|Время отбоя прошло. Телефон в сторону, спокойной ночи.
+Tap Stop to turn it off.|Нажми «Стоп», чтобы выключить.
+Fades out after|Затихнет через
+Step 1 of 3|Шаг 1 из 3
+Step 2 of 3|Шаг 2 из 3
+Step 3 of 3|Шаг 3 из 3
+Your week|Твоя неделя
+What do you want to do?|Что хочешь сделать?
+Same as the week before|Как неделей раньше
+Use the arrows|Используй стрелки
+Tesco Clubcard|Tesco Clubcard
+English|English
+Spotify|Spotify
+min|мин
+=focus|фокус
+=habits|привычки
+=sets|подходов
+=spent|потрачено
+=tasks|задачи
+=this week|на этой неделе
+=time|время
+=workouts|тренировки
+=and|и
+=to|до
+=ok|нормально
+Back to Life|Назад в «Жизнь»
+Done this set|Подход выполнен
+Undo this set|Отменить подход
+Days of this week|Дни этой недели
+A new personal best|Новый личный рекорд
+Pick a date|Выбери дату
+of 100. Ready when you are. Tick anything off to give it energy.|из 100. Готов, когда ты готов. Отметь что-нибудь, чтобы дать ему энергию.
+e.g. Lecture at 9|напр. Лекция в 9
+e.g. Spotify|напр. Spotify
+e.g. Statistics exam|напр. Экзамен по статистике
+e.g. Summer trip|напр. Поездка летом
+e.g. Tesco|напр. Tesco
+e.g. meal deal|напр. обед
+e.g. student loan|напр. студенческий кредит
+e.g. £4.50 lunch|напр. £4.50 обед
+e.g. Push day|напр. День жима
+e.g. the big pack, or brand|напр. большая упаковка или марка
+e.g. 3500|напр. 3500
+e.g. email tutor about the essay|напр. написать тьютору про эссе
+Add milk, eggs…|Добавь молоко, яйца…
+Add to the list… e.g. milk, 2 bread, eggs|Добавь в список… напр. молоко, 2 хлеба, яйца
+milk, 2 bread, eggs|молоко, 2 хлеба, яйца
+Log spending… e.g. £4.50 meal deal, or +£20 from mum|Запиши трату… напр. £4.50 обед или +£20 от мамы
+Add a task… e.g. gym mon 18:00 1h every week|Добавь задачу… напр. зал пн 18:00 1ч каждую неделю
+Calendar file (.ics)|Файл календаря (.ics)
+Google Calendar then reminds you on your phone, even when Vasek is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Vasek закрыт.
+A deadline counts down on Today, separate from the day you plan to do it.|Срок отсчитывается на «Сегодня» отдельно от дня, на который ты запланировал задачу.
+When your bank app shows a payment notification, Vasek asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Vasek спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
+Android asks you to switch Vasek on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Vasek в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
+On your laptop, open|На ноутбуке открой
+and sign in.|и войди.
+On the left, point at your calendar, tap the|Слева наведи на свой календарь, нажми
+three dots|три точки
+, then|, затем
+Scroll down to|Пролистай до раздела
+and copy|и скопируй
+(it ends in .ics).|(заканчивается на .ics).
+Paste it below. Keep it private: anyone with the link can see your calendar.|Вставь её ниже. Никому не показывай: по ссылке виден весь календарь.
+Your Reading timetable is in your uni|Твоё расписание Reading есть в университетском
+. Open|. Открой
+on your laptop and sign in with your uni account.|на ноутбуке и войди через университетский аккаунт.
+Tap the|Нажми
+cog|шестерёнку
+(Settings), then|(Settings), затем
+, choose|, выбери
+Under|В разделе
+Copy the|Скопируй ссылку
+link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from the Uni of Reading app.|и вставь её ниже. Если студентам публикация недоступна, обратись в IT Service Desk или экспортируй расписание из приложения Uni of Reading.
+· one tap logs it for today|· одно нажатие — и записано на сегодня
+· picked from what you typed|· выбрано по тому, что ты написал
+Week|Неделя
+English|English`;
+const RUX = new Map(), RUXE = new Set();
+for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
+// Whole-text patterns for things with numbers, dates and names in them
+const RUP = [
+  [/^(.+): nothing$/, '$1: ничего'], [/^(.+): no tasks$/, '$1: нет задач'], [/^(.+): (\d+) energy$/, '$1: $2 энергии'], [/^(.+): (\d+) ticked$/, '$1: отмечено $2'],
+  [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
+  [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
+  [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
+  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + b],
+  [/^(\d+) min$/, '$1 мин'], [/^(\d+) min before$/, 'за $1 мин'], [/^After (\d+) min$/, 'Через $1 мин'], [/^±(\d+) min$/, '±$1 мин'],
+  [/^\(up to (\d+) minutes a day\)$/, '(до $1 минут в день)'], [/^\(up to (\d+) a day\)$/, '(до $1 в день)'],
+  [/^(.+), (\d+) tasks$/, (m, a, b) => a + ', задач: ' + b], [/^(.+): (\d+) to do, (\d+) done(, a deadline)?$/, (m, a, b, c, d) => a + ': ' + b + ' сделать, ' + c + ' сделано' + (d ? ', срок' : '')],
+  [/^(.+) · Week (\d+)$/, '$1 · Неделя $2'], [/^Week (\d+): (.+) to (.+), so far\.$/, 'Неделя $1: $2–$3, пока.'], [/^(\d+)\/(\d+) done$/, '$1/$2 сделано'],
+  [/^(\d+)% of your (.+) goal · (.+) this week$/, '$1% от цели $2 · $3 за неделю'], [/^(\d+) (fewer|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'],
+  [/^(.+) (less|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'], [/^(\d+) more$/, 'ещё $1'], [/^(.+) by now$/, '$1 к этому дню'],
+  [/^No alarms yet\. Set one for your get-up time, (\d\d:\d\d)\.$/, 'Будильников пока нет. Поставь на время подъёма, $1.'],
+  [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, 'Цвет: $1'], [/^Icon (\w+)$/, 'Значок: $1'],
+  [/^Rings in (.+)$/, 'Зазвонит через $1'], [/^in (.+)$/, 'через $1'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + c : '')],
+  [/^alarm in (.+)$/, 'будильник через $1'], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
+  [/^For (.+) of sleep before (\d\d:\d\d)\.?$/, 'Чтобы поспать $1 до $2'], [/^for (.+) of sleep\. (.*)$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b)], [/^Wind down from (\d\d:\d\d), in (.+)$/, 'Подготовка ко сну с $1, через $2'],
+  [/^Wind-down time: lights out in (.+)$/, 'Время готовиться ко сну: отбой через $1'], [/^No alarm set yet\. (.*)$/, (m, a) => 'Будильник ещё не установлен. ' + ruT(a)],
+  [/^Last night (.+) asleep$/, 'Прошлой ночью $1 сна'], [/^(.+) a night$/, '$1 за ночь'], [/^Week of (.+)$/, 'Неделя с $1'], [/^Week (\d+)$/, 'Неделя $1'], [/^Wk (\d+)$/, 'Нед. $1'],
+  [/^(\d+)% asleep in bed(.*)$/, (m, a, b) => a + '% сна в кровати' + b.split(' · ').map((y, i) => i ? ruT(cap(y.trim())).toLowerCase() : y).join(' · ')],
+  [/^Usual times: (.+) to (.+)$/, 'Обычное время: $1–$2'], [/^A notification at (.+)$/, 'Уведомление в $1'], [/^Set (\d\d:\d\d)$/, 'Поставить на $1'],
+  [/^No alarm for (tomorrow|this morning)$/, (m, a) => 'Нет будильника на ' + (a === 'tomorrow' ? 'завтра' : 'это утро')], [/^Play (.+)$/, (m, a) => 'Включить: ' + ruT(cap(a)).toLowerCase()],
+  [/^Fades out in (.+)$/, 'Затихнет через $1'], [/^Sound fades out in (.+)$/, 'Звук затихнет через $1'], [/^Playing until you stop it$/, 'Играет, пока не остановишь'],
+  [/^Caffeine after (\d\d:\d\d)$/, 'Кофеин после $1'], [/^caffeine after (\d\d:\d\d)$/, 'кофеин после $1'], [/^Caffeine after (\d\d:\d\d) and sleep$/, 'Кофеин после $1 и сон'],
+  [/^(.+) and sleep$/, (m, a) => ruT(a) + ' и сон'], [/^Caffeine keeps working for hours, so stop by (\d\d:\d\d)\. Energy drinks and pre-workout count too\.$/, 'Кофеин действует часами, поэтому остановись до $1. Энергетики и предтреники тоже считаются.'],
+  [/^Last coffee or tea by (\d\d:\d\d)\. .*$/, 'Последний кофе или чай до $1. По обзору 2023 года кофе перестаёт влиять на сон примерно через 9 часов, а предтреник — через 13 с лишним.'],
+  [/^Last coffee or tea for today$/, 'Последний кофе или чай на сегодня'],
+  [/^Up at$/, 'Подъём в'], [/^sleep debt over the last (.+)$/, (m, a) => 'недосып за последние ' + a], [/^your timing: bedtime ±(\d+) min$/, 'режим: отбой ±$1 мин'], [/^your timing$/, 'режим'],
+  [/^About (.+) a night less than your (.+) goal\.$/, 'Примерно на $1 за ночь меньше твоей цели в $2.'], [/^About (.+) a night more than your goal\.$/, 'Примерно на $1 за ночь больше цели.'],
+  [/^Last (\d+) (nights|ночей|ночи|ночь)$/, 'Последние $1 ночей'], [/^Last (\d+) (days|дней|дня|день)$/, 'Последние $1 дней'], [/^This week$/, 'Эта неделя'],
+  [/^(\d+) tasks? to do today$|^(.+) to do today$/, (m, a, b) => (b || a) + ' на сегодня'], [/^(.+) left over from before$/, '$1 осталось с прошлых дней'], [/^(.+) not finished$/, '$1 не закончено'],
+  [/^Tomorrow: nothing planned yet$/, 'Завтра: пока ничего не запланировано'], [/^Tomorrow: (.+)$/, 'Завтра: $1'], [/^First: (.+)$/, 'Первая: $1'], [/^Next: (.+?)( · finish around (.+))?$/, (m, a, b, c) => 'Дальше: ' + a + (c ? ' · закончишь около ' + c : '')],
+  [/^finish ~(.+)$/, (m, a) => 'конец ~' + (a === 'after midnight' ? 'после полуночи' : a)], [/^(.+) left, finish around (.+)$/, 'Осталось $1, закончишь около $2'],
+  [/^About (.+) planned, (.+) free$/, (m, a, b) => 'Запланировано около ' + a + ', свободно ' + (b === 'almost no time' ? 'почти нет времени' : b.replace(/^about /, 'около '))],
+  [/^Before you wind down at (\d\d:\d\d)(, after your calendar)?\. .*$/, (m, a, b) => 'До подготовки ко сну в ' + a + (b ? ', с учётом календаря' : '') + '. Выбери, что можно перенести на другой день, чтобы сегодня было выполнимо.'],
+  [/^(.+) calendar events? today$|^(.+) today$/, (m, a, b) => (a || b) + ' сегодня'], [/^Free · (.+)$/, 'Свободно · $1'], [/^(\d+) of (\d+) done$/, '$1 из $2 сделано'], [/^(\d+)\/(\d+) this week$/, '$1/$2 на этой неделе'],
+  [/^(\d+)\/(\d+) this week · (\d+) weeks? in a row$/, (m, a, b, c) => a + '/' + b + ' на этой неделе · ' + c + ' ' + ruN(+c, 'неделя', 'недели', 'недель') + ' подряд'],
+  [/^(.+) in a row · best (\d+)$/, '$1 подряд · рекорд $2'], [/^New habit$/, 'Новая привычка'],
+  [/^Level (\d+) · (.+)$/, (m, a, b) => 'Уровень ' + a + ' · ' + ruT(b)], [/^Your companion · Level (\d+) · (.+)$/, (m, a, b) => 'Твой питомец · Уровень ' + a + ' · ' + ruT(b)],
+  [/^Energy today: (\d+) of (\d+)$/, 'Энергия сегодня: $1 из $2'], [/^(\d+) energy so far$/, '$1 энергии пока'], [/^(\d+) more energy until (.+)$/, (m, a, b) => 'Ещё ' + a + ' энергии до стадии «' + ruT(b.replace(/\.$/, '')) + '».'],
+  [/^Last done (.+)$/, 'Последний раз $1'], [/^Not done yet$/, 'Ещё не делали'], [/^(.+) · (Sun|Mon|Tue|Wed|Thu|Fri|Sat|Пн|Вт|Ср|Чт|Пт|Сб|Вс)(.*)$/, (m, a, b, c) => ruT(a) + ' · ' + b + c],
+  [/^Aim: (.+)$/, (m, a) => 'Цель: ' + a.replace('plates each side', 'блины с каждой стороны').replace(/ kg/g, ' кг')], [/^Warm up first: (.+)$/, 'Сначала разминка: $1'],
+  [/^You hit (\d+) reps on every set last time, so add (.+) kg and start again at (\d+)\.?$/, 'В прошлый раз во всех подходах было $1 повторов: добавь $2 кг и начни снова с $3.'],
+  [/^Same weight, aim for one more rep \((\d+) to (\d+) reps, then add weight\)\.?$/, 'Тот же вес, попробуй на один повтор больше (от $1 до $2 повторов, потом добавляй вес).'],
+  [/^Try one more rep than last time\.?$/, 'Попробуй на один повтор больше, чем в прошлый раз.'], [/^Try 5 seconds more than last time\.?$/, 'Попробуй на 5 секунд дольше, чем в прошлый раз.'],
+  [/^(.+) kg × (\d+)$/, '$1 кг × $2'], [/^(.+) · body weight$/, (m, a) => ruT(a) + ' · свой вес'], [/^Progress from (.+) to (.+)$/, 'Прогресс с $1 до $2'],
+  [/^(.+) to go · (.+) a week to reach it by (.+)$/, 'Осталось $1 · $2 в неделю, чтобы успеть к $3'], [/^(.+) to go( · the date has passed)?$/, (m, a, b) => 'Осталось ' + a + (b ? ' · срок прошёл' : '')], [/^(.+) of (£.+)$/, '$1 из $2'],
+  [/^(.+) saved of (.+)\.$/, 'Отложено $1 из $2.'], [/^About (£.+) for (.+?)( \((\d+) without a price\))?$/, (m, a, b, c, d) => 'Около ' + a + ' за ' + b + (d ? ' (' + d + ' без цены)' : '')],
+  [/^Last time (£\S+) · (.+?) Use it$|^Last time (£\S+) · (.+)$/, (m, a, b, c, d) => 'В прошлый раз ' + (a || c) + ' · ' + ruT(b || d)],
+  [/^(.+?) in the trolley\. .*$/, (m, a) => a + ' в тележке. Укажи, сколько заплатил, и это попадёт в «Деньги» как продукты, а товары — в «Купить снова».'],
+  [/^Free trial ends (.+), then (.+)$/, 'Пробный период закончится $1, потом $2'], [/^Renews (.+)$/, 'Продление $1'], [/^Added automatically from your subscriptions\.?$/, 'Добавлено автоматически из подписок.'],
+  [/^(£\S+) a day for (.+), until money comes in on (.+)\.(.*)$/, (m, a, b, c, d) => a + ' в день на ' + b + ', до поступления ' + c + '.' + (d ? ' Сумма на завтра пересчитается.' : '')],
+  [/^(£\S+) in the bank( · (£\S+) of payments before then)?$/, (m, a, b, c) => a + ' на счёте' + (c ? ' · ' + c + ' платежей до этого' : '')],
+  [/^(£\S+) a month · (£\S+) a year$/, '$1 в месяц · $2 в год'], [/^(.+) spent$/, '$1 потрачено'],
+  [/^(.+) in (\d{4})\. (.*)$/, (m, a, b, c) => ruT(a) + ' в ' + b + ' году. ' + ruT(c)], [/^energy earned in (\d{4}), across (.+)\. Each square mixes tasks, habits, focus, workouts and more\.$/, 'энергии получено в $1 году, за $2. В каждом квадрате — задачи, привычки, фокус, тренировки и не только.'],
+  [/^Home is always first, then up to four places in the order you tap them: (.+)\. Tap a place to take it off or put it back\.$/, (m, a) => 'Главная всегда первая, затем до четырёх разделов в порядке нажатия: ' + a.split(', ').map(ruT).join(', ') + '. Нажми на раздел, чтобы убрать его или вернуть.'],
+  [/^One notification 15 minutes after you get up \((\d\d:\d\d)\): .*$/, 'Одно уведомление через 15 минут после подъёма ($1): задачи, события, привычки, счета и отсчёты.'],
+  [/^(\d+) events? · updated (.+)$/, (m, a, b) => a + ' ' + ruN(+a, 'событие', 'события', 'событий') + ' · обновлено ' + b.replace('just now', 'только что').replace(/ min ago/, ' мин назад').replace(/h ago/, ' ч назад')],
+  [/^Couldn’t update: (.+)$/, 'Не удалось обновить: $1'], [/^From your calendar “(.+)”\. Change it there; Vasek shows a copy\.$/, 'Из календаря «$1». Меняй там — Vasek показывает копию.'],
+  [/^Choose up to (\d+) numbers for the row near the top\. (\d+) chosen\.$/, 'Выбери до $1 цифр для строки вверху. Выбрано: $2.'],
+  [/^Every week on (.+)$/, 'Каждую неделю: $1'], [/^Every month on the (\d+)\w*$/, 'Каждый месяц $1-го числа'], [/^Every (.+)$/, 'Каждый: $1'],
+  [/^(.+) to (.+)$/, (m, a, b) => /^\d\d\/\d\d$/.test(a) ? a + ' – ' + b : null],
+  [/^Most steady over the last 30 days: (.+), on (\d+)% of days\.$/, 'Стабильнее всего за 30 дней: «$1» — $2% дней.'],
+  [/^You spend the most on (\S+): (.+) on average\. (\S+) are the cheapest \((.+)\)\.$/, (m, a, b, c, d) => 'Больше всего тратишь в ' + ruDay(a) + ': в среднем ' + b + '. Дешевле всего — в ' + ruDay(c) + ' (' + d + ').'],
+  [/^You get the most done on (\S+): (.+) tasks on average\. (\S+) are the quietest \((.+)\)\.$/, (m, a, b, c, d) => 'Больше всего успеваешь в ' + ruDay(a) + ': в среднем ' + b + ' задач. Спокойнее всего в ' + ruDay(c) + ' (' + d + ').'],
+  [/^After days tagged “(.+)”, you slept (.+) (less|more) on average: (.+), against (.+) after other days\.(.*)$/, (m, a, b, c, d, e, f) => 'После дней с меткой «' + ruT(a).toLowerCase() + '» ты спал в среднем на ' + b + (c === 'less' ? ' меньше' : ' больше') + ': ' + d + ' против ' + e + ' после других дней.' + ruTail(f)],
+  [/^After days tagged “(.+)”, you slept about the same as usual \((.+)\)\.(.*)$/, (m, a, b, f) => 'После дней с меткой «' + ruT(a).toLowerCase() + '» ты спал примерно как обычно (' + b + ').' + ruTail(f)],
+  [/^On days after a full night \(within 30 min of your (.+)\), you finished (.+) tasks and focused (.+) on average\. After shorter nights: (.+) tasks and (.+)\.$/, 'После полноценной ночи (не меньше чем на 30 мин от твоих $1) ты в среднем закрывал $2 задач и фокусировался $3. После коротких ночей: $4 задач и $5.'],
+  [/^(.+) this week so far\. Before this you averaged (.+) a week\.$/, '$1 на этой неделе. До этого в среднем $2 в неделю.'], [/^This week so far: (.+)\. Your weekly average before this: (.+)\.$/, 'На этой неделе пока: $1. До этого в среднем в неделю: $2.'],
+  [/^You’ve spent (.+) so far this month, (.+) by this point last month\.(.*)$/, (m, a, b, c) => 'В этом месяце потрачено ' + a + ', ' + b.replace(' less than', ' меньше, чем').replace(' more than', ' больше, чем').replace('the same as', 'столько же, сколько') + ' к этому дню прошлого месяца.' + c.replace(/ Most of it went on (.+) \((.+)\)\./, (x, k, v) => ' Больше всего ушло на «' + ruT(cap(k)).toLowerCase() + '» (' + v + ').')],
+  [/^Best day: (.+), with (.+) ticked off\.$/, 'Лучший день: $1, сделано $2.'], [/^Your most productive day so far: (.+), (.+) done\.$/, (m, a, b) => 'Самый продуктивный день пока: ' + ruT(a) + ', сделано ' + b + '.'],
+  [/^(\d+ \S+) (more|fewer|less) than (by now )?(last week|the week before)$/, (m, a, b, c, d) => a + ' ' + (b === 'more' ? 'больше' : 'меньше') + (d === 'last week' ? ' прошлой недели' : ' недели до этого')],
+  [/^(.+) (more|less) than by now last week$/, (m, a, b) => a + ' ' + (b === 'more' ? 'больше' : 'меньше') + ', чем к этому дню прошлой недели'],
+  [/^(\d+) points (higher|lower) than the week before$/, (m, a, b) => 'на ' + a + ' п. ' + (b === 'higher' ? 'выше' : 'ниже') + ', чем неделей раньше'],
+  [/^Due today$/, 'Срок сегодня'], [/^Due tomorrow$/, 'Срок завтра'], [/^Due (.+), in (\d+) days$/, (m, a, b) => 'Срок ' + a + ', через ' + b + ' ' + ruN(+b, 'день', 'дня', 'дней')], [/^Was due (.+)$/, 'Срок был $1'],
+  [/^Your most productive day/, null],
+  [/^(\d+)$/, null],
+  [/^After (.+)$/, (m, a) => 'После: ' + ruT(a).toLowerCase()], [/^Best (.+)$/, 'Рекорд: $1'], [/^(.+) done$/, (m, a) => ruT(a) + ' сделано'],
+];
+const RUDAYS = { Mondays: 'понедельник', Tuesdays: 'вторник', Wednesdays: 'среду', Thursdays: 'четверг', Fridays: 'пятницу', Saturdays: 'субботу', Sundays: 'воскресенье' };
+const ruDay = w => RUDAYS[w] || w;
+const ruTail = f => f.replace(/ Falling asleep took about (\d+) min, against (\d+)\./, ' Засыпание заняло около $1 мин против $2.').replace(/ From (.+)\.$/, ' По данным: $1.');
+let RUFRE = null;
+function ruBuild() {
+  const keys = [...RUX.keys()].filter(k => !RUXE.has(k) && /[A-Za-z]/.test(k)).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  RUFRE = new RegExp('(?<![A-Za-z])(?:' + keys.join('|') + ')(?![A-Za-z])', 'g');
+}
+function ruT(s) {
+  if (!s || !/[A-Za-z]/.test(s)) return s;
+  const m = String(s).match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];
+  let r = RUX.get(core);
+  if (r == null) for (const [re, to] of RUP) { if (!to) { if (re.test(core)) break; continue; } const x = core.match(re); if (x) { const y = typeof to === 'function' ? to(...x) : core.replace(re, to); if (y != null) { r = y; break; } } }
+  if (r == null || /[A-Za-z]{3,}/.test(r)) { if (!RUFRE) ruBuild(); r = (r == null ? core : r).replace(RUFRE, w => RUX.get(w)); }
+  return m[1] + r + m[3];
+}
+/* ---------- swapping text on screen ---------- */
+const RUSKIP = 'script,style,textarea,.ti,[translate=no],[contenteditable]';
+const RUDONE = new WeakMap();
+function ruText(n) {
+  const v = n.nodeValue; if (RUDONE.get(n) === v) return;
+  const p = n.parentElement; if (!p || p.closest(RUSKIP)) return;
+  const t = ruT(v); RUDONE.set(n, t); if (t !== v) n.nodeValue = t;
+}
+function ruAttrs(el) { for (const a of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute(a); if (v && /[A-Za-z]/.test(v)) { const t = ruT(v); if (t !== v) el.setAttribute(a, t); } } }
+function ruTree(root) {
+  if (root.nodeType === 3) return ruText(root);
+  if (root.nodeType !== 1 || root.closest(RUSKIP)) return;
+  ruAttrs(root); root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(ruAttrs);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) ruText(n);
+}
+let RUOBS = null;
+function ruApply(on) {
+  RUON = !!on;
+  const src = on ? RU_DAYS : EN_DAYS;
+  for (const k of ['DAY_SHORT', 'DAY_LONG', 'MONTH_LONG']) V[k].splice(0, V[k].length, ...src[k]);
+  try { DOW.splice(0, DOW.length, ...src.DAY_SHORT); } catch (_) {} // the alarm day names; set again when they load
+  V.fmtDur = on ? (n => hm(n)) : FMTDUR;
+  document.documentElement.lang = on ? 'ru' : 'en-GB';
+  try { localStorage.setItem('vasek.lang', on ? 'ru' : 'en'); } catch (_) {}
+  if (on && !RUOBS) {
+    RUOBS = new MutationObserver(L => { for (const m of L) { if (m.type === 'characterData') ruText(m.target); else if (m.type === 'attributes') ruAttrs(m.target); else m.addedNodes.forEach(ruTree); } });
+    RUOBS.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title'] });
+  } else if (!on && RUOBS) { RUOBS.disconnect(); RUOBS = null; }
+  if (on) ruTree(document.body);
+  NAVSIG = ''; XPC = null;
+}
+function setLang(v) {
+  S.settings.lang = v === 'ru' ? 'ru' : 'en'; saveSettings();
+  const was = RUON; ruApply(S.settings.lang === 'ru');
+  if (was && !RUON) location.reload(); // simplest way back to English everywhere
+  else { render(); renderSheet(); remindSync(); widgetSync(); }
+}
+function ruSync() { const want = (S.settings && S.settings.lang) === 'ru'; if (want !== RUON && S.settingsLoaded) ruApply(want); }
+function ruInput() { return false; }
+// notification texts made in JavaScript go through the same dictionary
+const trS = s => RUON ? ruT(s) : s;
+try { if (localStorage.getItem('vasek.lang') === 'ru') ruApply(true); } catch (_) {}
+
+/* =====================================================================================================
    SLEEP & ALARMS
    Research behind the design (December 2026):
    - Alarms like Google Clock and Samsung Clock: several alarms, repeat days, a label, "rings in 7h 20m" when set.
@@ -4211,6 +6135,7 @@ function sleepConnect(db, uid) {
   SL.doc.onSnapshot(s => {
     const x = s.data() || {};
     S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null };
+    if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
     S.sleepLoaded = true; XPC = null;
     alarmSync(); nativeEvents();
     if (S.view === 'home' || S.view === 'life') scheduleRender();
@@ -4241,6 +6166,7 @@ function nextAlarm(now = Date.now()) {
 }
 const untilText = at => { const m = Math.max(1, Math.round((at - Date.now()) / 60000)); return 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '')); };
 const DOW = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+if (RUON) DOW.splice(0, DOW.length, ...RU_DAYS.DAY_SHORT);
 function daysText(a) {
   const d = (a.days || []).slice().sort();
   if (!d.length) { const at = nextRing(a); return at ? (V.ymd(new Date(at)) === todayStr() ? 'Today only' : 'Tomorrow only') : 'Once'; }
@@ -4255,7 +6181,7 @@ function alarmSync() {
   clearTimeout(ALT);
   ALT = setTimeout(() => {
     const alarms = alarmList().map(a => ({ id: a.id, h: +a.t.slice(0, 2), m: +a.t.slice(3), days: a.days || [], on: !!a.on, label: a.label || '', snd: a.snd || '', vib: a.vib !== false,
-      ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: a.chk || 0, skip: a.skip || '' }));
+      ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0 }));
     nat('setAlarms', { alarms }).catch(e => console.warn('Vasek alarms', e));
   }, 250);
 }
@@ -4289,7 +6215,8 @@ function alarmHTML() {
   h += `<div class="fld"><span class="lb">Repeat</span><div class="aldays" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button data-act="al-day" data-v="${d}" aria-pressed="${(A.days || []).includes(d)}" aria-label="${V.DAY_LONG[d]}">${V.DAY_SHORT[d].slice(0, 1)}</button>`).join('')}</div>` +
     `<div class="seg sm">${seg('al-rep', 'once', 'Once', !rep)}${seg('al-rep', 'wk', 'Weekdays', (A.days || []).slice().sort().join() === '1,2,3,4,5')}${seg('al-rep', 'all', 'Every day', rep === 7)}</div></div>`;
   h += `<div class="fld"><label for="al-label">Label <span class="muted">Optional</span></label><input id="al-label" class="tin tsm" maxlength="40" placeholder="e.g. Lecture at 9" value="${esc(A.label || '')}"></div>`;
-  h += `<div class="fld"><span class="lb">Sound</span><div class="line"><button class="btn" data-act="al-sound">${lico('play')}${esc(A.sndName || 'Vasek chime')}</button>${A.snd ? '<button class="lnk" data-act="al-sound-reset">Use Vasek chime</button>' : ''}</div>` +
+  h += `<div class="fld"><span class="lb">Sound</span><div class="line"><button class="btn" data-act="al-sound">${lico('play')}${esc(A.sndName || 'Morning melody')}</button>${A.snd ? '<button class="lnk" data-act="al-sound-reset">Use Morning melody</button>' : '<button class="lnk" data-act="al-hear">Hear it</button>'}</div>` +
+    (A.snd ? '' : '<p class="note-s">A tune you can hum, in the key of C at 110 beats a minute. Studies at RMIT found melodic alarms like this leave people less groggy than beeping ones.</p>') +
     (NATIVE ? '' : '<p class="note-s">Pick from your phone’s alarm sounds in the Vasek app on your phone.</p>') +
     `<label class="tog"><input type="checkbox" id="al-ramp"${A.ramp !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Start quietly</b><small>Gets louder over the first minute</small></span></label>` +
     `<label class="tog"><input type="checkbox" id="al-vib"${A.vib !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Vibrate</b></span></label></div>`;
@@ -4342,13 +6269,13 @@ async function nativeEvents() {
 function openCheckin(d) {
   d = d || S.chkDue || (lastNight() || {}).d || todayStr();
   const n = S.sleep.nights[d] || {}, t = sleepTimes();
-  S.chk = { d, bed: n.bed ? hhmm(n.bed) : V.fromMin(t.lo), wake: n.wake ? hhmm(n.wake) : (d === todayStr() ? hhmm(Date.now()) : SLP().wake), lat: n.lat ?? null, awn: n.awn ?? null, awm: n.awm ?? null, q: n.q ?? null };
+  S.chk = { d, more: !!n.chk && (n.lat != null || !!n.awn), bed: n.bed ? hhmm(n.bed) : V.fromMin(t.lo), wake: n.wake ? hhmm(n.wake) : (d === todayStr() ? hhmm(Date.now()) : SLP().wake), lat: n.lat ?? null, awn: n.awn ?? null, awm: n.awm ?? null, q: n.q ?? null };
   openSheet('slchk');
 }
 function chkTimes(C) {
-  const wake = V.toDate(C.d).getTime() + V.toMin(C.wake) * 60000;
-  let bed = V.toDate(C.d).getTime() + V.toMin(C.bed) * 60000;
-  if (bed >= wake) bed -= 864e5; // into bed the evening before
+  const wake = atMin(C.d, V.toMin(C.wake));
+  let bed = atMin(C.d, V.toMin(C.bed));
+  if (bed >= wake) bed = atMin(V.addDays(C.d, -1), V.toMin(C.bed)); // into bed the evening before
   return { bed, wake };
 }
 const LAT = [[5, 'Under 10 min'], [20, '10–30 min'], [45, '30–60 min'], [80, 'Over an hour']];
@@ -4357,14 +6284,20 @@ const RESTED = [[1, 'Very tired'], [2, 'Tired'], [3, 'OK'], [4, 'Rested'], [5, '
 function checkinHTML() {
   const C = S.chk, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`, T = chkTimes(C);
   const calc = nightCalc({ bed: T.bed, wake: T.wake, lat: C.lat, awn: C.awn, awm: C.awm });
-  let h = `<div class="sh-h"><h2 id="shTitle">${C.d === todayStr() ? 'Last night' : 'Night before ' + esc(V.fmtDay(C.d))}</h2>${xBtn}</div><p class="sub">About 20 seconds. Best guesses are fine: this is for spotting patterns, not getting it perfect.</p>`;
+  const U = usualTimes(), ex = S.sleep.nights[C.d];
+  let h = `<div class="sh-h"><h2 id="shTitle">${C.d === todayStr() ? 'Last night' : 'Night before ' + esc(V.fmtDay(C.d))}</h2>${xBtn}</div><p class="sub">About 10 seconds. Best guesses are fine: this is for spotting patterns, not getting it perfect.</p>`;
+  if (U && (U.bed !== C.bed || U.wake !== C.wake)) h += `<div class="chips"><button class="chip" data-act="ck-usual">Usual times: ${esc(U.bed)} to ${esc(U.wake)}</button></div>`;
   h += `<div class="ck-t"><label><span>Into bed</span><input type="time" id="ck-bed" class="tin tsm num" value="${esc(C.bed)}"></label><label><span>Woke up</span><input type="time" id="ck-wake" class="tin tsm num" value="${esc(C.wake)}"></label></div>`;
+  h += `<div class="fld"><span class="lb">How rested do you feel?</span><div class="seg sm">${RESTED.map(([v, l]) => seg('ck-q', v, l, C.q === v)).join('')}</div></div>`;
+  if (!C.more) h += `<button class="lnk hlnk" data-act="ck-more">More detail: falling asleep, waking in the night, the day before</button>`;
+  else {
   h += `<div class="fld"><span class="lb">How long did it take to fall asleep?</span><div class="seg sm">${LAT.map(([v, l]) => seg('ck-lat', v, l, C.lat === v)).join('')}</div></div>`;
   h += `<div class="fld"><span class="lb">How many times did you wake up in the night?</span><div class="seg sm">${[[0, 'None'], [1, '1'], [2, '2'], [3, '3 or more']].map(([v, l]) => seg('ck-awn', v, l, C.awn === v)).join('')}</div>` +
     (C.awn ? `<span class="lb lbt">Awake in total</span><div class="seg sm">${AWM.map(([v, l]) => seg('ck-awm', v, l, C.awm === v)).join('')}</div>` : '') + '</div>';
-  h += `<div class="fld"><span class="lb">How rested do you feel? <span class="muted">Optional</span></span><div class="seg sm">${RESTED.map(([v, l]) => seg('ck-q', v, l, C.q === v)).join('')}</div></div>`;
+  h += `<div class="fld"><span class="lb">The day before, did any of these happen? <span class="muted">Optional</span></span>${tagChips(V.addDays(C.d, -1))}</div>`;
+  }
   if (calc) h += `<div class="ck-sum"><div><b class="num">${hm(calc.tib)}</b><small>in bed</small></div><div><b class="num">${hm(calc.tst)}</b><small>asleep, about</small></div><div><b class="num">${calc.se}%</b><small>of the time in bed asleep</small></div></div>`;
-  return h + '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="ck-save">Save</button></div>';
+  return h + `<div class="sh-f">${ex ? '<button class="btn del" data-act="ck-del">Delete night</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="ck-save">Save</button></div>`;
 }
 function saveCheckin() {
   const C = S.chk; if (!C) return;
@@ -4482,10 +6415,13 @@ function diaryCard() {
   if (!st) return h + `<p class="muted">Each morning, Vasek asks how you slept. After a few nights you’ll see your patterns here.</p><button class="btn wide" data-act="ck-open">${hico('pen')}Log last night</button></div>`;
   h += `<div class="sstat"><div><b class="num">${hm(st.tst)}</b><small>asleep a night</small></div><div><b class="num">${st.se}%</b><small>of time in bed spent asleep (aim for 85%+)</small></div>` +
     `<div><b class="num">±${st.wsd} min</b><small>how much your wake-up time varies</small></div>${st.lat != null ? `<div><b class="num">${hm(st.lat)}</b><small>to fall asleep</small></div>` : ''}</div>`;
+  const mo = sleepMore(st);
+  if (mo) h += `<div class="sstat sm">${mo.debt != null ? `<div><b class="num">${mo.debt < 15 ? 'None' : hm(Math.round(mo.debt / 5) * 5)}</b><small>sleep debt over the last ${plural(mo.n7, 'night')}</small></div>` : ''}<div><b>${mo.reg}</b><small>your timing${mo.bsd != null ? ': bedtime ±' + mo.bsd + ' min' : ''}</small></div></div>`;
   h += sleepChart(st.L.slice(0, 7));
   const gap = st.need - st.tst;
   h += `<p class="note-s">${Math.abs(gap) < 15 ? 'About the sleep you’re aiming for.' : gap > 0 ? 'About ' + hm(gap) + ' a night less than your ' + hm(st.need) + ' goal.' : 'About ' + hm(-gap) + ' a night more than your goal.'} ${st.se < 85 && st.n >= 5 ? 'You spend a fair bit of time in bed awake. Going to bed only when sleepy and getting up at the same time each day usually helps.' : ''}</p>`;
-  return h + `<div class="row2">${ln && !ln.chk ? `<button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button>` : ''}<button class="btn" data-act="sl-diary">All nights</button></div></div>`;
+  if (mo && mo.debt >= 120) h += '<p class="note-s">To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.</p>';
+  return h + `<div class="row2">${ln && !ln.chk ? `<button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button>` : `<button class="btn" data-act="ck-new">Log a night</button>`}<button class="btn" data-act="sl-diary">Sleep log</button></div></div>`;
 }
 function diaryHTML() {
   const L = nightList().slice(0, 60);
@@ -4519,13 +6455,13 @@ function tipsCard() {
   return '<div class="card"><h2 class="ch">What helps</h2><ul class="tips">' +
     '<li>Get up at the same time every day, weekends too, even after a bad night. It’s the strongest signal to your body clock.</li>' +
     '<li>Only go to bed when you feel sleepy. If you’re still awake after about 20 minutes, get up and do something calm until you are.</li>' +
-    '<li>No caffeine for about 6 hours before bed, and try not to nap in the day.</li>' +
+    `<li>Last coffee or tea by ${cafTime()}. A 2023 review found coffee needs about 9 hours to stop affecting sleep, and pre-workout over 13.</li>` +
     '<li>An hour before lights out: dim lights, no work, phone away from the bed.</li>' +
     '<li>If sleep has been hard for a few months or is affecting your days, talk to a GP. Therapy for insomnia (CBT-I) works well, and the NHS offers a free online course called Sleepio in many areas.</li></ul></div>';
 }
 function sleepHome() {
   if (NATIVE && Date.now() - (S.permAt || 0) > 30000) { S.permAt = Date.now(); refreshPerm(); }
-  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + alarmsCard() + scheduleCard() + '</div><div>' + diaryCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
+  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + alarmsCard() + diaryCard() + '</div><div>' + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
   if (S.night) h += nightHTML();
   return h;
 }
@@ -4574,19 +6510,21 @@ function remindSync() {
   RMT = setTimeout(() => {
     const items = [], now = Date.now(), lead = S.settings.remindLead, s = SLP(), t = sleepTimes();
     for (let i = 0; i < 7; i++) {
-      const d = V.addDays(todayStr(), i), base = V.toDate(d).getTime();
+      const d = V.addDays(todayStr(), i), base = atMin(d, 0);
       if (lead != null && lead >= 0) for (const o of itemsOn(d)) {
         if (!o.start || o.done) continue;
-        const at = base + (V.toMin(o.start) - lead) * 60000;
-        if (at > now) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task' });
+        const at = atMin(d, V.toMin(o.start) - lead);
+        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task' });
       }
-      if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = base + t.wd * 60000; if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
-      if (areaOn('sleep') && s.remLights) { const at = base + t.lo * 60000; if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
+      if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = atMin(d, t.wd); if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
+      if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
+      if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
+    items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)));
     items.sort((a, b) => a.at - b.at);
-    const list = items.slice(0, 60), sig = JSON.stringify(list);
+    const list = items.slice(0, 64), sig = JSON.stringify(list);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { items: list }).catch(e => console.warn('Vasek reminders', e));
+    nat('setReminders', { items: list.map(x => Object.assign({}, x, { title: trS(x.title), text: trS(x.text) })) }).catch(e => console.warn('Vasek reminders', e));
   }, 1500);
 }
 let KEEP = false;
@@ -4614,13 +6552,16 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'woke') { nativeEvents().then(() => { lifeGo('sleep'); openCheckin(S.chkDue || todayStr()); }); return; }
   if (what === 'sleepnow') { lifeGo('sleep'); openGoSleep(); return; }
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
+  if (what === 'money') { lifeGo('money'); bankSync(); }
+  if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
 }
 function sleepStart() { // called once when Vasek starts
   if (!NATIVE) return;
   try {
     Capacitor.addListener('App', 'backButton', backButton);
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
-    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); render(); });
+    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
+    setTimeout(bankSync, 2500);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
   } catch (e) { console.warn('Vasek app hooks', e); }
 }
@@ -4643,7 +6584,7 @@ function sleepAct(act, b) {
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
     case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }
     case 'al-del': { const id = A.id, old = S.sleep.alarms[id]; saveSleep({ alarms: { [id]: null } }); S.aed = null; closeSheet(); toast('Alarm deleted', () => saveSleep({ alarms: { [id]: old } })); break; }
-    case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: 0 } })
+    case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: 0, ru: RUON ? 1 : 0 } })
       .then(() => toast('Test alarm in 8 seconds. Lock your phone to see it properly.')).catch(e => toast('Couldn’t start a test: ' + (e && e.message || 'error'))); break; }
     case 'gs-open': openGoSleep(); break;
     case 'gs-alarm': quickAlarm(SLP().wake); renderSheet(); break;
@@ -4662,6 +6603,10 @@ function sleepAct(act, b) {
     case 'ck-awm': C.awm = +v; renderSheet(); break;
     case 'ck-q': C.q = C.q === +v ? null : +v; renderSheet(); break;
     case 'ck-save': saveCheckin(); break;
+    case 'ck-more': C.more = true; renderSheet(); break;
+    case 'ck-usual': { const U = usualTimes(); if (U) { C.bed = U.bed; C.wake = U.wake; renderSheet(); } break; }
+    case 'ck-del': { const d = C.d, old = S.sleep.nights[d]; saveSleep({ nights: { [d]: null } }); S.chk = null; closeSheet(); toast('Night deleted', () => saveSleep({ nights: { [d]: old } })); break; }
+    case 'al-hear': melodyPlay(); break;
     case 'sl-diary': openSheet('sldiary'); break;
     case 'perm-fix': if (v === 'notif') nat('requestNotifications').then(refreshPerm).catch(() => {}); else nat('openSettings', { what: v }).catch(() => {}); setTimeout(refreshPerm, 4000); break;
     default: return false;
@@ -4686,10 +6631,11 @@ function sleepChange(e) {
   if ((id === 'ck-bed' || id === 'ck-wake') && S.chk) { if (/^\d\d:\d\d$/.test(t.value)) { S.chk[id === 'ck-bed' ? 'bed' : 'wake'] = t.value; renderSheet(); } return true; }
   if (id === 'sl-remw') { setSleep({ remWind: t.checked }); remindSync(); return true; }
   if (id === 'sl-reml') { setSleep({ remLights: t.checked }); remindSync(); return true; }
+  if (id === 'sl-remc') { setSleep({ remCaf: t.checked }); remindSync(); return true; }
   return false;
 }
 function sleepSheet(k) {
-  return k === 'alarm' ? alarmHTML() : k === 'slchk' ? checkinHTML() : k === 'gosleep' ? goSleepHTML() : k === 'cantsleep' ? cantSleepHTML() : k === 'sldiary' ? diaryHTML()
+  return k === 'alarm' ? alarmHTML() : k === 'slchk' ? checkinHTML() : k === 'gosleep' ? goSleepHTML() : k === 'cantsleep' ? cantSleepHTML() : k === 'sldiary' ? sleepLogHTML()
     : k === 'brain' ? `<div class="sh-h"><h2 id="shTitle">Tomorrow’s list</h2>${xBtn}</div><p class="sub">Write down whatever’s on your mind, one thing per line. It goes on tomorrow’s list, so you can let go of it for tonight.</p><textarea id="bd-todo" class="tin" rows="6" placeholder="e.g. email tutor about the essay"></textarea><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="bd-save">Add to tomorrow</button></div>` : null;
 }
 
