@@ -118,7 +118,7 @@ async def main():
             await page.click(f'.ymet [data-v={m}]'); await page.wait_for_timeout(120)
             print('  year', m, ':', (await txt(page, '.ysum'))[:110])
             if m == 'focus': await shot(page, 'p7_year_focus')
-        await page.click('.tabs [data-v=home]'); await page.wait_for_timeout(150)
+        await page.click('.top .logo-b'); await page.wait_for_timeout(150)
         await page.click('.tabs [data-v=cal]'); await page.wait_for_timeout(150)
         print('calendar remembers:', await page.evaluate('__vasekT.S.view'))
         # Search everything
@@ -147,8 +147,8 @@ async def main():
         await page.fill('#wr-g0', 'Finish essay draft'); await page.fill('#wr-g1', 'Gym 3 times'); print('review 3:', (await txt(page, '#sheet'))[:300]); await shot(page, 'p14_review3')
         await page.click('[data-act=wr-finish]'); await page.wait_for_timeout(300)
         d = await data(page); print('review saved:', json.dumps(d[U + '/me']['weeks'])[:200])
-        # Edit Home
-        await page.click('.tabs [data-v=home]'); await page.wait_for_timeout(150)
+        # Edit Home (from a sub-page there's a back arrow instead of the lion: back to Life, then the lion)
+        await page.click('#back'); await page.wait_for_timeout(150); await page.click('.top .logo-b'); await page.wait_for_timeout(150)
         await page.evaluate("document.querySelector('#main .home').scrollTop = 99999"); await page.click('[data-act=h-edit]'); await page.wait_for_timeout(200)
         await shot(page, 'p15_edit'); await audit(page, 'phone edit home')
         await page.click('.tog:has([data-area=gym]) .tg'); await page.wait_for_timeout(150)
@@ -160,7 +160,7 @@ async def main():
         await page.click('.tabs [data-act=plus]'); print('types without gym:', await page.locator('#qtypes .qt').all_inner_texts()); await page.click('.tabs [data-act=plus]')
         # Evening on the same day
         await page.clock.fast_forward(13 * 3600 * 1000); await page.wait_for_timeout(300)
-        await page.click('.tabs [data-v=home]'); await page.wait_for_timeout(300)
+        await page.click('.top .logo-b'); await page.wait_for_timeout(300)
         print('evening card:', (await txt(page, '.hmode'))[:300]); await shot(page, 'p16_evening'); await audit(page, 'phone evening')
         await page.click('[data-act=hm-sort]'); await page.wait_for_timeout(200); print('sort sheet:', (await txt(page, '#sheet h2')))
         await page.keyboard.press('Escape'); await page.click('[data-act=hm-close]'); await page.wait_for_timeout(300)

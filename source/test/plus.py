@@ -114,7 +114,7 @@ async def main():
         await page.evaluate("__vasekT.go('day', '2026-12-10')"); await page.wait_for_timeout(300)
         await page.evaluate("__vasekT.go('day', '2026-12-08')"); await page.wait_for_timeout(300); print('day 08 blocks:', await page.locator('.blk.ext').all_inner_texts()); await shot(page, 'f_day_ext')
         await page.evaluate("__vasekT.go('week', '2026-12-07')"); await page.wait_for_timeout(300); print('week rows:', len(await page.locator('.xrow').all())); await shot(page, 'f_week_ext')
-        await page.click('.tabs [data-v=home]'); await page.wait_for_timeout(200)
+        await page.click('.top .logo-b'); await page.wait_for_timeout(200)
         # countdowns
         await page.click('[data-act=cd-new]'); await page.wait_for_timeout(200); print('cd suggestions:', await page.locator('[data-act=cd-sg]').all_inner_texts())
         await page.click('[data-act=cd-sg]'); await page.click('[data-act=cd-save]'); await page.wait_for_timeout(200); print('countdown card:', await txt(page, '.hcd')); await shot(page, 'g_home_cd')

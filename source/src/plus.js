@@ -46,9 +46,11 @@ function navSync() {
   const tb = $('.tabs');
   if (tb) {
     const plus = tb.querySelector('.tplus'), open = plus ? plus.getAttribute('aria-expanded') : 'false';
-    tb.innerHTML = nb('home') + nb(T[0]) + `<button class="tplus" data-act="plus" aria-label="Add" aria-expanded="${open}"><span class="pl"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>` + T.slice(1).map(k => nb(k)).join('');
-    tb.style.gridTemplateColumns = `repeat(${T.length + 2},minmax(0,1fr))`;
-    tb.classList.toggle('t6', T.length >= 4);
+    // the + sits in the middle with the same number of places either side; Home is the lion picture at the top
+    const half = Math.floor(T.length / 2);
+    tb.innerHTML = T.slice(0, half).map(k => nb(k)).join('') + `<button class="tplus" data-act="plus" aria-label="Add" aria-expanded="${open}"><span class="pl"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>` + T.slice(half).map(k => nb(k)).join('');
+    tb.style.gridTemplateColumns = `repeat(${T.length + 1},minmax(0,1fr))`;
+    tb.classList.toggle('t6', T.length + 1 >= 6);
   }
   const rl = $('.rail');
   if (rl) {
@@ -62,7 +64,7 @@ function tabsSetHTML() {
   const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym', 'food', 'phone'].filter(k => !['money', 'shop', 'gym', 'sleep', 'food', 'phone'].includes(k) || areaOn(k));
   return `<div class="fld"><span class="lb">Bottom bar</span><div class="chips tabpick">${all.map(k => { const i = T.indexOf(k);
     return `<button class="chip" data-act="tab-pick" data-v="${k}" aria-pressed="${i >= 0}">${i >= 0 ? '<b class="num">' + (i + 1) + '</b>' : ''}${navIcon(k)}${NAVP[k][0]}</button>`; }).join('')}</div>` +
-    `<p class="note-s">Home is always first, then up to four places in the order you tap them: ${['Home'].concat(T.map(k => NAVP[k][0])).join(', ')}. Tap a place to take it off or put it back.</p></div>`;
+    `<p class="note-s">Up to four places in the order you tap them, two either side of the +: ${T.map(k => NAVP[k][0]).join(', ')}. Tap a place to take it off or put it back. On your phone, tap the lion picture at the top to go Home.</p></div>`;
 }
 function tabPick(k) {
   let T = navTabs().slice();

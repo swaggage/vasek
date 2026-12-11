@@ -910,7 +910,7 @@ body.zen .tt span{font-size:64px}
    Sleep lavender, so a tile, a row icon and the bar above the add box all say which area they belong to. */
 .tabs{grid-template-columns:repeat(5,1fr)}
 body.noqa:not(.adding) .qa{display:none}
-.top.subv .logo{display:none}
+.top.subv .logo-b{display:none}
 .back{margin-left:calc(-1 * var(--f2))}
 .lv{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:var(--f1) var(--f3) var(--f5)}
 .lx{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:var(--f2)}
@@ -1187,7 +1187,7 @@ body.noqa:not(.adding) .qa{display:none}
   .rail .ticon{width:32px;height:32px;margin:0 12px}
   .rail [aria-current=page] .ticon{box-shadow:0 0 0 3px var(--acc)}
   .rsp{flex:1}
-  .top>.logo,.top>[data-act=search],.top>[data-act=settings]{display:none}
+  .top>.logo-b,.top>[data-act=search],.top>[data-act=settings]{display:none}
   .cseg{margin-right:var(--f2)}
   .cseg button{min-height:42px;padding:0 18px;font-size:17px}
   .qa{position:relative}
@@ -2252,3 +2252,9 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .ptwk span{color:var(--mut);font-weight:700}
 .ptwk .pa-bar{margin:0}
 .ptwk b{font-weight:800}
+
+/* the lion picture at the top is the way Home on the phone */
+.logo-b{display:flex;flex:none;padding:0;border:0;background:none;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.logo-b:active .logo{transform:scale(.94)}
+.logo-b .logo{transition:transform .15s ease}
+.logo-b:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
