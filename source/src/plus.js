@@ -17,7 +17,7 @@ const PX = { ext: null };
 /* ---------- the bottom bar and the rail ---------- */
 const NAVP = {
   cal: ['Calendar', '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg>'],
-  focus: ['Focus', '<img class="ticon" src="__FOCUS_ICON__" alt="">'],
+  focus: ['Focus', '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 2.5h4M12 2.5V6M18.3 7.2l1.4-1.4"/></svg>'], // a stopwatch, drawn like the other tab icons
   sleep: ['Sleep', '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'],
   life: ['Life', '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="3.5"/></svg>'],
   money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], food: ['Food', null], phone: ['Phone time', null], review: ['Review', null],

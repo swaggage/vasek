@@ -532,7 +532,6 @@ function maybeHabits() {
    same on every device. Copied from the popular timers: long breaks every 4 sessions and auto-start (Pomofocus),
    a stopwatch with a break sized to the work (the Flowtime technique), ambient sounds and tags (Forest), a daily goal
    and per-subject totals (YPT and study timers), a full-screen clock, and a countdown in the window title. */
-const FICON = '__FOCUS_ICON__'; // the user's own focus picture
 const PLAY = '<svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 let ac = null;
 function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (_) { ac = null; } return ac; }
@@ -868,7 +867,7 @@ function fUpdate() {
   bar.dataset.act = 'focus-show';
   const t = S.tasks.get(f.taskId), L = look(t || { title: f.label || 'study' }), col = st.phase === 'work' ? L.c : COLORS.mint;
   bar.hidden = false; bar.setAttribute('style', tone(col));
-  bar.innerHTML = `<img class="fdot" src="${FICON}" alt=""><b>${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : st.phase === 'break' ? 'Break' : 'Focus done'}</b><span class="ft">${esc(f.label || '')}</span>` +
+  bar.innerHTML = `<span class="fdot" aria-hidden="true"></span><b>${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : st.phase === 'break' ? 'Break' : 'Focus done'}</b><span class="ft">${esc(f.label || '')}</span>` +
     `<span class="num">${st.phase === 'done' ? '' : mmss(st.flow ? st.done : st.left) + (f.pausedAt ? ' · paused' : '')}</span>`;
 }
 function goalCheck() {
