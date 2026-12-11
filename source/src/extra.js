@@ -329,9 +329,12 @@ function phoneHTML() {
   if (!P) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
   if (!P.allowed) return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
     '<p>Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.</p>' +
-    `<ol class="ptsteps">${T2('<li>Tap <b>Switch on</b>.</li><li>Find <b>Dingus</b> in the list and tap it.</li><li>Turn on <b>Permit usage access</b>, then come back.</li>', '<li>Нажми <b>Включить</b>.</li><li>Найди <b>Dingus</b> в списке и нажми на него.</li><li>Включи доступ к истории использования и вернись сюда.</li>')}</ol>` +
+    `<ol class="ptsteps">${T2('<li>Tap <b>Switch on</b>.</li><li>Find <b>Dingus</b> in the list and tap it.</li><li>Turn on <b>Allow permission</b> (some phones call it Permit usage access), then come back.</li>', '<li>Нажми <b>Включить</b>.</li><li>Найди <b>Dingus</b> в списке и нажми на него.</li><li>Включи доступ к истории использования и вернись сюда.</li>')}</ol>` +
     '<p class="note-s">Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.</p>' +
-    '<div class="row2"><button class="btn pri" data-act="pt-allow">Switch on</button><button class="btn" data-act="pt-hide">Hide Phone time</button></div></div>';
+    '<div class="row2"><button class="btn pri" data-act="pt-allow">Switch on</button><button class="btn" data-act="pt-hide">Hide Phone time</button></div>' +
+    `<div class="ptrs"><b>${T2('Does Android say “Controlled by Restricted Setting”?', 'Android пишет «Управляется ограниченной настройкой»?')}</b>` +
+    `<p>${T2('Android blocks this for apps installed from a file until you allow it once. Tap <b>Open Dingus app info</b>, tap <b>⋮</b> in the top right, choose <b>Allow restricted settings</b> and confirm. Then tap <b>Switch on</b> again.', 'Android блокирует это для приложений, установленных из файла, пока ты один раз не разрешишь. Нажми <b>Открыть сведения о Dingus</b>, затем <b>⋮</b> вверху справа, выбери <b>Разрешить ограниченные настройки</b> и подтверди. Потом снова нажми <b>Включить</b>.')}</p>` +
+    `<button class="btn" data-act="pt-info">${T2('Open Dingus app info', 'Открыть сведения о Dingus')}</button></div></div>`;
   const T = P.today, mins = ptMin(T.ms), avg = ptAvg(), n = new Date();
   let h = `<div class="card pthero"><span class="mh-l">On your phone today</span><b class="mh-n num">${hm(mins)}</b>` +
     `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : mins <= avg ? T2(hm(avg - mins) + ' less than your daily average of ' + hm(avg) + ' so far.', 'Пока на ' + hm(avg - mins) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(mins - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(mins - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p></div>`;
@@ -359,6 +362,7 @@ function extraAct(act, b, v) {
     case 'ss-add': subSpotAdd(v); break;
     case 'ss-no': subSpotNo(v); break;
     case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
+    case 'pt-info': nat('openSettings', { what: 'app' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
     default: return foodAct(act, b, v);
   }
