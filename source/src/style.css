@@ -2240,3 +2240,15 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .ptrs{margin-top:8px;padding:12px 14px;border-radius:16px;background:var(--s2);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .ptrs p{margin:0;font-size:14px;color:var(--mut)}
 .ptrs p b{color:var(--ink)}
+
+.ptweek>button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0;padding:0}
+.ptweek>button.sel i{outline:2px solid var(--ink);outline-offset:1px}
+.ptweek.pt30{gap:2px;height:90px}
+.ptweek.pt30>button span{font-size:10px;white-space:nowrap;overflow:visible}
+.ptweek .td i{background:#FF7DB2}
+.pt-sync{margin:6px 0 0;font-size:13px;color:var(--mut)}
+.pa-l{font:800 16px/1 var(--game);color:#FF9FC6;background:color-mix(in srgb,#FF7DB2 18%,var(--s2))!important}
+.ptwk{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 0;font-size:14px}
+.ptwk span{color:var(--mut);font-weight:700}
+.ptwk .pa-bar{margin:0}
+.ptwk b{font-weight:800}

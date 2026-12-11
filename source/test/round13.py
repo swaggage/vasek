@@ -53,6 +53,26 @@ async def swipe(page, sel, dx):
     for i in range(1, 15): await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + dx * i / 14, 'y': y + i * 0.3}]}); await page.wait_for_timeout(16)
     await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await page.wait_for_timeout(350)
 
+async def laptop(b):
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 860})
+    page = await ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.clock.install(time=datetime.datetime(2026, 12, 11, 9, 30))
+    S = seed13(); base = datetime.date(2026, 12, 11); days = {}
+    for i in range(1, 45):
+        d = base - datetime.timedelta(days=i); m = 150 + (i * 37) % 160
+        days.setdefault(d.isoformat()[:7], {})[d.isoformat()] = {'m': m, 'p': 40 + i % 30} if i > 3 else {'m': m, 'p': 55, 'f': '08:1' + str(i), 'b': 80, 'bf': '14:00', 'bt': '15:20', 'h': [0] * 8 + [10] * 16, 'a': [['Instagram', 60], ['TikTok', 40]], 'at': 1}
+    days['2026-12']['2026-12-11'] = {'m': 95, 'p': 30, 'f': '08:02', 'b': 61, 'bf': '07:00', 'bt': '08:01', 'h': [0] * 8 + [12, 30, 20] + [0] * 13, 'a': [['Instagram', 40], ['WhatsApp', 20]], 'at': int(datetime.datetime(2026, 12, 11, 9, 20).timestamp() * 1000)}
+    for ym, dd in days.items(): S[U + '/phone/months/' + ym] = {'d': dd}
+    await page.add_init_script('window.__VASEK_START="home";window.__SEED=' + json.dumps(S) + ';' + MOCK)
+    await page.goto(URL); await page.clock.run_for(4400); await page.wait_for_timeout(500)
+    print('laptop home tile:', await page.evaluate("[...document.querySelectorAll('main .ht')].map(t => t.innerText.replace(/\\n/g,' ')).filter(t => /Phone/.test(t))"))
+    await page.evaluate("lifeGo('phone')"); await page.wait_for_timeout(500)
+    print('laptop phone page:', (await page.evaluate("document.querySelector('main').innerText.replace(/\\n+/g,' | ')"))[:700])
+    await page.screenshot(path=str(OUT / 'r13_p_laptop_phone.png'), full_page=True)
+    await page.evaluate("document.querySelector('[data-act=pt-day][aria-label=\"Day before\"]').click()"); await page.wait_for_timeout(300)
+    print('day before:', (await page.evaluate("document.querySelector('.pthero').innerText.replace(/\\n+/g,' | ')")))
+    await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -134,6 +154,12 @@ async def main():
         print('opens settings:', [c[2] for c in await page.evaluate('window.__calls') if c[1] == 'openSettings'][-1:])
         await snap(page, 'g_phone_off')
         await page.evaluate("window.__ptAllowed = true; document.dispatchEvent(new Event('visibilitychange'))")
+
+        # saved to the account, and the laptop shows it with a longer history
+        await page.evaluate("tabGo('home')"); await page.wait_for_timeout(300); await page.evaluate("lifeGo('phone')"); await page.wait_for_timeout(600)
+        saved = await page.evaluate("JSON.stringify(Object.keys(__vasekT.S.phist).sort().map(d => d + ':' + __vasekT.S.phist[d].m + (__vasekT.S.phist[d].a ? '+apps' : '')))")
+        print('saved to account:', saved)
+        print('database:', await page.evaluate("JSON.stringify([...window.__data].filter(([k]) => k.includes('/phone/')).map(([k, v]) => [k.split('/').pop(), Object.keys(v.d || {}).length + ' days', (v.d['2026-12-09'] || {}).m, ((v.d['2026-12-09'] || {}).a || []).length + ' apps']))"))
         # --- 27: Food
         await page.evaluate("lifeGo('food')"); await page.wait_for_timeout(400)
         print('food first look:', (await page.evaluate("document.querySelector('main .lv').innerText.replace(/\\n/g,' | ')"))[:260])
@@ -192,5 +218,6 @@ async def main():
         await snap(page, 'o_add_ru')
         await page.evaluate("closeSheet(); lifeGo('phone')"); await page.wait_for_timeout(400); await snap(page, 'o_phone_ru')
         await page.evaluate("lifeGo('pet')"); await page.wait_for_timeout(400); await page.evaluate("document.querySelector('.card.shop').scrollIntoView()"); await snap(page, 'o_shop_ru')
+        await laptop(b)
         print('errors:', errors[:5] or 'none')
 asyncio.run(main())

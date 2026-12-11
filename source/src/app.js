@@ -182,7 +182,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     fUpdate();
   }, () => {});
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid);
 }
 const queues = new Map();
 function queue(key, fn) {

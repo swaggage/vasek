@@ -20,14 +20,14 @@ const NAVP = {
   focus: ['Focus', '<img class="ticon" src="__FOCUS_ICON__" alt="">'],
   sleep: ['Sleep', '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'],
   life: ['Life', '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="3.5"/></svg>'],
-  money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], review: ['Review', null],
+  money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], food: ['Food', null], phone: ['Phone time', null], review: ['Review', null],
 };
-const NAVI = { money: 'pound', shop: 'cart', gym: 'gym', review: 'review' };
+const NAVI = { money: 'pound', shop: 'cart', gym: 'gym', food: 'food', phone: 'phone', review: 'review' };
 const DEFTABS = ['cal', 'focus', 'sleep', 'life'];
 const navIcon = k => NAVP[k][1] || hico(NAVI[k]);
 function navTabs() {
   const t = S.settings && Array.isArray(S.settings.tabs) ? S.settings.tabs : DEFTABS;
-  const L = t.filter((k, i) => NAVP[k] && t.indexOf(k) === i && (!['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k))).slice(0, 4);
+  const L = t.filter((k, i) => NAVP[k] && t.indexOf(k) === i && (!['money', 'shop', 'gym', 'sleep', 'food', 'phone'].includes(k) || areaOn(k))).slice(0, 4);
   return L.length >= 2 ? L : DEFTABS.filter(k => k !== 'sleep' || areaOn('sleep'));
 }
 function curTab() {
@@ -59,7 +59,7 @@ function navSync() {
   }
 }
 function tabsSetHTML() {
-  const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym'].filter(k => !['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k));
+  const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym', 'food', 'phone'].filter(k => !['money', 'shop', 'gym', 'sleep', 'food', 'phone'].includes(k) || areaOn(k));
   return `<div class="fld"><span class="lb">Bottom bar</span><div class="chips tabpick">${all.map(k => { const i = T.indexOf(k);
     return `<button class="chip" data-act="tab-pick" data-v="${k}" aria-pressed="${i >= 0}">${i >= 0 ? '<b class="num">' + (i + 1) + '</b>' : ''}${navIcon(k)}${NAVP[k][0]}</button>`; }).join('')}</div>` +
     `<p class="note-s">Home is always first, then up to four places in the order you tap them: ${['Home'].concat(T.map(k => NAVP[k][0])).join(', ')}. Tap a place to take it off or put it back.</p></div>`;

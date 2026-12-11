@@ -291,10 +291,24 @@ function subSpotAdd(key) {
 function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMoney({ subNo: { [key]: 1 } }); toast(T2((x ? x.n : 'It') + ' won’t be suggested again', (x ? x.n : 'Это') + ' больше не будет предлагаться'), () => saveMoney({ subNo: { [key]: null } })); }
 
 /* ---------- phone time (OffScreen, Opal) ----------
-   Read on the phone from Android's own usage records ("Usage access"). It stays on the phone: nothing is saved
-   to your account, so the laptop doesn't show it. */
-Object.assign(S, { ptime: null, ptAt: 0, ptSig: '' });
+   The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
+   so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
+     data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android. */
+Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
+const PH = { months: null };
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+function phoneConnect(db, uid) {
+  try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
+  PH.months.onSnapshot(s => {
+    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
+    S.phist = m; S.phLoaded = true;
+    if (S.view === 'home' || S.view === 'life') scheduleRender();
+    if (S.ptime && S.ptime.allowed) phoneSave(S.ptime);
+  }, () => {});
+}
+const phoneHasData = () => Object.keys(S.phist).some(d => (S.phist[d] || {}).m > 0);
 async function phoneSync(force) {
   if (!inApp() || !areaOn('phone')) return;
   const wait = S.ptime && S.ptime.allowed ? 60000 : 3000;
@@ -303,52 +317,106 @@ async function phoneSync(force) {
   try {
     const r = await nat('phoneTime'), T = (r && r.today) || {};
     const sig = JSON.stringify([r.allowed, Math.round((T.ms || 0) / 60000), T.pickups, T.first, (T.apps || []).map(a => a.pkg + Math.round(a.ms / 60000))]);
-    S.ptime = r; if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
+    S.ptime = r; if (r.allowed) phoneSave(r);
+    if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
   } catch (_) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneSync(true); });
 const ptMin = ms => Math.round((ms || 0) / 60000);
-function phoneHead() {
-  const P = S.ptime, T = P && P.allowed && P.today;
-  return { h1: 'Phone time', sub: T ? hm(ptMin(T.ms)) + T2(' today · ', ' сегодня · ') + plural(T.pickups || 0, 'pickup') : 'How much you use your phone' };
+function phToday(r) { // today's live reading in the saved shape
+  const T = (r && r.today) || {}, big = T.longest >= 60000;
+  return { m: ptMin(T.ms), p: T.pickups || 0, f: T.first ? hhmm(T.first) : null, b: big ? ptMin(T.longest) : 0, bf: big ? hhmm(T.longFrom) : null, bt: big ? hhmm(T.longTo) : null,
+    h: (T.hours || []).map(ptMin), a: (T.apps || []).slice(0, 6).map(x => [String(x.n).slice(0, 40), ptMin(x.ms)]) };
 }
-function phoneTile(tile) {
-  const P = S.ptime, T = P && P.allowed && P.today;
-  if (!P) return tile('phone', '…', 'phone time today', 'Counting…');
-  if (!T) return tile('phone', '–', 'phone time today', 'Tap to switch on Usage access');
-  const avg = ptAvg();
-  return tile('phone', hm(ptMin(T.ms)), 'on your phone today', esc(plural(T.pickups || 0, 'pickup') + (avg ? ' · ' + (ptMin(T.ms) <= avg ? T2('under your average', 'меньше среднего') : T2('over your average', 'больше среднего')) : '')));
+function phoneSave(r) {
+  if (!PH.months || !S.phLoaded || !r || !r.allowed) return;
+  const td = todayStr(), out = {};
+  for (const d of r.days || []) {
+    if (!d.d || d.d >= td) continue;
+    const m = ptMin(d.ms), had = S.phist[d.d] || {};
+    if (had.m === m || (!m && !had.m)) continue;
+    out[d.d] = had.f != null ? { m } : { m, p: d.pickups || 0 }; // a day saved in full keeps its unlock count
+  }
+  const now = phToday(r), had = S.phist[td];
+  if (!had || had.m !== now.m || had.p !== now.p || JSON.stringify(had.a) !== JSON.stringify(now.a) && Date.now() - (had.at || 0) > 600000) out[td] = Object.assign(now, { at: Date.now() });
+  const byM = {};
+  for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
+  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
 }
-function ptAvg() { // average of the last 6 full days that had any use
-  const D = ((S.ptime && S.ptime.days) || []).slice(0, 6).map(d => ptMin(d.ms)).filter(m => m > 0);
+// Every day we know about: saved days, with this phone's live numbers on top
+function phAll() {
+  const H = {}; for (const d in S.phist) H[d] = Object.assign({}, S.phist[d]);
+  const P = S.ptime;
+  if (P && P.allowed) {
+    const td = todayStr();
+    for (const d of P.days || []) if (d.d && d.d < td) H[d.d] = Object.assign({}, H[d.d], { m: ptMin(d.ms) }, H[d.d] && H[d.d].f != null ? {} : { p: d.pickups || 0 });
+    H[td] = Object.assign(phToday(P), { live: true, icons: ((P.today || {}).apps || []).map(x => x.icon || '') });
+  }
+  return H;
+}
+const phDates = H => Object.keys(H).filter(d => H[d].m > 0 || H[d].live).sort();
+function phAvg(H, before) { // average of up to 7 days with use before a day
+  const D = phDates(H).filter(d => d < before && H[d].m > 0).slice(-7).map(d => H[d].m);
   return D.length >= 2 ? Math.round(D.reduce((a, b) => a + b, 0) / D.length) : null;
 }
-function phoneHTML() {
-  if (!inApp()) return '<div class="card"><p class="muted">Phone time works in the Dingus phone app, which can read how long your phone was in use.</p></div>';
-  const P = S.ptime;
-  if (!P) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
-  if (!P.allowed) return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
+function phWhen(d) { const td = todayStr(); return d === td ? T2('today', 'сегодня') : d === V.addDays(td, -1) ? T2('yesterday', 'вчера') : T2('on ', '') + shortDay(d); }
+function phLatest(H) { const L = phDates(H); return L.length ? L[L.length - 1] : null; }
+function phoneHead() {
+  const H = phAll(), d = phLatest(H), x = d && H[d];
+  return { h1: 'Phone time', sub: x ? hm(x.m) + ' ' + phWhen(d) + (x.p ? ' · ' + plural(x.p, 'pickup') : '') : 'How much you use your phone' };
+}
+function phoneTile(tile) {
+  const P = S.ptime, H = phAll(), d = phLatest(H), x = d && H[d];
+  if (inApp() && !P && !x) return tile('phone', '…', 'phone time today', 'Counting…');
+  if (inApp() && P && !P.allowed && !x) return tile('phone', '–', 'phone time today', 'Tap to switch on Usage access');
+  if (!x) return tile('phone', '–', 'phone time today', 'Switch it on in the phone app');
+  const avg = phAvg(H, d), sub = plural(x.p || 0, 'pickup') + (avg ? ' · ' + (x.m <= avg ? T2('under your average', 'меньше среднего') : T2('over your average', 'больше среднего')) : '');
+  return tile('phone', hm(x.m), d === todayStr() ? 'on your phone today' : T2('on your phone ' + phWhen(d), 'в телефоне ' + phWhen(d)), esc(sub));
+}
+function phSetupCard() {
+  return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
     '<p>Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.</p>' +
     `<ol class="ptsteps">${T2('<li>Tap <b>Switch on</b>.</li><li>Find <b>Dingus</b> in the list and tap it.</li><li>Turn on <b>Allow permission</b> (some phones call it Permit usage access), then come back.</li>', '<li>Нажми <b>Включить</b>.</li><li>Найди <b>Dingus</b> в списке и нажми на него.</li><li>Включи доступ к истории использования и вернись сюда.</li>')}</ol>` +
-    '<p class="note-s">Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.</p>' +
+    `<p class="note-s">${T2('Dingus reads Android’s own record of which apps were open and when. Each day’s totals are saved to your Dingus account, so you can see them on your laptop too. Nobody else can see them.', 'Dingus читает собственную запись Android о том, какие приложения и когда были открыты. Итоги за день сохраняются в твоём аккаунте Dingus, чтобы видеть их и на ноутбуке. Больше их никто не видит.')}</p>` +
     '<div class="row2"><button class="btn pri" data-act="pt-allow">Switch on</button><button class="btn" data-act="pt-hide">Hide Phone time</button></div>' +
     `<div class="ptrs"><b>${T2('Does Android say “Controlled by Restricted Setting”?', 'Android пишет «Управляется ограниченной настройкой»?')}</b>` +
     `<p>${T2('Android blocks this for apps installed from a file until you allow it once. Tap <b>Open Dingus app info</b>, tap <b>⋮</b> in the top right, choose <b>Allow restricted settings</b> and confirm. Then tap <b>Switch on</b> again.', 'Android блокирует это для приложений, установленных из файла, пока ты один раз не разрешишь. Нажми <b>Открыть сведения о Dingus</b>, затем <b>⋮</b> вверху справа, выбери <b>Разрешить ограниченные настройки</b> и подтверди. Потом снова нажми <b>Включить</b>.')}</p>` +
     `<button class="btn" data-act="pt-info">${T2('Open Dingus app info', 'Открыть сведения о Dingus')}</button></div></div>`;
-  const T = P.today, mins = ptMin(T.ms), avg = ptAvg(), n = new Date();
-  let h = `<div class="card pthero"><span class="mh-l">On your phone today</span><b class="mh-n num">${hm(mins)}</b>` +
-    `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : mins <= avg ? T2(hm(avg - mins) + ' less than your daily average of ' + hm(avg) + ' so far.', 'Пока на ' + hm(avg - mins) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(mins - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(mins - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p></div>`;
-  const lb = T.longest >= 60000 ? hm(ptMin(T.longest)) : '–';
-  h += `<div class="ptstats"><div><b class="num">${T.pickups || 0}</b><span>pickups</span></div><div><b class="num">${T.first ? hhmm(T.first) : '–'}</b><span>first pickup</span></div>` +
-    `<div><b class="num">${lb}</b><span>longest break</span>${T.longest >= 60000 ? `<small class="num">${hhmm(T.longFrom)}–${hhmm(T.longTo)}</small>` : ''}</div></div>`;
-  const H = T.hours || [], mx = Math.max(10, ...H.map(ptMin));
-  h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour today">${H.map((v, i) => `<i class="${i === n.getHours() ? 'ph-now' : i > n.getHours() ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(ptMin(v) / mx * 64))}px" title="${V.pad(i)}:00 · ${hm(ptMin(v))}"></i>`).join('')}</div>` +
-    '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>';
-  const A = T.apps || [], amx = Math.max(1, ...A.map(a => a.ms));
-  h += `<div class="card"><h2 class="ch">Most used today</h2>${A.length ? A.map(a => `<div class="ptapp">${a.icon ? `<img src="${a.icon}" alt="">` : `<span class="cap">${lico('phone')}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a.n)}</b><span class="num">${hm(ptMin(a.ms))}</span></span><i class="pa-bar"><i style="width:${Math.round(a.ms / amx * 100)}%"></i></i></span></div>`).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`;
-  const D = (P.days || []).slice(), dmx = Math.max(30, ...D.map(d => ptMin(d.ms)));
-  h += `<div class="card"><h2 class="ch">Last 7 days${avg != null ? `<span class="cn">${T2(hm(avg) + ' a day on average', 'в среднем ' + hm(avg) + ' в день')}</span>` : ''}</h2><div class="ptweek">${D.map((d, i) => `<div class="${i === D.length - 1 ? 'td' : ''}"><em class="num">${d.ms >= 60000 ? hm(ptMin(d.ms)) : ''}</em><i style="height:${Math.max(3, Math.round(ptMin(d.ms) / dmx * 76))}px"></i><span>${V.DAY_SHORT[V.weekday(d.d)].slice(0, 2)}</span></div>`).join('')}</div></div>`;
-  return h + `<p class="note-s ptnote">Counted by Android from when apps were open. It stays on this phone. <button class="lnk" data-act="pt-allow">Usage access settings</button></p>`;
+}
+function phBars(H, days, lab) { // a bar per day; empty days stay as stubs
+  const td = todayStr(), mx = Math.max(30, ...days.map(d => (H[d] || {}).m || 0)), wide = days.length > 10;
+  return `<div class="ptweek${wide ? ' pt30' : ''}">${days.map(d => { const m = (H[d] || {}).m || 0;
+    return `<button class="${d === td ? 'td' : ''}${d === S.phDay ? ' sel' : ''}" data-act="pt-day" data-v="${d}" aria-label="${esc(shortDay(d) + ': ' + (m ? hm(m) : '–'))}">${wide ? '' : `<em class="num">${m ? hm(m) : ''}</em>`}<i style="height:${Math.max(3, Math.round(m / mx * (wide ? 64 : 76)))}px"></i><span>${lab(d, days.indexOf(d))}</span></button>`; }).join('')}</div>`;
+}
+function phoneHTML() {
+  const P = S.ptime, H = phAll(), dates = phDates(H), td = todayStr();
+  if (inApp() && !P && !dates.length) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
+  let h = inApp() && P && !P.allowed ? phSetupCard() : '';
+  if (!dates.length) return h || '<div class="card"><p class="muted">Phone time comes from the Dingus phone app. Switch it on there and it shows here too.</p></div>';
+  const d = S.phDay && H[S.phDay] ? S.phDay : dates[dates.length - 1], x = H[d], i = dates.indexOf(d), avg = phAvg(H, d), n = new Date();
+  h += `<div class="fdnav"><button class="ib" data-act="pt-day" data-v="${dates[i - 1] || ''}" aria-label="Day before"${i > 0 ? '' : ' disabled'}>${I.left}</button><b>${d === td ? 'Today' : d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(d)}</b>` +
+    `<button class="ib" data-act="pt-day" data-v="${dates[i + 1] || ''}" aria-label="Day after"${i < dates.length - 1 ? '' : ' disabled'}>${I.chev}</button></div>`;
+  const synced = !x.live && x.at && d === td ? `<p class="pt-sync">${T2('Synced from your phone at ' + hhmm(x.at), 'Обновлено с телефона в ' + hhmm(x.at))}</p>` : '';
+  h += `<div class="card pthero"><span class="mh-l">${d === td ? 'On your phone today' : T2('On your phone ' + phWhen(d), 'В телефоне ' + phWhen(d))}</span><b class="mh-n num">${hm(x.m)}</b>` +
+    `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : x.m <= avg ? T2(hm(avg - x.m) + ' less than your daily average of ' + hm(avg) + (d === td ? ' so far.' : '.'), (d === td ? 'Пока на ' : 'На ') + hm(avg - x.m) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(x.m - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(x.m - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p>${synced}</div>`;
+  h += `<div class="ptstats"><div><b class="num">${x.p != null ? x.p : '–'}</b><span>pickups</span></div><div><b class="num">${x.f || '–'}</b><span>first pickup</span></div>` +
+    `<div><b class="num">${x.b ? hm(x.b) : '–'}</b><span>longest break</span>${x.b && x.bf ? `<small class="num">${x.bf}–${x.bt}</small>` : ''}</div></div>`;
+  if (x.h && x.h.length) { const mx = Math.max(10, ...x.h), nowH = d === td ? n.getHours() : 24;
+    h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour">${x.h.map((v, k) => `<i class="${k === nowH ? 'ph-now' : k > nowH ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(v / mx * 64))}px" title="${V.pad(k)}:00 · ${hm(v)}"></i>`).join('')}</div>` +
+      '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>'; }
+  if (x.a) { const A = x.a, amx = Math.max(1, ...A.map(a => a[1]));
+    h += `<div class="card"><h2 class="ch">${d === td ? 'Most used today' : T2('Most used', 'Больше всего')}</h2>${A.length ? A.map((a, k) => { const ic = x.icons && x.icons[k];
+      return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`; }
+  const L7 = Array.from({ length: 7 }, (_, k) => V.addDays(td, k - 6)), a7 = phAvg(H, V.addDays(td, 1));
+  h += `<div class="card"><h2 class="ch">Last 7 days${a7 != null ? `<span class="cn">${T2(hm(a7) + ' a day on average', 'в среднем ' + hm(a7) + ' в день')}</span>` : ''}</h2>${phBars(H, L7, k => V.DAY_SHORT[V.weekday(k)].slice(0, 2))}</div>`;
+  if (dates[0] < L7[0]) { // more than a week saved: the last 30 days, and week by week
+    const L30 = Array.from({ length: 30 }, (_, k) => V.addDays(td, k - 29)), got = L30.filter(k => (H[k] || {}).m > 0), a30 = got.length ? Math.round(got.reduce((s2, k) => s2 + H[k].m, 0) / got.length) : 0;
+    h += `<div class="card"><h2 class="ch">Last 30 days<span class="cn">${T2(hm(a30) + ' a day on average', 'в среднем ' + hm(a30) + ' в день')}</span></h2>${phBars(H, L30, (k, j) => (29 - j) % 7 === 0 ? V.ddmm(k) : '')}</div>`;
+    const weeks = []; for (let w = V.mondayOf(td), k = 0; k < 12; k++, w = V.addDays(w, -7)) { const ds = Array.from({ length: 7 }, (_, j) => V.addDays(w, j)).filter(q => (H[q] || {}).m > 0); if (ds.length) weeks.push([w, Math.round(ds.reduce((s2, q) => s2 + H[q].m, 0) / ds.length)]); }
+    if (weeks.length > 1) { const wm = Math.max(...weeks.map(q => q[1]));
+      h += `<div class="card"><h2 class="ch">Week by week<span class="cn">${T2('average a day', 'в среднем в день')}</span></h2>${weeks.map(([w, m], k) => `<div class="ptwk"><span>${k === 0 ? T2('This week', 'Эта неделя') : k === 1 && w === V.addDays(V.mondayOf(td), -7) ? T2('Last week', 'Прошлая неделя') : T2('w/c ', 'с ') + V.ddmm(w)}</span><i class="pa-bar"><i style="width:${Math.round(m / wm * 100)}%"></i></i><b class="num">${hm(m)}</b></div>`).join('')}</div>`; }
+  }
+  return h + `<p class="note-s ptnote">${T2('Counted by Android from when apps were open. Saved to your account, so it shows on your laptop too.', 'Считает Android по времени, когда были открыты приложения. Сохраняется в твоём аккаунте, поэтому видно и на ноутбуке.')}${inApp() ? ' <button class="lnk" data-act="pt-allow">Usage access settings</button>' : ''}</p>`;
 }
 
 /* ---------- this round's taps, typing, Back and after each redraw ---------- */
@@ -362,6 +430,7 @@ function extraAct(act, b, v) {
     case 'ss-add': subSpotAdd(v); break;
     case 'ss-no': subSpotNo(v); break;
     case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
+    case 'pt-day': if (v) { S.phDay = v; render(); } break;
     case 'pt-info': nat('openSettings', { what: 'app' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
     default: return foodAct(act, b, v);

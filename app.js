@@ -539,7 +539,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     fUpdate();
   }, () => {});
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid);
 }
 const queues = new Map();
 function queue(key, fn) {
@@ -2315,7 +2315,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612110921'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612110936'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3571,7 +3571,7 @@ function homeLog(k) { const td = todayStr(); saveMe({ days: { [td]: { [k]: (meDa
 /* ---------- areas and Home's layout (Settings: home, areas, comp) ---------- */
 const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep'], ['food', 'Food'], ['phone', 'Phone time']];
 const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
-const areaHere = k => k !== 'phone' || inApp(); // phone time can only be read by the phone app
+const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
 const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
   ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
@@ -4283,14 +4283,14 @@ const NAVP = {
   focus: ['Focus', '<img class="ticon" src="data:image/jpeg;base64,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" alt="">'],
   sleep: ['Sleep', '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'],
   life: ['Life', '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="3.5"/></svg>'],
-  money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], review: ['Review', null],
+  money: ['Money', null], shop: ['Shopping', null], gym: ['Gym', null], food: ['Food', null], phone: ['Phone time', null], review: ['Review', null],
 };
-const NAVI = { money: 'pound', shop: 'cart', gym: 'gym', review: 'review' };
+const NAVI = { money: 'pound', shop: 'cart', gym: 'gym', food: 'food', phone: 'phone', review: 'review' };
 const DEFTABS = ['cal', 'focus', 'sleep', 'life'];
 const navIcon = k => NAVP[k][1] || hico(NAVI[k]);
 function navTabs() {
   const t = S.settings && Array.isArray(S.settings.tabs) ? S.settings.tabs : DEFTABS;
-  const L = t.filter((k, i) => NAVP[k] && t.indexOf(k) === i && (!['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k))).slice(0, 4);
+  const L = t.filter((k, i) => NAVP[k] && t.indexOf(k) === i && (!['money', 'shop', 'gym', 'sleep', 'food', 'phone'].includes(k) || areaOn(k))).slice(0, 4);
   return L.length >= 2 ? L : DEFTABS.filter(k => k !== 'sleep' || areaOn('sleep'));
 }
 function curTab() {
@@ -4322,7 +4322,7 @@ function navSync() {
   }
 }
 function tabsSetHTML() {
-  const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym'].filter(k => !['money', 'shop', 'gym', 'sleep'].includes(k) || areaOn(k));
+  const T = navTabs(), all = ['cal', 'focus', 'sleep', 'life', 'review', 'money', 'shop', 'gym', 'food', 'phone'].filter(k => !['money', 'shop', 'gym', 'sleep', 'food', 'phone'].includes(k) || areaOn(k));
   return `<div class="fld"><span class="lb">Bottom bar</span><div class="chips tabpick">${all.map(k => { const i = T.indexOf(k);
     return `<button class="chip" data-act="tab-pick" data-v="${k}" aria-pressed="${i >= 0}">${i >= 0 ? '<b class="num">' + (i + 1) + '</b>' : ''}${navIcon(k)}${NAVP[k][0]}</button>`; }).join('')}</div>` +
     `<p class="note-s">Home is always first, then up to four places in the order you tap them: ${['Home'].concat(T.map(k => NAVP[k][0])).join(', ')}. Tap a place to take it off or put it back.</p></div>`;
@@ -5217,6 +5217,10 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+Switch it on in the phone app|Включи это в приложении на телефоне
+Phone time comes from the Dingus phone app. Switch it on there and it shows here too.|Время в телефоне приходит из приложения Dingus на телефоне. Включи его там, и оно появится здесь.
+=Last 30 days|Последние 30 дней
+=Week by week|По неделям
 =Later today|Позже сегодня
 =Moved to tomorrow|Перенесено на завтра
 =Moved to this evening|Перенесено на вечер
@@ -7578,10 +7582,24 @@ function subSpotAdd(key) {
 function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMoney({ subNo: { [key]: 1 } }); toast(T2((x ? x.n : 'It') + ' won’t be suggested again', (x ? x.n : 'Это') + ' больше не будет предлагаться'), () => saveMoney({ subNo: { [key]: null } })); }
 
 /* ---------- phone time (OffScreen, Opal) ----------
-   Read on the phone from Android's own usage records ("Usage access"). It stays on the phone: nothing is saved
-   to your account, so the laptop doesn't show it. */
-Object.assign(S, { ptime: null, ptAt: 0, ptSig: '' });
+   The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
+   so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
+     data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android. */
+Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
+const PH = { months: null };
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+function phoneConnect(db, uid) {
+  try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
+  PH.months.onSnapshot(s => {
+    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
+    S.phist = m; S.phLoaded = true;
+    if (S.view === 'home' || S.view === 'life') scheduleRender();
+    if (S.ptime && S.ptime.allowed) phoneSave(S.ptime);
+  }, () => {});
+}
+const phoneHasData = () => Object.keys(S.phist).some(d => (S.phist[d] || {}).m > 0);
 async function phoneSync(force) {
   if (!inApp() || !areaOn('phone')) return;
   const wait = S.ptime && S.ptime.allowed ? 60000 : 3000;
@@ -7590,52 +7608,106 @@ async function phoneSync(force) {
   try {
     const r = await nat('phoneTime'), T = (r && r.today) || {};
     const sig = JSON.stringify([r.allowed, Math.round((T.ms || 0) / 60000), T.pickups, T.first, (T.apps || []).map(a => a.pkg + Math.round(a.ms / 60000))]);
-    S.ptime = r; if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
+    S.ptime = r; if (r.allowed) phoneSave(r);
+    if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
   } catch (_) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneSync(true); });
 const ptMin = ms => Math.round((ms || 0) / 60000);
-function phoneHead() {
-  const P = S.ptime, T = P && P.allowed && P.today;
-  return { h1: 'Phone time', sub: T ? hm(ptMin(T.ms)) + T2(' today · ', ' сегодня · ') + plural(T.pickups || 0, 'pickup') : 'How much you use your phone' };
+function phToday(r) { // today's live reading in the saved shape
+  const T = (r && r.today) || {}, big = T.longest >= 60000;
+  return { m: ptMin(T.ms), p: T.pickups || 0, f: T.first ? hhmm(T.first) : null, b: big ? ptMin(T.longest) : 0, bf: big ? hhmm(T.longFrom) : null, bt: big ? hhmm(T.longTo) : null,
+    h: (T.hours || []).map(ptMin), a: (T.apps || []).slice(0, 6).map(x => [String(x.n).slice(0, 40), ptMin(x.ms)]) };
 }
-function phoneTile(tile) {
-  const P = S.ptime, T = P && P.allowed && P.today;
-  if (!P) return tile('phone', '…', 'phone time today', 'Counting…');
-  if (!T) return tile('phone', '–', 'phone time today', 'Tap to switch on Usage access');
-  const avg = ptAvg();
-  return tile('phone', hm(ptMin(T.ms)), 'on your phone today', esc(plural(T.pickups || 0, 'pickup') + (avg ? ' · ' + (ptMin(T.ms) <= avg ? T2('under your average', 'меньше среднего') : T2('over your average', 'больше среднего')) : '')));
+function phoneSave(r) {
+  if (!PH.months || !S.phLoaded || !r || !r.allowed) return;
+  const td = todayStr(), out = {};
+  for (const d of r.days || []) {
+    if (!d.d || d.d >= td) continue;
+    const m = ptMin(d.ms), had = S.phist[d.d] || {};
+    if (had.m === m || (!m && !had.m)) continue;
+    out[d.d] = had.f != null ? { m } : { m, p: d.pickups || 0 }; // a day saved in full keeps its unlock count
+  }
+  const now = phToday(r), had = S.phist[td];
+  if (!had || had.m !== now.m || had.p !== now.p || JSON.stringify(had.a) !== JSON.stringify(now.a) && Date.now() - (had.at || 0) > 600000) out[td] = Object.assign(now, { at: Date.now() });
+  const byM = {};
+  for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
+  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
 }
-function ptAvg() { // average of the last 6 full days that had any use
-  const D = ((S.ptime && S.ptime.days) || []).slice(0, 6).map(d => ptMin(d.ms)).filter(m => m > 0);
+// Every day we know about: saved days, with this phone's live numbers on top
+function phAll() {
+  const H = {}; for (const d in S.phist) H[d] = Object.assign({}, S.phist[d]);
+  const P = S.ptime;
+  if (P && P.allowed) {
+    const td = todayStr();
+    for (const d of P.days || []) if (d.d && d.d < td) H[d.d] = Object.assign({}, H[d.d], { m: ptMin(d.ms) }, H[d.d] && H[d.d].f != null ? {} : { p: d.pickups || 0 });
+    H[td] = Object.assign(phToday(P), { live: true, icons: ((P.today || {}).apps || []).map(x => x.icon || '') });
+  }
+  return H;
+}
+const phDates = H => Object.keys(H).filter(d => H[d].m > 0 || H[d].live).sort();
+function phAvg(H, before) { // average of up to 7 days with use before a day
+  const D = phDates(H).filter(d => d < before && H[d].m > 0).slice(-7).map(d => H[d].m);
   return D.length >= 2 ? Math.round(D.reduce((a, b) => a + b, 0) / D.length) : null;
 }
-function phoneHTML() {
-  if (!inApp()) return '<div class="card"><p class="muted">Phone time works in the Dingus phone app, which can read how long your phone was in use.</p></div>';
-  const P = S.ptime;
-  if (!P) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
-  if (!P.allowed) return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
+function phWhen(d) { const td = todayStr(); return d === td ? T2('today', 'сегодня') : d === V.addDays(td, -1) ? T2('yesterday', 'вчера') : T2('on ', '') + shortDay(d); }
+function phLatest(H) { const L = phDates(H); return L.length ? L[L.length - 1] : null; }
+function phoneHead() {
+  const H = phAll(), d = phLatest(H), x = d && H[d];
+  return { h1: 'Phone time', sub: x ? hm(x.m) + ' ' + phWhen(d) + (x.p ? ' · ' + plural(x.p, 'pickup') : '') : 'How much you use your phone' };
+}
+function phoneTile(tile) {
+  const P = S.ptime, H = phAll(), d = phLatest(H), x = d && H[d];
+  if (inApp() && !P && !x) return tile('phone', '…', 'phone time today', 'Counting…');
+  if (inApp() && P && !P.allowed && !x) return tile('phone', '–', 'phone time today', 'Tap to switch on Usage access');
+  if (!x) return tile('phone', '–', 'phone time today', 'Switch it on in the phone app');
+  const avg = phAvg(H, d), sub = plural(x.p || 0, 'pickup') + (avg ? ' · ' + (x.m <= avg ? T2('under your average', 'меньше среднего') : T2('over your average', 'больше среднего')) : '');
+  return tile('phone', hm(x.m), d === todayStr() ? 'on your phone today' : T2('on your phone ' + phWhen(d), 'в телефоне ' + phWhen(d)), esc(sub));
+}
+function phSetupCard() {
+  return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
     '<p>Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.</p>' +
     `<ol class="ptsteps">${T2('<li>Tap <b>Switch on</b>.</li><li>Find <b>Dingus</b> in the list and tap it.</li><li>Turn on <b>Allow permission</b> (some phones call it Permit usage access), then come back.</li>', '<li>Нажми <b>Включить</b>.</li><li>Найди <b>Dingus</b> в списке и нажми на него.</li><li>Включи доступ к истории использования и вернись сюда.</li>')}</ol>` +
-    '<p class="note-s">Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.</p>' +
+    `<p class="note-s">${T2('Dingus reads Android’s own record of which apps were open and when. Each day’s totals are saved to your Dingus account, so you can see them on your laptop too. Nobody else can see them.', 'Dingus читает собственную запись Android о том, какие приложения и когда были открыты. Итоги за день сохраняются в твоём аккаунте Dingus, чтобы видеть их и на ноутбуке. Больше их никто не видит.')}</p>` +
     '<div class="row2"><button class="btn pri" data-act="pt-allow">Switch on</button><button class="btn" data-act="pt-hide">Hide Phone time</button></div>' +
     `<div class="ptrs"><b>${T2('Does Android say “Controlled by Restricted Setting”?', 'Android пишет «Управляется ограниченной настройкой»?')}</b>` +
     `<p>${T2('Android blocks this for apps installed from a file until you allow it once. Tap <b>Open Dingus app info</b>, tap <b>⋮</b> in the top right, choose <b>Allow restricted settings</b> and confirm. Then tap <b>Switch on</b> again.', 'Android блокирует это для приложений, установленных из файла, пока ты один раз не разрешишь. Нажми <b>Открыть сведения о Dingus</b>, затем <b>⋮</b> вверху справа, выбери <b>Разрешить ограниченные настройки</b> и подтверди. Потом снова нажми <b>Включить</b>.')}</p>` +
     `<button class="btn" data-act="pt-info">${T2('Open Dingus app info', 'Открыть сведения о Dingus')}</button></div></div>`;
-  const T = P.today, mins = ptMin(T.ms), avg = ptAvg(), n = new Date();
-  let h = `<div class="card pthero"><span class="mh-l">On your phone today</span><b class="mh-n num">${hm(mins)}</b>` +
-    `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : mins <= avg ? T2(hm(avg - mins) + ' less than your daily average of ' + hm(avg) + ' so far.', 'Пока на ' + hm(avg - mins) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(mins - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(mins - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p></div>`;
-  const lb = T.longest >= 60000 ? hm(ptMin(T.longest)) : '–';
-  h += `<div class="ptstats"><div><b class="num">${T.pickups || 0}</b><span>pickups</span></div><div><b class="num">${T.first ? hhmm(T.first) : '–'}</b><span>first pickup</span></div>` +
-    `<div><b class="num">${lb}</b><span>longest break</span>${T.longest >= 60000 ? `<small class="num">${hhmm(T.longFrom)}–${hhmm(T.longTo)}</small>` : ''}</div></div>`;
-  const H = T.hours || [], mx = Math.max(10, ...H.map(ptMin));
-  h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour today">${H.map((v, i) => `<i class="${i === n.getHours() ? 'ph-now' : i > n.getHours() ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(ptMin(v) / mx * 64))}px" title="${V.pad(i)}:00 · ${hm(ptMin(v))}"></i>`).join('')}</div>` +
-    '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>';
-  const A = T.apps || [], amx = Math.max(1, ...A.map(a => a.ms));
-  h += `<div class="card"><h2 class="ch">Most used today</h2>${A.length ? A.map(a => `<div class="ptapp">${a.icon ? `<img src="${a.icon}" alt="">` : `<span class="cap">${lico('phone')}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a.n)}</b><span class="num">${hm(ptMin(a.ms))}</span></span><i class="pa-bar"><i style="width:${Math.round(a.ms / amx * 100)}%"></i></i></span></div>`).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`;
-  const D = (P.days || []).slice(), dmx = Math.max(30, ...D.map(d => ptMin(d.ms)));
-  h += `<div class="card"><h2 class="ch">Last 7 days${avg != null ? `<span class="cn">${T2(hm(avg) + ' a day on average', 'в среднем ' + hm(avg) + ' в день')}</span>` : ''}</h2><div class="ptweek">${D.map((d, i) => `<div class="${i === D.length - 1 ? 'td' : ''}"><em class="num">${d.ms >= 60000 ? hm(ptMin(d.ms)) : ''}</em><i style="height:${Math.max(3, Math.round(ptMin(d.ms) / dmx * 76))}px"></i><span>${V.DAY_SHORT[V.weekday(d.d)].slice(0, 2)}</span></div>`).join('')}</div></div>`;
-  return h + `<p class="note-s ptnote">Counted by Android from when apps were open. It stays on this phone. <button class="lnk" data-act="pt-allow">Usage access settings</button></p>`;
+}
+function phBars(H, days, lab) { // a bar per day; empty days stay as stubs
+  const td = todayStr(), mx = Math.max(30, ...days.map(d => (H[d] || {}).m || 0)), wide = days.length > 10;
+  return `<div class="ptweek${wide ? ' pt30' : ''}">${days.map(d => { const m = (H[d] || {}).m || 0;
+    return `<button class="${d === td ? 'td' : ''}${d === S.phDay ? ' sel' : ''}" data-act="pt-day" data-v="${d}" aria-label="${esc(shortDay(d) + ': ' + (m ? hm(m) : '–'))}">${wide ? '' : `<em class="num">${m ? hm(m) : ''}</em>`}<i style="height:${Math.max(3, Math.round(m / mx * (wide ? 64 : 76)))}px"></i><span>${lab(d, days.indexOf(d))}</span></button>`; }).join('')}</div>`;
+}
+function phoneHTML() {
+  const P = S.ptime, H = phAll(), dates = phDates(H), td = todayStr();
+  if (inApp() && !P && !dates.length) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
+  let h = inApp() && P && !P.allowed ? phSetupCard() : '';
+  if (!dates.length) return h || '<div class="card"><p class="muted">Phone time comes from the Dingus phone app. Switch it on there and it shows here too.</p></div>';
+  const d = S.phDay && H[S.phDay] ? S.phDay : dates[dates.length - 1], x = H[d], i = dates.indexOf(d), avg = phAvg(H, d), n = new Date();
+  h += `<div class="fdnav"><button class="ib" data-act="pt-day" data-v="${dates[i - 1] || ''}" aria-label="Day before"${i > 0 ? '' : ' disabled'}>${I.left}</button><b>${d === td ? 'Today' : d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(d)}</b>` +
+    `<button class="ib" data-act="pt-day" data-v="${dates[i + 1] || ''}" aria-label="Day after"${i < dates.length - 1 ? '' : ' disabled'}>${I.chev}</button></div>`;
+  const synced = !x.live && x.at && d === td ? `<p class="pt-sync">${T2('Synced from your phone at ' + hhmm(x.at), 'Обновлено с телефона в ' + hhmm(x.at))}</p>` : '';
+  h += `<div class="card pthero"><span class="mh-l">${d === td ? 'On your phone today' : T2('On your phone ' + phWhen(d), 'В телефоне ' + phWhen(d))}</span><b class="mh-n num">${hm(x.m)}</b>` +
+    `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : x.m <= avg ? T2(hm(avg - x.m) + ' less than your daily average of ' + hm(avg) + (d === td ? ' so far.' : '.'), (d === td ? 'Пока на ' : 'На ') + hm(avg - x.m) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(x.m - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(x.m - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p>${synced}</div>`;
+  h += `<div class="ptstats"><div><b class="num">${x.p != null ? x.p : '–'}</b><span>pickups</span></div><div><b class="num">${x.f || '–'}</b><span>first pickup</span></div>` +
+    `<div><b class="num">${x.b ? hm(x.b) : '–'}</b><span>longest break</span>${x.b && x.bf ? `<small class="num">${x.bf}–${x.bt}</small>` : ''}</div></div>`;
+  if (x.h && x.h.length) { const mx = Math.max(10, ...x.h), nowH = d === td ? n.getHours() : 24;
+    h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour">${x.h.map((v, k) => `<i class="${k === nowH ? 'ph-now' : k > nowH ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(v / mx * 64))}px" title="${V.pad(k)}:00 · ${hm(v)}"></i>`).join('')}</div>` +
+      '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>'; }
+  if (x.a) { const A = x.a, amx = Math.max(1, ...A.map(a => a[1]));
+    h += `<div class="card"><h2 class="ch">${d === td ? 'Most used today' : T2('Most used', 'Больше всего')}</h2>${A.length ? A.map((a, k) => { const ic = x.icons && x.icons[k];
+      return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`; }
+  const L7 = Array.from({ length: 7 }, (_, k) => V.addDays(td, k - 6)), a7 = phAvg(H, V.addDays(td, 1));
+  h += `<div class="card"><h2 class="ch">Last 7 days${a7 != null ? `<span class="cn">${T2(hm(a7) + ' a day on average', 'в среднем ' + hm(a7) + ' в день')}</span>` : ''}</h2>${phBars(H, L7, k => V.DAY_SHORT[V.weekday(k)].slice(0, 2))}</div>`;
+  if (dates[0] < L7[0]) { // more than a week saved: the last 30 days, and week by week
+    const L30 = Array.from({ length: 30 }, (_, k) => V.addDays(td, k - 29)), got = L30.filter(k => (H[k] || {}).m > 0), a30 = got.length ? Math.round(got.reduce((s2, k) => s2 + H[k].m, 0) / got.length) : 0;
+    h += `<div class="card"><h2 class="ch">Last 30 days<span class="cn">${T2(hm(a30) + ' a day on average', 'в среднем ' + hm(a30) + ' в день')}</span></h2>${phBars(H, L30, (k, j) => (29 - j) % 7 === 0 ? V.ddmm(k) : '')}</div>`;
+    const weeks = []; for (let w = V.mondayOf(td), k = 0; k < 12; k++, w = V.addDays(w, -7)) { const ds = Array.from({ length: 7 }, (_, j) => V.addDays(w, j)).filter(q => (H[q] || {}).m > 0); if (ds.length) weeks.push([w, Math.round(ds.reduce((s2, q) => s2 + H[q].m, 0) / ds.length)]); }
+    if (weeks.length > 1) { const wm = Math.max(...weeks.map(q => q[1]));
+      h += `<div class="card"><h2 class="ch">Week by week<span class="cn">${T2('average a day', 'в среднем в день')}</span></h2>${weeks.map(([w, m], k) => `<div class="ptwk"><span>${k === 0 ? T2('This week', 'Эта неделя') : k === 1 && w === V.addDays(V.mondayOf(td), -7) ? T2('Last week', 'Прошлая неделя') : T2('w/c ', 'с ') + V.ddmm(w)}</span><i class="pa-bar"><i style="width:${Math.round(m / wm * 100)}%"></i></i><b class="num">${hm(m)}</b></div>`).join('')}</div>`; }
+  }
+  return h + `<p class="note-s ptnote">${T2('Counted by Android from when apps were open. Saved to your account, so it shows on your laptop too.', 'Считает Android по времени, когда были открыты приложения. Сохраняется в твоём аккаунте, поэтому видно и на ноутбуке.')}${inApp() ? ' <button class="lnk" data-act="pt-allow">Usage access settings</button>' : ''}</p>`;
 }
 
 /* ---------- this round's taps, typing, Back and after each redraw ---------- */
@@ -7649,6 +7721,7 @@ function extraAct(act, b, v) {
     case 'ss-add': subSpotAdd(v); break;
     case 'ss-no': subSpotNo(v); break;
     case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
+    case 'pt-day': if (v) { S.phDay = v; render(); } break;
     case 'pt-info': nat('openSettings', { what: 'app' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
     default: return foodAct(act, b, v);
