@@ -1,0 +1,165 @@
+
+== install and open
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.vasek.app/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.vasek.app/.MainActivity | TotalTime: 7293 | WaitTime: 7770 | Complete
+screenshot 1_open.png 135 KB
+on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+pages: ['https://swaggage.github.io/vasek/', 'https://swaggage.github.io/vasek/', 'https://swaggage.github.io/vasek/sw.js']
+native app: true
+permissions: {"notifications":"granted","fullScreen":true,"exact":true,"battery":false,"bank":false,"usage":false}
+
+== test alarm with the sums task, screen off
+scheduled
+android alarm list: RTC_WAKEUP #6: Alarm{57a880d type 0 origWhen 1796982167104 whenElapsed 91370 com.vasek.app} / tag=*walarm*:com.vasek.app.TEST / tag=*walarm*:com.vasek.app.TEST
+test alarm rang: True after about 8 s
+screenshot 2_test_ringing.png 63 KB
+on screen: topResumedActivity=ActivityRecord{b4b1772 u0 com.vasek.app/.RingActivity t9}
+app log: g;I)V (unsupported, reflection, allowed)
+12-11 09:42:07.050  3100  3100 W com.vasek.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-11 09:42:07.238  3100  3312 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.vasek.app/app_webview/variations_seed_new"
+12-11 09:42:07.238  3100  3312 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.vasek.app/app_webview/variations_seed"
+12-11 09:42:08.230  3100  3360 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.vasek.app/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-11 09:42:08.235  3100  3366 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.vasek.app/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-11 09:42:08.983  3100  3100 D Capacitor: Registering plugin instance: VasekAlarm
+12-11 09:42:09.231  3100  3100 D Capacitor: Loading app at https://swaggage.github.io/vasek/
+12-11 09:42:10.217  3100  3100 D Capacitor: Registering plugin instance: VasekAlarm
+12-11 09:42:10.696  3100  3100 D Capacitor: Loading app at https://swaggage.github.io/vasek/
+12-11 09:42:17.758  3100  3126 I com.vasek.app: Background concurrent copying GC freed 82784(4384KB) AllocSpace objects, 45(2148KB) LOS objects, 49% free, 3565KB/7130KB, paused 49us,16us total 337.451ms
+12-11 09:42:18.113  3100  3950 D ProfileInstaller: Installing profile for com.vasek.app
+12-11 09:42:18.394  3100  3668 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {a23d3ea} sending message to a Handler on a dead thread
+12-11 09:42:18.402  3100  3668 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {a23d3ea} sending message to a Handler on a dead thread
+12-11 09:42:38.771  3100  3668 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 70200797, pluginId: VasekAlarm, methodName: permissions
+12-11 09:42:38.775  3100  3668 V Capacitor: callback: 70200797, pluginId: VasekAlarm, methodName: permissions, methodData: {}
+12-11 09:42:39.085  3100  3668 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 70200798, pluginId: VasekAlarm, methodName: testRing
+12-11 09:42:39.086  3100  3668 V Capacitor: callback: 70200798, pluginId: VasekAlarm, methodName: testRing, methodData: {"inSeconds":8,"alarm":{"label":"Smoke test","task":"math","lvl":"easy","snz":5,"snzMax":2,"ramp":true,"vib":true}}
+alarm screen says: Smoke test | 09:42 | Friday 11/12 | Snooze 5 min (2 left) | Stop: solve 3 sums | The sound goes quiet while you do it.
+solving: solved: Smoke test 09:42 Friday 11/12 Good morning Opening Dingus… Snooze 5 min (2 left)
+screenshot 3_after_test.png 135 KB
+on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+events after test alarm (should be none): []
+
+== alarm while you are using the phone, Vasek open
+scheduled
+alarm screen opened by itself: True after about 6 s
+screenshot 3b_in_use.png 11 KB
+on screen: topResumedActivity=ActivityRecord{2a3290c u0 com.vasek.app/.RingActivity t10}
+stop: tapped Stop
+still ringing after Stop: False | on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+
+== opening Vasek while an alarm rings shows the alarm screen
+scheduled
+ringing: True | on screen before opening Vasek: topResumedActivity=ActivityRecord{29fffcb u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+alarm screen shown after opening Vasek: True
+screenshot 3c_reopen.png 44 KB
+stop: tapped Stop
+still ringing after Stop: False | on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+
+== real alarm: rings, stopped, wake-up recorded
+set: next 09:44 now 09:43
+android alarm list: RTC_WAKEUP #5: Alarm{ec35c88 type 0 origWhen 1796982240000 whenElapsed 164266 com.vasek.app} / tag=*walarm*:com.vasek.app.FIRE / showIntent=PendingIntent{8900621: PendingIntentRecord{e8e510 com.vasek.app startActivity}} / operation=PendingIntent{5b6da46: PendingIntentRecord{d807407 com.vasek.app broadcastIntent}} / Next wake from idle: Alarm{ec35c88 type 0 origWhen 1796982240000 whenElapsed 164266 com.vasek.app} / tag=*walarm*:com.vasek.app.FIRE / showIntent=PendingIntent{8900621: PendingIntentRecord{e8e510 com.vasek.app startActivity}} / operation=PendingIntent{5b6da46: PendingIntentRecord{d8
+rang: True after about 20 s
+screenshot 4_real_ringing.png 56 KB
+alarm screen says: Smoke alarm | 09:44 | Friday 11/12 | Snooze 10 min (3 left) | Stop
+stop: tapped Stop
+screenshot 5_after_real.png 135 KB
+on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+events (want dismiss + off): [{"type":"off","id":"smoke1","at":1796982240012,"snoozes":0},{"type":"dismiss","id":"smoke1","at":1796982245774,"snoozes":0}]
+
+== reminder and keep-awake
+reminder set
+keep on
+notifications from Vasek: ['Smoke reminder', 'Serial console enabled', 'Configure AT Translated Set 2 keyboard', 'Sleep sounds']
+keep-awake service running: True
+keep off
+screenshot 6_notifications.png 32 KB
+
+== calendar download, widget, card payments
+download: 200, 336 characters
+widget data set
+card payments on, access: false
+access after allowing: true
+captured: [{"id":"mxisuvmr","p":450,"who":"Tesco Express","at":1796982288291,"app":"com.android.shell"}]
+screenshot 7_card_payment.png 37 KB
+card payments off
+widgets registered: True | Day Arc widget: True
+
+== icon, shortcuts, Quick Settings tile, haptics, live focus timer
+app shortcuts: ['add', 'alarm', 'focus', 'spend']
+tile service known: True
+icon: []
+haptic ok
+ring mode: normal
+arc widget data sent
+focus timer on
+focus notification shown: True | counts down: True | asks for status-bar chip: True
+screenshot 8_focus_timer.png 40 KB
+focus timer off
+shortcut "New alarm" opens: not checked: the test phone is not signed in
+screenshot 9_new_alarm_link.png 136 KB
+skipped
+
+== the planner itself (a stand-in account, since the test phone is not signed in): Back button, reminder buttons
+stand-in account: found
+planner: function, view home
+screenshot 10_planner.png 107 KB
+fonts: Nunito, Unbounded | title in Unbounded
+life/money
+Back from Money -> life | on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+Back from Life -> home | on screen: topResumedActivity=ActivityRecord{8a8a5f6 u0 com.vasek.app/.MainActivity t8}
+screenshot 11_back_toast.png 114 KB
+first Back on Home keeps Dingus open: True | Press Back again to close Dingus
+second Back leaves: True | topResumedActivity=ActivityRecord{29fffcb u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+opening it again carries on where you were (not restarted): true
+the planner leaves the reminder list alone during this test
+reminder set
+reminder shown: False | buttons: False
+screenshot 12_reminder_buttons.png 39 KB
+tapped Done
+reminder gone after Done: True
+task ticked off with Dingus in the background: true | events left: []
+reminder set
+tapped In 10 min
+snoozed: gone now: True | comes back in about [10.0] min
+
+== round 13: phone time, Food, the shop, swipe to replan
+phone time before access: {"allowed":false}
+usage access after allowing: true
+phone time: {"allowed":true,"today":{"min":3,"pickups":3,"first":"09:41","hours":24,"apps":["Dingus 3m +icon"]},"days":["2026-12-05:0","2026-12-06:0","2026-12-07:0","2026-12-08:0","2026-12-09:0","2026-12-10:0","2026-12-11:3"]}
+phone time page: Today | On your phone today | 3 min | Your daily average shows here after a couple of days. | 3 | pickups | 09:41 | first pickup | – | longest break | Through the day | 00 | 06 | 12 | 18 | 24 | Most used today | Dingus | 3 min | Last 7 days | Sa | Su | Mo | Tu | We | Th | 3 min | Fr | Counted by Android from when apps were open. Saved to your account, so it shows on your laptop too. Usage access settings
+screenshot 13_phone_time.png 85 KB
+usage settings page opens: asked
+on screen: topResumedActivity=ActivityRecord{1a2abf3 u0 com.android.settings/.Settings$AppUsageAccessSettingsActivity t8}
+screenshot 14_usage_settings.png 33 KB
+food page: Today | Set a daily calorie goal | Dingus can work it out from your height, weight, age and how active you are, or you can type your own number. | Work it out | Type a number | Water | 0 L of 2 L | 250 ml glass | Breakfast | Add breakfast | Lunch | Add lunch | Dinner | Add dinner | Snacks | Add snac
+add a banana and a glass of water: {"2026-12-11":{"e":{"tmxiswsnezjv7s":{"m":"b","n":"Banana","por":"1 medium","q":1,"kcal":105,"p":1.3,"c":27,"f":0.4,"at":1796982377738}},"w":250}}
+screenshot 15_food.png 73 KB
+Open Food Facts search service, UK only: status 400
+Open Food Facts search service: status 200, 5 found, first: Greek Yogurt 86.042064996
+Open Food Facts older search: status 503
+Open Food Facts barcode: status 200, 1 found, first: Twix glacé 280.74
+Food online search in the app: From Open Food Facts | Chobani Greek Yogurt | per 100 g · 86 kcal | Chobani Greek Yogurt Mango on the Bottom | per 100 g · 87 kcal | milbona Greek Natural Yogurt 10% Fat | per 100 g · 132 kcal | Pieno žvaigždės Jogurtas | per 100 g · 88 kcal | Chobani Raspberry Greek Yogurt | per 100 g · 193 kcal | 
+screenshot 16_food_online.png 58 KB
+closed
+shop: Shop | 52 | coins | Christmas items | In the shop until 31/12. Keep them forever once bought. | Santa hat | 35 | Reindeer antlers | 45 | Festive scarf | 35 | Snowfall | 40 | Hats | Neck | Glasses | Beds | Backgrounds | Bobble hat | 40 | Ribbon bow | 25 | Baseball cap | 50 | Flower crown | 60 | Wizar
+swipe to replan offered on Home rows: no task rows
+
+== crashes
+crash log: none
+activity log: 12-11 09:42:04.583   523   536 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-11 09:42:47.470   523   911 I ActivityTaskManager: START u0 {flg=0x10040000 cmp=com.vasek.app/.RingActivity} with LAUNCH_SINGLE_INSTANCE from uid 10192 (realCallingUid=10168) (BAL_ALLOW_PENDING_INTENT) result code=0
+12-11 09:42:52.285   523   898 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=vasek://alarm/... flg=0x30000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-11 09:43:02.678   523  1294 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-11 09:43:13.128   523  2045 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.RingActivity} with LAUNCH_SINGLE_INSTANCE from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-11 09:43:15.073   523  1736 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=vasek://alarm/... flg=0x30000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-11 09:43:32.952   523  2551 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=2
+12-11 09:43:33.045   523  1294 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.RingActivity} with LAUNCH_SINGLE_INSTANCE from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-11 09:43:36.022   523  2744 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=vasek://alarm/... flg=0x30000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-11 09:44:00.363   523  1294 I ActivityTaskManager: START u0 {flg=0x10040000 cmp=com.vasek.app/.RingActivity} with LAUNCH_SINGLE_INSTANCE from uid 10192 (realCallingUid=10168) (BAL_ALLOW_PENDING_INTENT) result code=0
+12-11 09:44:05.786   523  2127 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=vasek://woke/... flg=0x30000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-11 09:45:02.077   523  2702 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=vasek://newalarm/... flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-11 09:45:27.115   523  1427 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=2
+12-11 09:46:00.392   523  1427 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=2
+12-11 09:46:12.705   523  1294 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.vasek.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+app errors: 12-11 09:42:08.230  3100  3360 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.vasek.app/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-11 09:42:08.235  3100  3366 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.vasek.app/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
