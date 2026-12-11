@@ -374,6 +374,6 @@ function extraBack() {
 function extraAfter() {
   catColour();
   try { petGrowCheck(); } catch (_) {}
-  if (S.view === 'home' || (S.view === 'life' && (!S.life || S.life === 'phone'))) phoneSync();
+  if (S.view === 'home' || (S.view === 'life' && (!S.life || S.life === 'phone'))) phoneSync(S.life === 'phone' && S.ptime && !S.ptime.allowed && Date.now() - S.ptAt > 1500);
   swHint();
 }

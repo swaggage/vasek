@@ -332,25 +332,30 @@ function fAdded(x, q) {
 }
 
 /* online: Open Food Facts (free, no account). The phone app fetches it directly; the website asks the browser. */
+async function fJSON(url) {
+  if (inApp()) { const r = await nat('fetchText', { url, ua: 'Dingus/1.0 (personal planner app)' }); if (!r || !r.text) throw new Error('status ' + (r && r.status)); return JSON.parse(r.text); }
+  const r = await fetch(url); if (!r.ok) throw new Error('status ' + r.status); return r.json();
+}
 async function fWeb() {
   const A = S.fadd, q = A.q.trim(); if (!q) return;
   A.web = { busy: true, q }; fResDraw();
-  const code = /^\d{8,14}$/.test(q);
-  const url = code ? `https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=code,product_name,brands,nutriments,serving_size,serving_quantity`
-    : `https://uk.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,brands,nutriments,serving_size,serving_quantity`;
-  let data = null, err = null;
-  try {
-    if (inApp()) { const r = await nat('fetchText', { url, ua: 'Dingus/1.0 (personal planner app)' }); data = JSON.parse(r.text || 'null'); }
-    else { const r = await fetch(url); data = await r.json(); }
-  } catch (e) { err = 'Couldn’t reach Open Food Facts. Check your internet, or use Quick add.'; }
+  const code = /^\d{8,14}$/.test(q), F = 'code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity', e = encodeURIComponent(q);
+  // the newer search service first, then the older one; a barcode goes straight to the product
+  const urls = code ? [`https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=${F}`]
+    : [`https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=en&fields=${F}`, `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${e}&search_simple=1&action=process&json=1&page_size=24&fields=${F}`];
+  let P = null, err = null;
+  for (const url of urls) {
+    try { const d = await fJSON(url); P = code ? (d && d.product ? [d.product] : []) : ((d && (d.hits || d.products)) || []); if (P.length) break; }
+    catch (x) { err = x; }
+  }
   if (S.fadd !== A || !A.web || A.web.q !== q) return;
-  const P = data ? (code ? (data.product ? [data.product] : []) : (data.products || [])) : [];
-  A.web = { q, err, L: err ? null : P.map(offFood).filter(Boolean).slice(0, 20) };
+  const fail = !P && err;
+  A.web = { q, err: fail ? T2('Couldn’t reach Open Food Facts. Check your internet, or use Quick add.', 'Не удалось связаться с Open Food Facts. Проверь интернет или добавь вручную.') : null, L: fail ? null : (P || []).map(offFood).filter(Boolean).slice(0, 20) };
   fResDraw();
 }
 function offFood(p) {
   const n = p.nutriments || {}; let k = +n['energy-kcal_100g']; if (!k && n.energy_100g) k = n.energy_100g / 4.184;
-  const name = String(p.product_name || '').trim(); if (!name || !(k >= 0) || !isFinite(k)) return null;
+  const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(); if (!name || !(k >= 0) || !isFinite(k)) return null;
   const brand = String(p.brands || '').split(',')[0].trim();
   return { n: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name, por: p.serving_size ? '1 serving ' + p.serving_size : '', kcal: Math.round(k),
     p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0), per100: true, sv: Math.round(+p.serving_quantity || 0) || 0 };
