@@ -539,7 +539,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     fUpdate();
   }, () => {});
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid);
 }
 const queues = new Map();
 function queue(key, fn) {
@@ -1080,7 +1080,7 @@ function beastSVG(b, cls = '') {
   if (has('horns')) top += `<g class="tr" fill="#F4E3C3"><path d="M43 48c-7-10 0-20 4-22-1 8 2 14 6 18z"/><path d="M77 48c7-10 0-20-4-22 1 8-2 14-6 18z"/></g>`;
   if (has('antenna')) top += `<g class="tr"><path d="M60 47c-5-12 3-20 6-25" fill="none" stroke="${st}" stroke-width="2.5" stroke-linecap="round"/><circle class="glow" cx="66" cy="21" r="5.5" fill="#FFD25A"/></g>`;
   if (has('stalks')) top += `<g class="tr"><path d="M50 50c-6-12-10-20-12-30M70 50c6-12 10-20 12-30" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="18" r="7" fill="#FFF8EE"/><circle cx="82" cy="18" r="7" fill="#FFF8EE"/><circle cx="39" cy="19" r="3" fill="${eye}"/><circle cx="81" cy="19" r="3" fill="${eye}"/></g>`;
-  if (has('hat')) top += `<g class="tr"><path d="M47 47L60 13l13 34z" fill="#FF6FA8"/><path d="M51 37h18M55 27h10" stroke="#FFD25A" stroke-width="2.5"/><circle cx="60" cy="13" r="4.5" fill="#FFD25A"/></g>`;
+  if (has('hat')) top += `<g class="tr thatt"><path d="M47 47L60 13l13 34z" fill="#FF6FA8"/><path d="M51 37h18M55 27h10" stroke="#FFD25A" stroke-width="2.5"/><circle cx="60" cy="13" r="4.5" fill="#FFD25A"/></g>`;
   const eyePair = b.open
     ? `<circle cx="47" cy="66" r="6" fill="#FFF8EE"/><circle cx="73" cy="66" r="6" fill="#FFF8EE"/><ellipse cx="47" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/><ellipse cx="73" cy="66.5" rx="2.2" ry="4.6" fill="${eye}"/>`
     : `<path d="M41 67q6-6 12 0M67 67q6-6 12 0" fill="none" stroke="${dark ? eye : ink}" stroke-width="3" stroke-linecap="round"/>`;
@@ -1454,7 +1454,7 @@ function render() {
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
-  fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); // fit after the Russian translation has run
+  fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); extraAfter(); // fit after the Russian translation has run
 }
 let rq = 0;
 function scheduleRender() {
@@ -2239,7 +2239,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag
 let TOUCHT = 0, BEATT = 0;
 ['pointerdown', 'scroll', 'wheel'].forEach(t => document.addEventListener(t, () => { TOUCHT = Date.now(); }, { capture: true, passive: true }));
 function calmForRedraw() {
-  if (S.dragging || S.sheet || S.adding || document.hidden || document.querySelector('#boot, .hb.charging')) return false;
+  if (S.dragging || S.sheet || S.adding || document.hidden || document.querySelector('#boot, .hb.charging, main .row.sw')) return false;
   const ae = document.activeElement;
   if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest('main')) return false;
   return Date.now() - TOUCHT > 1500;
@@ -2315,7 +2315,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612102200'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612110838'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2380,7 +2380,7 @@ function startApp() { // called at the very end, once every part of Dingus is de
 Object.assign(S, { life: null, money: null, mtx: {}, mtxLoaded: false, shop: null, gym: null, gwk: {}, glive: null, gliveAt: 0,
   ssnd: null, lsh: null, lpick: null, lplan: null, mshow: 20, night: false, br: null });
 const LS = { money: null, months: null, shop: null, gym: null, gmonths: null };
-const LCOL = { money: 'mint', shop: 'peach', gym: 'sky', sleep: 'lav' };
+const LCOL = { money: 'mint', shop: 'peach', gym: 'sky', sleep: 'lav', food: 'sage', phone: 'rose' };
 const LP = { // extra icons (24px grid, stroked)
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   cart: 'M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.4-1.1L21 8H6M9 20h.01M17 20h.01',
@@ -2423,7 +2423,7 @@ function lifeConnect(db, uid) {
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   LS.money.onSnapshot(s => {
     const x = s.data() || {};
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {} };
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
     moneyCatchUp(); redraw();
   }, () => {});
   LS.months.onSnapshot(s => {
@@ -2457,6 +2457,8 @@ function lifeHead() {
   if (L === 'sleep') { const t = sleepTimes(), nx = nextAlarm(); return { h1: 'Sleep', sub: nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
   if (L === 'review') return { h1: 'Review', sub: S.rvt === 'year' ? 'Every day of the year as a square' : S.rvt === 'patterns' ? 'What tends to go together' : 'This week so far' };
   if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
+  if (L === 'food') return foodHead();
+  if (L === 'phone') return phoneHead();
   return { h1: 'Life', sub: 'Your areas, insights and companion' };
 }
 function lifePlaceholder() {
@@ -2466,13 +2468,14 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : hubHTML();
+  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
   return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
-    `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep' }[k]}</b>${extra}</span>` +
+    `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep', food: 'Food', phone: 'Phone time' }[k]}</b>${extra}</span>` +
     `<span class="ht-n num">${big}</span><span class="ht-l">${label}</span><span class="ht-s">${sub}</span></button>`;
+  if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
   if (k === 'money') { const sf = safe(), wk = weekSpent();
     return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
@@ -2633,7 +2636,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
+  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
   return h;
 }
 function moneyWeek(sf) {
@@ -3566,10 +3569,12 @@ const meDay = (d = todayStr()) => (S.me.days || {})[d] || {};
 function homeLog(k) { const td = todayStr(); saveMe({ days: { [td]: { [k]: (meDay(td)[k] || 0) + 1 } } }); }
 
 /* ---------- areas and Home's layout (Settings: home, areas, comp) ---------- */
-const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep']];
-const areaOn = k => (S.settings.areas || {})[k] !== false;
+const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep'], ['food', 'Food'], ['phone', 'Phone time']];
+const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+const areaHere = k => k !== 'phone' || inApp(); // phone time can only be read by the phone app
+const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
 const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
-  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['week', 'This week'], ['insight', 'Insight']];
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
@@ -3614,13 +3619,13 @@ function isoWeek(d) {
 }
 
 // The add box. Phone: hidden until + is tapped (or on Money and Shopping, where it adds there). Laptop: always shown.
-const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
+const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage'], ['food', 'Food', 'food', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
 const ctxScreen = () => S.view === 'life' && (S.life === 'money' || S.life === 'shop');
 const qctx = () => S.addCtx === 'task' ? null : S.addCtx || (ctxScreen() ? S.life : null);
 function qtypesHTML() {
   const cur = qctx() || 'task';
-  return QT.filter(([k]) => !['money', 'shop', 'gym'].includes(k) && k !== 'alarm' || areaOn(k === 'alarm' ? 'sleep' : k)).map(([k, l, ic, c]) =>
-    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
+  return QT.filter(([k]) => !['money', 'shop', 'gym', 'food'].includes(k) && k !== 'alarm' || areaOn(k === 'alarm' ? 'sleep' : k)).map(([k, l, ic, c]) =>
+    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' || k === 'food' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
 }
 function homePlaceholder() {
   const c = S.addCtx;
@@ -3655,6 +3660,7 @@ function closeAdd() {
 function qtPick(v) {
   if (v === 'gym') { closeAdd(); if (S.glive || planList().length) lifeGo('gym'); else gStart(null); return; }
   if (v === 'alarm') { closeAdd(); lifeGo('sleep'); openAlarm(null); return; }
+  if (v === 'food') { closeAdd(); lifeGo('food'); foodAdd(mealNow()); return; }
   S.addCtx = v; S.adding = true; S.qaTask = null; qaSync(); reparse();
   const qi = $('#qain'); if (qi) qi.focus();
 }
@@ -3725,7 +3731,7 @@ const PBOOK = '<svg class="pbook" viewBox="0 0 120 124" aria-hidden="true"><path
   '<path d="M60 95c-8-4-17-5-25-3v16c8-2 17-1 25 3z" fill="#FFF6E6" stroke="#C9B48E" stroke-width=".8"/><path d="M60 95c8-4 17-5 25-3v16c-8-2-17-1-25 3z" fill="#F4E6CC" stroke="#C9B48E" stroke-width=".8"/>' +
   '<path d="M60 95v16" stroke="#C9B48E" stroke-width="1.2"/><path d="M40 97.5q8-1 16 1.5M40 101.5q8-1 16 1.5M64 99q8-2.5 16-1.5M64 103q8-2.5 16-1.5" stroke="#B9A47E" stroke-width="1"/>' +
   '<ellipse cx="36" cy="103" rx="6" ry="4.5" fill="var(--pb)"/><ellipse cx="84" cy="103" rx="6" ry="4.5" fill="var(--pb)"/></svg>';
-const petSVG = (P, big, M = petMood()) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}${M.k ? ' ' + M.k : ''}" aria-hidden="true"${M.k === 'hop' ? ` style="--hd:-${M.d}ms"` : ''}><span class="pw" style="--pb:${petBeast().fur[1]}">${beastSVG(petBeast())}${PBOOK}</span>` + (M.k === 'sleepy' ? '<i class="zz">z<b>z</b></i>' : '') +
+const petSVG = (P, big, M = petMood()) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}${M.k ? ' ' + M.k : ''}${petWorn('hat') ? ' wh' : ''}" aria-hidden="true"${M.k === 'hop' ? ` style="--hd:-${M.d}ms"` : ''}><span class="pw" style="--pb:${petBeast().fur[1]}">${petBed()}${petDress(beastSVG(petBeast()))}${PBOOK}</span>` + (M.k === 'sleepy' ? '<i class="zz">z<b>z</b></i>' : '') +
   (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
 const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
 // The companion on the start-up screen: drawn from your data when it's there, otherwise from the last saved look
@@ -3745,13 +3751,14 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
+  h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
   const got = rules.filter(([k]) => o[k]);
@@ -3886,19 +3893,19 @@ function homeCard(k) {
     case 'today': return todayCard();
     case 'habits': return `<div class="hc hhab">${habitsBlock(todayStr())}</div>`;
     case 'focus': return focusTile();
-    case 'gym': case 'money': case 'shop': case 'sleep': return areaTile(k, 'hc half');
+    case 'gym': case 'money': case 'shop': case 'sleep': case 'food': case 'phone': return areaTile(k, 'hc half');
     case 'week': return weekCard();
     case 'insight': return insightCard();
     case 'count': return countCard();
   }
   return '';
 }
-const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, week: 2.4, insight: 2.2 };
+const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
   if (!isWide()) {
-    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep'].includes(k);
+    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone'].includes(k);
     let run = 0;
     const out = parts.map(([k, html], i) => { run = half(k) ? run + 1 : 0; const lone = half(k) && run % 2 === 1 && !(parts[i + 1] && half(parts[i + 1][0])); return lone ? html.replace('class="hc half', 'class="hc half solo') : html; });
     h += '<div class="hgrid">' + out.join('') + '</div>';
@@ -3918,7 +3925,7 @@ function heditHTML() {
   const C = homeCfg();
   let h = `<div class="sh-h"><h2 id="shTitle">Edit Home</h2>${xBtn}</div>`;
   h += '<div class="fld"><span class="lb">Areas</span><p class="note-s">Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.</p>' +
-    '<div class="hel">' + AREAS.map(([k, n]) => `<label class="tog"><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${n}</b></span></label>`).join('') + '</div></div>';
+    '<div class="hel">' + AREAS.filter(([k]) => areaHere(k)).map(([k, n]) => `<label class="tog"><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${n}</b></span></label>`).join('') + '</div></div>';
   h += '<div class="fld"><span class="lb">Cards on Home</span><p class="note-s">Switch cards on or off, and use the arrows to change the order.</p><div class="hel">' + C.order.map((k, i) => {
     const c = HCARDS.find(x => x[0] === k), a = cardArea(k), off = a && !areaOn(a);
     return `<div class="her${off ? ' off' : ''}"><label class="tog"><input type="checkbox" data-hcard="${k}"${!C.hide[k] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span class="tg"></span><span class="tl"><b>${c[1]}</b>${off ? `<small>${AREAS.find(x => x[0] === a)[1]} is turned off above</small>` : ''}</span></label>` +
@@ -3953,8 +3960,9 @@ function weekStats(mon) {
 }
 function openWR() {
   const R = revWeek(), P = V.addDays(R, 7);
-  S.wr = { step: 0, R, P, goals: ((S.me.weeks[P] || {}).goals || []).map(g => g.t).concat(['', '', '']).slice(0, 3) };
+  S.wr = { step: 0, R, P, goals: ((S.me.weeks[P] || {}).goals || []).map(g => g.t).concat(['', '', '']).slice(0, 3), prep: wrPrepFirst(R) };
   S.rvPick = null; openSheet('wrev');
+  if (S.wr.prep) { const W = S.wr; setTimeout(() => { if (S.wr === W && W.prep) { W.prep = 0; W.reveal = 1; if (S.sheet === 'wrev') renderSheet(); } }, reduceMo() ? 900 : 2700); }
 }
 function wrLeft() {
   const td = todayStr(), W = S.wr;
@@ -3964,12 +3972,13 @@ function wrLeft() {
 const cmpN = (a, b, w) => a === b ? 'Same as the week before' : Math.abs(a - b) + ' ' + (a > b ? 'more' : w || 'fewer') + ' than the week before';
 function wrHTML() {
   const W = S.wr; if (!W) return '';
+  if (W.prep) return wrPrepHTML();
   const td = todayStr(), pl = W.P === V.mondayOf(td) ? 'This week' : 'Next week', steps = ['Your week', 'Leftovers', pl];
   let h = `<div class="sh-h">${W.step ? `<button class="ib" data-act="wr-back" aria-label="Back">${I.left}</button>` : ''}<h2 id="shTitle">Weekly review</h2>${xBtn}</div>` +
     `<div class="wr-st" aria-label="Step ${W.step + 1} of 3">${steps.map((s, i) => `<span class="${i === W.step ? 'on' : i < W.step ? 'dn' : ''}">${s}</span>`).join('')}</div>`;
   if (W.step === 0) {
     const a = weekStats(W.R), b = weekStats(V.addDays(W.R, -7)), cur = W.R === V.mondayOf(td);
-    h += `<p class="sub">Week ${isoWeek(W.R)}: ${V.ddmm(W.R)} to ${V.ddmm(V.addDays(W.R, 6))}${cur ? ', so far' : ''}.</p><div class="wrs">`;
+    h += `<p class="sub">Week ${isoWeek(W.R)}: ${V.ddmm(W.R)} to ${V.ddmm(V.addDays(W.R, 6))}${cur ? ', so far' : ''}.</p><div class="wrs${W.reveal ? ' wr-reveal' : ''}">`; W.reveal = 0;
     h += `<div><b class="num">${a.t}</b><span>tasks done</span><small>${cmpN(a.t, b.t)}</small></div>`;
     h += `<div><b class="num">${hm(a.f)}</b><span>of focus</span><small>${a.f === b.f ? 'Same as the week before' : hm(Math.abs(a.f - b.f)) + (a.f > b.f ? ' more' : ' less') + ' than the week before'}</small></div>`;
     if (a.hp != null) h += `<div><b class="num">${a.hp}%</b><span>of habits ticked</span><small>${b.hp == null || a.hp === b.hp ? 'Same as the week before' : Math.abs(a.hp - b.hp) + ' points ' + (a.hp > b.hp ? 'higher' : 'lower') + ' than the week before'}</small></div>`;
@@ -5200,7 +5209,7 @@ const RUW = { task: ['задача', 'задачи', 'задач'], item: ['то
   habit: ['привычка', 'привычки', 'привычек'], time: ['раз', 'раза', 'раз'], step: ['шаг', 'шага', 'шагов'], snooze: ['откладывание', 'откладывания', 'откладываний'], set: ['подход', 'подхода', 'подходов'],
   night: ['ночь', 'ночи', 'ночей'], 'tagged day': ['отмеченный день', 'отмеченных дня', 'отмеченных дней'], 'priced item': ['товар с ценой', 'товара с ценой', 'товаров с ценой'],
   'new personal best': ['новый личный рекорд', 'новых личных рекорда', 'новых личных рекордов'], 'new best': ['новый рекорд', 'новых рекорда', 'новых рекордов'], exercise: ['упражнение', 'упражнения', 'упражнений'],
-  event: ['событие', 'события', 'событий'], day: ['день', 'дня', 'дней'], 'calendar event': ['событие в календаре', 'события в календаре', 'событий в календаре'] };
+  event: ['событие', 'события', 'событий'], pickup: ['разблокировка', 'разблокировки', 'разблокировок'], day: ['день', 'дня', 'дней'], 'calendar event': ['событие в календаре', 'события в календаре', 'событий в календаре'] };
 const EN_DAYS = { DAY_SHORT: V.DAY_SHORT.slice(), DAY_LONG: V.DAY_LONG.slice(), MONTH_LONG: V.MONTH_LONG.slice() };
 const RU_DAYS = { DAY_SHORT: ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], DAY_LONG: ['', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
   MONTH_LONG: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'] };
@@ -5208,6 +5217,179 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+=Later today|Позже сегодня
+=Moved to tomorrow|Перенесено на завтра
+=Moved to this evening|Перенесено на вечер
+It’s too late today. Try Tomorrow.|Сегодня уже поздно. Перенеси на завтра.
+Tip: swipe a task left to move it to later or tomorrow|Совет: смахни задачу влево, чтобы перенести её на потом или на завтра
+=Hats|Шапки
+=Neck|Шея
+=Glasses|Очки
+=Beds|Лежанки
+=Backgrounds|Фоны
+=Wearing|Надето
+=Owned|Куплено
+=What to shop for|Что купить
+=Bobble hat|Шапка с помпоном
+=Ribbon bow|Бантик
+=Baseball cap|Кепка
+=Flower crown|Венок
+=Wizard hat|Шляпа волшебника
+=Graduation cap|Шапочка выпускника
+=Little crown|Корона
+=Santa hat|Шапка Санты
+=Reindeer antlers|Оленьи рога
+=Witch hat|Шляпа ведьмы
+=Cosy scarf|Тёплый шарф
+=Bow tie|Бабочка
+=Bell collar|Ошейник с колокольчиком
+=Festive scarf|Праздничный шарф
+=Round glasses|Круглые очки
+=Sunglasses|Солнечные очки
+=Heart glasses|Очки-сердечки
+=Cushion|Подушка
+=Basket|Корзинка
+=Cardboard box|Коробка
+=Cloud|Облако
+=Sunset|Закат
+=Starry night|Звёздная ночь
+=Meadow|Луг
+=Library|Библиотека
+=Deep space|Космос
+=Snowfall|Снегопад
+=Pumpkin patch|Тыквенное поле
+=Lovehearts|Сердечки
+=Lovely|Чудесно
+Little paws, big plans.|Маленькие лапки, большие планы.
+Ready for school. Well, a small one.|Готов к школе. Ну, к маленькой.
+Moody, hungry, very tall.|Капризный, голодный и очень высокий.
+All grown up and still napping.|Совсем взрослый, но всё ещё любит поспать.
+A legend. It even has a crown now.|Легенда. Теперь даже с короной.
+Preparing your week…|Готовлю твою неделю…
+=Counting what you ticked off|Считаю, что ты сделал
+=Adding up your focus|Складываю время фокуса
+=Checking your habits|Проверяю привычки
+=Looking at your workouts|Смотрю тренировки
+=Adding up your spending|Считаю траты
+=Looks like a subscription|Похоже на подписку
+From what you’ve spent. Add it to see renewals coming and get a warning the day before.|По твоим тратам. Добавь, чтобы видеть продления и получать напоминание за день.
+=Not one|Не подписка
+=Phone time|Время в телефоне
+How much you use your phone|Сколько ты сидишь в телефоне
+=phone time today|в телефоне сегодня
+=on your phone today|в телефоне сегодня
+=Counting…|Считаю…
+Tap to switch on Usage access|Нажми, чтобы включить доступ к статистике
+=On your phone today|В телефоне сегодня
+Your daily average shows here after a couple of days.|Среднее за день появится через пару дней.
+=pickups|разблокировок
+=first pickup|первая разблокировка
+=longest break|самый долгий перерыв
+=Through the day|В течение дня
+=Most used today|Больше всего сегодня
+No app has had more than a minute yet today.|Пока ни одно приложение не набрало больше минуты.
+=Last 7 days|Последние 7 дней
+Counted by Android from when apps were open. It stays on this phone.|Считает Android по времени, когда были открыты приложения. Данные остаются на этом телефоне.
+=Usage access settings|Настройки доступа к статистике
+Counting your phone time…|Считаю время в телефоне…
+See how much you use your phone|Узнай, сколько ты сидишь в телефоне
+Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.|Время экрана, сколько раз ты берёшь телефон, первая разблокировка за день и самый долгий перерыв, а ещё какие приложения забирают больше всего времени.
+Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.|Dingus читает собственную запись Android о том, какие приложения и когда были открыты. Данные остаются на телефоне и никуда не отправляются.
+=Switch on|Включить
+=Hide Phone time|Скрыть время в телефоне
+Phone time works in the Dingus phone app, which can read how long your phone was in use.|Время в телефоне работает в приложении Dingus для телефона: только оно может узнать, сколько ты пользовался телефоном.
+Minutes of phone use in each hour today|Минуты в телефоне по часам за сегодня
+=Food|Еда
+=Calories and water|Калории и вода
+=kcal today|ккал сегодня
+=kcal eaten today|ккал съедено сегодня
+=kcal left today|ккал осталось сегодня
+=kcal over today|ккал сверх нормы сегодня
+Tap to set a daily goal|Нажми, чтобы задать цель
+Loading your food diary…|Загружаю дневник питания…
+=Set a daily calorie goal|Задай дневную норму калорий
+Dingus can work it out from your height, weight, age and how active you are, or you can type your own number.|Dingus может рассчитать её по росту, весу, возрасту и активности, или ты можешь ввести своё число.
+=Work it out|Рассчитать
+=Type a number|Ввести число
+=kcal left|ккал осталось
+=kcal over|ккал сверх
+=eaten|съедено
+=goal|цель
+=Protein|Белки
+=Carbs|Углеводы
+=Fat|Жиры
+=Water|Вода
+=Breakfast|Завтрак
+=Lunch|Обед
+=Dinner|Ужин
+=Day before|Предыдущий день
+=Day after|Следующий день
+=Remove a glass|Убрать стакан
+=Water goal reached|Норма воды выполнена
+=Change goals|Изменить цели
+=Set goals|Задать цели
+Calories are typical values. The label on the pack is more exact. Goals are a rough guide, not medical advice.|Калории указаны примерно. На упаковке точнее. Цели — ориентир, а не медицинский совет.
+=Add food|Добавить еду
+=Quick add calories|Быстро добавить калории
+=Popular|Популярное
+=Yours|Твоё
+=Everyday foods|Обычные продукты
+Not in the everyday list.|Нет в списке обычных продуктов.
+=From Open Food Facts|Из Open Food Facts
+Searching Open Food Facts…|Ищу в Open Food Facts…
+Nothing found online. Try fewer words, or use Quick add.|В интернете ничего не нашлось. Попробуй меньше слов или быстрое добавление.
+=Back to everyday foods|Назад к обычным продуктам
+Couldn’t reach Open Food Facts. Check your internet, or use Quick add.|Не удалось связаться с Open Food Facts. Проверь интернет или добавь вручную.
+Search foods, or type a barcode number|Найди продукт или введи номер штрихкода
+=Meal|Приём пищи
+=How much|Сколько
+=kcal|ккал
+=g|г
+=Quick add|Быстрое добавление
+=What was it?|Что это было?
+=Calories|Калории
+=Protein, carbs and fat|Белки, углеводы и жиры
+=Optional, in grams|Необязательно, в граммах
+=e.g. Mum’s curry|напр. мамин борщ
+=Number of portions|Количество порций
+Type the calories, like 450|Введи калории, например 450
+Type how much you had|Введи, сколько ты съел
+Type how many grams|Введи, сколько граммов
+Type how many portions|Введи, сколько порций
+=Grams|Граммы
+=Portions|Порции
+=Daily goals|Дневные цели
+=How to set it|Как задать
+=Sex|Пол
+=The formula differs slightly|Формула немного отличается
+=Female|Женский
+=Male|Мужской
+=Age|Возраст
+=Height|Рост
+=Weight|Вес
+=cm|см
+=How active are you?|Насколько ты активен?
+=Mostly sitting|В основном сижу
+Lectures, desk, little walking|Лекции, стол, мало хожу
+=Lightly active|Немного активен
+Walking around campus, exercise 1–3 days a week|Хожу по кампусу, спорт 1–3 дня в неделю
+=Active|Активен
+Exercise 3–5 days a week|Спорт 3–5 дней в неделю
+=Very active|Очень активен
+Hard exercise most days, or an on-your-feet job|Тяжёлые тренировки почти каждый день или работа на ногах
+=Your aim|Твоя цель
+=Lose weight|Похудеть
+=Stay the same|Сохранить вес
+=Gain weight|Набрать вес
+=kcal a day|ккал в день
+Fill in the boxes above to see your number.|Заполни поля выше, чтобы увидеть своё число.
+=Calories a day|Калорий в день
+The NHS guide is about 2,000 kcal a day for women and 2,500 for men, but it depends on your size and how active you are.|По данным NHS, это около 2000 ккал в день для женщин и 2500 для мужчин, но всё зависит от твоего роста, веса и активности.
+=Glasses a day|Стаканов в день
+=Glass size|Объём стакана
+The NHS suggests 6 to 8 glasses of fluid a day, more when it’s hot or you’re exercising.|NHS советует 6–8 стаканов жидкости в день, больше — в жару или при нагрузке.
+Fill in sex, age, height and weight|Заполни пол, возраст, рост и вес
+Type a daily number between 800 and 6,000|Введи число от 800 до 6000 в день
 Calendar|Календарь
 Focus|Фокус
 Sleep|Сон
@@ -5711,7 +5893,7 @@ Meat and fish|Мясо и рыба
 Dairy and eggs|Молочное и яйца
 Frozen|Заморозка
 Cupboard|Бакалея
-Snacks|Снеки
+Snacks|Перекусы
 Drinks|Напитки
 Household|Для дома
 Toiletries|Гигиена
@@ -6137,6 +6319,7 @@ Day complete|Всё сделано
 =Evening peak|Вечерний пик
 =Evening|Вечер
 =Melatonin window|Окно мелатонина
+=Melatonin|Мелатонин
 =Before your day|До начала дня
 =Past lights out|Отбой уже прошёл
 Sleep inertia: everyone is slower for about 90 minutes. Daylight, water and moving help.|Инерция сна: первые 90 минут все медленнее. Помогают дневной свет, вода и движение.
@@ -6199,6 +6382,11 @@ const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
+  [/^(\d+) ml$/, '$1 мл'],
+  [/^Add to (.+)$/, (m, a) => 'Добавить: ' + ruT(a)],
+  [/^Melatonin window (\d\d:\d\d)–(\d\d:\d\d)$/, 'Окно мелатонина $1–$2'],
+  [/^Your body is making melatonin fastest now, so this is the easiest hour to fall asleep\. Lights low, screens away, and be in bed by (\d\d:\d\d)\.$/, 'Сейчас мелатонин вырабатывается быстрее всего, поэтому уснуть легче всего. Приглуши свет, убери экраны и ложись до $1.'],
   [/^Stroke (.+) or give them a tap to pet them\.$/, 'Погладь $1: проведи по нему пальцем или просто нажми.'],
   [/^(\d+) of the last 7 weeks inside$/, '$1 из последних 7 недель — в диапазоне'], [/^(\d+) of (.+) inside$/, '$1 из $2 — в диапазоне'],
   [/^The band is (.+) to (.+): around your (.+) goal\. Staying inside it most nights matters more than any single night\.$/, 'Диапазон — от $1 до $2, вокруг твоей цели $3. Быть в нём большинство ночей важнее любой отдельной ночи.'],
@@ -6419,7 +6607,7 @@ function energyDay() {
     ['up', W + 540, W + 600, 'Picking up', 'Your second wind is on its way.'],
     ['peak2', W + 600, W + 720, 'Evening peak', 'A second high. Good for the gym, practice or seeing people.'],
     ['eve', W + 720, LO - 60, 'Evening', 'Energy eases off. Lighter tasks, and getting ready for tomorrow.'],
-    ['mel', LO - 60, LO, 'Melatonin window', 'The easiest time to fall asleep. Start winding down.'],
+    ['mel', LO - 60, LO, 'Melatonin window', 'Your body is making melatonin fastest now, so this is the easiest hour to fall asleep. Lights low, screens away, and be in bed by ' + mClock(LO) + '.'],
   ].map(([k, a, b, name, tip]) => ({ k, a: Math.max(W, Math.min(a, LO)), b: Math.max(W, Math.min(b, LO)), name, tip })).filter(p => p.b > p.a);
   return { W, LO, real, debt, f, P, need: t.need };
 }
@@ -6464,6 +6652,11 @@ function arcSVG(E, opt = {}) {
     const mid = (p.a + p.b) / 2, x = arcGeo(E, mid).x, y = hillY(E, mid, hh);
     h += `<text class="arc-lb" x="${x.toFixed(1)}" y="${(p.k === 'dip' ? y - 7 : AG.BY - 9).toFixed(1)}" text-anchor="middle">${p.k === 'dip' ? 'Dip' : 'Peak'}</text>`;
   }
+  // the melatonin window (Rise): a soft lavender band in the last hour before lights out, the easiest time to fall asleep
+  const mel = E.P.find(p => p.k === 'mel');
+  if (mel) { const xa = arcGeo(E, mel.a).x, xb = arcGeo(E, mel.b).x;
+    h += `<rect class="arc-mel" x="${xa.toFixed(1)}" y="${AG.AT + 8}" width="${Math.max(2, xb - xa).toFixed(1)}" height="${(AG.BY - AG.AT - 8).toFixed(1)}" rx="5"/>`;
+    if (opt.big) h += `<text class="arc-lb mel" x="${((xa + xb) / 2).toFixed(1)}" y="${AG.AT + 20}" text-anchor="middle">Melatonin</text>`; }
   h += `<line class="arc-base" x1="${AG.X0}" y1="${AG.BY + .5}" x2="${AG.X1}" y2="${AG.BY + .5}"/>`;
   // tasks and calendar events with a time today, as little marks on the ground
   const td = todayStr(), marks = itemsOn(td).filter(o => o.start).map(o => ({ m: V.toMin(o.start), c: look(o.t).c, done: o.done }))
@@ -6493,7 +6686,12 @@ function arcCard(cls = 'hc harc') {
   const until = now.b != null ? `<span class="arc-u">until ${mClock(now.b)}</span>` : '';
   return `<button class="${cls}${anim}" style="${st}" data-act="energy" data-sky="${sky}" data-ph="${now.k}" aria-label="Your energy today: ${esc(now.name)}">` +
     (home ? '' : '<span class="ch">Your energy today<span class="cn">Details</span></span>') + `<span class="arc-h"><span class="arc-ph">${esc(now.name)}</span>${until}</span>` +
-    `<span class="arc-fig">${arcSVG(E, { id: home })}</span><span class="arc-tip">${esc(now.tip)}</span></button>`;
+    `<span class="arc-fig">${arcSVG(E, { id: home })}</span><span class="arc-tip">${esc(now.tip)}</span>${melChip(E, now)}</button>`;
+}
+// From 4 hours before, the evening's melatonin window shows under the arc (Rise): when falling asleep comes easiest
+function melChip(E, now) {
+  const mel = E.P.find(p => p.k === 'mel'); if (!mel || now.k === 'mel' || now.n < mel.a - 240 || now.n >= mel.b) return '';
+  return `<span class="arc-melc">${I.moon}<span>Melatonin window ${mClock(mel.a)}–${mClock(mel.b)}</span></span>`;
 }
 // Every minute the sun moves along without redrawing the whole page
 function arcTick() {
@@ -6626,7 +6824,7 @@ function delightAct(act, b, v) {
 }
 function delightSheet(k) {
   if (k === 'energy') return energyHTML();
-  return null;
+  return foodSheet(k);
 }
 
 /* =====================================================================================================
@@ -6778,7 +6976,9 @@ const SHAPES = [a => 1 + 0.07 * Math.cos(12 * a), a => 1 + 0.16 * Math.cos(4 * a
     '@keyframes blob{' + SHAPES.concat([SHAPES[0]]).map((f, i, L) => `${(i / (L.length - 1) * 100).toFixed(1)}%{d:path("${blobPath(f)}")}`).join('') + '}';
   document.head.appendChild(st);
 })();
-const LOADER = `<svg class="ldr" viewBox="0 0 24 24" aria-hidden="true"><path d="${blobPath(SHAPES[0])}"/></svg>`;
+// Waits are led by the companion: a little cat face that hops and blinks (in its own fur colour once known)
+const LOADER = '<svg class="ldr cat" viewBox="0 0 24 24" aria-hidden="true"><g class="lc"><path d="M4.6 10.5L5.6 3l5 4.6zM19.4 10.5L18.4 3l-5 4.6z"/><ellipse cx="12" cy="14" rx="9" ry="7.6"/>' +
+  '<g class="le"><ellipse cx="8.8" cy="13.4" rx="1.25" ry="1.5"/><ellipse cx="15.2" cy="13.4" rx="1.25" ry="1.5"/></g><path class="ln" d="M11 16.2h2l-1 1.1z"/></g></svg>';
 
 /* ---------- the sky's colour across the whole app ----------
    Like Tide Guide (Apple Design Award 2026, Visuals): the top of every screen takes the colour of the sky outside,
@@ -6918,17 +7118,19 @@ function delight3Act(act, b, v) {
     case 'daymode': dayMode(!S.dayList); break;
     case 'f-colmore': if (F) { F.colMore = !F.colMore; renderSheet(); } break;
     case 'f-emomore': if (F) { F.emoMore = !F.emoMore; renderSheet(); if (F.emoMore) setTimeout(() => { const el = $('#f-emoji'); if (el && !isTouch) el.focus(); }, 60); } break;
-    default: return false;
+    default: return extraAct(act, b, v);
   }
   return true;
 }
 function delight3Input(e) {
   const t = e.target;
+  if (extraInput(e)) return true;
   if (t.id === 'f-emoji' && F) { const g = firstEmoji(t.value); if (g) { F.icon = 'e:' + g; const b = document.querySelector('.emo-b .emo'); if (b) b.textContent = g; } return true; }
   return false;
 }
 function delight3Change(e) {
   const t = e.target;
+  if (extraChange(e)) return true;
   if (t.id === 'f-colpick' && F) { F.color = t.value.toLowerCase(); renderSheet(); return true; }
   if (t.id === 'f-emoji' && F) { renderSheet(); return true; }
   return false;
@@ -7082,6 +7284,893 @@ function fitText() {
     while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 10) { fs -= 1; el.style.fontSize = fs + 'px'; }
   });
 }
+
+/* =====================================================================================================
+   Round 13: swipe a task to replan it, the companion's coins and shop, the cat as the loading screen,
+   subscriptions spotted from card payments, and phone time.
+   ===================================================================================================== */
+
+const T2 = (en, ru) => RUON ? ru : en; // for sentences built from parts, which the word list can't translate
+/* ---------- swipe a task left: Later today / Tomorrow (Structured) ----------
+   Only for tasks planned for today or earlier (or with no day). "Later today" gives a timed task a new start an
+   hour from now; an untimed one goes to this evening (and an evening one gets a time). Repeating tasks only move
+   within the day. */
+let SWG = null;
+function swOpts(r) {
+  const id = r.dataset.id, d = r.dataset.date || null, t = S.tasks.get(id), td = todayStr();
+  if (!t || r.classList.contains('done') || (d && d > td)) return [];
+  const o = t.repeat ? occ(t, d) : null, timed = !!(o ? o.start : t.start);
+  const late = Math.ceil((nowMin() + 60) / 15) * 15 + (t.duration || 30) > 1439;
+  const out = [];
+  if (!(late && (timed || t.evening))) out.push(['later', 'Later today', COLORS.butter, I.clock || I.moon]);
+  if (!t.repeat) out.push(['tom', 'Tomorrow', COLORS.peri, I.cal]);
+  if (t.repeat && (!d || d !== td)) return [];
+  return out;
+}
+function swTray(r) {
+  let x = r.querySelector('.swx'); if (x) return x;
+  const o = swOpts(r);
+  r.insertAdjacentHTML('beforeend', `<span class="swx" style="--sw:${o.length * 86 + 6}px">` +
+    o.map(([k, l, c, ic]) => `<button data-act="sw" data-v="${k}" style="${tone(c)}">${ic}<span>${l}</span></button>`).join('') + '</span>');
+  return r.querySelector('.swx');
+}
+function swSet(r, rv, anim) {
+  r.classList.toggle('swa', !!anim);
+  r.style.setProperty('--rv', rv + 'px');
+}
+function swClose(r) {
+  r = r || document.querySelector('main .row.sw'); if (!r) return;
+  swSet(r, 0, true);
+  setTimeout(() => { if (r.style.getPropertyValue('--rv') === '0px') { r.classList.remove('sw', 'swa'); const x = r.querySelector('.swx'); if (x) x.remove(); } }, 240);
+}
+document.addEventListener('pointerdown', e => {
+  const open = document.querySelector('main .row.sw');
+  if (open && !e.target.closest('.swx')) { if (e.target.closest('.row') === open) S.noClick = Date.now() + 400; swClose(open); SWG = null; return; }
+  if (e.pointerType !== 'touch' || S.sheet || S.dragging) return;
+  const r = e.target.closest('main .row[data-id]:not(.hrow)');
+  if (!r || e.target.closest('.tick,.swx') || !swOpts(r).length) return;
+  SWG = { r, rid: r.dataset.id, id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, w: 0 };
+}, true);
+// A redraw (a change arriving from your account) can replace the row mid-swipe: carry on with the new one
+function swLive(G) {
+  if (G.r.isConnected) return true;
+  const n = document.querySelector(`main .row[data-id="${CSS.escape(G.rid)}"]`); if (!n) return false;
+  if (G.on) { n.classList.add('sw'); swTray(n); n.style.setProperty('--rv', G.r.style.getPropertyValue('--rv')); }
+  G.r = n; return true;
+}
+document.addEventListener('pointermove', e => {
+  const G = SWG; if (!G || e.pointerId !== G.id) return;
+  if (!swLive(G)) { SWG = null; return; }
+  const dx = e.clientX - G.x0, dy = e.clientY - G.y0;
+  if (!G.on) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { SWG = null; return; }
+    if (dx > -14 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    G.on = true; G.r.classList.add('sw'); G.w = parseFloat(swTray(G.r).style.getPropertyValue('--sw')) || 178; TOUCHT = Date.now();
+  }
+  let rv = Math.max(0, -dx - 14); if (rv > G.w) rv = G.w + (rv - G.w) * 0.25; // a little give past the end
+  swSet(G.r, Math.round(rv), false);
+  if (!G.buzz && rv >= G.w * 0.5) { G.buzz = true; haptic('light'); }
+}, true);
+function swEnd(e, cancel) {
+  const G = SWG; if (!G || (e && e.pointerId !== G.id)) return; SWG = null;
+  if (!G.on || !swLive(G)) return;
+  S.noClick = Date.now() + 350; TOUCHT = Date.now();
+  const rv = parseFloat(G.r.style.getPropertyValue('--rv')) || 0;
+  if (!cancel && rv >= G.w * 0.45) swSet(G.r, G.w, true); else swClose(G.r);
+}
+document.addEventListener('pointerup', e => swEnd(e, false), true);
+document.addEventListener('pointercancel', e => swEnd(e, true), true);
+function swApply(id, d, k) {
+  const t0 = S.tasks.get(id); if (!t0) return;
+  const t = clone(t0), td = todayStr(), o = occ(t0, d), timed = !!o.start;
+  let msg;
+  if (k === 'tom') { Object.assign(t, { date: V.addDays(td, 1), week: null }); msg = 'Moved to tomorrow'; }
+  else if (!timed && !t.evening && !t.repeat) { Object.assign(t, { date: td, week: null, evening: true }); msg = 'Moved to this evening'; }
+  else {
+    const s = Math.ceil((nowMin() + 60) / 15) * 15, st = V.fromMin(s), dur = o.dur || null;
+    if (s + (dur || 30) > 1439) { toast('It’s too late today. Try Tomorrow.'); return; }
+    if (t.repeat) { t.overrides = t.overrides || {}; t.overrides[td] = { start: st, duration: dur }; }
+    else Object.assign(t, { date: td, week: null, start: st, evening: false });
+    msg = T2('Moved to ' + st, 'Перенесено на ' + st);
+  }
+  haptic('light'); putTask(t); toast(msg, () => putTask(clone(t0)));
+}
+// The first time there are tasks to move, say once that rows can be swiped
+function swHint() {
+  if (!isTouch || S.view !== 'day' && S.view !== 'home') return;
+  try { if (localStorage.getItem('vasek.swhint')) return; } catch (_) { return; }
+  const r = document.querySelector('main .row[data-id]:not(.done):not(.hrow)'); if (!r || !swOpts(r).length) return;
+  try { localStorage.setItem('vasek.swhint', '1'); } catch (_) {}
+  setTimeout(() => toast('Tip: swipe a task left to move it to later or tomorrow'), 1200);
+}
+
+/* ---------- the companion's coins and shop (Forest, Finch), seasonal items, and growing up ----------
+   Coins come from the same energy the companion grows on: 1 coin for every 4 energy, plus 50 to start.
+   Nothing is ever taken away; buying just spends coins. Saved in Settings: comp.own {id:1}, comp.wear {slot:id}. */
+const COINI = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#FFD25A" stroke="#C98A16" stroke-width="2"/><path d="M12 7.5v9" stroke="#C98A16" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const SEASONS = {
+  xmas: { name: 'Christmas', on: d => d.getMonth() === 11, until: '31/12' },
+  hallo: { name: 'Halloween', on: d => d.getMonth() === 9, until: '31/10' },
+  love: { name: 'Valentine’s', on: d => d.getMonth() === 1 && d.getDate() <= 14, until: '14/02' },
+};
+// [slot, id, name, price, drawing in the creature's 120×124 space (or a background name), season]
+const SHOP = [
+  ['hat', 'beanie', 'Bobble hat', 40, '<path d="M40 51c0-17 9-25 20-25s20 8 20 25z" fill="#5EC4FF"/><path d="M47 33c4-3 9-4 13-4M45 41h30" stroke="#2E8FD0" stroke-width="2.4" stroke-linecap="round"/><rect x="37" y="45" width="46" height="9" rx="4.5" fill="#2E8FD0"/><circle cx="60" cy="24" r="6.5" fill="#FFF6E8"/>'],
+  ['hat', 'bow', 'Ribbon bow', 25, '<g transform="rotate(-14 74 40)"><path d="M74 40l-13-8v16zM74 40l13-8v16z" fill="#FF7DB2"/><path d="M74 40l-13-8v6zM74 40l13-8v6z" fill="#FF9FC6"/><circle cx="74" cy="40" r="3.8" fill="#E24E8E"/></g>'],
+  ['hat', 'cap', 'Baseball cap', 50, '<path d="M42 50c0-14 8-22 18-22s18 8 18 22z" fill="#FF8F5C"/><path d="M59 47h29c3 0 3 5-1 6H59z" fill="#D9622F"/><path d="M60 28v19" stroke="#D9622F" stroke-width="1.6"/><circle cx="60" cy="28.5" r="2.6" fill="#D9622F"/>'],
+  ['hat', 'flowers', 'Flower crown', 60, '<path d="M38 50q22 -8 44 0" fill="none" stroke="#5FA35A" stroke-width="3" stroke-linecap="round"/>' + [[40, 48, '#FF7DB2'], [50, 44.5, '#FFD25A'], [60, 43.5, '#B996FF'], [70, 44.5, '#FFD25A'], [80, 48, '#FF7DB2']].map(([x, y, c]) => `<g transform="translate(${x} ${y})"><circle r="3" cx="0" cy="-3.4" fill="${c}"/><circle r="3" cx="3.3" cy="-1" fill="${c}"/><circle r="3" cx="2" cy="2.9" fill="${c}"/><circle r="3" cx="-2" cy="2.9" fill="${c}"/><circle r="3" cx="-3.3" cy="-1" fill="${c}"/><circle r="1.9" fill="#FFF3C4"/></g>`).join('')],
+  ['hat', 'wizard', 'Wizard hat', 90, '<path d="M41 50L64 6l15 44z" fill="#6D5BD8"/><path d="M58 32l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#FFD25A"/><circle cx="68" cy="22" r="1.8" fill="#FFD25A"/><ellipse cx="60" cy="50" rx="27" ry="5.5" fill="#5446B8"/>'],
+  ['hat', 'grad', 'Graduation cap', 100, '<path d="M44 40v9c10 5 22 5 32 0v-9z" fill="#28294A"/><path d="M28 37l32-12 32 12-32 12z" fill="#3A3C66"/><circle cx="60" cy="37" r="2.4" fill="#FFD25A"/><path d="M60 37l24 5v12" fill="none" stroke="#FFD25A" stroke-width="1.8"/><path d="M81.5 53h5l-1 7h-3z" fill="#FFD25A"/>'],
+  ['hat', 'crown', 'Little crown', 140, '<path d="M41 50l-3-19 11 8 11-15 11 15 11-8-3 19z" fill="#FFD25A" stroke="#C98A16" stroke-width="1.5" stroke-linejoin="round"/><circle cx="60" cy="43" r="3" fill="#FF7DB2"/><circle cx="48" cy="45" r="2.2" fill="#5EC4FF"/><circle cx="72" cy="45" r="2.2" fill="#4FE0A8"/>'],
+  ['hat', 'santa', 'Santa hat', 35, '<path d="M40 50c1-19 12-28 27-26 11 2 18 11 21 22l-7 3c-3-7-7-11-12-10-7 1-7 9-9 11z" fill="#E8363B"/><rect x="36" y="44" width="48" height="10" rx="5" fill="#FFF8EE"/><circle cx="86" cy="49" r="6" fill="#FFF8EE"/>', 'xmas'],
+  ['hat', 'antlers', 'Reindeer antlers', 45, '<g fill="none" stroke="#9A6A3C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M46 46l-6-18M42 34l-9-6M40 28l-2-9"/><path d="M74 46l6-18M78 34l9-6M80 28l2-9"/></g><circle cx="38" cy="47" r="3" fill="#E8363B"/>', 'xmas'],
+  ['hat', 'witch', 'Witch hat', 45, '<path d="M42 50l26-42-4 20 14 22z" fill="#2A2238"/><rect x="45" y="41" width="30" height="6" fill="#9B6BFF"/><ellipse cx="60" cy="50" rx="28" ry="5" fill="#2A2238"/>', 'hallo'],
+  ['neck', 'scarf', 'Cosy scarf', 40, '<path d="M23 86c21 9 53 9 74 0l2 9c-23 10-55 10-78 0z" fill="#FF6B6B"/><path d="M34 90v8M46 92v8M58 93v8M70 92v8M82 90v8" stroke="#FFD0C2" stroke-width="2.4"/><path d="M75 92l5 20 9-3-5-19z" fill="#FF6B6B"/><path d="M78 103l8-2" stroke="#FFD0C2" stroke-width="2.4"/>'],
+  ['neck', 'bowtie', 'Bow tie', 30, '<path d="M60 90l-12-7v14zM60 90l12-7v14z" fill="#4C6BFF"/><rect x="56.5" y="86.5" width="7" height="7" rx="2" fill="#2F49D0"/>'],
+  ['neck', 'bell', 'Bell collar', 30, '<path d="M28 85c19 8 45 8 64 0l1.5 6c-21 9-46 9-67 0z" fill="#E8363B"/><circle cx="60" cy="96" r="5.5" fill="#FFD25A" stroke="#C98A16" stroke-width="1.4"/><path d="M57 97.5h6" stroke="#C98A16" stroke-width="1.4"/>'],
+  ['neck', 'xscarf', 'Festive scarf', 35, '<path d="M23 86c21 9 53 9 74 0l2 9c-23 10-55 10-78 0z" fill="#2F9E5B"/><path d="M30 89l4 9M42 91l4 9M54 92l4 9M66 92l4 9M78 90l4 9" stroke="#E8363B" stroke-width="3"/><path d="M75 92l5 20 9-3-5-19z" fill="#2F9E5B"/><path d="M77 99l8-2M79 106l8-2" stroke="#E8363B" stroke-width="3"/>', 'xmas'],
+  ['face', 'specs', 'Round glasses', 35, '<g fill="none" stroke="#3A2A20" stroke-width="2.3"><circle cx="47" cy="66" r="8.5"/><circle cx="73" cy="66" r="8.5"/><path d="M55.5 65q4.5-3 9 0M38.5 64l-6-2M81.5 64l6-2"/></g>'],
+  ['face', 'shades', 'Sunglasses', 55, '<path d="M36 61h22l-1 7c-1 5-5 7-10 7s-10-3-11-8zM62 61h22l-1 6c-1 5-6 8-11 8s-9-2-10-7z" fill="#1E1A2B"/><path d="M58 63h4M36 61l-4-2M84 61l4-2" stroke="#1E1A2B" stroke-width="2.4" stroke-linecap="round"/><path d="M40 64l5 0M66 64l5 0" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>'],
+  ['face', 'hearts', 'Heart glasses', 40, '<g fill="#FF5C9A" stroke="#C2306B" stroke-width="1.3"><path d="M47 74l-9-8c-4-4-1-10 4-10 2 0 4 1 5 3 1-2 3-3 5-3 5 0 8 6 4 10z"/><path d="M73 74l-9-8c-4-4-1-10 4-10 2 0 4 1 5 3 1-2 3-3 5-3 5 0 8 6 4 10z"/></g><path d="M56 63h8" stroke="#C2306B" stroke-width="2"/>', 'love'],
+  ['bed', 'cushion', 'Cushion', 50, '<ellipse cx="60" cy="114" rx="57" ry="11" fill="#E2678F"/><ellipse cx="60" cy="111" rx="52" ry="8" fill="#FF8FB0"/><circle cx="16" cy="113" r="3" fill="#FFD25A"/><circle cx="104" cy="113" r="3" fill="#FFD25A"/>'],
+  ['bed', 'basket', 'Basket', 70, '<path d="M4 102h112l-9 21H13z" fill="#C98A4B"/><path d="M16 106l4 16M30 106l3 17M45 106l1 17M60 106v17M75 106l-1 17M90 106l-3 17M104 106l-4 16" stroke="#A8703A" stroke-width="2.4"/><path d="M4 102h112" stroke="#8C5A2B" stroke-width="6" stroke-linecap="round"/><path d="M14 104c10-6 22-6 30 0" fill="none" stroke="#E8E1FF" stroke-width="6" stroke-linecap="round"/>'],
+  ['bed', 'box', 'Cardboard box', 25, '<path d="M8 98h104v26H8z" fill="#D9A46A"/><path d="M8 98L0 86h22l6 12zM112 98l8-12H98l-6 12z" fill="#C48E55"/><path d="M8 98h104" stroke="#B57D45" stroke-width="2"/><rect x="50" y="104" width="20" height="5" rx="1" fill="#EFD3A6"/>'],
+  ['bed', 'cloud', 'Cloud', 90, '<g fill="#F4F1FF"><circle cx="20" cy="112" r="12"/><circle cx="38" cy="106" r="14"/><circle cx="60" cy="104" r="15"/><circle cx="82" cy="106" r="14"/><circle cx="100" cy="112" r="12"/><rect x="18" y="108" width="84" height="16" rx="8"/></g>'],
+  ['bg', 'sunset', 'Sunset', 60, 'sunset'],
+  ['bg', 'night', 'Starry night', 60, 'night'],
+  ['bg', 'meadow', 'Meadow', 60, 'meadow'],
+  ['bg', 'library', 'Library', 80, 'library'],
+  ['bg', 'space', 'Deep space', 120, 'space'],
+  ['bg', 'snow', 'Snowfall', 40, 'snow', 'xmas'],
+  ['bg', 'pumpkin', 'Pumpkin patch', 40, 'pumpkin', 'hallo'],
+  ['bg', 'blush', 'Lovehearts', 40, 'blush', 'love'],
+];
+const SLOTS = [['hat', 'Hats'], ['neck', 'Neck'], ['face', 'Glasses'], ['bed', 'Beds'], ['bg', 'Backgrounds']];
+const shopItem = id => SHOP.find(x => x[1] === id);
+const comp = () => S.settings.comp || {};
+const petWorn = slot => { const id = (comp().wear || {})[slot], x = id && shopItem(id); return x && x[0] === slot && (comp().own || {})[id] ? x : null; };
+function coins() {
+  const own = comp().own || {}; let spent = 0; for (const id in own) { const x = shopItem(id); if (x && own[id]) spent += x[3]; }
+  return Math.max(0, 50 + Math.floor(petInfo().tot / 4) - spent);
+}
+function petDress(svg) { // hats, scarves and glasses go inside the creature's drawing, so they bob along with it
+  const add = ['neck', 'face', 'hat'].map(petWorn).filter(Boolean).map(x => `<g class="wear w-${x[1]}">${x[4]}</g>`).join('');
+  return add ? svg.replace(/<\/g><\/svg>$/, add + '</g></svg>') : svg;
+}
+function petBed() { const x = petWorn('bed'); return x ? `<svg class="pbed" viewBox="0 0 120 124" aria-hidden="true">${x[4]}</svg>` : ''; }
+function petBgCls() { const x = petWorn('bg'); return x ? ' pbg pbg-' + x[4] : ''; }
+function shopVis(x, now = new Date()) { return !x[5] || (comp().own || {})[x[1]] || SEASONS[x[5]].on(now); }
+const PREVIEW = { hat: '28 2 64 56', neck: '18 78 84 40', face: '30 52 60 28', bed: '0 82 120 42' };
+function shopTile(x) {
+  const own = (comp().own || {})[x[1]], on = own && (comp().wear || {})[x[0]] === x[1], c = coins();
+  const pic = x[0] === 'bg' ? `<span class="sw-bg pbg pbg-${x[4]}"></span>` : `<svg viewBox="${PREVIEW[x[0]]}" aria-hidden="true">${x[4]}</svg>`;
+  const state = on ? '<span class="st on">Wearing</span>' : own ? '<span class="st">Owned</span>' : `<span class="st pr${c < x[3] ? ' short' : ''}">${COINI}${x[3]}</span>`;
+  return `<button class="stile${on ? ' on' : ''}${own ? ' own' : ''}" data-act="shop" data-v="${x[1]}" aria-pressed="${!!on}"><span class="sp">${pic}</span><b>${esc(x[2])}</b>${state}</button>`;
+}
+function petShopHTML() {
+  const tab = SLOTS.some(s => s[0] === S.shopTab) ? S.shopTab : 'hat', now = new Date(), c = coins();
+  const sea = Object.entries(SEASONS).find(([, s]) => s.on(now)), seaItems = sea ? SHOP.filter(x => x[5] === sea[0]) : [];
+  let h = `<div class="card shop"><h2 class="ch">Shop<span class="coins">${COINI}<b class="num">${c.toLocaleString('en-GB')}</b> ${T2('coins', ruN(c, 'монета', 'монеты', 'монет'))}</span></h2>`;
+  if (seaItems.length) h += `<div class="sea"><p class="sea-h"><b>${T2(sea[1].name + ' items', { xmas: 'Рождественские вещи', hallo: 'Вещи к Хэллоуину', love: 'Вещи ко Дню святого Валентина' }[sea[0]])}</b><small>${T2(`In the shop until ${sea[1].until}. Keep them forever once bought.`, `В магазине до ${sea[1].until}. Купленное остаётся навсегда.`)}</small></p><div class="sgrid">${seaItems.map(shopTile).join('')}</div></div>`;
+  h += `<div class="seg stabs" role="group" aria-label="What to shop for">${SLOTS.map(([k, l]) => `<button data-act="shop-tab" data-v="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</div>`;
+  h += `<div class="sgrid">${SHOP.filter(x => x[0] === tab && !x[5]).concat(SHOP.filter(x => x[0] === tab && x[5] && !(sea && x[5] === sea[0]) && (comp().own || {})[x[1]])).map(shopTile).join('')}</div>`;
+  return h + `<p class="note-s">${T2(`You get 1 coin for every 4 energy you give ${esc(petName())}. Tap something you own to put it on or take it off.`, `За каждые 4 энергии, которые ты даёшь питомцу ${esc(petName())}, ты получаешь 1 монету. Нажми на купленную вещь, чтобы надеть или снять её.`)}</p></div>`;
+}
+function shopTap(id) {
+  const x = shopItem(id); if (!x) return;
+  const C = clone(comp()), own = C.own || (C.own = {}), wear = C.wear || (C.wear = {});
+  if (own[id]) { if (wear[x[0]] === id) delete wear[x[0]]; else wear[x[0]] = id; S.settings.comp = C; saveSettings(); haptic('light'); render(); return; }
+  if (!shopVis(x)) return;
+  const c = coins(); if (c < x[3]) { const n = x[3] - c; toast(T2(`You need ${n} more coins. Tick things off or focus to earn more.`, `Нужно ещё ${n} ${ruN(n, 'монета', 'монеты', 'монет')}. Отмечай дела или фокусируйся, чтобы заработать.`)); return; }
+  const before = clone(comp());
+  own[id] = 1; wear[x[0]] = id; S.settings.comp = C; saveSettings(); haptic('done');
+  render();
+  const p = document.querySelector('main .pethero .pet'); if (p) { const r = p.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, COLORS.butter, true); }
+  toast(T2(`Bought the ${x[2].toLowerCase()}`, 'Куплено: ' + ruT(x[2])), () => { S.settings.comp = before; saveSettings(); render(); });
+}
+
+/* growing up: a full-screen moment the first time the companion reaches a new stage */
+const T0X = Date.now();
+const GROWLINE = ['', 'Little paws, big plans.', 'Ready for school. Well, a small one.', 'Moody, hungry, very tall.', 'All grown up and still napping.', 'A legend. It even has a crown now.'];
+// Data arrives in pieces after opening, so the stage is only trusted once energy has stopped changing for 4 seconds;
+// after that, a new stage means real growth. The remembered stage never goes down.
+const GRW = { tot: -1, at: 0, settled: false, wait: 0 };
+function petGrowCheck() {
+  if (!S.settingsLoaded || !S.loaded || !S.habitsLoaded || Date.now() - T0X < 8000 || document.querySelector('#boot:not(.gone), .grow') || S.sheet) return;
+  const C = comp(), P = petInfo(), now = Date.now();
+  if (P.tot !== GRW.tot) { GRW.tot = P.tot; GRW.at = now; }
+  if (!GRW.settled) {
+    if (now - GRW.at < 4000) { clearTimeout(GRW.wait); GRW.wait = setTimeout(() => { try { petGrowCheck(); } catch (_) {} }, 4100); return; }
+    GRW.settled = true;
+  }
+  if (C.seen == null) { S.settings.comp = Object.assign(clone(C), { seen: P.s }); saveSettings(); return; }
+  if (P.s > C.seen) { S.settings.comp = Object.assign(clone(C), { seen: P.s }); saveSettings(); growShow(C.seen, P); }
+}
+setTimeout(() => { try { petGrowCheck(); } catch (_) {} }, 8600);
+function growShow(from, P) {
+  const el = document.createElement('div'); el.className = 'grow';
+  el.innerHTML = `<div class="gr-in" role="dialog" aria-modal="true" aria-labelledby="grT"><span class="gr-rays" aria-hidden="true"></span>${petSVG(P, true, { k: 'hop', d: 0 })}` +
+    `<p class="gr-k num">Level ${P.lvl}</p><h2 id="grT">${T2(esc(petName()) + ' grew up!', esc(petName()) + ' подрос!')}</h2><p class="gr-s"><span>${STAGES[Math.max(0, from)][1]}</span>${I.chev}<b>${P.stage}</b></p>` +
+    `<p class="gr-t">${GROWLINE[P.s] || ''}</p><button class="btn pri" data-act="grow-ok">Lovely</button></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  haptic('celebrate'); try { sfx('done'); } catch (_) {}
+  [0, 380, 760].forEach((t, i) => setTimeout(() => { const r = el.querySelector('.pet'); if (!r) return; const b = r.getBoundingClientRect(); burst(b.left + b.width * (0.2 + 0.3 * i), b.top + b.height * 0.4, [COLORS.butter, COLORS.rose, COLORS.sky][i], true); }, 300 + t));
+  const btn = el.querySelector('button'); setTimeout(() => btn && btn.focus(), 400);
+}
+function growClose() { const g = document.querySelector('.grow'); if (!g) return false; g.classList.remove('in'); g.classList.add('out'); setTimeout(() => g.remove(), 320); return true; }
+
+/* ---------- the cat leads the waiting (Opal's "Calculating…") ---------- */
+try { const c = localStorage.getItem('vasek.catf'); if (c) document.documentElement.style.setProperty('--catf', c); } catch (_) {}
+function catColour() {
+  if (!S.uid || catColour.done === S.uid) return; catColour.done = S.uid;
+  const c = petBeast().fur[1]; document.documentElement.style.setProperty('--catf', c);
+  try { localStorage.setItem('vasek.catf', c); } catch (_) {}
+}
+// The weekly review builds up for a moment the first time it's opened each week, then reveals
+function wrPrepFirst(R) {
+  try { if (localStorage.getItem('vasek.wrprep') === R) return 0; localStorage.setItem('vasek.wrprep', R); } catch (_) {}
+  return Date.now();
+}
+function wrPrepHTML() {
+  const steps = ['Counting what you ticked off', 'Adding up your focus', 'Checking your habits'].concat(areaOn('gym') ? ['Looking at your workouts'] : [], areaOn('money') ? ['Adding up your spending'] : []);
+  return `<div class="sh-h"><h2 id="shTitle">Weekly review</h2>${xBtn}</div><div class="wprep" style="--n:${steps.length}">` +
+    `<div class="wp-track" aria-hidden="true"><i class="wp-fill"></i><span class="wp-cat">${petSVG(petInfo(), false, { k: '' })}</span></div>` +
+    `<h3 class="wp-h">Preparing your week…</h3><ol class="wp-steps">${steps.map((s, i) => `<li style="--i:${i}"><i>${I.check}</i>${s}</li>`).join('')}</ol>` +
+    `<button class="lnk" data-act="wr-skip">Skip</button></div>`;
+}
+
+/* ---------- subscriptions spotted from your spending (Rocket Money) ----------
+   Looks at the last 4 months of logged spending and the card payments waiting to be logged. A shop that charged
+   about the same amount about a month (or a week) apart, or a name that's always a subscription, is offered once.
+   "Not a subscription" remembers that name (money.subNo). */
+const SUBKNOWN = [['netflix', 'Netflix'], ['spotify', 'Spotify'], ['disney', 'Disney+'], ['amazon prime', 'Amazon Prime'], ['prime video', 'Amazon Prime'], ['audible', 'Audible'], ['icloud', 'iCloud+'],
+  ['apple music', 'Apple Music'], ['apple tv', 'Apple TV+'], ['youtube', 'YouTube Premium'], ['google one', 'Google One'], ['google storage', 'Google One'], ['now tv', 'NOW'], ['nowtv', 'NOW'], ['paramount', 'Paramount+'],
+  ['crunchyroll', 'Crunchyroll'], ['dazn', 'DAZN'], ['britbox', 'BritBox'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['xbox', 'Xbox Game Pass'], ['playstation', 'PlayStation Plus'], ['ps plus', 'PlayStation Plus'],
+  ['nintendo', 'Nintendo Switch Online'], ['adobe', 'Adobe'], ['microsoft 365', 'Microsoft 365'], ['office 365', 'Microsoft 365'], ['chatgpt', 'ChatGPT'], ['openai', 'ChatGPT'], ['claude', 'Claude'], ['anthropic', 'Claude'],
+  ['duolingo', 'Duolingo'], ['headspace', 'Headspace'], ['strava', 'Strava'], ['puregym', 'PureGym'], ['gym group', 'The Gym Group'], ['david lloyd', 'David Lloyd'], ['nuffield', 'Nuffield Health'],
+  ['giffgaff', 'giffgaff'], ['vodafone', 'Vodafone'], ['voxi', 'VOXI'], ['smarty', 'SMARTY'], ['lebara', 'Lebara'], ['tesco mobile', 'Tesco Mobile'], ['id mobile', 'iD Mobile'], ['virgin media', 'Virgin Media'],
+  ['tv licen', 'TV Licence'], ['uber one', 'Uber One'], ['deliveroo plus', 'Deliveroo Plus'], ['patreon', 'Patreon'], ['twitch', 'Twitch'], ['discord', 'Discord Nitro'], ['canva', 'Canva'], ['notion', 'Notion'],
+  ['grammarly', 'Grammarly'], ['dropbox', 'Dropbox'], ['hellofresh', 'HelloFresh'], ['gousto', 'Gousto'], ['quizlet', 'Quizlet'], ['chegg', 'Chegg']];
+const subNorm = s => String(s || '').toLowerCase().replace(/\.(com|co\.uk|net|tv)\b/g, ' ').replace(/[^a-zа-яё0-9+ ]+/gi, ' ').replace(/\s+/g, ' ').trim();
+function subKey(n) {
+  const s = ' ' + subNorm(n) + ' ', k = SUBKNOWN.find(([w]) => s.includes(' ' + w));
+  if (k) return { key: k[1].toLowerCase(), name: k[1], known: true };
+  const w = subNorm(n).split(' ').filter(x => x.length > 1 && !/^\d+$/.test(x) && !['ltd', 'uk', 'the', 'payment', 'card', 'www', 'plc', 'limited', 'gb'].includes(x)).slice(0, 2);
+  return w.length ? { key: w.join(' '), name: cap(w.join(' ')), known: false } : null;
+}
+function subSpots() {
+  if (!S.money || !S.mtxLoaded) return [];
+  const td = todayStr(), from = V.addDays(td, -125), groups = {}, no = M().subNo || {};
+  const add = (n, p, d) => { const k = subKey(n); if (!k || !p || p <= 0) return; (groups[k.key] = groups[k.key] || { k, L: [] }).L.push({ p, d }); };
+  for (const t of allTx()) if (t.k === 'out' && !t.s && t.d >= from && t.n) add(t.n, t.p, t.d);
+  for (const c of S.caps || []) add(c.who, c.p, V.ymd(new Date(c.at)));
+  const have = subList().map(s => (subKey(s.n) || {}).key).filter(Boolean), out = [];
+  for (const { k, L } of Object.values(groups)) {
+    if (no[k.key] || have.some(h => h === k.key || h.includes(k.key) || k.key.includes(h))) continue;
+    L.sort((a, b) => a.d.localeCompare(b.d));
+    const last = L[L.length - 1], same = L.filter(x => Math.abs(x.p - last.p) <= Math.max(100, last.p * 0.1));
+    const gaps = same.slice(1).map((x, i) => dayDiff(same[i].d, x.d)).filter(g => g > 0);
+    const monthly = gaps.length && gaps.every(g => g >= 26 && g <= 35), weekly = gaps.length >= 2 && gaps.every(g => g >= 6 && g <= 8);
+    if (!monthly && !weekly && !(k.known && last.p < 10000)) continue;
+    const cyc = weekly ? 'w' : 'm', step = cyc === 'w' ? 7 : null;
+    let next = step ? V.addDays(last.d, 7) : addMonth(last.d);
+    while (next < td) next = step ? V.addDays(next, 7) : addMonth(next);
+    out.push({ key: k.key, n: k.name, p: last.p, cyc, next, last: last.d, n0: same.length, sure: monthly || weekly });
+  }
+  return out.sort((a, b) => b.sure - a.sure || b.n0 - a.n0 || b.last.localeCompare(a.last)).slice(0, 3);
+}
+function addMonth(d) {
+  const [y, m, dd] = d.split('-').map(Number), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
+  return ny + '-' + V.pad(nm) + '-' + V.pad(Math.min(dd, V.dim(ny, nm)));
+}
+function subSpotCard() {
+  const L = subSpots(); if (!L.length) return '';
+  return `<div class="card sspot"><h2 class="ch">Looks like a subscription</h2><p class="note-s" style="margin-top:0">From what you’ve spent. Add it to see renewals coming and get a warning the day before.</p>` +
+    L.map(x => `<div class="ssrow" data-key="${esc(x.key)}"><span class="cap" style="${tone(COLORS.peri)}">${lico('rep')}</span><span class="rt"><b translate="no">${esc(x.n)}</b>` +
+      `<small>${gbp(x.p)} ${T2(CYC[x.cyc][1], x.cyc === 'w' ? 'в неделю' : 'в месяц')} · ${x.n0 > 1 ? T2('paid ' + plural(x.n0, 'time') + ', last ' + V.ddmm(x.last), 'платежей: ' + x.n0 + ', последний ' + V.ddmm(x.last)) : T2('paid ', 'оплачено ') + V.ddmm(x.last)}</small></span>` +
+      `<span class="ss-b"><button class="btn" data-act="ss-no" data-v="${esc(x.key)}">Not one</button><button class="btn pri" data-act="ss-add" data-v="${esc(x.key)}">Add</button></span></div>`).join('') + '</div>';
+}
+function subSpotAdd(key) {
+  const x = subSpots().find(s => s.key === key); if (!x) return;
+  openSub(null); Object.assign(S.lsh, { n: x.n, amt: (x.p / 100).toFixed(2), cyc: x.cyc, next: x.next }); renderSheet();
+}
+function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMoney({ subNo: { [key]: 1 } }); toast(T2((x ? x.n : 'It') + ' won’t be suggested again', (x ? x.n : 'Это') + ' больше не будет предлагаться'), () => saveMoney({ subNo: { [key]: null } })); }
+
+/* ---------- phone time (OffScreen, Opal) ----------
+   Read on the phone from Android's own usage records ("Usage access"). It stays on the phone: nothing is saved
+   to your account, so the laptop doesn't show it. */
+Object.assign(S, { ptime: null, ptAt: 0, ptSig: '' });
+Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+async function phoneSync(force) {
+  if (!inApp() || !areaOn('phone')) return;
+  const wait = S.ptime && S.ptime.allowed ? 60000 : 3000;
+  if (!force && Date.now() - S.ptAt < wait) return;
+  S.ptAt = Date.now();
+  try {
+    const r = await nat('phoneTime'), T = (r && r.today) || {};
+    const sig = JSON.stringify([r.allowed, Math.round((T.ms || 0) / 60000), T.pickups, T.first, (T.apps || []).map(a => a.pkg + Math.round(a.ms / 60000))]);
+    S.ptime = r; if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
+  } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneSync(true); });
+const ptMin = ms => Math.round((ms || 0) / 60000);
+function phoneHead() {
+  const P = S.ptime, T = P && P.allowed && P.today;
+  return { h1: 'Phone time', sub: T ? hm(ptMin(T.ms)) + T2(' today · ', ' сегодня · ') + plural(T.pickups || 0, 'pickup') : 'How much you use your phone' };
+}
+function phoneTile(tile) {
+  const P = S.ptime, T = P && P.allowed && P.today;
+  if (!P) return tile('phone', '…', 'phone time today', 'Counting…');
+  if (!T) return tile('phone', '–', 'phone time today', 'Tap to switch on Usage access');
+  const avg = ptAvg();
+  return tile('phone', hm(ptMin(T.ms)), 'on your phone today', esc(plural(T.pickups || 0, 'pickup') + (avg ? ' · ' + (ptMin(T.ms) <= avg ? T2('under your average', 'меньше среднего') : T2('over your average', 'больше среднего')) : '')));
+}
+function ptAvg() { // average of the last 6 full days that had any use
+  const D = ((S.ptime && S.ptime.days) || []).slice(0, 6).map(d => ptMin(d.ms)).filter(m => m > 0);
+  return D.length >= 2 ? Math.round(D.reduce((a, b) => a + b, 0) / D.length) : null;
+}
+function phoneHTML() {
+  if (!inApp()) return '<div class="card"><p class="muted">Phone time works in the Dingus phone app, which can read how long your phone was in use.</p></div>';
+  const P = S.ptime;
+  if (!P) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
+  if (!P.allowed) return `<div class="card ptset"><span class="cap" style="${tone(COLORS.rose)}">${lico('phone')}</span><h2>See how much you use your phone</h2>` +
+    '<p>Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.</p>' +
+    `<ol class="ptsteps">${T2('<li>Tap <b>Switch on</b>.</li><li>Find <b>Dingus</b> in the list and tap it.</li><li>Turn on <b>Permit usage access</b>, then come back.</li>', '<li>Нажми <b>Включить</b>.</li><li>Найди <b>Dingus</b> в списке и нажми на него.</li><li>Включи доступ к истории использования и вернись сюда.</li>')}</ol>` +
+    '<p class="note-s">Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.</p>' +
+    '<div class="row2"><button class="btn pri" data-act="pt-allow">Switch on</button><button class="btn" data-act="pt-hide">Hide Phone time</button></div></div>';
+  const T = P.today, mins = ptMin(T.ms), avg = ptAvg(), n = new Date();
+  let h = `<div class="card pthero"><span class="mh-l">On your phone today</span><b class="mh-n num">${hm(mins)}</b>` +
+    `<p>${avg == null ? 'Your daily average shows here after a couple of days.' : mins <= avg ? T2(hm(avg - mins) + ' less than your daily average of ' + hm(avg) + ' so far.', 'Пока на ' + hm(avg - mins) + ' меньше, чем обычно (в среднем ' + hm(avg) + ' в день).') : T2(hm(mins - avg) + ' more than your daily average of ' + hm(avg) + '.', 'На ' + hm(mins - avg) + ' больше, чем обычно (в среднем ' + hm(avg) + ' в день).')}</p></div>`;
+  const lb = T.longest >= 60000 ? hm(ptMin(T.longest)) : '–';
+  h += `<div class="ptstats"><div><b class="num">${T.pickups || 0}</b><span>pickups</span></div><div><b class="num">${T.first ? hhmm(T.first) : '–'}</b><span>first pickup</span></div>` +
+    `<div><b class="num">${lb}</b><span>longest break</span>${T.longest >= 60000 ? `<small class="num">${hhmm(T.longFrom)}–${hhmm(T.longTo)}</small>` : ''}</div></div>`;
+  const H = T.hours || [], mx = Math.max(10, ...H.map(ptMin));
+  h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour today">${H.map((v, i) => `<i class="${i === n.getHours() ? 'ph-now' : i > n.getHours() ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(ptMin(v) / mx * 64))}px" title="${V.pad(i)}:00 · ${hm(ptMin(v))}"></i>`).join('')}</div>` +
+    '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>';
+  const A = T.apps || [], amx = Math.max(1, ...A.map(a => a.ms));
+  h += `<div class="card"><h2 class="ch">Most used today</h2>${A.length ? A.map(a => `<div class="ptapp">${a.icon ? `<img src="${a.icon}" alt="">` : `<span class="cap">${lico('phone')}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a.n)}</b><span class="num">${hm(ptMin(a.ms))}</span></span><i class="pa-bar"><i style="width:${Math.round(a.ms / amx * 100)}%"></i></i></span></div>`).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`;
+  const D = (P.days || []).slice(), dmx = Math.max(30, ...D.map(d => ptMin(d.ms)));
+  h += `<div class="card"><h2 class="ch">Last 7 days${avg != null ? `<span class="cn">${T2(hm(avg) + ' a day on average', 'в среднем ' + hm(avg) + ' в день')}</span>` : ''}</h2><div class="ptweek">${D.map((d, i) => `<div class="${i === D.length - 1 ? 'td' : ''}"><em class="num">${d.ms >= 60000 ? hm(ptMin(d.ms)) : ''}</em><i style="height:${Math.max(3, Math.round(ptMin(d.ms) / dmx * 76))}px"></i><span>${V.DAY_SHORT[V.weekday(d.d)].slice(0, 2)}</span></div>`).join('')}</div></div>`;
+  return h + `<p class="note-s ptnote">Counted by Android from when apps were open. It stays on this phone. <button class="lnk" data-act="pt-allow">Usage access settings</button></p>`;
+}
+
+/* ---------- this round's taps, typing, Back and after each redraw ---------- */
+function extraAct(act, b, v) {
+  switch (act) {
+    case 'sw': { const r = b.closest('.row'); if (r) swApply(r.dataset.id, r.dataset.date || null, v); break; }
+    case 'shop': shopTap(v); break;
+    case 'shop-tab': S.shopTab = v; render(); break;
+    case 'grow-ok': growClose(); break;
+    case 'wr-skip': if (S.wr) { S.wr.prep = 0; S.wr.reveal = 1; renderSheet(); } break;
+    case 'ss-add': subSpotAdd(v); break;
+    case 'ss-no': subSpotNo(v); break;
+    case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
+    case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
+    default: return foodAct(act, b, v);
+  }
+  return true;
+}
+function extraInput(e) { return foodInput(e); }
+function extraChange(e) { return foodChange(e); }
+function extraBack() {
+  if (growClose()) return true;
+  const r = document.querySelector('main .row.sw'); if (r) { swClose(r); return true; }
+  return foodBack();
+}
+function extraAfter() {
+  catColour();
+  try { petGrowCheck(); } catch (_) {}
+  if (S.view === 'home' || (S.view === 'life' && (!S.life || S.life === 'phone'))) phoneSync();
+  swHint();
+}
+
+/* =====================================================================================================
+   FOOD: calories and water (FatSecret, Cal AI, MyFitnessPal), kept simple.
+   A daily calorie goal (worked out with the Mifflin-St Jeor formula, or typed in), four meals, a built-in list of
+   everyday UK foods, your recent foods for one-tap logging, quick add, an online search of Open Food Facts
+   (including a barcode number), and glasses of water.
+   Data, under data/users/<uid>/ (never shared):
+     food                { goal:{kcal,p,c,f,glasses,glass,calc:{sex,age,h,w,act,aim}}, recent:{key:{n,por,kcal,p,c,f,k,t}} }
+     food/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { e:{id:{m:'b'|'l'|'d'|'s', n, por, q, kcal, p, c, f, at}}, w: ml } } }
+   ===================================================================================================== */
+Object.assign(S, { food: null, fdays: {}, fdLoaded: false, fday: null, fadd: null, fed: null, fg: null });
+const FS = { food: null, months: null };
+Object.assign(LP, {
+  food: 'M7 3v7.5a2 2 0 0 0 4 0V3M9 12.5V21M17 21V3c-2.2 1.2-3.5 4.2-3.5 8.2 0 2 1.5 3.3 3.5 3.3',
+  drop: 'M12 3.2s6 6.4 6 10.9a6 6 0 0 1-12 0c0-4.5 6-10.9 6-10.9z',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+});
+const MEALS = [['b', 'Breakfast'], ['l', 'Lunch'], ['d', 'Dinner'], ['s', 'Snacks']];
+const mealName = k => (MEALS.find(m => m[0] === k) || MEALS[3])[1];
+const MEALTO = { b: ['breakfast', 'в завтрак', 'завтрак'], l: ['lunch', 'в обед', 'обед'], d: ['dinner', 'в ужин', 'ужин'], s: ['snacks', 'в перекусы', 'перекус'] };
+const addTo = k => T2('Add to ' + MEALTO[k][0], 'Добавить ' + MEALTO[k][1]);
+const KC = () => T2('kcal', 'ккал'), GR = () => T2('g', 'г');
+function mealNow() { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 4 && h < 11 ? 'b' : h < 15 ? 'l' : h < 17 ? 's' : h < 22 ? 'd' : 's'; }
+
+// Everyday foods: [English, Russian, portion, portion in Russian, kcal, protein g, carbs g, fat g]. Typical values for the
+// portion shown (from UK food tables and common packs); the label on the pack is always more exact.
+const FOODS = [
+  ['Porridge with water', 'Овсянка на воде', '40g oats', '40 г овсянки', 150, 4.4, 24, 3.2],
+  ['Porridge with semi-skimmed milk', 'Овсянка на молоке', '40g oats, 200ml milk', '40 г овсянки, 200 мл молока', 244, 11.4, 33, 6.8],
+  ['Weetabix', 'Weetabix', '2 biscuits', '2 штуки', 136, 4.5, 26, 0.8],
+  ['Cornflakes', 'Кукурузные хлопья', '30g bowl', '30 г', 113, 2.1, 25, 0.3],
+  ['Granola', 'Гранола', '45g bowl', '45 г', 200, 4.5, 28, 7.5],
+  ['White bread', 'Белый хлеб', '1 slice', '1 ломтик', 94, 3.4, 18, 0.8],
+  ['Wholemeal bread', 'Цельнозерновой хлеб', '1 slice', '1 ломтик', 88, 4, 15, 1],
+  ['Bagel', 'Бейгл', '1 plain', '1 штука', 230, 9, 45, 1.5],
+  ['Butter', 'Сливочное масло', 'thin spread, 7g', 'тонкий слой, 7 г', 52, 0, 0, 5.8],
+  ['Peanut butter', 'Арахисовая паста', '1 tbsp, 15g', '1 ст. л., 15 г', 94, 3.8, 2, 7.7],
+  ['Jam', 'Джем', '1 tsp, 15g', '1 ч. л., 15 г', 39, 0, 9.6, 0],
+  ['Egg, boiled or poached', 'Яйцо варёное', '1 large', '1 крупное', 78, 6.3, 0.6, 5.3],
+  ['Egg, fried', 'Яичница из 1 яйца', '1 large', '1 крупное', 90, 6.3, 0.4, 7],
+  ['Scrambled eggs', 'Омлет-болтунья', '2 eggs', '2 яйца', 200, 13, 1.5, 15],
+  ['Omelette with cheese', 'Омлет с сыром', '2 eggs, 20g cheese', '2 яйца, 20 г сыра', 265, 18, 1, 21],
+  ['Bacon, grilled', 'Бекон', '2 rashers', '2 ломтика', 144, 12, 0, 10.5],
+  ['Sausage, pork', 'Колбаска свиная', '1 sausage', '1 штука', 120, 6, 4, 9],
+  ['Baked beans', 'Фасоль в томате', 'half a 415g tin', 'полбанки (207 г)', 164, 9.7, 26, 0.6],
+  ['Beans on toast', 'Фасоль на тостах', '2 slices, half a tin', '2 тоста, полбанки', 404, 16.5, 62, 8],
+  ['Cheese toastie', 'Тост с сыром', '2 slices, 40g cheese', '2 ломтика, 40 г сыра', 406, 17, 36, 22],
+  ['Croissant', 'Круассан', '1 croissant', '1 штука', 250, 5, 26, 14],
+  ['Banana', 'Банан', '1 medium', '1 средний', 105, 1.3, 27, 0.4],
+  ['Apple', 'Яблоко', '1 medium', '1 среднее', 75, 0.4, 20, 0.3],
+  ['Orange', 'Апельсин', '1 medium', '1 средний', 62, 1.2, 15, 0.2],
+  ['Grapes', 'Виноград', 'handful, 80g', 'горсть, 80 г', 53, 0.5, 14, 0.1],
+  ['Strawberries', 'Клубника', '80g', '80 г', 26, 0.6, 6, 0.2],
+  ['Blueberries', 'Черника', '80g', '80 г', 46, 0.6, 11, 0.3],
+  ['Greek yogurt, 0% fat', 'Греческий йогурт 0%', '150g', '150 г', 81, 15.5, 4.5, 0.3],
+  ['Fruit yogurt', 'Фруктовый йогурт', '1 pot, 120g', '1 баночка, 120 г', 110, 5, 17, 2.5],
+  ['Semi-skimmed milk', 'Молоко 1,7%', '200ml glass', 'стакан 200 мл', 94, 7, 9.4, 3.4],
+  ['Orange juice', 'Апельсиновый сок', '150ml glass', 'стакан 150 мл', 65, 1, 15, 0],
+  ['Tea or coffee with milk', 'Чай или кофе с молоком', '1 mug', '1 кружка', 15, 1, 1.5, 0.5],
+  ['Sugar', 'Сахар', '1 tsp', '1 ч. л.', 16, 0, 4, 0],
+  ['Latte', 'Латте', 'medium, semi-skimmed', 'средний', 150, 10, 15, 5.5],
+  ['Cappuccino', 'Капучино', 'medium', 'средний', 110, 7, 10, 4],
+  ['Hot chocolate', 'Горячий шоколад', '1 mug, with milk', '1 кружка, на молоке', 200, 8, 28, 6],
+  ['Sandwich, chicken salad', 'Сэндвич с курицей', 'shop-bought', 'из магазина', 330, 23, 36, 10],
+  ['Sandwich, egg mayo', 'Сэндвич с яйцом и майонезом', 'shop-bought', 'из магазина', 350, 14, 33, 17],
+  ['Sandwich, tuna mayo', 'Сэндвич с тунцом', 'shop-bought', 'из магазина', 380, 20, 36, 16],
+  ['Sandwich, cheese and pickle', 'Сэндвич с сыром', 'shop-bought', 'из магазина', 450, 18, 44, 21],
+  ['Wrap, chicken', 'Ролл с курицей', 'shop-bought', 'из магазина', 420, 25, 45, 14],
+  ['Crisps', 'Чипсы', '25g bag', 'пачка 25 г', 131, 1.5, 13, 8],
+  ['Milk chocolate bar', 'Молочный шоколад', '45g bar', 'плитка 45 г', 240, 3.4, 26, 13.4],
+  ['Chocolate wafer bar', 'Вафельный батончик', '4 fingers', '4 палочки', 213, 2.7, 26, 11],
+  ['Dark chocolate', 'Тёмный шоколад', '2 squares, 20g', '2 дольки, 20 г', 120, 1.6, 9, 8.4],
+  ['Cereal bar', 'Злаковый батончик', '1 bar', '1 батончик', 120, 2, 20, 4],
+  ['Protein bar', 'Протеиновый батончик', '1 bar, 60g', '1 батончик, 60 г', 220, 20, 20, 7],
+  ['Biscuit, digestive', 'Печенье овсяное', '1 biscuit', '1 штука', 71, 1, 9.5, 3.2],
+  ['Biscuit, chocolate digestive', 'Печенье в шоколаде', '1 biscuit', '1 штука', 84, 1, 10.5, 4],
+  ['Cookie, large', 'Большое печенье', '1 cookie', '1 штука', 280, 3.5, 36, 13],
+  ['Muffin', 'Маффин', '1 large', '1 большой', 400, 5, 50, 20],
+  ['Doughnut', 'Пончик', '1 doughnut', '1 штука', 250, 4, 33, 11],
+  ['Cake', 'Торт', '1 slice', '1 кусок', 300, 3.5, 40, 14],
+  ['Ice cream', 'Мороженое', '2 scoops', '2 шарика', 200, 3.5, 24, 10],
+  ['Almonds', 'Миндаль', 'handful, 30g', 'горсть, 30 г', 180, 6.3, 2, 16],
+  ['Peanuts', 'Арахис', 'handful, 30g', 'горсть, 30 г', 178, 7.5, 3, 15],
+  ['Rice cakes', 'Рисовые хлебцы', '2 cakes', '2 штуки', 60, 1.3, 12.5, 0.4],
+  ['Hummus', 'Хумус', '2 tbsp, 50g', '2 ст. л., 50 г', 150, 3.6, 6, 12],
+  ['Avocado', 'Авокадо', 'half', 'половина', 110, 1.4, 6, 10],
+  ['Cheddar cheese', 'Сыр чеддер', '30g', '30 г', 125, 7.6, 0, 10.4],
+  ['Jacket potato', 'Печёный картофель', '1 medium, 200g', '1 средний, 200 г', 185, 5, 42, 0.2],
+  ['Tuna', 'Тунец', '1 tin, drained', '1 банка', 120, 27, 0, 1],
+  ['Pasta', 'Макароны', '75g dry, cooked', '75 г сухих', 265, 9.5, 53, 1.4],
+  ['Rice', 'Рис', '75g dry, cooked', '75 г сухого', 265, 6, 58, 0.7],
+  ['Microwave rice', 'Рис быстрого приготовления', 'half a pouch, 125g', 'полпакета, 125 г', 185, 4, 39, 2],
+  ['Instant noodle pot', 'Лапша быстрого приготовления', '1 pot', '1 стаканчик', 385, 9, 55, 14],
+  ['Instant noodles', 'Лапша в пакете', '1 packet', '1 пачка', 400, 9, 55, 16],
+  ['Spaghetti bolognese', 'Спагетти болоньезе', '1 plate', '1 тарелка', 550, 30, 65, 18],
+  ['Chilli con carne with rice', 'Чили кон карне с рисом', '1 plate', '1 тарелка', 600, 35, 70, 18],
+  ['Chicken stir fry with noodles', 'Курица с лапшой вок', '1 plate', '1 тарелка', 550, 35, 60, 16],
+  ['Chicken fajitas', 'Фахитос с курицей', '2 wraps', '2 лепёшки', 600, 40, 60, 18],
+  ['Roast dinner', 'Воскресный обед (жаркое)', '1 plate', '1 тарелка', 750, 40, 70, 30],
+  ['Lasagne, ready meal', 'Лазанья (готовая)', '400g', '400 г', 540, 28, 50, 24],
+  ['Macaroni cheese, ready meal', 'Макароны с сыром (готовые)', '400g', '400 г', 600, 24, 64, 26],
+  ['Chicken tikka masala with rice', 'Курица тикка масала с рисом', 'ready meal, 400g', 'готовое, 400 г', 600, 30, 70, 20],
+  ['Chicken breast', 'Куриная грудка', '1 cooked, 140g', '1 штука, 140 г', 230, 43, 0, 5],
+  ['Salmon fillet', 'Филе лосося', '1 baked, 120g', '1 штука, 120 г', 245, 26, 0, 15.5],
+  ['Beef mince, 5% fat', 'Говяжий фарш 5%', '125g', '125 г', 155, 26, 0, 6],
+  ['Tofu', 'Тофу', '100g', '100 г', 120, 13, 2, 7],
+  ['Lentils', 'Чечевица', '100g cooked', '100 г варёной', 116, 9, 20, 0.4],
+  ['Chickpeas', 'Нут', 'half a tin, drained', 'полбанки', 145, 8, 18, 3],
+  ['Falafel', 'Фалафель', '3 pieces', '3 штуки', 200, 8, 18, 11],
+  ['Soup', 'Суп', 'half a tin, 200g', 'полбанки, 200 г', 115, 2, 14, 5.5],
+  ['Side salad', 'Салат', '1 bowl', '1 миска', 20, 1, 3, 0.2],
+  ['Broccoli', 'Брокколи', '80g', '80 г', 27, 3, 2, 0.5],
+  ['Carrots', 'Морковь', '80g', '80 г', 26, 0.5, 6, 0.2],
+  ['Peas', 'Горошек', '80g', '80 г', 56, 4.5, 8, 1],
+  ['Sweetcorn', 'Кукуруза', '80g', '80 г', 66, 2.3, 12, 1],
+  ['Pizza, takeaway', 'Пицца (доставка)', '1 large slice', '1 большой кусок', 280, 12, 32, 11],
+  ['Pizza, frozen', 'Пицца замороженная', 'half a pizza', 'половина', 380, 16, 45, 14],
+  ['Burger, fast food', 'Бургер', '1 double burger', '1 двойной', 500, 26, 43, 25],
+  ['Fries', 'Картофель фри', 'medium', 'средняя порция', 340, 4, 43, 16],
+  ['Chicken nuggets', 'Куриные наггетсы', '6 nuggets', '6 штук', 260, 15, 17, 14],
+  ['Oven chips', 'Картофель фри из духовки', '150g', '150 г', 240, 4, 37, 8],
+  ['Fish and chips', 'Рыба с картошкой фри', 'chip shop', 'порция', 950, 40, 100, 45],
+  ['Sausage roll', 'Сосиска в тесте', '1 roll', '1 штука', 330, 8, 24, 22],
+  ['Sushi', 'Суши', 'pack of 8', 'набор из 8', 330, 11, 60, 4],
+  ['Tortilla wrap', 'Тортилья', '1 wrap', '1 лепёшка', 190, 5, 32, 4],
+  ['Cola', 'Кола', '330ml can', 'банка 330 мл', 139, 0, 35, 0],
+  ['Diet cola', 'Кола без сахара', '330ml can', 'банка 330 мл', 1, 0, 0, 0],
+  ['Energy drink', 'Энергетик', '500ml can', 'банка 500 мл', 230, 0, 55, 0],
+  ['Energy drink, sugar-free', 'Энергетик без сахара', '500ml can', 'банка 500 мл', 10, 0, 1, 0],
+  ['Smoothie', 'Смузи', '250ml bottle', 'бутылка 250 мл', 130, 1.5, 30, 0.3],
+  ['Protein shake', 'Протеиновый коктейль', '1 scoop with water', '1 мерная ложка на воде', 120, 24, 3, 1.5],
+  ['Beer or lager', 'Пиво', '1 pint, 4%', '1 пинта, 4%', 180, 1.5, 13, 0],
+  ['Cider', 'Сидр', '1 pint', '1 пинта', 210, 0, 24, 0],
+  ['Wine', 'Вино', '175ml glass', 'бокал 175 мл', 160, 0, 4.5, 0],
+  ['Spirit', 'Крепкий алкоголь', 'single, 25ml', 'порция 25 мл', 55, 0, 0, 0],
+];
+const POPULAR = ['Porridge with semi-skimmed milk', 'Banana', 'Sandwich, chicken salad', 'Crisps', 'Pasta', 'Chicken breast', 'Latte', 'Apple', 'Spaghetti bolognese', 'Milk chocolate bar'];
+const fRu = () => typeof RUON !== 'undefined' && RUON;
+const fnm = x => fRu() ? x[1] : x[0], fpor = x => fRu() ? x[3] : x[2];
+const fFromList = x => ({ n: fnm(x), por: fpor(x), kcal: x[4], p: x[5], c: x[6], f: x[7], en: x[0] });
+
+/* ---------- connecting and saving ---------- */
+function foodConnect(db, uid) {
+  try { FS.food = db.doc('data/users/' + uid + '/food'); FS.months = FS.food.collection('months'); } catch (_) { return; }
+  const redraw = () => { if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'fadd' || S.sheet === 'fgoal') renderSheet(); };
+  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, () => {});
+  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, () => {});
+}
+function saveFood(part) { S.food = deep(S.food || { goal: null, recent: {} }, part); mergeTo(FS.food, 'food', part); scheduleRender(); }
+function saveDay(d, part) {
+  S.fdays = Object.assign({}, S.fdays, { [d]: deep(S.fdays[d] || {}, part) });
+  if (FS.months) mergeTo(FS.months.doc(d.slice(0, 7)), 'fm' + d.slice(0, 7), { d: { [d]: part } });
+  scheduleRender();
+}
+const fEntries = d => kept((S.fdays[d] || {}).e).map(([id, e]) => Object.assign({}, e, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
+const fWater = d => (S.fdays[d] || {}).w || 0;
+function fTot(d) {
+  const t = { kcal: 0, p: 0, c: 0, f: 0 };
+  for (const e of fEntries(d)) { t.kcal += e.kcal || 0; t.p += e.p || 0; t.c += e.c || 0; t.f += e.f || 0; }
+  t.kcal = Math.round(t.kcal); return t;
+}
+function fGoal() {
+  const g = (S.food && S.food.goal) || {}, kcal = g.kcal || 0;
+  return { kcal, p: g.p || Math.round(kcal * 0.2 / 4), c: g.c || Math.round(kcal * 0.5 / 4), f: g.f || Math.round(kcal * 0.3 / 9), glasses: g.glasses || 8, glass: g.glass || 250, calc: g.calc || null };
+}
+const r1 = v => Math.round(v * 10) / 10;
+const kc = n => Math.round(n).toLocaleString('en-GB');
+function logFood(d, m, x, q) {
+  const id = newId(), e = { m, n: String(x.n).slice(0, 80), por: String(x.por || '').slice(0, 60), q, kcal: Math.round(x.kcal * q), p: r1((x.p || 0) * q), c: r1((x.c || 0) * q), f: r1((x.f || 0) * q), at: Date.now() };
+  if (x.per100) e.g = q * 100;
+  saveDay(d, { e: { [id]: e } });
+  const key = skey(x.n + ' ' + (x.por || '')).slice(0, 90), was = ((S.food && S.food.recent) || {})[key];
+  saveFood({ recent: { [key]: { n: x.n, por: x.por || '', kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, per100: !!x.per100, sv: x.sv || 0, k: ((was && was.k) || 0) + 1, t: Date.now() } } });
+  haptic('light');
+  return id;
+}
+function dropEntry(d, id) { const e = (S.fdays[d] || {}).e || {}, old = e[id]; if (!old) return; saveDay(d, { e: { [id]: null } }); toast(T2('Removed ', 'Удалено: ') + old.n, () => saveDay(d, { e: { [id]: old } })); }
+
+/* ---------- the Food page ---------- */
+function foodDay() { const td = todayStr(); return S.fday && S.fday <= td ? S.fday : td; }
+function foodHead() {
+  const d = foodDay(), T = fTot(d), G = fGoal();
+  const when = d === todayStr() ? T2(' today', ' сегодня') : T2(' on ', ' · ') + shortDay(d);
+  return { h1: 'Food', sub: !S.food ? 'Calories and water' : G.kcal ? (T.kcal <= G.kcal ? T2(kc(G.kcal - T.kcal) + ' kcal left', 'Осталось ' + kc(G.kcal - T.kcal) + ' ккал') : T2(kc(T.kcal - G.kcal) + ' kcal over', 'Больше нормы на ' + kc(T.kcal - G.kcal) + ' ккал')) + when : kc(T.kcal) + ' ' + KC() + when };
+}
+function foodTile(tile) {
+  const td = todayStr(), T = fTot(td), G = fGoal(), gl = Math.floor(fWater(td) / G.glass);
+  if (!S.food) return tile('food', '…', 'kcal today', 'Loading…');
+  const water = T2('Water ' + gl + ' of ' + G.glasses + ' glasses', 'Вода: ' + gl + ' из ' + G.glasses + ' стаканов');
+  if (!G.kcal) return tile('food', kc(T.kcal), 'kcal eaten today', esc(T.kcal ? water : 'Tap to set a daily goal'));
+  return tile('food', T.kcal <= G.kcal ? kc(G.kcal - T.kcal) : kc(T.kcal - G.kcal), T.kcal <= G.kcal ? 'kcal left today' : 'kcal over today', esc(kc(T.kcal) + T2(' eaten · ', ' съедено · ') + water));
+}
+function foodRing(T, G) {
+  const R = 54, C = 2 * Math.PI * R, fr = G.kcal ? Math.min(1, T.kcal / G.kcal) : 0, over = G.kcal && T.kcal > G.kcal;
+  return `<svg class="fring${over ? ' over' : ''}" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="fr-bg"/>` +
+    (fr > 0 ? `<circle cx="64" cy="64" r="${R}" class="fr-fg" stroke-dasharray="${(C * fr).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 64 64)"/>` : '') + '</svg>';
+}
+function macroBar(l, v, g, col) {
+  return `<div class="fmac" style="--mc:${col}"><span class="fm-l">${l}</span><i class="fm-bar"><i style="width:${g ? Math.min(100, Math.round(v / g * 100)) : 0}%"></i></i><span class="fm-v num">${Math.round(v)}${g ? ' / ' + g : ''} ${GR()}</span></div>`;
+}
+function foodHTML() {
+  if (!S.food) return `<div class="card"><p class="muted ldrow">${LOADER}Loading your food diary…</p></div>`;
+  const d = foodDay(), td = todayStr(), T = fTot(d), G = fGoal(), E = fEntries(d);
+  let h = `<div class="fdnav"><button class="ib" data-act="fd-nav" data-v="-1" aria-label="Day before">${I.left}</button><b>${d === td ? 'Today' : d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(d)}</b>` +
+    `<button class="ib" data-act="fd-nav" data-v="1" aria-label="Day after"${d >= td ? ' disabled' : ''}>${I.chev}</button></div>`;
+  if (!G.kcal) h += `<div class="card fsetup"><span class="cap" style="${tone(COLORS.sage)}">${lico('food')}</span><h2>Set a daily calorie goal</h2>` +
+    '<p>Dingus can work it out from your height, weight, age and how active you are, or you can type your own number.</p>' +
+    `<div class="row2"><button class="btn pri" data-act="fg-open" data-v="calc">Work it out</button><button class="btn" data-act="fg-open" data-v="manual">Type a number</button></div>` +
+    (T.kcal ? `<p class="note-s">${T2(`So far ${d === td ? 'today' : 'that day'}: ${kc(T.kcal)} kcal.`, `${d === td ? 'Сегодня' : 'В тот день'} пока ${kc(T.kcal)} ккал.`)}</p>` : '') + '</div>';
+  else {
+    const left = G.kcal - T.kcal;
+    h += `<div class="card fhero"><div class="fh-ring">${foodRing(T, G)}<span class="fh-c"><b class="num">${kc(Math.abs(left))}</b><small>${left >= 0 ? 'kcal left' : 'kcal over'}</small></span></div>` +
+      `<div class="fh-t"><p class="fh-sum"><span><b class="num">${kc(T.kcal)}</b> eaten</span><span><b class="num">${kc(G.kcal)}</b> goal</span></p>` +
+      macroBar('Protein', T.p, G.p, '#FF8F5C') + macroBar('Carbs', T.c, G.c, '#FFD35C') + macroBar('Fat', T.f, G.f, '#5EC4FF') + '</div></div>';
+  }
+  h += waterCard(d, G);
+  h += '<div class="card fmeals">' + MEALS.map(([k, l]) => {
+    const L = E.filter(e => (e.m || 's') === k), sum = L.reduce((a, e) => a + (e.kcal || 0), 0);
+    return `<div class="fmeal"><div class="fm-h"><h3>${l}</h3>${L.length ? `<span class="num">${kc(sum)} ${KC()}</span>` : ''}<button class="ib fm-add" data-act="f-add" data-v="${k}" aria-label="${addTo(k)}">${lico('plus')}</button></div>` +
+      (L.length ? L.map(e => `<button class="frow" data-act="f-edit" data-v="${esc(e.id)}"><span class="rt"><b translate="no">${esc(e.n)}</b><small>${esc(porText(e))}</small></span><span class="num">${kc(e.kcal)}</span></button>`).join('')
+        : `<button class="fm-empty" data-act="f-add" data-v="${k}">${T2('Add ' + l.toLowerCase(), 'Добавить ' + MEALTO[k][2])}</button>`) + '</div>';
+  }).join('') + '</div>';
+  h += foodWeek(G);
+  return h + `<div class="ffoot"><button class="btn" data-act="fg-open" data-v="${G.calc ? 'calc' : G.kcal ? 'manual' : 'calc'}">${G.kcal ? 'Change goals' : 'Set goals'}</button></div>` +
+    '<p class="note-s fnote">Calories are typical values. The label on the pack is more exact. Goals are a rough guide, not medical advice.</p>';
+}
+function porText(e) {
+  const q = e.q || 1;
+  if (e.g) return Math.round(e.g) + ' ' + GR();
+  if (!e.por) return q === 1 ? '' : r1(q) + ' ×';
+  return (q === 1 ? '' : (q === 0.5 ? '½' : q === 1.5 ? '1½' : String(r1(q))) + ' × ') + e.por;
+}
+function waterCard(d, G) {
+  const ml = fWater(d), n = Math.floor(ml / G.glass), max = Math.max(G.glasses, n);
+  let g = '';
+  for (let i = 1; i <= max; i++) g += `<button class="wgl${i <= n ? ' on' : ''}${i > G.glasses ? ' xtra' : ''}" data-act="fw" data-v="${i}" aria-label="${T2(i + ' glass' + (i > 1 ? 'es' : ''), i + ' ' + ruN(i, 'стакан', 'стакана', 'стаканов'))}" aria-pressed="${i <= n}"><svg viewBox="0 0 24 30" aria-hidden="true"><path class="wg-o" d="M3 3h18l-2.2 23a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8z"/><path class="wg-w" d="M4.3 11h15.4l-1.6 15a1.2 1.2 0 0 1-1.2 1H7.1a1.2 1.2 0 0 1-1.2-1z"/></svg></button>`;
+  const fL = v => ((v / 1000).toFixed(2).replace(/\.?0+$/, '') || '0').replace('.', RUON ? ',' : '.'), L = fL(ml), GL = fL(G.glasses * G.glass);
+  return `<div class="card fwater"><div class="fw-h"><h2 class="ch">${lico('drop')}Water</h2><span class="num">${T2(`${L} L of ${GL} L`, `${L} л из ${GL} л`)}</span></div><div class="wgls">${g}</div>` +
+    `<div class="fw-f"><button class="btn" data-act="fw-minus"${ml ? '' : ' disabled'} aria-label="Remove a glass">${lico('minus')}</button><button class="btn pri" data-act="fw-plus">${lico('plus')}${T2(G.glass + ' ml glass', 'Стакан ' + G.glass + ' мл')}</button></div></div>`;
+}
+function foodWeek(G) {
+  const td = todayStr(), mon = V.mondayOf(foodDay()), V7 = Array.from({ length: 7 }, (_, i) => V.addDays(mon, i)), vals = V7.map(d => fTot(d).kcal);
+  if (!vals.some(Boolean)) return '';
+  const mx = Math.max(G.kcal || 0, ...vals, 500), logged = vals.filter(Boolean), avg = Math.round(logged.reduce((a, b) => a + b, 0) / logged.length);
+  const line = G.kcal ? `<div class="mline" style="bottom:${21 + Math.round(G.kcal / mx * 76)}px"><span>${kc(G.kcal)}</span></div>` : '';
+  return `<div class="card"><h2 class="ch">This week<span class="cn num">${T2(kc(avg) + ' kcal a day on average', 'в среднем ' + kc(avg) + ' ккал в день')}</span></h2><div class="mweek fweek">${line}<div class="fw-b">` +
+    V7.map((d, i) => `<div class="fwd${d === td ? ' td' : ''}${d > td ? ' fut' : ''}"><em class="num">${vals[i] ? kc(vals[i]) : ''}</em><i style="height:${Math.max(3, Math.round(vals[i] / mx * 76))}px"></i><span>${V.DAY_SHORT[V.weekday(d)].slice(0, 2)}</span></div>`).join('') + '</div></div></div>';
+}
+
+/* ---------- adding food ---------- */
+function foodAdd(m) {
+  S.fadd = { m: m || mealNow(), q: '', pick: null, mult: 1, quick: false, qn: '', qk: '', qp: '', qc: '', qf: '', web: null, webQ: '', busy: false };
+  openSheet('fadd');
+  if (isWide()) setTimeout(() => { const el = $('#fa-q'); if (el) el.focus(); }, 80);
+}
+function fScore(name, q) {
+  const n = name.toLowerCase(); if (n.startsWith(q)) return 3; if (n.split(/[\s,]+/).some(w => w.startsWith(q))) return 2; return n.includes(q) ? 1 : 0;
+}
+function fResults() {
+  const q = S.fadd.q.trim().toLowerCase(), rec = kept(S.food && S.food.recent).map(([k, x]) => Object.assign({ key: k, rec: true }, x));
+  if (!q) {
+    const R = rec.sort((a, b) => (b.k || 0) * 2 + (b.t || 0) / 864e5 / 7 - ((a.k || 0) * 2 + (a.t || 0) / 864e5 / 7)).slice(0, 8);
+    const pop = POPULAR.map(n => FOODS.find(x => x[0] === n)).filter(Boolean).map(fFromList).filter(x => !R.some(r => r.n === x.n));
+    return { R, P: pop };
+  }
+  const words = q.split(/\s+/);
+  const match = n => words.every(w => fScore(n, w) > 0) ? words.reduce((a, w) => a + fScore(n, w), 0) : 0;
+  const R = rec.map(x => [x, match(x.n)]).filter(z => z[1]).sort((a, b) => b[1] - a[1] || (b[0].k || 0) - (a[0].k || 0)).map(z => z[0]).slice(0, 6);
+  const P = FOODS.map(x => [x, Math.max(match(x[0]), match(x[1]))]).filter(z => z[1]).sort((a, b) => b[1] - a[1]).map(z => fFromList(z[0])).filter(x => !R.some(r => r.n === x.n)).slice(0, 30);
+  return { R, P };
+}
+const fKey = x => esc(JSON.stringify({ n: x.n, por: x.por, kcal: x.kcal, p: x.p, c: x.c, f: x.f, per100: !!x.per100, sv: x.sv || 0 }));
+function fRow(x) {
+  const per = x.per100 ? T2('per 100 g', 'на 100 г') : x.por;
+  return `<div class="farow"><button class="fa-t" data-act="fa-pick" data-x="${fKey(x)}"><b translate="no">${esc(x.n)}</b><small>${esc(per || '')}${per ? ' · ' : ''}<span class="num">${kc(x.kcal)} ${KC()}</span></small></button>` +
+    `<button class="ib fa-q" data-act="fa-quick" data-x="${fKey(x)}" aria-label="${T2('Add ', 'Добавить ')}${esc(x.n)}">${lico('plus')}</button></div>`;
+}
+function fResultsHTML() {
+  const A = S.fadd, q = A.q.trim();
+  if (A.web) {
+    const W = A.web;
+    let h = `<p class="fa-sec">${W.busy ? LOADER + 'Searching Open Food Facts…' : W.err ? '' : 'From Open Food Facts'}</p>`;
+    if (W.err) h += `<p class="note-s">${esc(W.err)}</p>`;
+    if (W.L) h += W.L.length ? W.L.map(fRow).join('') : '<p class="muted">Nothing found online. Try fewer words, or use Quick add.</p>';
+    return h + '<button class="lnk" data-act="fa-local">Back to everyday foods</button>';
+  }
+  const { R, P } = fResults();
+  let h = '';
+  if (R.length) h += `<p class="fa-sec">${q ? 'Yours' : 'Recent'}</p>` + R.map(fRow).join('');
+  if (P.length) h += `<p class="fa-sec">${q ? 'Everyday foods' : 'Popular'}</p>` + P.map(fRow).join('');
+  if (q && !R.length && !P.length) h += '<p class="muted">Not in the everyday list.</p>';
+  if (q) h += /^\d{8,14}$/.test(q) ? `<button class="btn wide fa-web" data-act="fa-web">${lico('scan')}${T2('Look up barcode ', 'Найти штрихкод ')}${esc(q)}</button>`
+    : `<button class="btn wide fa-web" data-act="fa-web">${lico('globe')}${T2(`Search online for “${esc(q)}”`, `Искать в интернете «${esc(q)}»`)}</button>`;
+  return h;
+}
+function faddHTML() {
+  const A = S.fadd; if (!A) return '';
+  const seg = `<div class="seg fa-meal" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button data-act="fa-meal" data-v="${k}" aria-pressed="${A.m === k}">${l}</button>`).join('')}</div>`;
+  if (A.pick) return fPickHTML(seg);
+  if (A.quick) return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle">Quick add</h2>${xBtn}</div>${seg}` +
+    `<div class="fld"><label for="fq-n">What was it? <span class="muted">Optional</span></label><input id="fq-n" class="tin tsm" maxlength="60" placeholder="e.g. Mum’s curry" value="${esc(A.qn)}"></div>` +
+    `<div class="fld"><label for="fq-k">Calories</label><div class="amt-in"><input id="fq-k" class="tin" inputmode="numeric" placeholder="0" value="${esc(A.qk)}"><span>kcal</span></div></div>` +
+    `<div class="fld"><span class="lb">Protein, carbs and fat <span class="muted">Optional, in grams</span></span><div class="fq-m"><input id="fq-p" class="tin tsm" inputmode="decimal" placeholder="Protein" value="${esc(A.qp)}"><input id="fq-c" class="tin tsm" inputmode="decimal" placeholder="Carbs" value="${esc(A.qc)}"><input id="fq-f" class="tin tsm" inputmode="decimal" placeholder="Fat" value="${esc(A.qf)}"></div></div>` +
+    `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fq-save">${addTo(A.m)}</button></div>`;
+  return `<div class="sh-h"><h2 id="shTitle">Add food</h2>${xBtn}</div>${seg}` +
+    `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
+    `<button class="lnk fa-qk" data-act="fa-quickform">Quick add calories</button><div id="fa-res" class="fa-res">${fResultsHTML()}</div>`;
+}
+function fPickHTML(seg) {
+  const A = S.fadd, x = A.pick, q = A.mult;
+  const kcal = Math.round(x.kcal * q), mac = ['p', 'c', 'f'].map(k => r1((x[k] || 0) * q));
+  let amt;
+  if (x.per100) amt = `<div class="fld"><label for="fa-g">How much</label><div class="amt-in"><input id="fa-g" class="tin" inputmode="decimal" value="${esc(String(Math.round(q * 100)))}"><span>g</span></div>` +
+    (x.sv ? `<div class="chips"><button class="chip" data-act="fa-g" data-v="${x.sv}">${T2('1 serving, ' + x.sv + ' g', '1 порция, ' + x.sv + ' г')}</button><button class="chip" data-act="fa-g" data-v="100">100 ${GR()}</button></div>` : '') + '</div>';
+  else amt = `<div class="fld"><span class="lb">How much <span class="muted">${T2(esc(x.por || '1 portion') + ' each', 'порция: ' + esc(x.por || '1'))}</span></span><div class="chips fa-mult">${[0.5, 1, 1.5, 2, 3].map(m => `<button class="chip" data-act="fa-mult" data-v="${m}" aria-pressed="${q === m}">${m === 0.5 ? '½' : m === 1.5 ? '1½' : m}</button>`).join('')}` +
+    `<input id="fa-mx" class="tin tsm" inputmode="decimal" aria-label="Number of portions" placeholder="Other" value="${[0.5, 1, 1.5, 2, 3].includes(q) ? '' : esc(String(q))}"></div></div>`;
+  return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle" translate="no">${esc(x.n)}</h2>${xBtn}</div>${seg}${amt}` +
+    `<div class="fa-sum"><b class="num" id="fa-kc">${kc(kcal)}</b><span>kcal</span><span class="fa-mac num" id="fa-mac">${macLine(mac)}</span></div>` +
+    `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fa-add">${addTo(A.m)}</button></div>`;
+}
+function macLine(m) { return T2(`Protein ${m[0]} g · Carbs ${m[1]} g · Fat ${m[2]} g`, `Белки ${m[0]} г · Углеводы ${m[1]} г · Жиры ${m[2]} г`);
+}
+function fPickSum() {
+  const A = S.fadd, x = A && A.pick; if (!x) return;
+  const k = $('#fa-kc'), m = $('#fa-mac'); if (k) k.textContent = kc(x.kcal * A.mult);
+  if (m) m.textContent = macLine(['p', 'c', 'f'].map(k => r1((x[k] || 0) * A.mult)));
+}
+function fAdded(x, q) {
+  const A = S.fadd, d = foodDay();
+  logFood(d, A.m, x, q);
+  toast(T2(`Added to ${MEALTO[A.m][0]} · ${kc(x.kcal * q)} kcal`, `Добавлено ${MEALTO[A.m][1]} · ${kc(x.kcal * q)} ккал`));
+}
+
+/* online: Open Food Facts (free, no account). The phone app fetches it directly; the website asks the browser. */
+async function fWeb() {
+  const A = S.fadd, q = A.q.trim(); if (!q) return;
+  A.web = { busy: true, q }; fResDraw();
+  const code = /^\d{8,14}$/.test(q);
+  const url = code ? `https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=code,product_name,brands,nutriments,serving_size,serving_quantity`
+    : `https://uk.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,brands,nutriments,serving_size,serving_quantity`;
+  let data = null, err = null;
+  try {
+    if (inApp()) { const r = await nat('fetchText', { url, ua: 'Dingus/1.0 (personal planner app)' }); data = JSON.parse(r.text || 'null'); }
+    else { const r = await fetch(url); data = await r.json(); }
+  } catch (e) { err = 'Couldn’t reach Open Food Facts. Check your internet, or use Quick add.'; }
+  if (S.fadd !== A || !A.web || A.web.q !== q) return;
+  const P = data ? (code ? (data.product ? [data.product] : []) : (data.products || [])) : [];
+  A.web = { q, err, L: err ? null : P.map(offFood).filter(Boolean).slice(0, 20) };
+  fResDraw();
+}
+function offFood(p) {
+  const n = p.nutriments || {}; let k = +n['energy-kcal_100g']; if (!k && n.energy_100g) k = n.energy_100g / 4.184;
+  const name = String(p.product_name || '').trim(); if (!name || !(k >= 0) || !isFinite(k)) return null;
+  const brand = String(p.brands || '').split(',')[0].trim();
+  return { n: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name, por: p.serving_size ? '1 serving ' + p.serving_size : '', kcal: Math.round(k),
+    p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0), per100: true, sv: Math.round(+p.serving_quantity || 0) || 0 };
+}
+function fResDraw() { const el = $('#fa-res'); if (el && S.sheet === 'fadd') el.innerHTML = fResultsHTML(); else if (S.sheet === 'fadd') renderSheet(); }
+
+/* ---------- editing an entry ---------- */
+function fEdit(id) {
+  const d = foodDay(), e = ((S.fdays[d] || {}).e || {})[id]; if (!e) return;
+  S.fed = { d, id, m: e.m || 's', q: e.g ? e.g : e.q || 1, g: !!e.g };
+  openSheet('fedit');
+}
+function feditHTML() {
+  const E = S.fed, e = E && ((S.fdays[E.d] || {}).e || {})[E.id]; if (!e) return '';
+  const base = e.g ? e.kcal / e.g : e.kcal / (e.q || 1), now = Math.round(base * E.q);
+  return `<div class="sh-h"><h2 id="shTitle" translate="no">${esc(e.n)}</h2>${xBtn}</div>` +
+    `<div class="seg fa-meal" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button data-act="fe-meal" data-v="${k}" aria-pressed="${E.m === k}">${l}</button>`).join('')}</div>` +
+    `<div class="fld"><label for="fe-q">${E.g ? 'Grams' : 'Portions'} <span class="muted">${esc(E.g ? '' : e.por || '')}</span></label><div class="amt-in"><input id="fe-q" class="tin" inputmode="decimal" value="${esc(String(E.q))}"><span>${E.g ? 'g' : '×'}</span></div></div>` +
+    `<div class="fa-sum"><b class="num" id="fe-kc">${kc(now)}</b><span>kcal</span></div>` +
+    `<div class="sh-f"><button class="btn del" data-act="fe-del">Remove</button><span class="sp"></span><button class="btn pri" data-act="fe-save">Save</button></div>`;
+}
+function feSave() {
+  const E = S.fed, e = E && ((S.fdays[E.d] || {}).e || {})[E.id]; if (!e) return;
+  const q = +E.q; if (!(q > 0)) { toast(E.g ? 'Type how many grams' : 'Type how many portions'); return; }
+  const was = e.g || e.q || 1, f = q / was;
+  const n = Object.assign({}, e, { m: E.m, kcal: Math.round(e.kcal * f), p: r1((e.p || 0) * f), c: r1((e.c || 0) * f), f: r1((e.f || 0) * f) });
+  if (E.g) n.g = q; else n.q = q;
+  saveDay(E.d, { e: { [E.id]: n } }); closeSheet(); toast('Saved');
+}
+
+/* ---------- goals: Mifflin-St Jeor (the formula most apps use) ---------- */
+const ACTS = [[1.2, 'Mostly sitting', 'Lectures, desk, little walking'], [1.375, 'Lightly active', 'Walking around campus, exercise 1–3 days a week'], [1.55, 'Active', 'Exercise 3–5 days a week'], [1.725, 'Very active', 'Hard exercise most days, or an on-your-feet job']];
+const AIMS = [['lose', 'Lose weight', -500], ['keep', 'Stay the same', 0], ['gain', 'Gain weight', 300]];
+function fgOpen(mode) {
+  const G = fGoal(), c = G.calc || {};
+  S.fg = { mode, sex: c.sex || '', age: c.age || '', h: c.h || '', w: c.w || '', act: c.act || 1.375, aim: c.aim || 'keep', kcal: G.kcal ? String(G.kcal) : '', glasses: G.glasses, glass: G.glass };
+  openSheet('fgoal');
+}
+function fgCalc() {
+  const F = S.fg, age = +F.age, h = +F.h, w = +F.w;
+  if (!F.sex || !(age >= 14 && age <= 100) || !(h >= 120 && h <= 230) || !(w >= 30 && w <= 300)) return null;
+  const bmr = 10 * w + 6.25 * h - 5 * age + (F.sex === 'm' ? 5 : -161), keep = bmr * F.act, aim = AIMS.find(a => a[0] === F.aim) || AIMS[1];
+  const floor = F.sex === 'm' ? 1500 : 1200, kcal = Math.max(aim[2] < 0 ? floor : 0, Math.round((keep + aim[2]) / 10) * 10);
+  return { bmr: Math.round(bmr), keep: Math.round(keep / 10) * 10, kcal };
+}
+function fgoalHTML() {
+  const F = S.fg; if (!F) return '';
+  let h = `<div class="sh-h"><h2 id="shTitle">Daily goals</h2>${xBtn}</div><div class="seg" role="group" aria-label="How to set it"><button data-act="fg-mode" data-v="calc" aria-pressed="${F.mode === 'calc'}">Work it out</button><button data-act="fg-mode" data-v="manual" aria-pressed="${F.mode === 'manual'}">Type a number</button></div>`;
+  if (F.mode === 'calc') {
+    const R = fgCalc();
+    h += `<div class="fld"><span class="lb">Sex <span class="muted">The formula differs slightly</span></span><div class="seg"><button data-act="fg-sex" data-v="f" aria-pressed="${F.sex === 'f'}">Female</button><button data-act="fg-sex" data-v="m" aria-pressed="${F.sex === 'm'}">Male</button></div></div>` +
+      `<div class="fg-3"><div class="fld"><label for="fg-age">Age</label><input id="fg-age" class="tin tsm" inputmode="numeric" value="${esc(String(F.age))}" placeholder="20"></div>` +
+      `<div class="fld"><label for="fg-h">Height</label><div class="amt-in sm"><input id="fg-h" class="tin tsm" inputmode="numeric" value="${esc(String(F.h))}" placeholder="170"><span>cm</span></div></div>` +
+      `<div class="fld"><label for="fg-w">Weight</label><div class="amt-in sm"><input id="fg-w" class="tin tsm" inputmode="decimal" value="${esc(String(F.w))}" placeholder="65"><span>kg</span></div></div></div>` +
+      `<div class="fld"><span class="lb">How active are you?</span><div class="fg-acts">${ACTS.map(([v, l, s]) => `<button class="fg-act" data-act="fg-act" data-v="${v}" aria-pressed="${+F.act === v}"><b>${l}</b><small>${s}</small></button>`).join('')}</div></div>` +
+      `<div class="fld"><span class="lb">Your aim</span><div class="seg">${AIMS.map(([k, l]) => `<button data-act="fg-aim" data-v="${k}" aria-pressed="${F.aim === k}">${l}</button>`).join('')}</div></div>` +
+      `<div class="fg-res" id="fg-res">${fgResHTML(R)}</div>`;
+  } else h += `<div class="fld"><label for="fg-k">Calories a day</label><div class="amt-in"><input id="fg-k" class="tin" inputmode="numeric" value="${esc(F.kcal)}" placeholder="2000"><span>kcal</span></div><p class="hint2">The NHS guide is about 2,000 kcal a day for women and 2,500 for men, but it depends on your size and how active you are.</p></div>`;
+  h += `<div class="fld"><span class="lb">Water</span><div class="fg-w"><label class="fg-wl">Glasses a day<select id="fg-gl" class="tin tsm">${[4, 5, 6, 7, 8, 9, 10, 12].map(n => `<option value="${n}"${+F.glasses === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` +
+    `<label class="fg-wl">Glass size<select id="fg-gs" class="tin tsm">${[200, 250, 300, 330, 500].map(n => `<option value="${n}"${+F.glass === n ? ' selected' : ''}>${n} ml</option>`).join('')}</select></label></div><p class="hint2">The NHS suggests 6 to 8 glasses of fluid a day, more when it’s hot or you’re exercising.</p></div>`;
+  return h + '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fg-save">Save</button></div>';
+}
+function fgResHTML(R) {
+  if (!R) return '<p class="note-s">Fill in the boxes above to see your number.</p>';
+  const F = S.fg, aim = F.aim;
+  return `<b class="num">${kc(R.kcal)}</b><span>kcal a day</span><small>${T2(`Your body uses about ${kc(R.keep)} kcal a day${aim === 'lose' ? '. About 500 less a day is roughly 0.5 kg a week, the pace the NHS suggests.' : aim === 'gain' ? ', so this adds about 300 a day for slow, steady gain.' : '.'}`,
+    `Твоё тело тратит около ${kc(R.keep)} ккал в день${aim === 'lose' ? '. На 500 меньше в день — это примерно 0,5 кг в неделю, такой темп советует NHS.' : aim === 'gain' ? ', здесь добавлено около 300 в день для медленного, ровного набора.' : '.'}`)}</small>`;
+}
+function fgSave() {
+  const F = S.fg; let kcal, calc = null;
+  if (F.mode === 'calc') { const R = fgCalc(); if (!R) { toast('Fill in sex, age, height and weight'); return; } kcal = R.kcal; calc = { sex: F.sex, age: +F.age, h: +F.h, w: +F.w, act: +F.act, aim: F.aim }; }
+  else { kcal = Math.round(+String(F.kcal).replace(/[^\d.]/g, '')); if (!(kcal >= 800 && kcal <= 6000)) { toast('Type a daily number between 800 and 6,000'); return; } }
+  saveFood({ goal: { kcal, glasses: +F.glasses || 8, glass: +F.glass || 250, calc } });
+  closeSheet(); toast(T2('Goal saved: ' + kc(kcal) + ' kcal a day', 'Цель сохранена: ' + kc(kcal) + ' ккал в день'));
+}
+
+/* ---------- sheets, taps and typing ---------- */
+function foodSheet(k) {
+  if (k === 'fadd') return faddHTML();
+  if (k === 'fedit') return feditHTML();
+  if (k === 'fgoal') return fgoalHTML();
+  return null;
+}
+function foodAct(act, b, v) {
+  const A = S.fadd, td = todayStr();
+  switch (act) {
+    case 'fd-nav': { const d = V.addDays(foodDay(), +v); S.fday = d > td ? td : d; render(); break; }
+    case 'f-add': foodAdd(v); break;
+    case 'f-edit': fEdit(v); break;
+    case 'fw': { const G = fGoal(), d = foodDay(), n = Math.floor(fWater(d) / G.glass), i = +v; saveDay(d, { w: (i === n ? i - 1 : i) * G.glass }); haptic('light'); break; }
+    case 'fw-plus': { const G = fGoal(), d = foodDay(); saveDay(d, { w: fWater(d) + G.glass }); haptic('light'); if (Math.floor((fWater(d)) / G.glass) === G.glasses) { const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top, COLORS.sky, true); toast('Water goal reached'); } break; }
+    case 'fw-minus': { const G = fGoal(), d = foodDay(); saveDay(d, { w: Math.max(0, fWater(d) - G.glass) }); break; }
+    case 'fa-meal': if (A) { A.m = v; renderSheet(); } break;
+    case 'fa-pick': if (A) { A.pick = JSON.parse(b.dataset.x); A.mult = A.pick.per100 ? (A.pick.sv || 100) / 100 : 1; renderSheet(); } break;
+    case 'fa-quick': if (A) { const x = JSON.parse(b.dataset.x); fAdded(x, x.per100 ? (x.sv || 100) / 100 : 1); closeSheet(); } break;
+    case 'fa-mult': if (A) { A.mult = +v; renderSheet(); } break;
+    case 'fa-g': if (A) { A.mult = +v / 100; renderSheet(); } break;
+    case 'fa-add': if (A && A.pick) { if (!(A.mult > 0)) { toast('Type how much you had'); return true; } fAdded(A.pick, A.mult); closeSheet(); } break;
+    case 'fa-back': if (A) { A.pick = null; A.quick = false; renderSheet(); } break;
+    case 'fa-quickform': if (A) { A.quick = true; A.qn = A.q; renderSheet(); setTimeout(() => { const el = $('#fq-k'); if (el) el.focus(); }, 60); } break;
+    case 'fq-save': if (A) {
+      const k = Math.round(+String(A.qk).replace(/[^\d.]/g, '')); if (!(k > 0 && k < 10000)) { toast('Type the calories, like 450'); return true; }
+      const num = s => r1(+String(s).replace(/[^\d.]/g, '') || 0);
+      fAdded({ n: cap(A.qn.trim()) || T2('Quick add', 'Быстрое добавление'), por: '', kcal: k, p: num(A.qp), c: num(A.qc), f: num(A.qf) }, 1); closeSheet();
+    } break;
+    case 'fa-web': fWeb(); break;
+    case 'fa-local': if (A) { A.web = null; fResDraw(); } break;
+    case 'fe-meal': if (S.fed) { S.fed.m = v; renderSheet(); } break;
+    case 'fe-save': feSave(); break;
+    case 'fe-del': if (S.fed) { const E = S.fed; closeSheet(); dropEntry(E.d, E.id); } break;
+    case 'fg-open': fgOpen(v); break;
+    case 'fg-mode': if (S.fg) { S.fg.mode = v; renderSheet(); } break;
+    case 'fg-sex': if (S.fg) { S.fg.sex = v; renderSheet(); } break;
+    case 'fg-act': if (S.fg) { S.fg.act = +v; renderSheet(); } break;
+    case 'fg-aim': if (S.fg) { S.fg.aim = v; renderSheet(); } break;
+    case 'fg-save': fgSave(); break;
+    default: return false;
+  }
+  return true;
+}
+function foodInput(e) {
+  const t = e.target, A = S.fadd;
+  if (t.id === 'fa-q' && A) { A.q = t.value; if (A.web && A.web.q !== t.value.trim()) A.web = null; fResDraw(); return true; }
+  if (t.id === 'fa-g' && A) { A.mult = (+t.value.replace(',', '.') || 0) / 100; fPickSum(); return true; }
+  if (t.id === 'fa-mx' && A) { const m = +t.value.replace(',', '.'); if (m > 0) { A.mult = m; fPickSum(); document.querySelectorAll('.fa-mult .chip').forEach(c => c.setAttribute('aria-pressed', 'false')); } return true; }
+  if (A && /^fq-[nkpcf]$/.test(t.id)) { A['q' + t.id.slice(3)] = t.value; return true; }
+  if (t.id === 'fe-q' && S.fed) {
+    S.fed.q = +t.value.replace(',', '.') || 0; const E = S.fed, en = ((S.fdays[E.d] || {}).e || {})[E.id], k = $('#fe-kc');
+    if (en && k) k.textContent = kc((en.g ? en.kcal / en.g : en.kcal / (en.q || 1)) * E.q); return true;
+  }
+  if (S.fg && ['fg-age', 'fg-h', 'fg-w', 'fg-k'].includes(t.id)) {
+    S.fg[{ 'fg-age': 'age', 'fg-h': 'h', 'fg-w': 'w', 'fg-k': 'kcal' }[t.id]] = t.value.replace(',', '.');
+    const r = $('#fg-res'); if (r) r.innerHTML = fgResHTML(fgCalc()); return true;
+  }
+  return false;
+}
+function foodChange(e) {
+  const t = e.target;
+  if (S.fg && (t.id === 'fg-gl' || t.id === 'fg-gs')) { S.fg[t.id === 'fg-gl' ? 'glasses' : 'glass'] = +t.value; return true; }
+  return false;
+}
+function foodBack() {
+  if (S.sheet === 'fadd' && S.fadd && (S.fadd.pick || S.fadd.quick || S.fadd.web)) { if (S.fadd.web && !S.fadd.pick && !S.fadd.quick) S.fadd.web = null; S.fadd.pick = null; S.fadd.quick = false; renderSheet(); return true; }
+  return false;
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (t.id === 'fa-q' && S.fadd && t.value.trim()) { e.preventDefault(); e.stopPropagation(); const first = document.querySelector('#fa-res .fa-t'); if (first && !S.fadd.web) first.click(); else fWeb(); }
+  else if (/^fq-/.test(t.id) && S.fadd) { e.preventDefault(); e.stopPropagation(); foodAct('fq-save'); }
+  else if (t.id === 'fa-g' || t.id === 'fa-mx') { e.preventDefault(); e.stopPropagation(); foodAct('fa-add'); }
+  else if (t.id === 'fe-q') { e.preventDefault(); e.stopPropagation(); feSave(); }
+}, true);
 
 /* =====================================================================================================
    SLEEP & ALARMS
@@ -7591,6 +8680,7 @@ function navTo(k) {
 }
 function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
   if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
+  if (extraBack()) return 'ok'; // the growing-up moment, an open swipe, the food scanner
   if (S.sheet) { closeSheet(); return 'ok'; }
   if (S.night) { S.night = false; render(); return 'ok'; }
   if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }

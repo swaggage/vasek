@@ -60,10 +60,12 @@ const meDay = (d = todayStr()) => (S.me.days || {})[d] || {};
 function homeLog(k) { const td = todayStr(); saveMe({ days: { [td]: { [k]: (meDay(td)[k] || 0) + 1 } } }); }
 
 /* ---------- areas and Home's layout (Settings: home, areas, comp) ---------- */
-const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep']];
-const areaOn = k => (S.settings.areas || {})[k] !== false;
+const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep', 'Sleep'], ['food', 'Food'], ['phone', 'Phone time']];
+const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+const areaHere = k => k !== 'phone' || inApp(); // phone time can only be read by the phone app
+const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
 const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
-  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['week', 'This week'], ['insight', 'Insight']];
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
@@ -108,13 +110,13 @@ function isoWeek(d) {
 }
 
 // The add box. Phone: hidden until + is tapped (or on Money and Shopping, where it adds there). Laptop: always shown.
-const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
+const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage'], ['food', 'Food', 'food', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
 const ctxScreen = () => S.view === 'life' && (S.life === 'money' || S.life === 'shop');
 const qctx = () => S.addCtx === 'task' ? null : S.addCtx || (ctxScreen() ? S.life : null);
 function qtypesHTML() {
   const cur = qctx() || 'task';
-  return QT.filter(([k]) => !['money', 'shop', 'gym'].includes(k) && k !== 'alarm' || areaOn(k === 'alarm' ? 'sleep' : k)).map(([k, l, ic, c]) =>
-    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
+  return QT.filter(([k]) => !['money', 'shop', 'gym', 'food'].includes(k) && k !== 'alarm' || areaOn(k === 'alarm' ? 'sleep' : k)).map(([k, l, ic, c]) =>
+    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' || k === 'food' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
 }
 function homePlaceholder() {
   const c = S.addCtx;
@@ -149,6 +151,7 @@ function closeAdd() {
 function qtPick(v) {
   if (v === 'gym') { closeAdd(); if (S.glive || planList().length) lifeGo('gym'); else gStart(null); return; }
   if (v === 'alarm') { closeAdd(); lifeGo('sleep'); openAlarm(null); return; }
+  if (v === 'food') { closeAdd(); lifeGo('food'); foodAdd(mealNow()); return; }
   S.addCtx = v; S.adding = true; S.qaTask = null; qaSync(); reparse();
   const qi = $('#qain'); if (qi) qi.focus();
 }
@@ -219,7 +222,7 @@ const PBOOK = '<svg class="pbook" viewBox="0 0 120 124" aria-hidden="true"><path
   '<path d="M60 95c-8-4-17-5-25-3v16c8-2 17-1 25 3z" fill="#FFF6E6" stroke="#C9B48E" stroke-width=".8"/><path d="M60 95c8-4 17-5 25-3v16c-8-2-17-1-25 3z" fill="#F4E6CC" stroke="#C9B48E" stroke-width=".8"/>' +
   '<path d="M60 95v16" stroke="#C9B48E" stroke-width="1.2"/><path d="M40 97.5q8-1 16 1.5M40 101.5q8-1 16 1.5M64 99q8-2.5 16-1.5M64 103q8-2.5 16-1.5" stroke="#B9A47E" stroke-width="1"/>' +
   '<ellipse cx="36" cy="103" rx="6" ry="4.5" fill="var(--pb)"/><ellipse cx="84" cy="103" rx="6" ry="4.5" fill="var(--pb)"/></svg>';
-const petSVG = (P, big, M = petMood()) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}${M.k ? ' ' + M.k : ''}" aria-hidden="true"${M.k === 'hop' ? ` style="--hd:-${M.d}ms"` : ''}><span class="pw" style="--pb:${petBeast().fur[1]}">${beastSVG(petBeast())}${PBOOK}</span>` + (M.k === 'sleepy' ? '<i class="zz">z<b>z</b></i>' : '') +
+const petSVG = (P, big, M = petMood()) => `<span class="pet s${P.s}${P.today >= 100 ? ' full' : ''}${big ? ' big' : ''}${M.k ? ' ' + M.k : ''}${petWorn('hat') ? ' wh' : ''}" aria-hidden="true"${M.k === 'hop' ? ` style="--hd:-${M.d}ms"` : ''}><span class="pw" style="--pb:${petBeast().fur[1]}">${petBed()}${petDress(beastSVG(petBeast()))}${PBOOK}</span>` + (M.k === 'sleepy' ? '<i class="zz">z<b>z</b></i>' : '') +
   (P.s >= 5 ? CROWN : '') + (P.today >= 100 ? '<i class="spk"></i><i class="spk"></i><i class="spk"></i>' : '') + '</span>';
 const energyText = e => e >= 100 ? 'Full of energy. Anything else today is a bonus.' : e >= 50 ? 'Getting stronger.' : e > 0 ? 'Warming up.' : 'Ready when you are. Tick anything off to give it energy.';
 // The companion on the start-up screen: drawn from your data when it's there, otherwise from the last saved look
@@ -239,13 +242,14 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
+  h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
   const got = rules.filter(([k]) => o[k]);
@@ -380,19 +384,19 @@ function homeCard(k) {
     case 'today': return todayCard();
     case 'habits': return `<div class="hc hhab">${habitsBlock(todayStr())}</div>`;
     case 'focus': return focusTile();
-    case 'gym': case 'money': case 'shop': case 'sleep': return areaTile(k, 'hc half');
+    case 'gym': case 'money': case 'shop': case 'sleep': case 'food': case 'phone': return areaTile(k, 'hc half');
     case 'week': return weekCard();
     case 'insight': return insightCard();
     case 'count': return countCard();
   }
   return '';
 }
-const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, week: 2.4, insight: 2.2 };
+const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
   if (!isWide()) {
-    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep'].includes(k);
+    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone'].includes(k);
     let run = 0;
     const out = parts.map(([k, html], i) => { run = half(k) ? run + 1 : 0; const lone = half(k) && run % 2 === 1 && !(parts[i + 1] && half(parts[i + 1][0])); return lone ? html.replace('class="hc half', 'class="hc half solo') : html; });
     h += '<div class="hgrid">' + out.join('') + '</div>';
@@ -412,7 +416,7 @@ function heditHTML() {
   const C = homeCfg();
   let h = `<div class="sh-h"><h2 id="shTitle">Edit Home</h2>${xBtn}</div>`;
   h += '<div class="fld"><span class="lb">Areas</span><p class="note-s">Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.</p>' +
-    '<div class="hel">' + AREAS.map(([k, n]) => `<label class="tog"><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${n}</b></span></label>`).join('') + '</div></div>';
+    '<div class="hel">' + AREAS.filter(([k]) => areaHere(k)).map(([k, n]) => `<label class="tog"><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${n}</b></span></label>`).join('') + '</div></div>';
   h += '<div class="fld"><span class="lb">Cards on Home</span><p class="note-s">Switch cards on or off, and use the arrows to change the order.</p><div class="hel">' + C.order.map((k, i) => {
     const c = HCARDS.find(x => x[0] === k), a = cardArea(k), off = a && !areaOn(a);
     return `<div class="her${off ? ' off' : ''}"><label class="tog"><input type="checkbox" data-hcard="${k}"${!C.hide[k] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span class="tg"></span><span class="tl"><b>${c[1]}</b>${off ? `<small>${AREAS.find(x => x[0] === a)[1]} is turned off above</small>` : ''}</span></label>` +
@@ -447,8 +451,9 @@ function weekStats(mon) {
 }
 function openWR() {
   const R = revWeek(), P = V.addDays(R, 7);
-  S.wr = { step: 0, R, P, goals: ((S.me.weeks[P] || {}).goals || []).map(g => g.t).concat(['', '', '']).slice(0, 3) };
+  S.wr = { step: 0, R, P, goals: ((S.me.weeks[P] || {}).goals || []).map(g => g.t).concat(['', '', '']).slice(0, 3), prep: wrPrepFirst(R) };
   S.rvPick = null; openSheet('wrev');
+  if (S.wr.prep) { const W = S.wr; setTimeout(() => { if (S.wr === W && W.prep) { W.prep = 0; W.reveal = 1; if (S.sheet === 'wrev') renderSheet(); } }, reduceMo() ? 900 : 2700); }
 }
 function wrLeft() {
   const td = todayStr(), W = S.wr;
@@ -458,12 +463,13 @@ function wrLeft() {
 const cmpN = (a, b, w) => a === b ? 'Same as the week before' : Math.abs(a - b) + ' ' + (a > b ? 'more' : w || 'fewer') + ' than the week before';
 function wrHTML() {
   const W = S.wr; if (!W) return '';
+  if (W.prep) return wrPrepHTML();
   const td = todayStr(), pl = W.P === V.mondayOf(td) ? 'This week' : 'Next week', steps = ['Your week', 'Leftovers', pl];
   let h = `<div class="sh-h">${W.step ? `<button class="ib" data-act="wr-back" aria-label="Back">${I.left}</button>` : ''}<h2 id="shTitle">Weekly review</h2>${xBtn}</div>` +
     `<div class="wr-st" aria-label="Step ${W.step + 1} of 3">${steps.map((s, i) => `<span class="${i === W.step ? 'on' : i < W.step ? 'dn' : ''}">${s}</span>`).join('')}</div>`;
   if (W.step === 0) {
     const a = weekStats(W.R), b = weekStats(V.addDays(W.R, -7)), cur = W.R === V.mondayOf(td);
-    h += `<p class="sub">Week ${isoWeek(W.R)}: ${V.ddmm(W.R)} to ${V.ddmm(V.addDays(W.R, 6))}${cur ? ', so far' : ''}.</p><div class="wrs">`;
+    h += `<p class="sub">Week ${isoWeek(W.R)}: ${V.ddmm(W.R)} to ${V.ddmm(V.addDays(W.R, 6))}${cur ? ', so far' : ''}.</p><div class="wrs${W.reveal ? ' wr-reveal' : ''}">`; W.reveal = 0;
     h += `<div><b class="num">${a.t}</b><span>tasks done</span><small>${cmpN(a.t, b.t)}</small></div>`;
     h += `<div><b class="num">${hm(a.f)}</b><span>of focus</span><small>${a.f === b.f ? 'Same as the week before' : hm(Math.abs(a.f - b.f)) + (a.f > b.f ? ' more' : ' less') + ' than the week before'}</small></div>`;
     if (a.hp != null) h += `<div><b class="num">${a.hp}%</b><span>of habits ticked</span><small>${b.hp == null || a.hp === b.hp ? 'Same as the week before' : Math.abs(a.hp - b.hp) + ' points ' + (a.hp > b.hp ? 'higher' : 'lower') + ' than the week before'}</small></div>`;

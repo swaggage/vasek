@@ -12,7 +12,7 @@ iso = lambda d: d.isoformat()
 
 def seed():
     random.seed(4)
-    S = {U + '/planner': {'schema': 1, 'settings': {'habitsPrompted': iso(TODAY), 'reviewTime': '21:00', 'sleep': {'wake': '07:30', 'need': 480}}}}
+    S = {U + '/planner': {'schema': 1, 'settings': {'comp': {'seen': 5}, 'habitsPrompted': iso(TODAY), 'reviewTime': '21:00', 'sleep': {'wake': '07:30', 'need': 480}}}}
     task = lambda i, **k: S.__setitem__(U + '/planner/tasks/' + i, dict({'title': 'Task', 'notes': '', 'date': None, 'week': None, 'start': None, 'duration': None, 'repeat': None, 'priority': 'medium', 'subtasks': [], 'done': False, 'doneAt': None, 'doneDates': {}, 'overrides': {}, 'createdAt': 1, 'updatedAt': 1}, **k))
     hab = {'h1': ['Drink water', {}], 'h2': ['Read 10 pages', {}], 'h3': ['Creatine', {}]}
     flog, gymw, txs, me = {}, {}, {}, {}

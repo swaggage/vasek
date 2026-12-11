@@ -14,7 +14,7 @@ MOCK = (ROOT / 'test' / 'mock.js').read_text()
 OUT = ROOT / 'shots'
 CHECK = re.search(r'CHECK = r"""(.*?)"""', (ROOT / 'test' / 'audit.py').read_text(), re.S).group(1)
 U = 'data/users/u123'
-SEED = {U + '/planner': {'schema': 1, 'settings': {'habitsPrompted': '2026-12-09'}},
+SEED = {U + '/planner': {'schema': 1, 'settings': {'comp': {'seen': 5}, 'habitsPrompted': '2026-12-09'}},
         U + '/planner/tasks/g1': {'title': 'gym push', 'notes': '', 'date': '2026-12-09', 'week': None, 'start': '18:00', 'duration': 60, 'repeat': None, 'priority': 'medium', 'subtasks': [], 'done': False, 'doneAt': None, 'doneDates': {}, 'overrides': {}, 'createdAt': 1, 'updatedAt': 1}}
 errors = []
 async def audit(page, name):

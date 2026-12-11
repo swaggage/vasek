@@ -506,6 +506,7 @@ function navTo(k) {
 }
 function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
   if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
+  if (extraBack()) return 'ok'; // the growing-up moment, an open swipe, the food scanner
   if (S.sheet) { closeSheet(); return 'ok'; }
   if (S.night) { S.night = false; render(); return 'ok'; }
   if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }

@@ -26,7 +26,7 @@ window.Capacitor = {
 '''
 def seed():
     random.seed(7)
-    S = {U + '/planner': {'schema': 1, 'settings': {'habitsPrompted': iso(TODAY), 'reviewTime': '21:00', 'sleep': {'wake': '07:30', 'need': 480}}}}
+    S = {U + '/planner': {'schema': 1, 'settings': {'comp': {'seen': 5}, 'habitsPrompted': iso(TODAY), 'reviewTime': '21:00', 'sleep': {'wake': '07:30', 'need': 480}}}}
     nights = {}
     for back in range(1, 11):
         d = TODAY - datetime.timedelta(days=back)

@@ -11,7 +11,7 @@ const RUW = { task: ['задача', 'задачи', 'задач'], item: ['то
   habit: ['привычка', 'привычки', 'привычек'], time: ['раз', 'раза', 'раз'], step: ['шаг', 'шага', 'шагов'], snooze: ['откладывание', 'откладывания', 'откладываний'], set: ['подход', 'подхода', 'подходов'],
   night: ['ночь', 'ночи', 'ночей'], 'tagged day': ['отмеченный день', 'отмеченных дня', 'отмеченных дней'], 'priced item': ['товар с ценой', 'товара с ценой', 'товаров с ценой'],
   'new personal best': ['новый личный рекорд', 'новых личных рекорда', 'новых личных рекордов'], 'new best': ['новый рекорд', 'новых рекорда', 'новых рекордов'], exercise: ['упражнение', 'упражнения', 'упражнений'],
-  event: ['событие', 'события', 'событий'], day: ['день', 'дня', 'дней'], 'calendar event': ['событие в календаре', 'события в календаре', 'событий в календаре'] };
+  event: ['событие', 'события', 'событий'], pickup: ['разблокировка', 'разблокировки', 'разблокировок'], day: ['день', 'дня', 'дней'], 'calendar event': ['событие в календаре', 'события в календаре', 'событий в календаре'] };
 const EN_DAYS = { DAY_SHORT: V.DAY_SHORT.slice(), DAY_LONG: V.DAY_LONG.slice(), MONTH_LONG: V.MONTH_LONG.slice() };
 const RU_DAYS = { DAY_SHORT: ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], DAY_LONG: ['', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
   MONTH_LONG: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'] };
@@ -19,6 +19,179 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+=Later today|Позже сегодня
+=Moved to tomorrow|Перенесено на завтра
+=Moved to this evening|Перенесено на вечер
+It’s too late today. Try Tomorrow.|Сегодня уже поздно. Перенеси на завтра.
+Tip: swipe a task left to move it to later or tomorrow|Совет: смахни задачу влево, чтобы перенести её на потом или на завтра
+=Hats|Шапки
+=Neck|Шея
+=Glasses|Очки
+=Beds|Лежанки
+=Backgrounds|Фоны
+=Wearing|Надето
+=Owned|Куплено
+=What to shop for|Что купить
+=Bobble hat|Шапка с помпоном
+=Ribbon bow|Бантик
+=Baseball cap|Кепка
+=Flower crown|Венок
+=Wizard hat|Шляпа волшебника
+=Graduation cap|Шапочка выпускника
+=Little crown|Корона
+=Santa hat|Шапка Санты
+=Reindeer antlers|Оленьи рога
+=Witch hat|Шляпа ведьмы
+=Cosy scarf|Тёплый шарф
+=Bow tie|Бабочка
+=Bell collar|Ошейник с колокольчиком
+=Festive scarf|Праздничный шарф
+=Round glasses|Круглые очки
+=Sunglasses|Солнечные очки
+=Heart glasses|Очки-сердечки
+=Cushion|Подушка
+=Basket|Корзинка
+=Cardboard box|Коробка
+=Cloud|Облако
+=Sunset|Закат
+=Starry night|Звёздная ночь
+=Meadow|Луг
+=Library|Библиотека
+=Deep space|Космос
+=Snowfall|Снегопад
+=Pumpkin patch|Тыквенное поле
+=Lovehearts|Сердечки
+=Lovely|Чудесно
+Little paws, big plans.|Маленькие лапки, большие планы.
+Ready for school. Well, a small one.|Готов к школе. Ну, к маленькой.
+Moody, hungry, very tall.|Капризный, голодный и очень высокий.
+All grown up and still napping.|Совсем взрослый, но всё ещё любит поспать.
+A legend. It even has a crown now.|Легенда. Теперь даже с короной.
+Preparing your week…|Готовлю твою неделю…
+=Counting what you ticked off|Считаю, что ты сделал
+=Adding up your focus|Складываю время фокуса
+=Checking your habits|Проверяю привычки
+=Looking at your workouts|Смотрю тренировки
+=Adding up your spending|Считаю траты
+=Looks like a subscription|Похоже на подписку
+From what you’ve spent. Add it to see renewals coming and get a warning the day before.|По твоим тратам. Добавь, чтобы видеть продления и получать напоминание за день.
+=Not one|Не подписка
+=Phone time|Время в телефоне
+How much you use your phone|Сколько ты сидишь в телефоне
+=phone time today|в телефоне сегодня
+=on your phone today|в телефоне сегодня
+=Counting…|Считаю…
+Tap to switch on Usage access|Нажми, чтобы включить доступ к статистике
+=On your phone today|В телефоне сегодня
+Your daily average shows here after a couple of days.|Среднее за день появится через пару дней.
+=pickups|разблокировок
+=first pickup|первая разблокировка
+=longest break|самый долгий перерыв
+=Through the day|В течение дня
+=Most used today|Больше всего сегодня
+No app has had more than a minute yet today.|Пока ни одно приложение не набрало больше минуты.
+=Last 7 days|Последние 7 дней
+Counted by Android from when apps were open. It stays on this phone.|Считает Android по времени, когда были открыты приложения. Данные остаются на этом телефоне.
+=Usage access settings|Настройки доступа к статистике
+Counting your phone time…|Считаю время в телефоне…
+See how much you use your phone|Узнай, сколько ты сидишь в телефоне
+Screen time, how often you pick it up, your first pickup of the day and your longest break, plus which apps take the most time.|Время экрана, сколько раз ты берёшь телефон, первая разблокировка за день и самый долгий перерыв, а ещё какие приложения забирают больше всего времени.
+Dingus reads Android’s own record of which apps were open and when. It stays on your phone and is never uploaded.|Dingus читает собственную запись Android о том, какие приложения и когда были открыты. Данные остаются на телефоне и никуда не отправляются.
+=Switch on|Включить
+=Hide Phone time|Скрыть время в телефоне
+Phone time works in the Dingus phone app, which can read how long your phone was in use.|Время в телефоне работает в приложении Dingus для телефона: только оно может узнать, сколько ты пользовался телефоном.
+Minutes of phone use in each hour today|Минуты в телефоне по часам за сегодня
+=Food|Еда
+=Calories and water|Калории и вода
+=kcal today|ккал сегодня
+=kcal eaten today|ккал съедено сегодня
+=kcal left today|ккал осталось сегодня
+=kcal over today|ккал сверх нормы сегодня
+Tap to set a daily goal|Нажми, чтобы задать цель
+Loading your food diary…|Загружаю дневник питания…
+=Set a daily calorie goal|Задай дневную норму калорий
+Dingus can work it out from your height, weight, age and how active you are, or you can type your own number.|Dingus может рассчитать её по росту, весу, возрасту и активности, или ты можешь ввести своё число.
+=Work it out|Рассчитать
+=Type a number|Ввести число
+=kcal left|ккал осталось
+=kcal over|ккал сверх
+=eaten|съедено
+=goal|цель
+=Protein|Белки
+=Carbs|Углеводы
+=Fat|Жиры
+=Water|Вода
+=Breakfast|Завтрак
+=Lunch|Обед
+=Dinner|Ужин
+=Day before|Предыдущий день
+=Day after|Следующий день
+=Remove a glass|Убрать стакан
+=Water goal reached|Норма воды выполнена
+=Change goals|Изменить цели
+=Set goals|Задать цели
+Calories are typical values. The label on the pack is more exact. Goals are a rough guide, not medical advice.|Калории указаны примерно. На упаковке точнее. Цели — ориентир, а не медицинский совет.
+=Add food|Добавить еду
+=Quick add calories|Быстро добавить калории
+=Popular|Популярное
+=Yours|Твоё
+=Everyday foods|Обычные продукты
+Not in the everyday list.|Нет в списке обычных продуктов.
+=From Open Food Facts|Из Open Food Facts
+Searching Open Food Facts…|Ищу в Open Food Facts…
+Nothing found online. Try fewer words, or use Quick add.|В интернете ничего не нашлось. Попробуй меньше слов или быстрое добавление.
+=Back to everyday foods|Назад к обычным продуктам
+Couldn’t reach Open Food Facts. Check your internet, or use Quick add.|Не удалось связаться с Open Food Facts. Проверь интернет или добавь вручную.
+Search foods, or type a barcode number|Найди продукт или введи номер штрихкода
+=Meal|Приём пищи
+=How much|Сколько
+=kcal|ккал
+=g|г
+=Quick add|Быстрое добавление
+=What was it?|Что это было?
+=Calories|Калории
+=Protein, carbs and fat|Белки, углеводы и жиры
+=Optional, in grams|Необязательно, в граммах
+=e.g. Mum’s curry|напр. мамин борщ
+=Number of portions|Количество порций
+Type the calories, like 450|Введи калории, например 450
+Type how much you had|Введи, сколько ты съел
+Type how many grams|Введи, сколько граммов
+Type how many portions|Введи, сколько порций
+=Grams|Граммы
+=Portions|Порции
+=Daily goals|Дневные цели
+=How to set it|Как задать
+=Sex|Пол
+=The formula differs slightly|Формула немного отличается
+=Female|Женский
+=Male|Мужской
+=Age|Возраст
+=Height|Рост
+=Weight|Вес
+=cm|см
+=How active are you?|Насколько ты активен?
+=Mostly sitting|В основном сижу
+Lectures, desk, little walking|Лекции, стол, мало хожу
+=Lightly active|Немного активен
+Walking around campus, exercise 1–3 days a week|Хожу по кампусу, спорт 1–3 дня в неделю
+=Active|Активен
+Exercise 3–5 days a week|Спорт 3–5 дней в неделю
+=Very active|Очень активен
+Hard exercise most days, or an on-your-feet job|Тяжёлые тренировки почти каждый день или работа на ногах
+=Your aim|Твоя цель
+=Lose weight|Похудеть
+=Stay the same|Сохранить вес
+=Gain weight|Набрать вес
+=kcal a day|ккал в день
+Fill in the boxes above to see your number.|Заполни поля выше, чтобы увидеть своё число.
+=Calories a day|Калорий в день
+The NHS guide is about 2,000 kcal a day for women and 2,500 for men, but it depends on your size and how active you are.|По данным NHS, это около 2000 ккал в день для женщин и 2500 для мужчин, но всё зависит от твоего роста, веса и активности.
+=Glasses a day|Стаканов в день
+=Glass size|Объём стакана
+The NHS suggests 6 to 8 glasses of fluid a day, more when it’s hot or you’re exercising.|NHS советует 6–8 стаканов жидкости в день, больше — в жару или при нагрузке.
+Fill in sex, age, height and weight|Заполни пол, возраст, рост и вес
+Type a daily number between 800 and 6,000|Введи число от 800 до 6000 в день
 Calendar|Календарь
 Focus|Фокус
 Sleep|Сон
@@ -522,7 +695,7 @@ Meat and fish|Мясо и рыба
 Dairy and eggs|Молочное и яйца
 Frozen|Заморозка
 Cupboard|Бакалея
-Snacks|Снеки
+Snacks|Перекусы
 Drinks|Напитки
 Household|Для дома
 Toiletries|Гигиена
@@ -948,6 +1121,7 @@ Day complete|Всё сделано
 =Evening peak|Вечерний пик
 =Evening|Вечер
 =Melatonin window|Окно мелатонина
+=Melatonin|Мелатонин
 =Before your day|До начала дня
 =Past lights out|Отбой уже прошёл
 Sleep inertia: everyone is slower for about 90 minutes. Daylight, water and moving help.|Инерция сна: первые 90 минут все медленнее. Помогают дневной свет, вода и движение.
@@ -1010,6 +1184,11 @@ const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
+  [/^(\d+) ml$/, '$1 мл'],
+  [/^Add to (.+)$/, (m, a) => 'Добавить: ' + ruT(a)],
+  [/^Melatonin window (\d\d:\d\d)–(\d\d:\d\d)$/, 'Окно мелатонина $1–$2'],
+  [/^Your body is making melatonin fastest now, so this is the easiest hour to fall asleep\. Lights low, screens away, and be in bed by (\d\d:\d\d)\.$/, 'Сейчас мелатонин вырабатывается быстрее всего, поэтому уснуть легче всего. Приглуши свет, убери экраны и ложись до $1.'],
   [/^Stroke (.+) or give them a tap to pet them\.$/, 'Погладь $1: проведи по нему пальцем или просто нажми.'],
   [/^(\d+) of the last 7 weeks inside$/, '$1 из последних 7 недель — в диапазоне'], [/^(\d+) of (.+) inside$/, '$1 из $2 — в диапазоне'],
   [/^The band is (.+) to (.+): around your (.+) goal\. Staying inside it most nights matters more than any single night\.$/, 'Диапазон — от $1 до $2, вокруг твоей цели $3. Быть в нём большинство ночей важнее любой отдельной ночи.'],

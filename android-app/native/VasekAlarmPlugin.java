@@ -115,6 +115,7 @@ public class VasekAlarmPlugin extends Plugin {
         PowerManager pm = c.getSystemService(PowerManager.class);
         r.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
         r.put("bank", BankListener.allowed(c));
+        r.put("usage", PhoneTime.allowed(c));
         return r;
     }
 
@@ -155,6 +156,9 @@ public class VasekAlarmPlugin extends Plugin {
             i = Build.VERSION.SDK_INT >= 30
                     ? new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new android.content.ComponentName(c, BankListener.class).flattenToString())
                     : new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        } else if ("usage".equals(what)) {
+            i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            if (Build.VERSION.SDK_INT >= 29) i.setData(pk); // straight to Dingus on most phones
         } else if ("battery".equals(what)) {
             i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pk);
         } else {
@@ -166,7 +170,7 @@ public class VasekAlarmPlugin extends Plugin {
             else c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
             try {
-                Intent d = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pk).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Intent d = ("usage".equals(what) ? new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 c.startActivity(d);
             } catch (Exception ignored) {
             }
@@ -354,7 +358,7 @@ public class VasekAlarmPlugin extends Plugin {
                 for (int hop = 0; hop < 5; hop++) {
                     h = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
                     h.setConnectTimeout(15000); h.setReadTimeout(20000); h.setInstanceFollowRedirects(false);
-                    h.setRequestProperty("User-Agent", "Dingus calendar");
+                    h.setRequestProperty("User-Agent", call.getString("ua", "Dingus calendar"));
                     code = h.getResponseCode();
                     if (code >= 300 && code < 400 && h.getHeaderField("Location") != null) {
                         String next = new java.net.URL(new java.net.URL(u), h.getHeaderField("Location")).toString();
@@ -405,6 +409,19 @@ public class VasekAlarmPlugin extends Plugin {
         BankListener.prefs(c).edit().putBoolean("on", on).apply();
         if (!on) BankListener.save(c, new JSONArray());
         call.resolve(perms());
+    }
+
+    /** Today's phone time and the last 7 days (see PhoneTime). */
+    @PluginMethod
+    public void phoneTime(PluginCall call) {
+        try {
+            call.resolve(PhoneTime.read(getContext()));
+        } catch (Exception e) {
+            JSObject r = new JSObject();
+            r.put("allowed", PhoneTime.allowed(getContext()));
+            r.put("error", String.valueOf(e));
+            call.resolve(r);
+        }
     }
 
     @PluginMethod

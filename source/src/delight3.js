@@ -82,17 +82,19 @@ function delight3Act(act, b, v) {
     case 'daymode': dayMode(!S.dayList); break;
     case 'f-colmore': if (F) { F.colMore = !F.colMore; renderSheet(); } break;
     case 'f-emomore': if (F) { F.emoMore = !F.emoMore; renderSheet(); if (F.emoMore) setTimeout(() => { const el = $('#f-emoji'); if (el && !isTouch) el.focus(); }, 60); } break;
-    default: return false;
+    default: return extraAct(act, b, v);
   }
   return true;
 }
 function delight3Input(e) {
   const t = e.target;
+  if (extraInput(e)) return true;
   if (t.id === 'f-emoji' && F) { const g = firstEmoji(t.value); if (g) { F.icon = 'e:' + g; const b = document.querySelector('.emo-b .emo'); if (b) b.textContent = g; } return true; }
   return false;
 }
 function delight3Change(e) {
   const t = e.target;
+  if (extraChange(e)) return true;
   if (t.id === 'f-colpick' && F) { F.color = t.value.toLowerCase(); renderSheet(); return true; }
   if (t.id === 'f-emoji' && F) { renderSheet(); return true; }
   return false;

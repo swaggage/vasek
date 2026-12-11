@@ -37,7 +37,7 @@ function energyDay() {
     ['up', W + 540, W + 600, 'Picking up', 'Your second wind is on its way.'],
     ['peak2', W + 600, W + 720, 'Evening peak', 'A second high. Good for the gym, practice or seeing people.'],
     ['eve', W + 720, LO - 60, 'Evening', 'Energy eases off. Lighter tasks, and getting ready for tomorrow.'],
-    ['mel', LO - 60, LO, 'Melatonin window', 'The easiest time to fall asleep. Start winding down.'],
+    ['mel', LO - 60, LO, 'Melatonin window', 'Your body is making melatonin fastest now, so this is the easiest hour to fall asleep. Lights low, screens away, and be in bed by ' + mClock(LO) + '.'],
   ].map(([k, a, b, name, tip]) => ({ k, a: Math.max(W, Math.min(a, LO)), b: Math.max(W, Math.min(b, LO)), name, tip })).filter(p => p.b > p.a);
   return { W, LO, real, debt, f, P, need: t.need };
 }
@@ -82,6 +82,11 @@ function arcSVG(E, opt = {}) {
     const mid = (p.a + p.b) / 2, x = arcGeo(E, mid).x, y = hillY(E, mid, hh);
     h += `<text class="arc-lb" x="${x.toFixed(1)}" y="${(p.k === 'dip' ? y - 7 : AG.BY - 9).toFixed(1)}" text-anchor="middle">${p.k === 'dip' ? 'Dip' : 'Peak'}</text>`;
   }
+  // the melatonin window (Rise): a soft lavender band in the last hour before lights out, the easiest time to fall asleep
+  const mel = E.P.find(p => p.k === 'mel');
+  if (mel) { const xa = arcGeo(E, mel.a).x, xb = arcGeo(E, mel.b).x;
+    h += `<rect class="arc-mel" x="${xa.toFixed(1)}" y="${AG.AT + 8}" width="${Math.max(2, xb - xa).toFixed(1)}" height="${(AG.BY - AG.AT - 8).toFixed(1)}" rx="5"/>`;
+    if (opt.big) h += `<text class="arc-lb mel" x="${((xa + xb) / 2).toFixed(1)}" y="${AG.AT + 20}" text-anchor="middle">Melatonin</text>`; }
   h += `<line class="arc-base" x1="${AG.X0}" y1="${AG.BY + .5}" x2="${AG.X1}" y2="${AG.BY + .5}"/>`;
   // tasks and calendar events with a time today, as little marks on the ground
   const td = todayStr(), marks = itemsOn(td).filter(o => o.start).map(o => ({ m: V.toMin(o.start), c: look(o.t).c, done: o.done }))
@@ -111,7 +116,12 @@ function arcCard(cls = 'hc harc') {
   const until = now.b != null ? `<span class="arc-u">until ${mClock(now.b)}</span>` : '';
   return `<button class="${cls}${anim}" style="${st}" data-act="energy" data-sky="${sky}" data-ph="${now.k}" aria-label="Your energy today: ${esc(now.name)}">` +
     (home ? '' : '<span class="ch">Your energy today<span class="cn">Details</span></span>') + `<span class="arc-h"><span class="arc-ph">${esc(now.name)}</span>${until}</span>` +
-    `<span class="arc-fig">${arcSVG(E, { id: home })}</span><span class="arc-tip">${esc(now.tip)}</span></button>`;
+    `<span class="arc-fig">${arcSVG(E, { id: home })}</span><span class="arc-tip">${esc(now.tip)}</span>${melChip(E, now)}</button>`;
+}
+// From 4 hours before, the evening's melatonin window shows under the arc (Rise): when falling asleep comes easiest
+function melChip(E, now) {
+  const mel = E.P.find(p => p.k === 'mel'); if (!mel || now.k === 'mel' || now.n < mel.a - 240 || now.n >= mel.b) return '';
+  return `<span class="arc-melc">${I.moon}<span>Melatonin window ${mClock(mel.a)}–${mClock(mel.b)}</span></span>`;
 }
 // Every minute the sun moves along without redrawing the whole page
 function arcTick() {
@@ -244,5 +254,5 @@ function delightAct(act, b, v) {
 }
 function delightSheet(k) {
   if (k === 'energy') return energyHTML();
-  return null;
+  return foodSheet(k);
 }

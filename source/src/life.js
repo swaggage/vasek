@@ -29,7 +29,7 @@
 Object.assign(S, { life: null, money: null, mtx: {}, mtxLoaded: false, shop: null, gym: null, gwk: {}, glive: null, gliveAt: 0,
   ssnd: null, lsh: null, lpick: null, lplan: null, mshow: 20, night: false, br: null });
 const LS = { money: null, months: null, shop: null, gym: null, gmonths: null };
-const LCOL = { money: 'mint', shop: 'peach', gym: 'sky', sleep: 'lav' };
+const LCOL = { money: 'mint', shop: 'peach', gym: 'sky', sleep: 'lav', food: 'sage', phone: 'rose' };
 const LP = { // extra icons (24px grid, stroked)
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   cart: 'M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.4-1.1L21 8H6M9 20h.01M17 20h.01',
@@ -72,7 +72,7 @@ function lifeConnect(db, uid) {
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   LS.money.onSnapshot(s => {
     const x = s.data() || {};
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {} };
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
     moneyCatchUp(); redraw();
   }, () => {});
   LS.months.onSnapshot(s => {
@@ -106,6 +106,8 @@ function lifeHead() {
   if (L === 'sleep') { const t = sleepTimes(), nx = nextAlarm(); return { h1: 'Sleep', sub: nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
   if (L === 'review') return { h1: 'Review', sub: S.rvt === 'year' ? 'Every day of the year as a square' : S.rvt === 'patterns' ? 'What tends to go together' : 'This week so far' };
   if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
+  if (L === 'food') return foodHead();
+  if (L === 'phone') return phoneHead();
   return { h1: 'Life', sub: 'Your areas, insights and companion' };
 }
 function lifePlaceholder() {
@@ -115,13 +117,14 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : hubHTML();
+  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
   return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
-    `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep' }[k]}</b>${extra}</span>` +
+    `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep', food: 'Food', phone: 'Phone time' }[k]}</b>${extra}</span>` +
     `<span class="ht-n num">${big}</span><span class="ht-l">${label}</span><span class="ht-s">${sub}</span></button>`;
+  if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
   if (k === 'money') { const sf = safe(), wk = weekSpent();
     return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
@@ -282,7 +285,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
+  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
   return h;
 }
 function moneyWeek(sf) {

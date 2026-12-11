@@ -238,6 +238,23 @@ whens = [int(x) for x in re.findall(r'origWhen (\d+)[^\n]*\n[^\n]*com\.vasek\.ap
 now_ms = int((adb('shell', 'date', '+%s').strip() or '0')) * 1000
 log('snoozed: gone now:', 'Smoke snooze' not in adb('shell', 'dumpsys', 'notification', '--noredact'), '| comes back in about', [round((w - now_ms) / 60000, 1) for w in whens][:3], 'min')
 
+section('round 13: phone time, Food, the shop, swipe to replan')
+log('phone time before access:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','phoneTime').then(r => JSON.stringify(r))"))
+adb('shell', 'appops', 'set', PKG, 'GET_USAGE_STATS', 'allow'); time.sleep(1)
+log('usage access after allowing:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','permissions').then(r => String(r.usage))"))
+log('phone time:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','phoneTime').then(r => JSON.stringify({allowed: r.allowed, error: r.error, today: r.today && {min: Math.round(r.today.ms / 60000), pickups: r.today.pickups, first: r.today.first ? new Date(r.today.first).toTimeString().slice(0, 5) : null, hours: (r.today.hours || []).length, apps: (r.today.apps || []).map(a => a.n + ' ' + Math.round(a.ms / 60000) + 'm' + (a.icon ? ' +icon' : ''))}, days: (r.days || []).map(d => d.d + ':' + Math.round(d.ms / 60000))}))"))
+log('phone time page:', ev('github.io', "(lifeGo('phone'), new Promise(r => setTimeout(r, 2500))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 500))"))
+time.sleep(1); shot('13_phone_time.png')
+log('usage settings page opens:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','openSettings',{what:'usage'}).then(() => 'asked')")); time.sleep(3)
+log('on screen:', top()); shot('14_usage_settings.png')
+adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+log('food page:', ev('github.io', "(lifeGo('food'), new Promise(r => setTimeout(r, 1500))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
+log('add a banana and a glass of water:', ev('github.io', "(foodAdd('b'), S_ = __vasekT.S, S_.fadd.q = 'banana', document.querySelector('#fa-q').value = 'banana', document.querySelector('#fa-q').dispatchEvent(new Event('input', {bubbles: true})), new Promise(r => setTimeout(r, 400))).then(() => { document.querySelector('#fa-res .fa-q').click(); document.querySelector('[data-act=fw-plus]').click(); return new Promise(r => setTimeout(r, 800)); }).then(() => JSON.stringify(__vasekT.S.fdays))"))
+time.sleep(1); shot('15_food.png')
+log('online food search (Open Food Facts, through the phone):', ev('github.io', "Capacitor.nativePromise('VasekAlarm','fetchText',{url:'https://uk.openfoodfacts.org/cgi/search.pl?search_terms=greek%20yogurt&search_simple=1&action=process&json=1&page_size=5&fields=product_name,brands,nutriments', ua:'Dingus/1.0 (personal planner app)'}).then(r => { const d = JSON.parse(r.text); return 'status ' + r.status + ', ' + (d.products || []).length + ' products, first: ' + ((d.products || [])[0] || {}).product_name; }).catch(e => 'failed: ' + e)"))
+log('shop:', ev('github.io', "(lifeGo('pet'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.card.shop') || {innerText: 'no shop'}).innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
+log('swipe to replan offered on Home rows:', ev('github.io', "(tabGo('home'), new Promise(r => setTimeout(r, 1200))).then(() => [...document.querySelectorAll('main .row[data-id]')].map(r => r.innerText.split('\\n')[0] + ': ' + swOpts(r).map(o => o[1]).join(' / ')).join(' | ') || 'no task rows')"))
+
 section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')
 log('crash log:', crash.strip()[:3000] or 'none')

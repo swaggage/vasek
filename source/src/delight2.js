@@ -147,7 +147,9 @@ const SHAPES = [a => 1 + 0.07 * Math.cos(12 * a), a => 1 + 0.16 * Math.cos(4 * a
     '@keyframes blob{' + SHAPES.concat([SHAPES[0]]).map((f, i, L) => `${(i / (L.length - 1) * 100).toFixed(1)}%{d:path("${blobPath(f)}")}`).join('') + '}';
   document.head.appendChild(st);
 })();
-const LOADER = `<svg class="ldr" viewBox="0 0 24 24" aria-hidden="true"><path d="${blobPath(SHAPES[0])}"/></svg>`;
+// Waits are led by the companion: a little cat face that hops and blinks (in its own fur colour once known)
+const LOADER = '<svg class="ldr cat" viewBox="0 0 24 24" aria-hidden="true"><g class="lc"><path d="M4.6 10.5L5.6 3l5 4.6zM19.4 10.5L18.4 3l-5 4.6z"/><ellipse cx="12" cy="14" rx="9" ry="7.6"/>' +
+  '<g class="le"><ellipse cx="8.8" cy="13.4" rx="1.25" ry="1.5"/><ellipse cx="15.2" cy="13.4" rx="1.25" ry="1.5"/></g><path class="ln" d="M11 16.2h2l-1 1.1z"/></g></svg>';
 
 /* ---------- the sky's colour across the whole app ----------
    Like Tide Guide (Apple Design Award 2026, Visuals): the top of every screen takes the colour of the sky outside,
