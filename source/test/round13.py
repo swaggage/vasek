@@ -19,7 +19,7 @@ PHONE = r'''
     if (p === 'VasekAlarm' && m === 'fetchText' && /openfoodfacts/.test(o.url)) { real(p, m, o);
       return Promise.resolve({ status: 200, text: JSON.stringify({ products: [
         { product_name: 'Greek Style Yogurt', brands: 'Tesco', serving_size: '125 g', serving_quantity: 125, nutriments: { 'energy-kcal_100g': 115, proteins_100g: 4.6, carbohydrates_100g: 5.2, fat_100g: 8.4 } },
-        { product_name: 'Strawberry Yogurt', brands: 'Müller', nutriments: { energy_100g: 418, proteins_100g: 3.5, carbohydrates_100g: 14, fat_100g: 2.7 } },
+        { product_name: 'Strawberry Yogurt', brands: ['xx:Müller'], nutriments: { energy_100g: 418, proteins_100g: 3.5, carbohydrates_100g: 14, fat_100g: 2.7 } },
         { product_name: '', nutriments: {} }] }) }); }
     return real(p, m, o); };
 })();

@@ -342,7 +342,7 @@ async function fWeb() {
   const code = /^\d{8,14}$/.test(q), F = 'code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity', e = encodeURIComponent(q);
   // the newer search service first, then the older one; a barcode goes straight to the product
   const urls = code ? [`https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=${F}`]
-    : [`https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=en&fields=${F}`, `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${e}&search_simple=1&action=process&json=1&page_size=24&fields=${F}`];
+    : [`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q + ' countries_tags:"en:united-kingdom"')}&page_size=24&langs=en&fields=${F}`, `https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=en&fields=${F}`, `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${e}&search_simple=1&action=process&json=1&page_size=24&fields=${F}`];
   let P = null, err = null;
   for (const url of urls) {
     try { const d = await fJSON(url); P = code ? (d && d.product ? [d.product] : []) : ((d && (d.hits || d.products)) || []); if (P.length) break; }
@@ -356,7 +356,7 @@ async function fWeb() {
 function offFood(p) {
   const n = p.nutriments || {}; let k = +n['energy-kcal_100g']; if (!k && n.energy_100g) k = n.energy_100g / 4.184;
   const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(); if (!name || !(k >= 0) || !isFinite(k)) return null;
-  const brand = String(p.brands || '').split(',')[0].trim();
+  const brand = String(Array.isArray(p.brands) ? p.brands[0] || '' : p.brands || '').split(',')[0].replace(/^[a-z]{2}:/, '').trim();
   return { n: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name, por: p.serving_size ? '1 serving ' + p.serving_size : '', kcal: Math.round(k),
     p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0), per100: true, sv: Math.round(+p.serving_quantity || 0) || 0 };
 }
