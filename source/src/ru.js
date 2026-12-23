@@ -328,7 +328,7 @@ This year|Этот год
 =Break|Перерыв
 =Focus done|Фокус окончен
 =Rest|Отдых
-=Set|№
+=Set|Подход
 =Reps|Повторы
 =kg|кг
 =Weekly|Каждую неделю
@@ -437,7 +437,7 @@ Cards on Home|Карточки на главной
 Switch cards on or off, and use the arrows to change the order.|Включай и выключай карточки, а стрелками меняй порядок.
 Companion’s name|Имя питомца
 Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.|Выключи то, чем не пользуешься. Оно пропадёт с главной, из «Жизни» и с кнопки +. Ничего не удаляется, и включить можно здесь же.
-Areas, insights, companion|Разделы, выводы и питомец
+Your areas, insights and companion|Твои разделы, наблюдения и питомец
 Your companion|Твой питомец
 Grows with everything you do|Растёт от всего, что ты делаешь
 Your den|Твоё логово
@@ -1183,67 +1183,11 @@ Your training range|Твой диапазон тренировок
 Hours asleep over the last 14 nights, with your range shaded|Часы сна за последние 14 ночей, диапазон закрашен
 Minutes of focus over the last 14 days, with your range shaded|Минуты фокуса за последние 14 дней, диапазон закрашен
 Workouts a week over the last 8 weeks, with 2 to 4 shaded|Тренировки в неделю за последние 8 недель, от 2 до 4 закрашено
-Try again|Попробовать снова
-Couldn’t load this page|Не удалось загрузить страницу
-Nothing is lost: it’s all saved in your account. Check your connection, then try again.|Ничего не потеряно: всё сохранено в твоём аккаунте. Проверь интернет и попробуй снова.
-This page has stopped updating. What you see may be out of date.|Страница перестала обновляться. Данные могут быть устаревшими.
-Loading your money…|Загружаю деньги…
-Loading your shopping list…|Загружаю список покупок…
-Loading your workouts…|Загружаю тренировки…
-Loading your sleep…|Загружаю сон…
-Loading your food…|Загружаю еду…
-Loading your phone time…|Загружаю время в телефоне…
-Lost the connection to your saved tasks. Nothing is lost.|Нет связи с сохранёнными задачами. Ничего не потеряно.
-Nothing planned today|На сегодня ничего не запланировано
-Add something to do, or enjoy the free day.|Добавь дело или просто отдохни.
-Add a task|Добавить задачу
-Add the first thing|Добавить первое
-No saved workouts yet|Сохранённых тренировок пока нет
-Type what you need in the box above, separated by commas:|Напиши через запятую в поле сверху, что нужно купить:
-Try a shorter word.|Попробуй слово покороче.
-No label|Без названия
-Deadlines|Дедлайны
-all done|всё сделано
-Fades out gently at the end. Leave Dingus open and turn your screen off.|В конце плавно затихает. Оставь Dingus открытым и выключи экран.
-For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.|Чтобы напоминание пришло при закрытом Dingus, используй приложение на телефоне или открой задачу со временем и нажми «Добавить в Google Календарь».
-After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.|Через пару недель здесь появятся связи между задачами, привычками, фокусом, залом, сном и тратами.
-Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.|Скажи Dingus, сколько денег на счёте и когда следующее поступление (например, студенческий заём). Он вычтет подписки и посчитает, сколько можно тратить в день до этого.
-Nothing spent yet this month.|В этом месяце трат пока нет.
-Nothing logged yet. Type something like|Записей пока нет. Напиши, например,
-in the box at the bottom, or tap Log spending.|в поле снизу или нажми «Записать трату».
-in the box at the top, or press Log spending.|в поле сверху или нажми «Записать трату».
-Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.|Отмечай подход, когда закончишь. Dingus подставит прошлые веса, запустит таймер отдыха (3 минуты для тяжёлых упражнений, 60–90 секунд для лёгких) и скажет, если это новый рекорд.
-=a month|в месяц
-=Gym days|Дни с тренировкой
-=Other days|Другие дни
-=workout|тренировка
-=session today|сессия сегодня
-=of 100. Getting stronger.|из 100. Набирается сил.
-=of 100. Warming up.|из 100. Разминается.
-=tasks today|задач сегодня
-=Now|Сейчас
-=All done for today|На сегодня всё сделано
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
-const ruDur = t => t.replace(/(\d+)h\b/g, '$1 ч').replace(/(\d+)m\b/g, '$1 мин');
 const RUP = [
-  [/^, in (\d.+)\.$/, (m, a) => ', через ' + ruDur(a) + '.'],
-  [/^for (.+) of sleep\. (.+?)\.? Next alarm$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b) + '. Следующий будильник'], [/^for (.+) of sleep\. (Wind down .+)\.$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b) + '.'],
-  [/^Nothing matches “(.+)”\.?$/, 'По запросу «$1» ничего нет'],
-  [/^(£[\d,.]+) to spend today$/, '$1 на сегодня'], [/^(£[\d,.]+) left today$/, 'Осталось $1 на сегодня'], [/^Until (.+), after bills$/, 'До $1, после счетов'],
-  [/^(£[\d,.]+) a day until (.+)$/, '$1 в день до $2'], [/^(£[\d,.]+) a day$/, '$1 в день'],
-  [/^(\d+) sessions? · (.+) today$/, (m, n, t) => n + ' ' + ruN(+n, 'сессия', 'сессии', 'сессий') + ' · ' + t + ' сегодня'],
-  [/^(\d+) creatures?$/, (m, n) => n + ' ' + ruN(+n, 'существо', 'существа', 'существ')], [/^And (\d+) more, the den is getting crowded\.$/, 'И ещё $1: в логове становится тесно.'],
-  [/^(\d+) of (?:the last )?(\d+) days inside$/, '$1 из $2 дней в диапазоне'],
-  [/^(.+) this week, (.+) in total\.$/, (m, a, b) => ruT(a) + ' на этой неделе, всего ' + b + '.'], [/^(\d+ \S+) this week · (.+)$/, (m, a, b) => ruT(a) + ' на этой неделе · ' + b],
-  [/^([\d,]+) energy so far$/, 'Всего энергии: $1'], [/^([\d,]+) more energy until (.+)\.$/, (m, n, a) => 'До уровня «' + ruT(a) + '» ещё ' + n + ' энергии.'],
-  [/^(\d+) (?:points? )?(less|more) than by now last week( · .+)?$/, (m, n, d, x) => 'На ' + n + ' ' + (d === 'less' ? 'меньше' : 'больше') + ', чем к этому дню прошлой недели' + (x ? ruT(x) : '')],
-  [/^On days you work out, you focus (.+) (more|less) on average: (.+), against (.+) on other days\.$/, (m, a, d, b, c) => 'В дни тренировок ты фокусируешься в среднем на ' + a + ' ' + (d === 'more' ? 'дольше' : 'меньше') + ': ' + b + ' против ' + c + ' в другие дни.'],
-  [/^(\d+ \S+) done today$/, (m, a) => ruT(a) + ' сделано сегодня'],
-  [/^Up to four places in the order you tap them, two either side of the \+: (.+)\. Tap a place .+ to go Home\.$/, (m, a) => 'До четырёх разделов в том порядке, в котором ты их нажимаешь, по два с каждой стороны от +: ' + a.split(', ').map(ruT).join(', ') + '. Нажми раздел, чтобы убрать его или вернуть. На телефоне нажми на льва вверху, чтобы открыть главную.'],
-  [/^Nothing yet in (\d+)\. Every task, habit, .+$/, 'В $1 году пока ничего. Каждая задача, привычка, сессия фокуса или тренировка зажигает здесь свой день.'],
   [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
   [/^(\d+) ml$/, '$1 мл'],
   [/^Add to (.+)$/, (m, a) => 'Добавить: ' + ruT(a)],
@@ -1292,7 +1236,7 @@ const RUP = [
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
   [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
-  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + ruDur(b)],
+  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + b],
   [/^(\d+) min$/, '$1 мин'], [/^(\d+) min before$/, 'за $1 мин'], [/^After (\d+) min$/, 'Через $1 мин'], [/^±(\d+) min$/, '±$1 мин'],
   [/^\(up to (\d+) minutes a day\)$/, '(до $1 минут в день)'], [/^\(up to (\d+) a day\)$/, '(до $1 в день)'],
   [/^(.+), (\d+) tasks$/, (m, a, b) => a + ', задач: ' + b], [/^(.+): (\d+) to do, (\d+) done(, a deadline)?$/, (m, a, b, c, d) => a + ': ' + b + ' сделать, ' + c + ' сделано' + (d ? ', срок' : '')],
