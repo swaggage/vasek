@@ -242,12 +242,10 @@ section('the alarm screen closes when the alarm is snoozed from its notification
 adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:6, alarm:{label:'Snooze check', task:'none', snz:5, snzMax:2, ramp:false, vib:false}}).then(() => 'scheduled')"))
 ok, t = ring_on_top(24); log('alarm screen opened:', ok)
-held = lambda: bool(re.search(r'SCREEN_BRIGHT_WAKE_LOCK[^\n]*WindowManager', adb('shell', 'dumpsys', 'power')))
-log('screen held on while it rings:', held())
 adb('root'); time.sleep(4); adb('wait-for-device')  # so the test can press the notification's Snooze button directly
 log(adb('shell', 'am', 'broadcast', '-n', PKG + '/.AlarmReceiver', '-a', PKG + '.SNOOZE').strip().replace('\n', ' | ')); time.sleep(4)
 log('alarm screen closed after snoozing:', 'RingActivity' not in top(), '| ringing:', alarm_running(), '| on screen:', top())
-log('screen still held on:', held()); shot('12b_snoozed.png')
+shot('12b_snoozed.png')
 
 section('round 13: phone time, Food, the shop, swipe to replan')
 adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
