@@ -437,7 +437,7 @@ Cards on Home|Карточки на главной
 Switch cards on or off, and use the arrows to change the order.|Включай и выключай карточки, а стрелками меняй порядок.
 Companion’s name|Имя питомца
 Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.|Выключи то, чем не пользуешься. Оно пропадёт с главной, из «Жизни» и с кнопки +. Ничего не удаляется, и включить можно здесь же.
-Your areas, insights and companion|Разделы, выводы и питомец
+Areas, insights, companion|Разделы, выводы и питомец
 Your companion|Твой питомец
 Grows with everything you do|Растёт от всего, что ты делаешь
 Your den|Твоё логово
@@ -1221,6 +1221,8 @@ Tick a set when you finish it. Dingus fills in last time’s weights, starts a r
 =of 100. Getting stronger.|из 100. Набирается сил.
 =of 100. Warming up.|из 100. Разминается.
 =tasks today|задач сегодня
+=Now|Сейчас
+=All done for today|На сегодня всё сделано
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }

@@ -108,7 +108,7 @@ function lifeHead() {
   if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
   if (L === 'food') return foodHead();
   if (L === 'phone') return phoneHead();
-  return { h1: 'Life', sub: 'Your areas, insights and companion' };
+  return { h1: 'Life', sub: 'Areas, insights, companion' };
 }
 function lifePlaceholder() {
   if (S.view !== 'life') return null;

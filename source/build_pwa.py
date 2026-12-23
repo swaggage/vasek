@@ -25,14 +25,14 @@ html = f"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2B111C">
+<meta name="theme-color" content="#1C0F15">
 <title>Dingus</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Sofia+Sans+Condensed:wght@500..900&display=swap" rel="stylesheet">
 <style>
 {css}{extra}
 </style>
@@ -57,7 +57,7 @@ for sh in SHOTS: shutil.copy(ps / sh['src'], out)
 (out / 'manifest.webmanifest').write_text(json.dumps({
   'name': 'Dingus', 'short_name': 'Dingus', 'description': 'Your day in one place: tasks and calendar, habits, a focus timer, money, shopping, gym, and sleep with alarms that log when you wake up.',
   'start_url': './', 'scope': './', 'display': 'standalone', 'orientation': 'portrait',
-  'background_color': '#2B111C', 'theme_color': '#2B111C',
+  'background_color': '#1C0F15', 'theme_color': '#1C0F15',
   'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
             {'src': 'icon-maskable.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}],
   # Android's Share menu lists Dingus; what's shared arrives as ?st=title&sx=text&su=link

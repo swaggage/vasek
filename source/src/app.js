@@ -1075,7 +1075,7 @@ function renderHeader() {
   document.querySelectorAll('[data-act=tab]').forEach(b => {
     if (b.dataset.v === (b.closest('.rail') ? own : ct)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  tabInd(); railCat();
+  tabInd();
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
@@ -1535,7 +1535,7 @@ function reviewApply(id, v, date) {
 }
 
 /* ---------- colour themes (personal style, per Google's Material 3 Expressive research) ---------- */
-const THEMES = [['garnet', 'Garnet', '#2B111C', '#FFC23D'], ['ginger', 'Ginger', '#2A170D', '#FF8A3D'], ['arc', 'Arc', '#0D1A2E', '#5CE1FF'], ['grape', 'Grape', '#21143A', '#C8EB5A'], ['forest', 'Forest', '#0F2620', '#FFB48A']];
+const THEMES = [['garnet', 'Garnet', '#1C0F15', '#FFC23D'], ['ginger', 'Ginger', '#1D130B', '#FF8A3D'], ['arc', 'Arc', '#0C1420', '#5CE1FF'], ['grape', 'Grape', '#161022', '#C8EB5A'], ['forest', 'Forest', '#0D1A16', '#FFB48A']];
 function applyTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = 'garnet';
   document.documentElement.dataset.theme = t;

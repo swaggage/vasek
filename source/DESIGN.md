@@ -1,63 +1,40 @@
-# Dingus: design contract
+# Design contract: the day is a timetable
 
-Written before the December 2026 rebuild. New screens follow this; `src/look.css` is where it lives.
+Written with the anti-ui-slop skill (UIZZE, MIT): start from the product, one coherent direction, spacing before boxes,
+familiar controls, every state covered. Read this before changing how anything looks.
 
-**The idea:** the lion runs the day, the cat keeps the house.
+**Who and when.** One student, on a phone between lectures and on a laptop at a desk. The question is always the same:
+what's now, what's next, and how much is left (time, money, food).
 
-**Who it's for:** one person, a UK student, on a Samsung phone in short bursts and a Windows laptop for planning. They open
-Dingus to answer three things: what's next, what's left, and "log this quickly".
+**The idea.** Dingus reads like a station timetable: the time or the number comes first, then what it's for. Home *is* the
+day, top to bottom. The lion's picture rides down it and marks now; the cat is asleep at the bottom, at lights out.
+Those two places are where the character lives, plus the companion's own page, the focus ring and the empty screens.
 
-## The two characters have jobs
-
-| | Lion | Cat (the companion, with its own name and clothes) |
-| --- | --- | --- |
-| Means | *now* and *do* | *how it's going* |
-| Where | the way Home, the sun on the Day Arc, and his **mane** (a scalloped edge) round the + and today's date | loading, empty, "couldn't load" and all-done moments, the Focus ring, its own card |
-| Never | decoration on something that isn't now or the main action | next to a warning about money, sleep or alarms |
-
-The cat is always the user's own companion, drawn by `petSVG()`. No stock mascots, no second cat.
-
-## Hierarchy: one loud thing per screen
-
-1. **The eared slab.** One solid block of the area's colour, dark ink, a pair of cat ears on top. It holds the screen's answer
-   (money left, lights out, calories left). One per screen, never two.
-2. **Open sections.** Everything else sits straight on the background under a thin rule. No box round every list.
-3. **Tools** (inputs, switches, choices): a plain raised fill, because they're things you touch.
-
-Exceptions: Life's doors are solid colour because choosing an area is that screen's whole job. Sheets are one raised surface.
-
-## Colour
-
-- Five themes stay (Garnet is the default); everything is built from their variables, never fixed greys.
-- Gold (`--acc`) means "press this" or "now". It isn't used for decoration or for the tab you're on.
-- Each area keeps one colour everywhere: Money mint, Shopping peach, Gym sky, Sleep lavender, Food sage, Phone rose.
-- Flat colour. The only blends left are the time-of-day sky and the glass bottom bar, both chosen by the owner.
-- No red for overdue. Text on the background is at least 4.5:1.
-
-## Type
-
-- **Unbounded**: screen titles, section headings, the one big number. **Nunito**: everything else.
-- A title is never cut off: it steps down in size until it fits.
-- Sizes: title 25/40, big number 46/60, heading 16, body 16, small 13. Nothing readable under 12.
-
-## Space and shape
-
-- 8 inside a group, 13 to 21 between things, 28 to 34 between sections.
-- Corners: slab 28, tool 16, small 11. Main buttons have a solid lower edge and press down when tapped.
-- Laptop: a labelled side rail, and two columns that use the width. Phone: one column, thumb zone at the bottom.
-
-## Every area covers these states
-
-| State | What it looks like |
+| Part | Rule |
 | --- | --- |
-| Loading | the cat, hopping, and what is loading |
-| Empty | the cat, one sentence on what goes here, one button that starts it |
-| Error | what couldn't load, that nothing is lost, and **Try again** |
-| Success | a light bar with a tick and, where it can be undone, **Undo** |
-| Disabled | faded, with no lower edge, not pressable |
-| Permission | what it's for, one button per switch, and what still works without it |
+| Order | Where am I, then the day or the number, then the one main action, then detail. |
+| Numbers first | Lists of facts are lines: number in a fixed left column, then its name, then one line of detail. No tiles. |
+| Boxes | None around content. Group with space and one thin line above a heading. Fills are only for things you type in or press, timeline blocks, pop-ups and the bars. |
+| Type | Sofia Sans Condensed for titles, times and numbers (narrow, so nothing is cut off, in English or Russian). Nunito for everything you read. No shadows on text. |
+| Sizes | Title 34 (laptop 44), main number 72, line number 28, heading 21, text 16, small 14. Nothing under 12. |
+| Accent | One per theme. It means now, or the one main button. Chosen options are underlined or outlined in ink, never filled with it. |
+| Area colours | Only on icons, chart ink and timeline blocks. Never a background behind text. |
+| Corners | 6 small, 10 buttons and fields, 16 pop-ups. Circles only for ticks and the focus ring. |
+| Buttons | One filled button per screen section. The rest are outlined, or plain underlined words. At least 44 tall. |
+| Movement | Only to show something changed: ticking, the ring, the bar's marker, a page sliding in. |
+| Phone | One column. Bars fixed to the edges. |
+| Laptop | Named side bar. The day or the main list on the left, facts on the right. |
 
-## Words
+**States**
 
-Plain English, UK dates, 24-hour time, £. Labels name the real thing ("Left to spend today"). Real data only: no sample
-numbers, no made-up activity. Every new sentence also goes in `ru.js`.
+| State | What shows |
+| --- | --- |
+| Loading | The cat's face and what is loading. |
+| Empty | The companion, what goes here, and the button that adds the first one. |
+| Couldn't load | The companion gone grey, "Nothing is lost", and Try again. |
+| Stopped updating | A line at the top with Try again. The last data stays. |
+| Done | A short message at the bottom, with Undo when it can be undone. |
+| Not ready yet | The button is dimmed and keeps its words. |
+| Permission needed | One line per permission: why, and a tap that opens the right setting. |
+
+**Never.** Made-up numbers, buttons that do nothing, guilt-red for late tasks, or anything on the turned-down list in the README.

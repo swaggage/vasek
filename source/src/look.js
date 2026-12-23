@@ -1,6 +1,6 @@
 /* =====================================================================================================
-   LOOK: the pieces behind DESIGN.md. "The lion runs the day, the cat keeps the house."
-   The cat's moments (loading, empty, couldn't load), titles that always fit, and the lion as the Day Arc's sun.
+   LOOK: the pieces behind DESIGN.md. "The day is a timetable."
+   Home's timetable, the cat's moments (loading, empty, couldn't load) and titles that always fit.
    ===================================================================================================== */
 { const l = document.querySelector('.logo'); if (l && l.src) document.documentElement.style.setProperty('--lion', `url("${l.src}")`); }
 
@@ -25,14 +25,28 @@ function areaState(k) { // what to show instead of (full) or above (strip) an ar
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-act=retry]')) location.reload(); });
 
-/* ---------- the companion at the foot of the laptop's side rail ---------- */
-let RCAT = '';
-function railCat() {
-  const el = document.getElementById('rcat'); if (!el) return;
-  const show = isWide() && S.settingsLoaded && S.loaded; el.hidden = !show; if (!show) return;
-  const P = petInfo(), M = petMood(), k = [petName(), P.s, P.lvl, P.today >= 100, M.k, JSON.stringify((S.settings.comp || {}).wear || 0)].join('|');
-  if (k === RCAT) return; RCAT = k;
-  el.innerHTML = petSVG(P) + `<span><b translate="no">${esc(petName())}</b><small>Level ${P.lvl}</small></span>`;
+/* ---------- Home's timetable: the day from now to lights out ----------
+   Time on the left, then what it is. The lion marks now, the cat is asleep at lights out. Ticked tasks leave the list. */
+const say = (en, ru) => RUON ? ru : en;
+function runNow(cur, next) { // what to say beside the lion
+  const n = nowMin();
+  if (cur) return say(`${esc(cur.t)}, ${hm(cur.e - n)} left`, `${esc(cur.t)}, осталось ${hm(cur.e - n)}`);
+  return next ? say(`Free for ${hm(next.s - n)}`, `Свободно ${hm(next.s - n)}`) : say('Nothing else at a set time', 'Больше ничего со временем');
+}
+function runHTML() {
+  const td = todayStr(), n = nowMin(), open = itemsOn(td).filter(o => !o.done), line = (t, body, cls = '') => `<div class="rl${cls}"><span class="rl-t num">${t}</span>${body}</div>`;
+  const T = open.filter(o => o.start).map(o => ({ s: V.toMin(o.start), e: V.toMin(o.start) + (o.dur || 30), t: o.t.title, h: rowHTML(o) }))
+    .concat(extOn(td).filter(e => !e.all).map(e => ({ s: e.s, e: e.e, t: e.t, h: extRow(e) }))).sort((a, b) => a.s - b.s);
+  const cur = T.filter(x => x.s <= n && x.e > n).pop(), next = T.find(x => x.s > n), any = open.filter(o => !o.start), lo = areaOn('sleep') ? sleepTimes() : null;
+  const lion = line(V.fromMin(n), `<div class="rl-now"><span class="rl-lion" aria-hidden="true"></span><p><b>Now</b><span translate="no">${runNow(cur, next)}</span></p></div>`, ' isnow');
+  let h = '', put = false;
+  for (const x of T) { if (!put && x.s > n) { h += lion; put = true; } h += line(V.fromMin(x.s), x.h, x.e <= n ? ' past' : x === cur ? ' cur' : ''); }
+  if (!put) h += lion;
+  const max = 6;
+  h += extOn(td).filter(e => e.all).map(e => line('', extRow(e))).join('') + any.slice(0, max).map((o, i) => line(i ? '' : 'Any time', rowHTML(o), ' any')).join('');
+  if (any.length > max) h += line('', `<button class="lnk hmore" data-act="hm-openday">${any.length - max} more</button>`);
+  if (lo) h += line(V.fromMin(lo.lo), `<button class="rl-now rl-bed" data-act="life-go" data-v="sleep">${petSVG(petInfo(), false, { k: 'sleepy' })}<p><b>Lights out</b><span>For ${hm(lo.need)} of sleep before ${esc(SLP().wake)}</span></p></button>`, ' bed');
+  return `<div class="run">${h}</div>`;
 }
 
 /* ---------- a title is never cut off: it steps down in size until it fits ---------- */
@@ -40,10 +54,10 @@ function titleFit() {
   const h = document.getElementById('h1'); if (!h) return;
   const key = h.textContent + '|' + innerWidth + '|' + h.parentElement.clientWidth; if (h.dataset.fit === key) return; h.dataset.fit = key;
   h.style.removeProperty('--h1');
-  const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h), max = isWide() ? 40 : 25;
+  const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h), max = isWide() ? 44 : 34;
   c.font = `800 100px ${cs.fontFamily}`;
   const w = c.measureText(h.textContent).width / 100, room = h.parentElement.clientWidth - 4;
-  if (w > 0 && room > 0) h.style.setProperty('--h1', Math.max(15, Math.min(max, Math.floor(room / w * 10) / 10)) + 'px');
+  if (w > 0 && room > 0) h.style.setProperty('--h1', Math.max(20, Math.min(max, Math.floor(room / w * 10) / 10)) + 'px');
 }
 const titleRefit = () => { const h = document.getElementById('h1'); if (h) { h.dataset.fit = ''; titleFit(); } };
 // measured again when a font arrives: the Russian letters come in a file of their own, after the first title

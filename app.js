@@ -1432,7 +1432,7 @@ function renderHeader() {
   document.querySelectorAll('[data-act=tab]').forEach(b => {
     if (b.dataset.v === (b.closest('.rail') ? own : ct)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  tabInd(); railCat();
+  tabInd();
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
@@ -1892,7 +1892,7 @@ function reviewApply(id, v, date) {
 }
 
 /* ---------- colour themes (personal style, per Google's Material 3 Expressive research) ---------- */
-const THEMES = [['garnet', 'Garnet', '#2B111C', '#FFC23D'], ['ginger', 'Ginger', '#2A170D', '#FF8A3D'], ['arc', 'Arc', '#0D1A2E', '#5CE1FF'], ['grape', 'Grape', '#21143A', '#C8EB5A'], ['forest', 'Forest', '#0F2620', '#FFB48A']];
+const THEMES = [['garnet', 'Garnet', '#1C0F15', '#FFC23D'], ['ginger', 'Ginger', '#1D130B', '#FF8A3D'], ['arc', 'Arc', '#0C1420', '#5CE1FF'], ['grape', 'Grape', '#161022', '#C8EB5A'], ['forest', 'Forest', '#0D1A16', '#FFB48A']];
 function applyTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = 'garnet';
   document.documentElement.dataset.theme = t;
@@ -2316,7 +2316,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612231250'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612231308'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2460,7 +2460,7 @@ function lifeHead() {
   if (L === 'pet') return { h1: 'Companion', sub: 'Grows with everything you do' };
   if (L === 'food') return foodHead();
   if (L === 'phone') return phoneHead();
-  return { h1: 'Life', sub: 'Your areas, insights and companion' };
+  return { h1: 'Life', sub: 'Areas, insights, companion' };
 }
 function lifePlaceholder() {
   if (S.view !== 'life') return null;
@@ -3575,11 +3575,13 @@ const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep
 const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
-const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
+const HCARDS = [['today', 'Today'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['arc', 'Day arc and energy'], ['habits', 'Habits'], ['pet', 'Companion'], ['focus', 'Focus'],
   ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
-  const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
+  const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), saved = Array.isArray(h.order) ? h.order : [];
+  // an order nobody rearranged (the old default, saved along with another setting) follows the new default: the day first
+  const order = (saved.join().startsWith('arc,mode,glance,count,pet,today,habits,focus,gym,money') ? [] : saved).filter(k => all.includes(k));
   for (const k of all) if (!order.includes(k)) { const prev = all.slice(0, all.indexOf(k)).reverse().find(x => order.includes(x)); order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, k); }
   return { order, hide: Object.assign({}, h.hide || {}), chips: Array.isArray(h.chips) ? h.chips.filter(k => GLANCE[k]) : DEFCHIPS.slice() };
 }
@@ -3857,9 +3859,10 @@ function glGo(v) {
 function todayCard() {
   const items = itemsOn(todayStr()), open = items.filter(o => !o.done), done = items.length - open.length;
   let h = `<div class="hc htoday"><div class="hc-h"><h2>Today</h2><span class="cn">${items.length ? done + ' of ' + items.length + ' done' : ''}</span><button class="lnk" data-act="hm-openday">Open</button></div>`;
-  if (!items.length) h += catNote('Nothing planned today', 'Add something to do, or enjoy the free day.', '<button class="btn" data-act="hm-add">Add a task</button>');
-  else if (!open.length) h += catNote('All done for today', '', '', 'ok');
-  else { h += open.slice(0, 5).map(o => rowHTML(o)).join(''); if (open.length > 5) h += `<button class="lnk hmore" data-act="hm-openday">${open.length - 5} more</button>`; }
+  const none = !items.length && !extOn(todayStr()).length;
+  if (none) h += catNote('Nothing planned today', 'Add something to do, or enjoy the free day.', '<button class="btn" data-act="hm-add">Add a task</button>');
+  else if (!open.length && items.length) h += '<p class="run-ok">All done for today</p>';
+  if (!none) h += runHTML();
   return h + '</div>';
 }
 function focusTile() {
@@ -3902,7 +3905,6 @@ function homeCard(k) {
   }
   return '';
 }
-const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
@@ -3913,10 +3915,10 @@ function homeHTML() {
     h += '<div class="hgrid">' + out.join('') + '</div>';
   }
   else {
-    const top = parts.filter(([k]) => k === 'arc' || k === 'mode' || k === 'glance'), rest = parts.filter(([k]) => k !== 'arc' && k !== 'mode' && k !== 'glance');
-    const n = window.innerWidth >= 1400 ? 3 : 2, cols = Array.from({ length: n }, () => ({ h: 0, a: [] }));
-    for (const [k, html] of rest) { const c = cols.reduce((a, b) => b.h < a.h - 0.3 ? b : a); c.a.push(html); c.h += EST[k] || 2; }
-    h += top.map(x => x[1]).join('') + `<div class="hcols c${n}">` + cols.map(c => `<div class="hcol">${c.a.join('')}</div>`).join('') + '</div>';
+    // laptop: the day on the left, the facts about it on the right, each in the order chosen in Edit Home
+    const main = ['today', 'mode', 'habits', 'count', 'week', 'insight'], side = parts.filter(([k]) => !main.includes(k)), left = parts.filter(([k]) => main.includes(k));
+    const col = L => L.map(x => x[1]).join('');
+    h += left.length && side.length ? `<div class="hcols hday"><div class="hcol">${col(left)}</div><div class="hcol">${col(side)}</div></div>` : `<div class="hcol">${col(parts)}</div>`;
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
@@ -4456,7 +4458,6 @@ function cdHTML() {
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
 HCARDS.splice(3, 0, ['count', 'Countdowns']);
-EST.count = 1.4;
 
 /* ---------- Plan your day: is there more planned than time? ---------- */
 function planLoad(d = todayStr()) {
@@ -5641,7 +5642,7 @@ Cards on Home|Карточки на главной
 Switch cards on or off, and use the arrows to change the order.|Включай и выключай карточки, а стрелками меняй порядок.
 Companion’s name|Имя питомца
 Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.|Выключи то, чем не пользуешься. Оно пропадёт с главной, из «Жизни» и с кнопки +. Ничего не удаляется, и включить можно здесь же.
-Your areas, insights and companion|Разделы, выводы и питомец
+Areas, insights, companion|Разделы, выводы и питомец
 Your companion|Твой питомец
 Grows with everything you do|Растёт от всего, что ты делаешь
 Your den|Твоё логово
@@ -6425,6 +6426,8 @@ Tick a set when you finish it. Dingus fills in last time’s weights, starts a r
 =of 100. Getting stronger.|из 100. Набирается сил.
 =of 100. Warming up.|из 100. Разминается.
 =tasks today|задач сегодня
+=Now|Сейчас
+=All done for today|На сегодня всё сделано
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
@@ -8314,8 +8317,8 @@ document.addEventListener('keydown', e => {
 }, true);
 
 /* =====================================================================================================
-   LOOK: the pieces behind DESIGN.md. "The lion runs the day, the cat keeps the house."
-   The cat's moments (loading, empty, couldn't load), titles that always fit, and the lion as the Day Arc's sun.
+   LOOK: the pieces behind DESIGN.md. "The day is a timetable."
+   Home's timetable, the cat's moments (loading, empty, couldn't load) and titles that always fit.
    ===================================================================================================== */
 { const l = document.querySelector('.logo'); if (l && l.src) document.documentElement.style.setProperty('--lion', `url("${l.src}")`); }
 
@@ -8340,14 +8343,28 @@ function areaState(k) { // what to show instead of (full) or above (strip) an ar
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-act=retry]')) location.reload(); });
 
-/* ---------- the companion at the foot of the laptop's side rail ---------- */
-let RCAT = '';
-function railCat() {
-  const el = document.getElementById('rcat'); if (!el) return;
-  const show = isWide() && S.settingsLoaded && S.loaded; el.hidden = !show; if (!show) return;
-  const P = petInfo(), M = petMood(), k = [petName(), P.s, P.lvl, P.today >= 100, M.k, JSON.stringify((S.settings.comp || {}).wear || 0)].join('|');
-  if (k === RCAT) return; RCAT = k;
-  el.innerHTML = petSVG(P) + `<span><b translate="no">${esc(petName())}</b><small>Level ${P.lvl}</small></span>`;
+/* ---------- Home's timetable: the day from now to lights out ----------
+   Time on the left, then what it is. The lion marks now, the cat is asleep at lights out. Ticked tasks leave the list. */
+const say = (en, ru) => RUON ? ru : en;
+function runNow(cur, next) { // what to say beside the lion
+  const n = nowMin();
+  if (cur) return say(`${esc(cur.t)}, ${hm(cur.e - n)} left`, `${esc(cur.t)}, осталось ${hm(cur.e - n)}`);
+  return next ? say(`Free for ${hm(next.s - n)}`, `Свободно ${hm(next.s - n)}`) : say('Nothing else at a set time', 'Больше ничего со временем');
+}
+function runHTML() {
+  const td = todayStr(), n = nowMin(), open = itemsOn(td).filter(o => !o.done), line = (t, body, cls = '') => `<div class="rl${cls}"><span class="rl-t num">${t}</span>${body}</div>`;
+  const T = open.filter(o => o.start).map(o => ({ s: V.toMin(o.start), e: V.toMin(o.start) + (o.dur || 30), t: o.t.title, h: rowHTML(o) }))
+    .concat(extOn(td).filter(e => !e.all).map(e => ({ s: e.s, e: e.e, t: e.t, h: extRow(e) }))).sort((a, b) => a.s - b.s);
+  const cur = T.filter(x => x.s <= n && x.e > n).pop(), next = T.find(x => x.s > n), any = open.filter(o => !o.start), lo = areaOn('sleep') ? sleepTimes() : null;
+  const lion = line(V.fromMin(n), `<div class="rl-now"><span class="rl-lion" aria-hidden="true"></span><p><b>Now</b><span translate="no">${runNow(cur, next)}</span></p></div>`, ' isnow');
+  let h = '', put = false;
+  for (const x of T) { if (!put && x.s > n) { h += lion; put = true; } h += line(V.fromMin(x.s), x.h, x.e <= n ? ' past' : x === cur ? ' cur' : ''); }
+  if (!put) h += lion;
+  const max = 6;
+  h += extOn(td).filter(e => e.all).map(e => line('', extRow(e))).join('') + any.slice(0, max).map((o, i) => line(i ? '' : 'Any time', rowHTML(o), ' any')).join('');
+  if (any.length > max) h += line('', `<button class="lnk hmore" data-act="hm-openday">${any.length - max} more</button>`);
+  if (lo) h += line(V.fromMin(lo.lo), `<button class="rl-now rl-bed" data-act="life-go" data-v="sleep">${petSVG(petInfo(), false, { k: 'sleepy' })}<p><b>Lights out</b><span>For ${hm(lo.need)} of sleep before ${esc(SLP().wake)}</span></p></button>`, ' bed');
+  return `<div class="run">${h}</div>`;
 }
 
 /* ---------- a title is never cut off: it steps down in size until it fits ---------- */
@@ -8355,10 +8372,10 @@ function titleFit() {
   const h = document.getElementById('h1'); if (!h) return;
   const key = h.textContent + '|' + innerWidth + '|' + h.parentElement.clientWidth; if (h.dataset.fit === key) return; h.dataset.fit = key;
   h.style.removeProperty('--h1');
-  const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h), max = isWide() ? 40 : 25;
+  const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h), max = isWide() ? 44 : 34;
   c.font = `800 100px ${cs.fontFamily}`;
   const w = c.measureText(h.textContent).width / 100, room = h.parentElement.clientWidth - 4;
-  if (w > 0 && room > 0) h.style.setProperty('--h1', Math.max(15, Math.min(max, Math.floor(room / w * 10) / 10)) + 'px');
+  if (w > 0 && room > 0) h.style.setProperty('--h1', Math.max(20, Math.min(max, Math.floor(room / w * 10) / 10)) + 'px');
 }
 const titleRefit = () => { const h = document.getElementById('h1'); if (h) { h.dataset.fit = ''; titleFit(); } };
 // measured again when a font arrives: the Russian letters come in a file of their own, after the first title

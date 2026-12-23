@@ -190,7 +190,6 @@ function cdHTML() {
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
 HCARDS.splice(3, 0, ['count', 'Countdowns']);
-EST.count = 1.4;
 
 /* ---------- Plan your day: is there more planned than time? ---------- */
 function planLoad(d = todayStr()) {
