@@ -122,12 +122,12 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:3px sol
 .gstart,.gstart p{margin-bottom:0}
 [lang=ru] .mh-n{font-size:clamp(34px,10.4vw,52px)}
 /* numbers never run out of their column: fewer to a row instead, and Russian units are longer */
-.sstat{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+@media (min-width:900px){.sstat{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}}
 .sstat b{font-size:19px}
 .pt b{white-space:normal}
 .ivl{white-space:normal;line-height:1.25}
 .fm-l{font-size:min(1em,13px);overflow-wrap:normal}
-[lang=ru] .sstat{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+@media (min-width:900px){[lang=ru] .sstat{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
 [lang=ru] .ptstats b{font-size:14.5px}[lang=ru] .ptstats>div{padding-inline:8px 2px}[lang=ru] .ptstats span{font-size:12px}
 [lang=ru] :is(.fstats,.hst) b{font-size:17px}[lang=ru] .fstats div{padding-inline:8px 2px}
 [lang=ru] .hst{padding-inline:7px 0}[lang=ru] .hst small{font-size:12px}
@@ -358,3 +358,4 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:3px sol
 .tog{align-items:center}.tog .tg{margin-top:0}
 .al-time{width:auto;min-width:min(100%,270px);max-width:100%;font-size:clamp(34px,11vw,48px)}
 @media (max-width:899px){.hub .ht:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}
+@media (min-width:900px){.mc,.mc.out{grid-template-columns:auto auto 1fr}.mc .mdue{position:static;grid-row:1;grid-column:3;align-self:center;margin-left:6px}}
