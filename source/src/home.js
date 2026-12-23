@@ -64,13 +64,11 @@ const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep
 const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
-const HCARDS = [['today', 'Today'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['arc', 'Day arc and energy'], ['habits', 'Habits'], ['pet', 'Companion'], ['focus', 'Focus'],
+const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
   ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
-  const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), saved = Array.isArray(h.order) ? h.order : [];
-  // an order nobody rearranged (the old default, saved along with another setting) follows the new default: the day first
-  const order = (saved.join().startsWith('arc,mode,glance,count,pet,today,habits,focus,gym,money') ? [] : saved).filter(k => all.includes(k));
+  const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
   for (const k of all) if (!order.includes(k)) { const prev = all.slice(0, all.indexOf(k)).reverse().find(x => order.includes(x)); order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, k); }
   return { order, hide: Object.assign({}, h.hide || {}), chips: Array.isArray(h.chips) ? h.chips.filter(k => GLANCE[k]) : DEFCHIPS.slice() };
 }
@@ -348,10 +346,9 @@ function glGo(v) {
 function todayCard() {
   const items = itemsOn(todayStr()), open = items.filter(o => !o.done), done = items.length - open.length;
   let h = `<div class="hc htoday"><div class="hc-h"><h2>Today</h2><span class="cn">${items.length ? done + ' of ' + items.length + ' done' : ''}</span><button class="lnk" data-act="hm-openday">Open</button></div>`;
-  const none = !items.length && !extOn(todayStr()).length;
-  if (none) h += catNote('Nothing planned today', 'Add something to do, or enjoy the free day.', '<button class="btn" data-act="hm-add">Add a task</button>');
-  else if (!open.length && items.length) h += '<p class="run-ok">All done for today</p>';
-  if (!none) h += runHTML();
+  if (!items.length) h += '<p class="hc-e">Nothing planned. Tap + to add a task.</p>';
+  else if (!open.length) h += '<p class="hc-e">All done for today.</p>';
+  else { h += open.slice(0, 5).map(o => rowHTML(o)).join(''); if (open.length > 5) h += `<button class="lnk hmore" data-act="hm-openday">${open.length - 5} more</button>`; }
   return h + '</div>';
 }
 function focusTile() {
@@ -394,6 +391,7 @@ function homeCard(k) {
   }
   return '';
 }
+const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
@@ -404,10 +402,10 @@ function homeHTML() {
     h += '<div class="hgrid">' + out.join('') + '</div>';
   }
   else {
-    // laptop: the day on the left, the facts about it on the right, each in the order chosen in Edit Home
-    const main = ['today', 'mode', 'habits', 'count', 'week', 'insight'], side = parts.filter(([k]) => !main.includes(k)), left = parts.filter(([k]) => main.includes(k));
-    const col = L => L.map(x => x[1]).join('');
-    h += left.length && side.length ? `<div class="hcols hday"><div class="hcol">${col(left)}</div><div class="hcol">${col(side)}</div></div>` : `<div class="hcol">${col(parts)}</div>`;
+    const top = parts.filter(([k]) => k === 'arc' || k === 'mode' || k === 'glance'), rest = parts.filter(([k]) => k !== 'arc' && k !== 'mode' && k !== 'glance');
+    const n = window.innerWidth >= 1400 ? 3 : 2, cols = Array.from({ length: n }, () => ({ h: 0, a: [] }));
+    for (const [k, html] of rest) { const c = cols.reduce((a, b) => b.h < a.h - 0.3 ? b : a); c.a.push(html); c.h += EST[k] || 2; }
+    h += top.map(x => x[1]).join('') + `<div class="hcols c${n}">` + cols.map(c => `<div class="hcol">${c.a.join('')}</div>`).join('') + '</div>';
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
@@ -715,7 +713,6 @@ function homeAct(act, b) {
     case 'hm-movetoday': { const L = leftovers(); if (L.length) moveAll(L, td, 'Moved ' + plural(L.length, 'task') + ' to today'); break; }
     case 'hm-movetom': { const L = reviewCandidates(); if (L.length) moveAll(L, V.addDays(td, 1), 'Moved ' + plural(L.length, 'task') + ' to tomorrow'); break; }
     case 'hm-sort': openSheet('review'); break;
-    case 'hm-add': openAdd('task'); break;
     case 'hm-openday': go('day', td); break;
     case 'hm-tomorrow': go('day', V.addDays(td, 1)); break;
     case 'hm-wind': lifeGo('sleep'); break;

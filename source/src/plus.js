@@ -38,10 +38,9 @@ function curTab() {
   return S.view;
 }
 let NAVSIG = '';
-const railRoom = () => window.innerWidth >= 1180 ? window.innerHeight > 700 : window.innerHeight > 880; // the labelled rail is shorter per place than the narrow one
 function navSync() {
   ruSync(); widgetSync();
-  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '') + '|' + (isWide() && railRoom());
+  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '') + '|' + (isWide() && window.innerHeight > 760);
   if (sig === NAVSIG) return; NAVSIG = sig;
   const nb = (k, rail) => `<button data-act="tab" data-v="${k}">${k === 'home' ? '<svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>' : navIcon(k)}${rail ? '<span>' + (k === 'home' ? 'Home' : NAVP[k][0]) + '</span>' : (k === 'home' ? 'Home' : NAVP[k][0])}</button>`;
   const tb = $('.tabs');
@@ -56,9 +55,9 @@ function navSync() {
   const rl = $('.rail');
   if (rl) {
     rl.querySelectorAll('[data-act=tab]').forEach(b => b.remove());
-    const at = rl.querySelector('.rsp'), more = ['money', 'shop', 'gym', 'food', 'review'].filter(k => !T.includes(k) && (k === 'review' || areaOn(k)));
+    const at = rl.querySelector('.rsp'), more = ['money', 'shop', 'gym', 'review'].filter(k => !T.includes(k) && (k === 'review' || areaOn(k)));
     at.insertAdjacentHTML('beforebegin', ['home'].concat(T).map(k => nb(k, true)).join(''));
-    if (isWide() && railRoom()) at.insertAdjacentHTML('beforebegin', more.map(k => nb(k, true)).join(''));
+    if (isWide() && window.innerHeight > 760) at.insertAdjacentHTML('beforebegin', more.map(k => nb(k, true)).join(''));
   }
 }
 function tabsSetHTML() {
@@ -190,6 +189,7 @@ function cdHTML() {
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
 HCARDS.splice(3, 0, ['count', 'Countdowns']);
+EST.count = 1.4;
 
 /* ---------- Plan your day: is there more planned than time? ---------- */
 function planLoad(d = todayStr()) {
