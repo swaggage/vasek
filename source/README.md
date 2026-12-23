@@ -22,7 +22,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
@@ -43,6 +43,14 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   payments from bank notifications (opt-in).
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install
   over the old app and keep its data.
+
+## Staying quiet when unused
+
+- Repeating work goes through `beat(fn, ms)` in `app.js`, never plain `setInterval`: it stops while Dingus is off screen, unless
+  sleep sounds, a focus session or a gym rest timer needs it.
+- Only `wakeSync()` keeps the screen on, with one request at a time. Usage apps count screen-on time, so be sparing.
+- New endless CSS animations go in the `.calm` rule at the end of `style.css`, so they hold still after a minute without a touch.
+- `test/quiet.py` checks all of this.
 
 ## House rules for changes
 

@@ -57,6 +57,25 @@ public class BankListener extends NotificationListenerService {
         NotificationManagerCompat.from(c).cancel(("cap" + id).hashCode());
     }
 
+    private static volatile BankListener self;
+
+    /** Card payments switched off in Dingus: let go of the phone's notifications, so Android needn't keep Dingus running for them. */
+    static void apply(Context c, boolean on) {
+        try {
+            if (on) { if (allowed(c)) requestRebind(new ComponentName(c, BankListener.class)); }
+            else if (self != null) self.requestUnbind();
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    public void onListenerConnected() {
+        self = this;
+        if (!on(getApplicationContext())) apply(getApplicationContext(), false);
+    }
+
+    @Override
+    public void onListenerDisconnected() { self = null; }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         Context c = getApplicationContext();

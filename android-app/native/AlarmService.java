@@ -62,6 +62,7 @@ public class AlarmService extends Service {
         current = null;
         why = "";
         c.stopService(new Intent(c, AlarmService.class));
+        RingActivity.close();
     }
 
     /** The alarm screen calls this while you do a task, so the sound goes quiet for a while. */

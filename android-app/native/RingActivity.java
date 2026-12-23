@@ -27,6 +27,17 @@ import org.json.JSONObject;
 public class RingActivity extends Activity {
     private boolean done;
     private WebView web;
+    private static java.lang.ref.WeakReference<RingActivity> live = new java.lang.ref.WeakReference<>(null);
+
+    /** The alarm stopped some other way (snoozed or answered from its notification, or nobody answered for 10 minutes):
+     *  close this screen. It keeps the phone's screen on, so left open it would stay lit for hours. */
+    static void close() {
+        RingActivity a = live.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (AlarmService.current == null && !a.done) a.finish();
+        });
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -44,6 +55,7 @@ public class RingActivity extends Activity {
             finish();
             return;
         }
+        live = new java.lang.ref.WeakReference<>(this);
         FrameLayout box = new FrameLayout(this);
         box.setBackgroundColor(0xFF2B111C);
         web = new WebView(this);
@@ -101,6 +113,7 @@ public class RingActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (live.get() == this) live.clear();
         if (web != null) {
             web.removeJavascriptInterface("VasekRing");
             web.destroy();
@@ -112,6 +125,7 @@ public class RingActivity extends Activity {
     private void dismiss() {
         if (done) return;
         done = true;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // from here the screen may go off as usual, also while it waits for your PIN
         JSONObject a = AlarmService.current;
         boolean test = a != null && "test".equals(a.optString("id"));
         AlarmStore.dismiss(getApplicationContext());

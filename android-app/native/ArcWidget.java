@@ -31,8 +31,8 @@ import java.util.Calendar;
 /**
  * The Day Arc on the home screen: your energy for today as hills, with the sun at the current time.
  * The app sends the curve and the phase names when it syncs; the sun's place and the phase shown are worked out
- * here each time the widget is drawn: on every new minute while the phone is awake (so the sun and "until" are right
- * when you look), and whenever the app updates it.
+ * here each time the widget is drawn: every 5 minutes while the phone is awake (the sun moves about a dot in that time),
+ * at the minute a new phase starts, and whenever the app updates it.
  */
 public class ArcWidget extends AppWidgetProvider {
     @Override
@@ -78,12 +78,38 @@ public class ArcWidget extends AppWidgetProvider {
         return PendingIntent.getBroadcast(c, 46, new Intent(c, ArcWidget.class).setAction(A_TICK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Redraw just after the next minute starts. RTC (not RTC_WAKEUP): while the screen is off it waits, costing no battery,
+    /** The next time the picture changes: the next 5 minutes on the clock, or sooner if a phase starts or ends before that. */
+    private static long nextDraw(Context c) {
+        long minute = System.currentTimeMillis() / 60000;
+        int step = 5 - Calendar.getInstance().get(Calendar.MINUTE) % 5;
+        try {
+            JSONObject a = new JSONObject(c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).getString("json", "{}")).optJSONObject("arc");
+            if (a != null) {
+                Calendar k = Calendar.getInstance();
+                int now = k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE);
+                step = sooner(step, now, a.optInt("W", 450));
+                step = sooner(step, now, a.optInt("LO", 1410));
+                JSONArray p = a.optJSONArray("P");
+                for (int i = 0; p != null && i < p.length(); i++) {
+                    JSONArray q = p.optJSONArray(i);
+                    if (q != null) step = sooner(sooner(step, now, q.optInt(0)), now, q.optInt(1));
+                }
+            }
+        } catch (Exception ignored) { }
+        return (minute + step) * 60000 + 300;
+    }
+
+    private static int sooner(int step, int now, int at) {
+        int in = (((at - now) % 1440) + 1440) % 1440;
+        return in > 0 && in < step ? in : step;
+    }
+
+    /** Redraw then. RTC (not RTC_WAKEUP): while the screen is off it waits, costing no battery,
      *  and runs the moment the phone wakes, so the widget is right whenever you can see it. */
     static void tick(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am == null) return;
-        long next = (System.currentTimeMillis() / 60000 + 1) * 60000 + 300;
+        long next = nextDraw(c);
         PendingIntent pi = tickIntent(c);
         try {
             if (AlarmStore.exactOk(c)) am.setExact(AlarmManager.RTC, next, pi);

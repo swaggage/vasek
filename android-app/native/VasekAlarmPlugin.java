@@ -408,6 +408,7 @@ public class VasekAlarmPlugin extends Plugin {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         BankListener.prefs(c).edit().putBoolean("on", on).apply();
         if (!on) BankListener.save(c, new JSONArray());
+        BankListener.apply(c, on);
         call.resolve(perms());
     }
 

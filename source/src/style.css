@@ -2258,3 +2258,6 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .logo-b:active .logo{transform:scale(.94)}
 .logo-b .logo{transition:transform .15s ease}
 .logo-b:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+/* nobody is using Dingus (see calmSync in app.js): the endless animations hold still, which saves battery */
+.calm :is(.fdot,.ht-live,.beast,.beast .bd,.beast .ey,.beast .mo,.beast .mc,.zz,.spk,.knit .nd1,.knit .nd2,.knit .ball,#fring,.pbar i,.mc-bar i),.calm .now::before{animation-play-state:paused!important}

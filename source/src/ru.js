@@ -593,6 +593,9 @@ Start focus|Начать фокус
 Sound while focusing|Звук во время фокуса
 Timer or stopwatch|Таймер или секундомер
 Timer settings|Настройки таймера
+Keep the screen on|Не выключать экран
+While a session runs and Dingus is open.|Пока идёт сеанс и Dingus открыт.
+The timer works with the screen off too. If this is on, phone time apps count the whole session as time on Dingus.|Таймер работает и с выключенным экраном. Если включить, приложения учёта времени засчитают весь сеанс как время в Dingus.
 Daily goal|Цель на день
 More focus time|Больше времени фокуса
 Less focus time|Меньше времени фокуса

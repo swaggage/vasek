@@ -948,13 +948,13 @@ function lifeBar(bar) { // the slim bar above the add box: a workout or sleep so
   if (bar.innerHTML !== html) bar.innerHTML = html;
   return true;
 }
-const lifeAwake = () => !!(S.glive && S.view === 'life' && S.life === 'gym');
+const lifeAwake = () => !!(S.glive && S.view === 'life' && S.life === 'gym' && (S.glive.re || Date.now() - USED < 10 * 60000)); // not for a workout you forgot to finish
 function lifeDaily() {
   if (S.lastLifeDay !== todayStr()) { S.lastLifeDay = todayStr(); moneyCatchUp(); }
   const ae = document.activeElement;
   if (S.view === 'life' && !S.sheet && !S.glive && !(ae && ae.closest && ae.closest('main input')) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000)) render();
 }
-setInterval(() => { gymTick(); sleepTick(); nightTick(); keepSync(); }, 1000);
+beat(() => { gymTick(); sleepTick(); nightTick(); keepSync(); }, 1000);
 
 /* =====================================================================================================
    SHARED FROM ANOTHER APP (Android: Share → Dingus)

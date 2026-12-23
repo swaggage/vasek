@@ -161,7 +161,7 @@ function skyNow(m = nowMin()) {
   return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 function skySync() { document.documentElement.style.setProperty('--skyc', skyNow()); }
-skySync(); setInterval(skySync, 60000);
+skySync(); beat(skySync, 60000);
 
 /* ---------- liquid glass on the bottom bar and the + menu ----------
    The page now scrolls under the bar, and the bar bends what passes beneath it at its rounded edges, like a lens
