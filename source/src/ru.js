@@ -1186,12 +1186,96 @@ Your training range|Твой диапазон тренировок
 Hours asleep over the last 14 nights, with your range shaded|Часы сна за последние 14 ночей, диапазон закрашен
 Minutes of focus over the last 14 days, with your range shaded|Минуты фокуса за последние 14 дней, диапазон закрашен
 Workouts a week over the last 8 weeks, with 2 to 4 shaded|Тренировки в неделю за последние 8 недель, от 2 до 4 закрашено
+Your phone is blocking reminders|Телефон блокирует напоминания
+Your phone could make reminders late|Из-за телефона напоминания могут опаздывать
+Without this, reminders never show|Без этого напоминания не появляются
+Without this, reminders never show, and alarms ring with nothing on screen to stop them|Без этого напоминания не появляются, а будильник звонит без кнопки на экране
+Switch on “Task reminders”|Включи «Напоминания о задачах»
+They’re switched off for Dingus in your phone’s settings|Они выключены для Dingus в настройках телефона
+So they come at the exact minute, not late|Чтобы приходили минута в минуту, а не с опозданием
+=Fix it|Исправить
+=Not now|Не сейчас
+=Leave them|Не трогать
+=Review them|Посмотреть
+Did you finish this yesterday?|Вчера удалось закончить?
+Did you finish these yesterday?|Вчера удалось всё закончить?
+=Finished it|Готово
+=Move to today|На сегодня
+=Drop it|Убрать
+=Save as task|Сохранить как задачу
+=Make it a habit|Сделать привычкой
+Press Add, then tick it off on Home.|Нажми «Добавить», а потом отмечай на Главной.
+=Every day|Каждый день
+Habits to sort out|Привычки, которые стоит разобрать
+Switch off any you want to keep exactly as they are. Dingus saves a full copy first, and you can undo it.|Выключи те, которые менять не надо. Сначала Dingus сохранит полную копию, и всё можно отменить.
+=Later|Позже
+Reminders for things with a time|Напоминания о делах со временем
+Reminder for things with no time|Напоминание о делах без времени
+Tasks with a date but no time remind you then. Deadlines remind you the day before too.|В это время приходят напоминания о задачах с датой, но без времени. О сроках — ещё и накануне.
+Reminder check|Проверка напоминаний
+Notifications allowed|Уведомления разрешены
+Task reminders switched on|Напоминания о задачах включены
+Exact times allowed|Точное время разрешено
+Runs in the background|Работает в фоне
+Send a test reminder|Отправить пробное напоминание
+It comes in about 10 seconds. Lock your phone to see it properly.|Придёт примерно через 10 секунд. Заблокируй телефон, чтобы увидеть его как обычно.
+If nothing came, check that Do Not Disturb is off and the volume is up.|Если ничего не пришло, проверь, что режим «Не беспокоить» выключен, а звук включён.
+Test reminder on its way. Lock your phone to see it.|Пробное напоминание скоро придёт. Заблокируй телефон, чтобы его увидеть.
+Edit event|Изменить событие
+New event|Новое событие
+=Event|Событие
+=Task|Задача
+=All day|Весь день
+=On chosen days|По выбранным дням
+=Weekdays|Будни
+=Weekends|Выходные
+=Ring anyway|Всё равно напомнить
+=Due today|Срок сегодня
+=Due tomorrow|Срок завтра
+=For today|На сегодня
+=This evening|Сегодня вечером
+Pick at least one day|Выбери хотя бы один день
+Left as they are|Оставлено как есть
+=Put back|Вернуть
+=Weekly copy|Копия за неделю
+=Before a change|Перед изменением
+Save a copy now|Сохранить копию сейчас
+Copy saved on this device|Копия сохранена на этом устройстве
+Couldn’t save a copy just now|Сейчас не удалось сохранить копию
+Couldn’t save a copy first, so nothing was changed|Не удалось сначала сохранить копию, поэтому ничего не изменено
+That copy couldn’t be opened|Эту копию не удалось открыть
+Collecting everything…|Собираю всё…
+=Importing…|Импорт…
+Couldn’t read everything just now. Check your connection and try again.|Не удалось всё прочитать. Проверь интернет и попробуй ещё раз.
+You’re offline, so this is the copy on this device|Нет интернета, поэтому это копия с этого устройства
+=focus|фокус
+=sleep|сон
+=money|деньги
+=gym|зал
+=shopping|покупки
+=food|еда
+=phone time|время в телефоне
+=reviews and countdowns|обзоры и обратные отсчёты
+=Spend|Трата
+=Shop|Купить
+An event starts and ends by itself. There’s nothing to tick, and it’s never overdue.|Событие начинается и заканчивается само. Отмечать ничего не нужно, и просроченным оно не бывает.
+Tap a detail to change it, or press Add.|Нажми на деталь, чтобы изменить её, или на «Добавить».
+Calendar file (.ics)|Файл календаря (.ics)
+Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.|Экспорт сохраняет всё (задачи, привычки, фокус, сон, деньги, зал, еду, покупки, настройки) в один файл. Прочитать его сможет любой, у кого он есть, поэтому храни его в надёжном месте.
+For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.|Чтобы напоминания приходили, когда Dingus закрыт, пользуйся приложением на телефоне или открой задачу со временем и нажми «В Google Календарь».
+A task gets ticked off. If you miss it, Dingus asks about it the next morning.|Задачу отмечаешь, когда сделаешь. Если не успеешь, Dingus спросит о ней утром.
+Import backup|Вернуть из копии
+Everything in the backup is put back. Tasks and habits in both places are replaced by the backup copy. Anything you added since stays, and nothing is deleted.|Всё из копии вернётся на место. Задачи и привычки, которые есть и тут и там, станут такими, как в копии. Всё, что ты добавил позже, останется, и ничего не удалится.
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
 const RUP = [
+  [/^Up to four places in the order you tap them, two either side of the \+: (.+)\. Tap a place to take it off or put it back\. On your phone, tap the lion picture at the top to go Home\.$/, (m, a) => 'До четырёх разделов в том порядке, в каком ты их нажимаешь, по два с каждой стороны от +: ' + a.split(', ').map(ruT).join(', ') + '. Нажми на раздел, чтобы убрать или вернуть его. На телефоне Главную открывает лев вверху.'],
+  [/^(Weekly copy|Before a change) · (.+)$/, (m, a, b) => ruT(a) + ' · ' + b],
+  [/^Found (.+) and (.+?)(?:, saved on (.+))?\.$/, (m, a, b, c) => 'Внутри: ' + a + ' и ' + b + (c ? ', сохранено ' + c : '') + '.'],
   [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
+  [/^Habit added: (.+) · ((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Weekdays|Weekends).*)$/, (m, a, b) => 'Привычка добавлена: ' + a + ' · ' + ruT(b).toLowerCase()],
   [/^(\d+) ml$/, '$1 мл'],
   [/^Add to (.+)$/, (m, a) => 'Добавить: ' + ruT(a)],
   [/^Melatonin window (\d\d:\d\d)–(\d\d:\d\d)$/, 'Окно мелатонина $1–$2'],

@@ -22,7 +22,9 @@
 Object.assign(S, { sleep: { alarms: {}, nights: {}, cur: null }, sleepLoaded: false, perm: null, aed: null, chk: null, gs: null, cs: null, chkDue: null });
 const SL = { doc: null };
 const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
-const nat = (m, o = {}) => NATIVE ? Capacitor.nativePromise('VasekAlarm', m, o) : Promise.reject(new Error('Only in the phone app'));
+// What this phone build can do. An older build never answers a question it doesn't know, so ask its own list first.
+const natHas = m => { if (!NATIVE) return false; const p = (Capacitor.PluginHeaders || []).find(h => h.name === 'VasekAlarm'); return !p || (p.methods || []).some(x => x.name === m); };
+const nat = (m, o = {}) => !NATIVE ? Promise.reject(new Error('Only in the phone app')) : !natHas(m) ? Promise.reject(new Error('Needs a newer phone app')) : Capacitor.nativePromise('VasekAlarm', m, o);
 const natApp = (m, o = {}) => NATIVE ? Capacitor.nativePromise('App', m, o) : Promise.reject(new Error('Only in the phone app'));
 const buzz = (ms = 8) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
 if (NATIVE) document.documentElement.classList.add('native');
@@ -161,11 +163,12 @@ async function nativeEvents() {
     const r = await nat('getEvents'), ev = (r && r.events) || [];
     let woke = null, last = 0, wait = false;
     for (const e of ev) {
-      if (e.type === 'rdone' && !(S.loaded && S.habitsLoaded)) { wait = true; S.evWait = true; continue; } // tasks not here yet: next time
+      if ((e.type === 'rdone' || e.type === 'ract') && !(S.loaded && S.habitsLoaded)) { wait = true; S.evWait = true; continue; } // tasks not here yet: next time
       if (!wait) last = Math.max(last, e.at || 0);
       if (e.type === 'dismiss' && (!woke || e.at > woke.at)) woke = e;
       if (e.type === 'off' && S.sleep.alarms[e.id]) saveSleep({ alarms: { [e.id]: { on: false } } });
       if (e.type === 'rdone') doneFromNote(e);
+      if (e.type === 'ract') triFromNote(e);
     }
     if (woke) { logWake(woke.at, { src: 'alarm', snz: woke.snoozes || 0 }); }
     if (last) await nat('clearEvents', { upTo: last });
@@ -439,29 +442,25 @@ function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);
   RMT = setTimeout(() => {
-    const items = [], now = Date.now(), lead = S.settings.remindLead, s = SLP(), t = sleepTimes();
+    const items = [], now = Date.now(), s = SLP(), t = sleepTimes();
     for (let i = 0; i < 7; i++) {
       const d = V.addDays(todayStr(), i), base = atMin(d, 0);
-      if (lead != null && lead >= 0) for (const o of itemsOn(d)) {
-        if (!o.start || o.done) continue;
-        const at = atMin(d, V.toMin(o.start) - lead);
-        if (at > now && !inSleepHours(at)) items.push({ id: 't' + o.t.id + d, at, title: o.t.title, text: lead ? 'In ' + lead + ' min · ' + o.start : 'Starting now · ' + o.start, kind: 'task', ref: { k: 'task', id: o.t.id, d }, acts: NOTEACTS });
-      }
       if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = atMin(d, t.wd); if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
     items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)), ...habitRemItems(now));
-    items.sort((a, b) => a.at - b.at);
+    const mine = taskRems(now).concat(triageRems(now), S.remTest && S.remTest.at > now ? [S.remTest] : []);
     const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
     for (const d of [V.addDays(todayStr(), -1), todayStr()]) {
-      for (const o of itemsOn(d)) if (o.start && !o.done) open.push('task|' + o.t.id + '|' + d);
+      for (const o of itemsOn(d)) if (!o.done && o.t.repeat) open.push('task|' + o.t.id + '|' + d);
       for (const x of habitList()) if (!hDone(x, d)) open.push('habit|' + x.id + '|' + d);
     }
+    open.push(...openTaskKeys());
     if (S.evWait) { S.evWait = false; nativeEvents(); } // a Done from a notification was waiting for your tasks to load
-    const list = items.slice(0, 64), sig = JSON.stringify([list, open]);
+    const list = remTop(mine, items), sig = JSON.stringify([list, open]);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^ms/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }).catch(e => console.warn('Dingus reminders', e));
+    nat('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^(ms|gd)/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }).catch(e => console.warn('Dingus reminders', e));
   }, 1500);
 }
 let KEEP = '';
@@ -541,7 +540,7 @@ function sleepStart() { // called once when Dingus starts
     Capacitor.addListener('App', 'backButton', () => backButton());
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
     Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
-    setTimeout(bankSync, 2500);
+    setTimeout(bankSync, 2500); setTimeout(refreshPerm, 600);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
   } catch (e) { console.warn('Dingus app hooks', e); }
 }

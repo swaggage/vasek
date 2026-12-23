@@ -110,20 +110,21 @@ function isoWeek(d) {
 }
 
 // The add box. Phone: hidden until + is tapped (or on Money and Shopping, where it adds there). Laptop: always shown.
-const QT = [['task', 'Task', 'list', null], ['money', 'Spending', 'pound', 'mint'], ['shop', 'Shopping', 'cart', 'peach'], ['gym', 'Workout', 'gym', 'sky'], ['habit', 'Habit', 'check', 'sage'], ['food', 'Food', 'food', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
+const QT = [['task', 'Task', 'list', null], ['event', 'Event', 'cal', 'peri'], ['habit', 'Habit', 'check', 'sage'], ['money', 'Spend', 'pound', 'mint'], ['shop', 'Shop', 'cart', 'peach'], ['gym', 'Gym', 'gym', 'sky'], ['food', 'Food', 'food', 'sage'], ['alarm', 'Alarm', 'alarm', 'lav']];
 const ctxScreen = () => S.view === 'life' && (S.life === 'money' || S.life === 'shop');
 const qctx = () => S.addCtx === 'task' ? null : S.addCtx || (ctxScreen() ? S.life : null);
 function qtypesHTML() {
   const cur = qctx() || 'task';
   return QT.filter(([k]) => !['money', 'shop', 'gym', 'food'].includes(k) && k !== 'alarm' || areaOn(k === 'alarm' ? 'sleep' : k)).map(([k, l, ic, c]) =>
-    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' || k === 'food' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
+    `<button type="button" class="qt" data-act="qt" data-v="${k}"${k === 'gym' || k === 'alarm' || k === 'food' ? '' : ` aria-pressed="${k === cur}"`} style="${c ? tone(COLORS[c]) : '--tc:var(--acc)'}">${k === 'habit' ? CHECK : k === 'task' ? I.list : k === 'event' ? I.cal : k === 'alarm' ? hico('alarm') : lico(ic)}<span>${l}</span></button>`).join('');
 }
 function homePlaceholder() {
   const c = S.addCtx;
   if (c === 'task') return isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…';
   if (c === 'money') return isWide() ? 'Log spending… e.g. £4.50 meal deal, or +£20 from mum' : 'e.g. 4.50 lunch';
   if (c === 'shop') return isWide() ? 'Add to the shopping list… e.g. milk, 2 bread, eggs' : 'Add milk, eggs…';
-  if (c === 'habit') return 'New daily habit, e.g. drink water';
+  if (c === 'habit') return isWide() ? 'New habit… e.g. drink water, or gym mon wed fri 18:00' : 'e.g. drink water, gym mon wed';
+  if (c === 'event') return isWide() ? 'Add an event… e.g. dinner with Sam fri 19:00 to 21:00' : 'e.g. dinner fri 19:00 to 21:00';
   return null;
 }
 function qaSync() {
@@ -155,13 +156,18 @@ function qtPick(v) {
   S.addCtx = v; S.adding = true; S.qaTask = null; qaSync(); reparse();
   const qi = $('#qain'); if (qi) qi.focus();
 }
-function homeParse(v) { return S.addCtx === 'habit' ? { habit: true, title: cap(v.trim()).slice(0, 60) } : null; }
+function homeParse(v) { return S.addCtx === 'habit' ? habitParse(v) : S.addCtx === 'event' ? Object.assign(V.parse(v, new Date()), { event: true, deadline: null }) : null; }
 function homePreview(q, pv) {
   $('#qaadd').disabled = !store.habits;
-  pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS.sage)}">${CHECK}</span><b>${esc(q.title)}</b></div><p>A new daily habit. Press Add, then tick it off each day on Home.</p>`;
+  pv.innerHTML = habitPreview(q);
   pv.hidden = false;
 }
-function homeSubmit(q) { if (!store.habits) return false; addHabitNamed(q.title); return true; }
+function homeSubmit(q) {
+  if (!store.habits) return false;
+  if (q.ask) { askHabit(q); return false; } // it has a date in it: ask first, never guess
+  addHabitNamed(q.title, q); S.addCtx = null; qaSync(); // the next thing you type is a task again
+  return true;
+}
 document.addEventListener('focusin', e => { if (e.target && e.target.id === 'qain' && !S.adding) { S.adding = true; qaSync(); } });
 document.addEventListener('focusout', e => {
   if (!e.target || !e.target.closest || !e.target.closest('.qa')) return;
@@ -287,18 +293,17 @@ function mornHTML() {
   const first = open.find(o => o.start && V.toMin(o.start) + (o.dur || 30) > n);
   let h = `<div class="hc hmode" style="${tone(COLORS.butter)}"><div class="hm-h"><span class="cap">${hico('sun')}</span><div><h2>${n < 720 ? 'Plan your day' : 'Catch up'}</h2><p>${V.DAY_LONG[V.weekday(td)]} ${V.ddmm(td)}</p></div></div><div class="hm-l">`;
   h += homeSleepRow('morn');
-  if (L.length) h += hrow(hico('rep'), plural(L.length, 'task') + ' left over from before', names(L),
-    '<div class="row2"><button class="btn" data-act="hm-movetoday">Move all to today</button><button class="btn" data-act="hm-sort">Choose for each</button></div>');
+  if (L.length) h += triHTML(L);
   h += hrow(I.list, open.length ? plural(open.length, 'task') + ' to do today' : 'Nothing planned for today',
     (first ? 'Next: ' + first.start + ' ' + esc(first.t.title) : open.length ? 'None at a set time' : 'Tap + to add something') + (e ? ' · finish around ' + (e.fin >= 1440 ? 'midnight' : V.fromMin(e.fin)) : ''));
   h += planWarnRow() + energyPlanRow();
-  { const ev = extOn(td).filter(x => x.all || x.e > n); if (ev.length) h += hrow(I.cal, plural(ev.length, 'calendar event') + ' today', esc(ev.slice(0, 3).map(x => (x.all ? '' : V.fromMin(x.s) + ' ') + x.t).join(', ') + (ev.length > 3 ? '…' : ''))); }
+  { const ev = extOn(td).filter(x => x.all || x.e > n); if (ev.length) h += hrow(I.cal, plural(ev.length, 'event') + ' today', esc(ev.slice(0, 3).map(x => (x.all ? '' : V.fromMin(x.s) + ' ') + x.t).join(', ') + (ev.length > 3 ? '…' : ''))); }
   if (areaOn('money')) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
   if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(I.moon, 'Lights out ' + V.fromMin(t.lo) + ' tonight', 'For ' + hm(t.need) + ' of sleep before ' + V.fromMin(t.w)); }
   return h + `</div><div class="row2 hm-f"><button class="btn" data-act="hm-openday">Open today</button><button class="btn pri" data-act="hm-plan">${CHECK}Plan done</button></div></div>`;
 }
 function eveHTML() {
-  const td = todayStr(), tm = V.addDays(td, 1), items = itemsOn(td), done = items.filter(o => o.done).length, H = habitList(), hd = H.filter(x => hDone(x, td)).length;
+  const td = todayStr(), tm = V.addDays(td, 1), items = itemsOn(td), done = items.filter(o => o.done).length, H = habitsOn(td), hd = H.filter(x => hDone(x, td)).length;
   const st = [[done + '/' + items.length, 'tasks done']];
   if (H.length) st.push([hd + '/' + H.length, 'habits']);
   const fm = focusStats().mins; if (fm) st.push([hm(fm), 'focus']);
@@ -318,7 +323,7 @@ function eveHTML() {
 const GLANCE = {
   next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
-  habits: { n: 'Habits', get() { const H = habitList(), td = todayStr(); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
+  habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
   left: { n: 'Money left today', area: 'money', get() { const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
   spent: { n: 'Spent today', area: 'money', get() { const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
@@ -394,7 +399,7 @@ function homeCard(k) {
 const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">' + alarmWarnHTML('home');
+  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard();
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone'].includes(k);
     let run = 0;
@@ -442,7 +447,7 @@ function weekStats(mon) {
   const r = { t: 0, f: 0, w: 0, pr: 0, m: 0, best: null, bestN: 0 }; let hd = 0, hn = 0;
   for (let d = mon; d <= end; d = V.addDays(d, 1)) {
     const o = X[d] || {}; r.t += o.t || 0; r.f += o.f || 0; r.w += o.w || 0; r.pr += o.pr || 0; hd += o.h || 0;
-    for (const x of H) if (st[x.id] && st[x.id] <= d) hn++;
+    for (const x of H) if (st[x.id] && st[x.id] <= d && hDue(x, d)) hn++;
     const n = (o.t || 0) + (o.h || 0); if (n > r.bestN) { r.bestN = n; r.best = d; }
   }
   for (const x of allTx()) if (x.k === 'out' && x.d >= mon && x.d <= end) r.m += x.p;
@@ -537,7 +542,7 @@ function dayRows(n = 56) {
   const rows = [];
   for (let i = n; i >= 1; i--) {
     const d = V.addDays(td, -i), o = X[d] || {}; let hn = 0, h = 0;
-    for (const x of H) if (!hWk(x) && st[x.id] && st[x.id] <= d) { hn++; if ((x.doneDates || {})[d]) h++; }
+    for (const x of H) if (!hWk(x) && st[x.id] && st[x.id] <= d && hDue(x, d)) { hn++; if ((x.doneDates || {})[d]) h++; }
     rows.push({ d, wd: V.weekday(d), t: o.t || 0, h, hn, f: o.f || 0, w: o.w || 0, m: sp[d] || 0, br: o.br || 0, any: !!X[d] || !!sp[d] });
   }
   const f = rows.findIndex(r => r.any); return f < 0 ? [] : rows.slice(f);
@@ -588,7 +593,7 @@ function insights() {
   }
   { const st = habitStarts(), from30 = V.addDays(td, -30);
     const L = habitList().map(x => { if (!st[x.id]) return null; const from = st[x.id] > from30 ? st[x.id] : from30; let n = 0, k = 0;
-      for (let d = from; d < td; d = V.addDays(d, 1)) { n++; if ((x.doneDates || {})[d]) k++; } return n >= 7 ? { x, p: k / n } : null; }).filter(Boolean).sort((a, b) => b.p - a.p);
+      for (let d = from; d < td; d = V.addDays(d, 1)) { if (!hDue(x, d)) continue; n++; if ((x.doneDates || {})[d]) k++; } return n >= 7 ? { x, p: k / n } : null; }).filter(Boolean).sort((a, b) => b.p - a.p);
     if (L.length) out.push({ title: 'Habit consistency', text: `Most steady over the last 30 days: ${esc(L[0].x.name)}, on ${Math.round(L[0].p * 100)}% of days.`,
       viz: vizCmp(L.slice(0, 6).map(o => [o.x.name, o.p, Math.round(o.p * 100) + '%', look({ title: o.x.name, color: o.x.color, icon: o.x.icon }).c]), COLORS.sage) }); }
   const weeks = f => { const mon = V.mondayOf(td), W = []; for (let i = 7; i >= 0; i--) { const m = V.addDays(mon, -7 * i); let s = 0; for (let j = 0; j < 7; j++) s += f(V.addDays(m, j)); W.push([m, s]); } return W; };
@@ -641,7 +646,7 @@ function yearMetric(k0) {
   const base = { k, col };
   if (k === 'tasks') { for (const d in X) if (X[d].t) D[d] = X[d].t; return Object.assign(base, { D, lvl: n => !n ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4, say: n => plural(n, 'task') + ' done', sum: (y, t, c, b) => t ? `<b class="num">${t}</b> tasks done in ${y}. Best day: ${V.fmtDay(b)}, with ${D[b]}.` : `No tasks ticked in ${y} yet.` }); }
   if (k === 'habits') { const H = habitList(), st = habitStarts();
-    for (const d in X) if (X[d].h) { const n = H.filter(x => st[x.id] && st[x.id] <= d).length; if (n) D[d] = Math.round(Math.min(1, X[d].h / n) * 100); }
+    for (const d in X) if (X[d].h) { const n = H.filter(x => st[x.id] && st[x.id] <= d && hDue(x, d)).length; if (n) D[d] = Math.round(Math.min(1, X[d].h / n) * 100); }
     return Object.assign(base, { D, lvl: n => !n ? 0 : n < 34 ? 1 : n < 67 ? 2 : n < 100 ? 3 : 4, say: n => n + '% of habits', sum: (y, t, c) => c ? `<b class="num">${Object.values(D).filter(v => v >= 100).length}</b> days in ${y} with every habit ticked, out of ${days(c)} with at least one.` : `No habits ticked in ${y} yet.` }); }
   if (k === 'focus') { for (const d in X) if (X[d].f) D[d] = X[d].f; return Object.assign(base, { D, lvl: n => !n ? 0 : n < 30 ? 1 : n < 60 ? 2 : n < 120 ? 3 : 4, say: n => hm(n) + ' of focus', sum: (y, t, c, b) => t ? `<b class="num">${hm(t)}</b> of focus in ${y}. Longest day: ${V.fmtDay(b)}, ${hm(D[b])}.` : `No focus sessions in ${y} yet.` }); }
   if (k === 'gym') { for (const d in X) if (X[d].w) D[d] = X[d].w; return Object.assign(base, { D, lvl: n => n ? 4 : 0, say: n => n ? plural(n, 'workout') : 'no workout', sum: (y, t) => t ? `<b class="num">${t}</b> ${t === 1 ? 'workout' : 'workouts'} in ${y}.` : `No workouts logged in ${y} yet.` }); }

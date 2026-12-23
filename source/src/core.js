@@ -323,6 +323,8 @@ const V = (() => {
       if (after) { r.date = nextOn(DAYS[w], today); take(i, k - i + 1); }
     }
 
+    // Did you name a day yourself, and was it a weekday? (Habits ask before saving one, see homeParse)
+    const dated = !!(r.date || r.week || r.deadline), dow = r.repeat ? 0 : t.reduce((a, w, i) => a || (used[i] && DAYS[w]) || 0, 0);
     // Combine
     if (r.repeat) {
       r.week = null;
@@ -347,10 +349,11 @@ const V = (() => {
       start: r.start == null ? null : fromMin(r.start),
       duration: r.duration, repeat: r.repeat,
       priority: r.priority || 'medium', priorityGiven: !!r.priority,
-      deadline: r.deadline, evening: !!(r.evening && r.start == null && !r.repeat),
+      deadline: r.deadline, evening: !!(r.evening && r.start == null && !r.repeat), dated, dow,
     };
   }
 
-  return { pad, ymd, toDate, addDays, weekday, mondayOf, dim, ddmm, fmtDay, toMin, fromMin, fmtDur, ordinal, occursOn, nextOccurrence, repeatLabel, parse, DAY_SHORT, DAY_LONG, MONTH_LONG };
+  const dayWord = w => { const x = norm(String(w || '')); return DAYS[x] || PLURAL[x] || 0; };
+  return { dayWord, pad, ymd, toDate, addDays, weekday, mondayOf, dim, ddmm, fmtDay, toMin, fromMin, fmtDur, ordinal, occursOn, nextOccurrence, repeatLabel, parse, DAY_SHORT, DAY_LONG, MONTH_LONG };
 })();
 if (typeof module !== 'undefined') module.exports = V;
