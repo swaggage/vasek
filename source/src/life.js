@@ -74,12 +74,12 @@ function lifeConnect(db, uid) {
     const x = s.data() || {};
     S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
     moneyCatchUp(); redraw();
-  }, () => {});
+  }, areaBad('money'));
   LS.months.onSnapshot(s => {
     const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.tx) || {}; }
     S.mtx = m; S.mtxLoaded = true; moneyCatchUp(); redraw();
-  }, () => {});
-  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
+  }, areaBad('money'));
+  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, areaBad('shop'));
   LS.gym.onSnapshot(s => {
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
@@ -87,8 +87,8 @@ function lifeConnect(db, uid) {
       if (!R) S.glive = null; else if (!Lc || Lc.id !== R.id) S.glive = clone(R);
     }
     redraw();
-  }, () => {});
-  LS.gmonths.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); }, () => {});
+  }, areaBad('gym'));
+  LS.gmonths.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); }, areaBad('gym'));
 }
 
 /* ---------- navigation ---------- */
@@ -117,8 +117,8 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
-  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
+  const st = S.life && areaState(S.life), body = st && st.full !== undefined ? st.full : S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
+  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${st ? st.strip || '' : ''}${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
@@ -270,8 +270,7 @@ function moneyCatchUp() {
 function moneyHTML() {
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
-  if (!S.money) h += '<div class="card"><p class="muted ldrow">' + LOADER + 'Loading…</p></div>';
-  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
+  if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Set it up</button><button class="btn" data-act="m-new">Just log spending</button></div></div>`;
   else if (!sf.pay) h += `<div class="card mhero"><span class="mh-l">In your account</span><b class="mh-n num">${gbp(sf.bal)}</b>` +
     `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Dingus will show how much you can spend each day until then.'}</p>` +
@@ -318,7 +317,7 @@ function txRow(t) {
 }
 function recentCard() {
   const all = allTx(), td = todayStr(), L = all.slice(0, S.mshow);
-  if (!all.length) return '<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> in the box at the bottom, or tap Log spending.</p></div>';
+  if (!all.length) return `<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> ${isWide() ? 'in the box at the top, or press Log spending.' : 'in the box at the bottom, or tap Log spending.'}</p></div>`;
   let h = '<div class="card"><h2 class="ch">Recent</h2>', last = '';
   for (const t of L) {
     if (t.d !== last) { last = t.d; const dd = t.d === td ? 'Today' : t.d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(t.d); const sum = all.filter(x => x.d === t.d && x.k === 'out').reduce((a, x) => a + x.p, 0); h += `<h3 class="mday">${dd}<span class="num">${sum ? gbp(sum) : ''}</span></h3>`; }
@@ -525,7 +524,8 @@ function shopHTML() {
   const fs = S.shopSt || '', items = shopItems().filter(x => !fs || x.st === fs || !x.st), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain2();
   let h = shopTop();
   if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x, due]) => `<button class="chip${due ? ' due' : ''}" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}${due ? ' <small>usually about now</small>' : ''}</button>`).join('')}</div></div>`;
-  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Dingus sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p></div>`;
+  if (!items.length) h += catNote('Your list is empty', (isWide() ? 'Type what you need in the box above, separated by commas:' : 'Type what you need in the box below, separated by commas:') + ' <b>milk, 2 bread, eggs</b>. <span>Dingus sorts it into supermarket aisles.</span>', '<button class="btn pri" data-act="sp-start">Add the first thing</button>') +
+    `<p class="muted shtip">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p>`;
   let list = '';
   for (const a of AISLES) {
     const L = todo.filter(x => (x.c || 'other') === a.k); if (!L.length) continue;
@@ -616,7 +616,7 @@ function gymHomeHTML() {
     const names = (p.ex || []).map(e => exDef(e.x).n), last = W.find(w => w.plan === p.id || w.n === p.n);
     return `<div class="gplan"><button class="gp-b" data-act="g-plan-edit" data-pid="${esc(p.id)}"><b translate="no">${esc(p.n)}</b><small>${esc(names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) : '')) || 'No exercises yet'}</small><small class="muted">${last ? 'Last done ' + shortDay(V.ymd(new Date(last.s))) : 'Not done yet'}</small></button>` +
       `<button class="btn pri" data-act="g-start" data-pid="${esc(p.id)}">Start</button></div>`;
-  }).join('') : '<p class="muted">Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.</p>';
+  }).join('') : catNote('No saved workouts yet', 'Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.');
   h += `<button class="btn wide" data-act="g-plan-new">${lico('plus')}New workout</button></div>${progressCard()}</div><div>`;
   if (W.length) {
     h += '<div class="card"><h2 class="ch">Recent</h2>' + W.slice(0, 8).map(w => {
@@ -1030,6 +1030,7 @@ function lifeAct(act, b) {
     case 'sp-tick': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) saveShop({ items: { [id]: { done: !x.done, at: x.done ? Date.now() : x.at } } }); break; }
     case 'sp-edit': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) { S.lsh = { id, n: x.n, q: x.q || 1, c: x.c || 'other', p: x.p ? (x.p / 100).toFixed(2) : '', nt: x.nt || '', st: x.st || '' }; openSheet('item'); } break; }
     case 'sp-again': { const h = S.shop.hist[b.dataset.k]; if (h) shopAdd([{ n: h.n, q: 1 }]); break; }
+    case 'sp-start': { const q = $('#qain'); if (q) q.focus(); break; }
     case 'sp-clear': { const n = clearTicked(); toast(plural(n, 'item') + ' cleared'); break; }
     case 'sp-done': { const tro = shopItems().filter(x => x.done).reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0); S.lsh = { amt: tro ? (tro / 100).toFixed(2) : '', store: S.shopSt || '' }; } openSheet('shopdone'); setTimeout(() => { const el = $('#sp-amt'); if (el) el.focus(); }, 80); break;
     case 'sp-skip': { const n = clearTicked(); closeSheet(); toast(plural(n, 'item') + ' cleared'); break; }

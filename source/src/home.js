@@ -346,8 +346,8 @@ function glGo(v) {
 function todayCard() {
   const items = itemsOn(todayStr()), open = items.filter(o => !o.done), done = items.length - open.length;
   let h = `<div class="hc htoday"><div class="hc-h"><h2>Today</h2><span class="cn">${items.length ? done + ' of ' + items.length + ' done' : ''}</span><button class="lnk" data-act="hm-openday">Open</button></div>`;
-  if (!items.length) h += '<p class="hc-e">Nothing planned. Tap + to add a task.</p>';
-  else if (!open.length) h += '<p class="hc-e">All done for today.</p>';
+  if (!items.length) h += catNote('Nothing planned today', 'Add something to do, or enjoy the free day.', '<button class="btn" data-act="hm-add">Add a task</button>');
+  else if (!open.length) h += catNote('All done for today', '', '', 'ok');
   else { h += open.slice(0, 5).map(o => rowHTML(o)).join(''); if (open.length > 5) h += `<button class="lnk hmore" data-act="hm-openday">${open.length - 5} more</button>`; }
   return h + '</div>';
 }
@@ -713,6 +713,7 @@ function homeAct(act, b) {
     case 'hm-movetoday': { const L = leftovers(); if (L.length) moveAll(L, td, 'Moved ' + plural(L.length, 'task') + ' to today'); break; }
     case 'hm-movetom': { const L = reviewCandidates(); if (L.length) moveAll(L, V.addDays(td, 1), 'Moved ' + plural(L.length, 'task') + ' to tomorrow'); break; }
     case 'hm-sort': openSheet('review'); break;
+    case 'hm-add': openAdd('task'); break;
     case 'hm-openday': go('day', td); break;
     case 'hm-tomorrow': go('day', V.addDays(td, 1)); break;
     case 'hm-wind': lifeGo('sleep'); break;

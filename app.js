@@ -481,11 +481,11 @@ const NOTE = {
   slow: 'Still connecting to your saved tasks…',
   stale: "Can't reach your saved tasks right now, so this may be out of date.",
   nodb: "Dingus can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
-  error: 'Lost the connection to your saved tasks. Close and reopen Dingus to reconnect.',
+  error: 'Lost the connection to your saved tasks. Nothing is lost.',
 };
 function setStatus(s) {
   S.status = s;
-  $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + esc(NOTE[s] || '');
+  $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + (NOTE[s] ? `<span>${esc(NOTE[s])}</span>` : '') + (s === 'stale' || s === 'nodb' || s === 'error' ? '<button class="btn" data-act="retry">Try again</button>' : '');
   const off = s === 'nodb' || s === 'error';
   $('#qain').disabled = off;
   renderPreview();
@@ -761,7 +761,7 @@ function dayHTML() {
   const wide = isWide();
   let h = '<section class="day">' + stripHTML() + (wide ? '' : `<div class="hstrip">${habitChips(d)}</div>`) + `<div class="tlcol">${nowNext(d, timed)}` +
     `<div class="tlwrap" id="tlwrap" data-keep><div class="tl${hrPx < 40 ? ' tight' : ''}" id="tl" style="height:${Math.round((TL.b - TL.a) * TL.ppm)}px">`;
-  const near = m => d === td && Math.abs(Y(m) - Y(nm)) < 16; // the "now" badge sits there instead
+  const near = m => d === td && Math.abs(Y(m) - Y(nm)) < 21; // the "now" badge sits there instead
   for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
@@ -1332,15 +1332,16 @@ function weekHTML() {
 /* ---------- Month ---------- */
 function monthHTML() {
   const [y, m] = S.month.split('-').map(Number), first = S.month + '-01', start = V.mondayOf(first), td = todayStr();
-  const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
-  let h = '<section class="month" data-keep><div class="mgrid">' + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<div class="mh">${x}</div>`).join('');
+  const wide = isWide(), weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
+  let h = '<section class="month" data-keep><div class="mgrid" style="--wk:' + weeks + '">' + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<div class="mh">${x}</div>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i), items = itemsOn(d), open = items.filter(o => !o.done).length;
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
     const md = '<span class="mdots">' + extOn(d).slice(0, 2).map(e => `<i class="xd" style="background:${COLORS[e.c]}"></i>`).join('') + items.filter(o => !o.done).slice(0, 4 - Math.min(2, extOn(d).length)).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
+    const mt = wide && open ? '<span class="mts">' + items.filter(o => !o.done).slice(0, 2).map(o => `<i style="--tc:${look(o.t).c}" translate="no">${esc(o.t.title)}</i>`).join('') + '</span>' : md;
     const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
     const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
-    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
+    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${wide ? mt : md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
   }
   return h + '</div></section>';
 }
@@ -1379,7 +1380,7 @@ function searchResults() {
   const raw = (S.q || '').trim(), q = raw.toLowerCase(), td = todayStr();
   if (!q) return searchHint();
   const hits = [...S.tasks.values()].filter(t => [t.title, t.notes, ...(t.subtasks || []).map(x => x.text)].join('\n').toLowerCase().includes(q)), [nav, more] = searchMore(raw);
-  if (!hits.length) return nav || more ? nav + more : `<p class="empty">Nothing matches “${esc(raw)}”. Try a shorter word.</p>`;
+  if (!hits.length) return nav || more ? nav + more : catNote(`Nothing matches “${esc(raw)}”`, 'Try a shorter word.');
   const when = t => t.repeat ? (V.occursOn(t, td) ? td : V.nextOccurrence(t, td)) : t.date;
   const up = [], none = [], past = [];
   for (const t of hits) { const d = when(t); if (!t.repeat && t.done) past.push(t); else if (d && d < td) past.push(t); else if (d || t.week) up.push(t); else none.push(t); }
@@ -1412,7 +1413,7 @@ function renderHeader() {
     const [y, m] = S.month.split('-').map(Number);
     h1 = V.MONTH_LONG[m - 1]; sub = String(y); here = S.month === td.slice(0, 7); jl = 'This month';
   }
-  $('#h1').textContent = h1; $('#sub').textContent = sub;
+  $('#h1').textContent = h1; $('#sub').textContent = sub; setTimeout(titleFit, 0); // after ru.js has swapped the words
   document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = !isCal(S.view); });
   const cs = $('#cseg'); if (cs) { cs.hidden = !isCal(S.view); const ch = isCal(S.view) ? calSegHTML() : ''; if (cs.innerHTML !== ch) cs.innerHTML = ch; }
   const bk = $('#back'); if (bk) { bk.hidden = !(S.view === 'life' && S.life && !navTabs().includes(S.life)); $('.top').classList.toggle('subv', !bk.hidden); }
@@ -1427,11 +1428,11 @@ function renderHeader() {
     if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
-  navSync(); const ct = curTab();
+  navSync(); const ct = curTab(), own = S.view === 'life' && S.life && $('.rail [data-act=tab][data-v=' + S.life + ']') ? S.life : ct; // the laptop rail lists areas too
   document.querySelectorAll('[data-act=tab]').forEach(b => {
-    if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.v === (b.closest('.rail') ? own : ct)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  tabInd();
+  tabInd(); railCat();
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
@@ -1484,7 +1485,7 @@ const routineDay = () => S.view === 'day' ? S.day : todayStr();
 function routinesHTML() {
   const d = routineDay(), list = routineList(), lbl = d === todayStr() ? 'Today' : whenLabel(d, null);
   let h = `<div class="sh-h"><h2 id="shTitle">Routines</h2>${xBtn}</div><p class="sub">A routine is a set of steps you add to a day in one tap, like a morning routine. Each time you add it, you get a fresh checklist.</p>`;
-  if (!list.length) h += '<div class="alldone"><b>No routines yet</b>Make one below, or open a task with steps and tap “Save as routine”.</div>';
+  if (!list.length) h += catNote('No routines yet', 'Make one below, or open a task with steps and tap “Save as routine”.');
   h += list.map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon });
     return `<div class="row rrow" data-rid="${esc(r.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
       `<button class="rt" data-act="r-edit"><span class="ti">${esc(r.name)}</span><span class="meta"><span>${esc(routineMeta(r))}</span></span></button>` +
@@ -1935,6 +1936,7 @@ function toast(msg, fn, label) {
   const el = $('#toast'), u = $('#toastUndo');
   $('#toastMsg').textContent = msg; u.hidden = !fn; u.textContent = label || 'Undo';
   u.onclick = fn ? () => { fn(); el.hidden = true; } : null;
+  el.classList.toggle('ok', (!!fn && !label) || /^(Added|Saved|Logged|Moved|Habit added|Imported|Bought|Copied|List copied|Alarm set|Night saved|Bedtime logged|Routine updated|Now )/.test(msg)); // a tick: it worked
   el.hidden = false; clearTimeout(toastT);
   toastT = setTimeout(() => { el.hidden = true; }, fn ? 6000 : 2600);
 }
@@ -2314,7 +2316,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612111005'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612231248'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2424,12 +2426,12 @@ function lifeConnect(db, uid) {
     const x = s.data() || {};
     S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
     moneyCatchUp(); redraw();
-  }, () => {});
+  }, areaBad('money'));
   LS.months.onSnapshot(s => {
     const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.tx) || {}; }
     S.mtx = m; S.mtxLoaded = true; moneyCatchUp(); redraw();
-  }, () => {});
-  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
+  }, areaBad('money'));
+  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, areaBad('shop'));
   LS.gym.onSnapshot(s => {
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
@@ -2437,8 +2439,8 @@ function lifeConnect(db, uid) {
       if (!R) S.glive = null; else if (!Lc || Lc.id !== R.id) S.glive = clone(R);
     }
     redraw();
-  }, () => {});
-  LS.gmonths.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); }, () => {});
+  }, areaBad('gym'));
+  LS.gmonths.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); }, areaBad('gym'));
 }
 
 /* ---------- navigation ---------- */
@@ -2467,8 +2469,8 @@ function lifePlaceholder() {
   return null;
 }
 function lifeHTML() {
-  const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
-  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
+  const st = S.life && areaState(S.life), body = st && st.full !== undefined ? st.full : S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
+  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${st ? st.strip || '' : ''}${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
@@ -2620,8 +2622,7 @@ function moneyCatchUp() {
 function moneyHTML() {
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
-  if (!S.money) h += '<div class="card"><p class="muted ldrow">' + LOADER + 'Loading…</p></div>';
-  else if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
+  if (!m.bal) h += `<div class="card mhero setup"><h2 class="ch">See what's safe to spend</h2><p>Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.</p>` +
     `<div class="row2"><button class="btn pri" data-act="m-setup">Set it up</button><button class="btn" data-act="m-new">Just log spending</button></div></div>`;
   else if (!sf.pay) h += `<div class="card mhero"><span class="mh-l">In your account</span><b class="mh-n num">${gbp(sf.bal)}</b>` +
     `<p>${m.pay && m.pay.d <= td ? 'Did your money arrive? Update your balance and add the next payment date.' : 'Add when money next comes in, and Dingus will show how much you can spend each day until then.'}</p>` +
@@ -2668,7 +2669,7 @@ function txRow(t) {
 }
 function recentCard() {
   const all = allTx(), td = todayStr(), L = all.slice(0, S.mshow);
-  if (!all.length) return '<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> in the box at the bottom, or tap Log spending.</p></div>';
+  if (!all.length) return `<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> ${isWide() ? 'in the box at the top, or press Log spending.' : 'in the box at the bottom, or tap Log spending.'}</p></div>`;
   let h = '<div class="card"><h2 class="ch">Recent</h2>', last = '';
   for (const t of L) {
     if (t.d !== last) { last = t.d; const dd = t.d === td ? 'Today' : t.d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(t.d); const sum = all.filter(x => x.d === t.d && x.k === 'out').reduce((a, x) => a + x.p, 0); h += `<h3 class="mday">${dd}<span class="num">${sum ? gbp(sum) : ''}</span></h3>`; }
@@ -2875,7 +2876,8 @@ function shopHTML() {
   const fs = S.shopSt || '', items = shopItems().filter(x => !fs || x.st === fs || !x.st), todo = items.filter(x => !x.done), done = items.filter(x => x.done), again = buyAgain2();
   let h = shopTop();
   if (again.length) h += `<div class="again"><span class="lb">Buy again</span><div class="chips">${again.map(([k, x, due]) => `<button class="chip${due ? ' due' : ''}" data-act="sp-again" data-k="${esc(k)}">${lico('plus')}${esc(x.n)}${due ? ' <small>usually about now</small>' : ''}</button>`).join('')}</div></div>`;
-  if (!items.length) h += `<div class="card empty-c"><span class="cap big" style="${tone(COLORS.peach)}">${lico('cart')}</span><h2 class="ch">Your list is empty</h2><p>Type what you need in the box below, separated by commas: <b>milk, 2 bread, eggs</b>. Dingus sorts it into supermarket aisles.</p><p class="muted">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p></div>`;
+  if (!items.length) h += catNote('Your list is empty', (isWide() ? 'Type what you need in the box above, separated by commas:' : 'Type what you need in the box below, separated by commas:') + ' <b>milk, 2 bread, eggs</b>. <span>Dingus sorts it into supermarket aisles.</span>', '<button class="btn pri" data-act="sp-start">Add the first thing</button>') +
+    `<p class="muted shtip">You can also share a recipe's ingredients to Dingus from your browser to add them all at once.</p>`;
   let list = '';
   for (const a of AISLES) {
     const L = todo.filter(x => (x.c || 'other') === a.k); if (!L.length) continue;
@@ -2966,7 +2968,7 @@ function gymHomeHTML() {
     const names = (p.ex || []).map(e => exDef(e.x).n), last = W.find(w => w.plan === p.id || w.n === p.n);
     return `<div class="gplan"><button class="gp-b" data-act="g-plan-edit" data-pid="${esc(p.id)}"><b translate="no">${esc(p.n)}</b><small>${esc(names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) : '')) || 'No exercises yet'}</small><small class="muted">${last ? 'Last done ' + shortDay(V.ymd(new Date(last.s))) : 'Not done yet'}</small></button>` +
       `<button class="btn pri" data-act="g-start" data-pid="${esc(p.id)}">Start</button></div>`;
-  }).join('') : '<p class="muted">Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.</p>';
+  }).join('') : catNote('No saved workouts yet', 'Save the workouts you repeat, like Push, Pull and Legs, and start them in one tap with last time’s weights ready.');
   h += `<button class="btn wide" data-act="g-plan-new">${lico('plus')}New workout</button></div>${progressCard()}</div><div>`;
   if (W.length) {
     h += '<div class="card"><h2 class="ch">Recent</h2>' + W.slice(0, 8).map(w => {
@@ -3380,6 +3382,7 @@ function lifeAct(act, b) {
     case 'sp-tick': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) saveShop({ items: { [id]: { done: !x.done, at: x.done ? Date.now() : x.at } } }); break; }
     case 'sp-edit': { const id = b.closest('[data-iid]').dataset.iid, x = S.shop.items[id]; if (x) { S.lsh = { id, n: x.n, q: x.q || 1, c: x.c || 'other', p: x.p ? (x.p / 100).toFixed(2) : '', nt: x.nt || '', st: x.st || '' }; openSheet('item'); } break; }
     case 'sp-again': { const h = S.shop.hist[b.dataset.k]; if (h) shopAdd([{ n: h.n, q: 1 }]); break; }
+    case 'sp-start': { const q = $('#qain'); if (q) q.focus(); break; }
     case 'sp-clear': { const n = clearTicked(); toast(plural(n, 'item') + ' cleared'); break; }
     case 'sp-done': { const tro = shopItems().filter(x => x.done).reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0); S.lsh = { amt: tro ? (tro / 100).toFixed(2) : '', store: S.shopSt || '' }; } openSheet('shopdone'); setTimeout(() => { const el = $('#sp-amt'); if (el) el.focus(); }, 80); break;
     case 'sp-skip': { const n = clearTicked(); closeSheet(); toast(plural(n, 'item') + ' cleared'); break; }
@@ -3854,8 +3857,8 @@ function glGo(v) {
 function todayCard() {
   const items = itemsOn(todayStr()), open = items.filter(o => !o.done), done = items.length - open.length;
   let h = `<div class="hc htoday"><div class="hc-h"><h2>Today</h2><span class="cn">${items.length ? done + ' of ' + items.length + ' done' : ''}</span><button class="lnk" data-act="hm-openday">Open</button></div>`;
-  if (!items.length) h += '<p class="hc-e">Nothing planned. Tap + to add a task.</p>';
-  else if (!open.length) h += '<p class="hc-e">All done for today.</p>';
+  if (!items.length) h += catNote('Nothing planned today', 'Add something to do, or enjoy the free day.', '<button class="btn" data-act="hm-add">Add a task</button>');
+  else if (!open.length) h += catNote('All done for today', '', '', 'ok');
   else { h += open.slice(0, 5).map(o => rowHTML(o)).join(''); if (open.length > 5) h += `<button class="lnk hmore" data-act="hm-openday">${open.length - 5} more</button>`; }
   return h + '</div>';
 }
@@ -4221,6 +4224,7 @@ function homeAct(act, b) {
     case 'hm-movetoday': { const L = leftovers(); if (L.length) moveAll(L, td, 'Moved ' + plural(L.length, 'task') + ' to today'); break; }
     case 'hm-movetom': { const L = reviewCandidates(); if (L.length) moveAll(L, V.addDays(td, 1), 'Moved ' + plural(L.length, 'task') + ' to tomorrow'); break; }
     case 'hm-sort': openSheet('review'); break;
+    case 'hm-add': openAdd('task'); break;
     case 'hm-openday': go('day', td); break;
     case 'hm-tomorrow': go('day', V.addDays(td, 1)); break;
     case 'hm-wind': lifeGo('sleep'); break;
@@ -4300,9 +4304,10 @@ function curTab() {
   return S.view;
 }
 let NAVSIG = '';
+const railRoom = () => window.innerWidth >= 1180 ? window.innerHeight > 700 : window.innerHeight > 880; // the labelled rail is shorter per place than the narrow one
 function navSync() {
   ruSync(); widgetSync();
-  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '') + '|' + (isWide() && window.innerHeight > 760);
+  const T = navTabs(), sig = T.join() + '|' + (S.settings && S.settings.lang || '') + '|' + (isWide() && railRoom());
   if (sig === NAVSIG) return; NAVSIG = sig;
   const nb = (k, rail) => `<button data-act="tab" data-v="${k}">${k === 'home' ? '<svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>' : navIcon(k)}${rail ? '<span>' + (k === 'home' ? 'Home' : NAVP[k][0]) + '</span>' : (k === 'home' ? 'Home' : NAVP[k][0])}</button>`;
   const tb = $('.tabs');
@@ -4317,9 +4322,9 @@ function navSync() {
   const rl = $('.rail');
   if (rl) {
     rl.querySelectorAll('[data-act=tab]').forEach(b => b.remove());
-    const at = rl.querySelector('.rsp'), more = ['money', 'shop', 'gym', 'review'].filter(k => !T.includes(k) && (k === 'review' || areaOn(k)));
+    const at = rl.querySelector('.rsp'), more = ['money', 'shop', 'gym', 'food', 'review'].filter(k => !T.includes(k) && (k === 'review' || areaOn(k)));
     at.insertAdjacentHTML('beforebegin', ['home'].concat(T).map(k => nb(k, true)).join(''));
-    if (isWide() && window.innerHeight > 760) at.insertAdjacentHTML('beforebegin', more.map(k => nb(k, true)).join(''));
+    if (isWide() && railRoom()) at.insertAdjacentHTML('beforebegin', more.map(k => nb(k, true)).join(''));
   }
 }
 function tabsSetHTML() {
@@ -5527,7 +5532,7 @@ This year|Этот год
 =Break|Перерыв
 =Focus done|Фокус окончен
 =Rest|Отдых
-=Set|Подход
+=Set|№
 =Reps|Повторы
 =kg|кг
 =Weekly|Каждую неделю
@@ -5636,7 +5641,7 @@ Cards on Home|Карточки на главной
 Switch cards on or off, and use the arrows to change the order.|Включай и выключай карточки, а стрелками меняй порядок.
 Companion’s name|Имя питомца
 Turn off what you don’t use. It disappears from Home, Life and the + button. Nothing is deleted, and you can turn it back on here.|Выключи то, чем не пользуешься. Оно пропадёт с главной, из «Жизни» и с кнопки +. Ничего не удаляется, и включить можно здесь же.
-Your areas, insights and companion|Твои разделы, наблюдения и питомец
+Your areas, insights and companion|Разделы, выводы и питомец
 Your companion|Твой питомец
 Grows with everything you do|Растёт от всего, что ты делаешь
 Your den|Твоё логово
@@ -6382,11 +6387,65 @@ Your training range|Твой диапазон тренировок
 Hours asleep over the last 14 nights, with your range shaded|Часы сна за последние 14 ночей, диапазон закрашен
 Minutes of focus over the last 14 days, with your range shaded|Минуты фокуса за последние 14 дней, диапазон закрашен
 Workouts a week over the last 8 weeks, with 2 to 4 shaded|Тренировки в неделю за последние 8 недель, от 2 до 4 закрашено
+Try again|Попробовать снова
+Couldn’t load this page|Не удалось загрузить страницу
+Nothing is lost: it’s all saved in your account. Check your connection, then try again.|Ничего не потеряно: всё сохранено в твоём аккаунте. Проверь интернет и попробуй снова.
+This page has stopped updating. What you see may be out of date.|Страница перестала обновляться. Данные могут быть устаревшими.
+Loading your money…|Загружаю деньги…
+Loading your shopping list…|Загружаю список покупок…
+Loading your workouts…|Загружаю тренировки…
+Loading your sleep…|Загружаю сон…
+Loading your food…|Загружаю еду…
+Loading your phone time…|Загружаю время в телефоне…
+Lost the connection to your saved tasks. Nothing is lost.|Нет связи с сохранёнными задачами. Ничего не потеряно.
+Nothing planned today|На сегодня ничего не запланировано
+Add something to do, or enjoy the free day.|Добавь дело или просто отдохни.
+Add a task|Добавить задачу
+Add the first thing|Добавить первое
+No saved workouts yet|Сохранённых тренировок пока нет
+Type what you need in the box above, separated by commas:|Напиши через запятую в поле сверху, что нужно купить:
+Try a shorter word.|Попробуй слово покороче.
+No label|Без названия
+Deadlines|Дедлайны
+all done|всё сделано
+Fades out gently at the end. Leave Dingus open and turn your screen off.|В конце плавно затихает. Оставь Dingus открытым и выключи экран.
+For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.|Чтобы напоминание пришло при закрытом Dingus, используй приложение на телефоне или открой задачу со временем и нажми «Добавить в Google Календарь».
+After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.|Через пару недель здесь появятся связи между задачами, привычками, фокусом, залом, сном и тратами.
+Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.|Скажи Dingus, сколько денег на счёте и когда следующее поступление (например, студенческий заём). Он вычтет подписки и посчитает, сколько можно тратить в день до этого.
+Nothing spent yet this month.|В этом месяце трат пока нет.
+Nothing logged yet. Type something like|Записей пока нет. Напиши, например,
+in the box at the bottom, or tap Log spending.|в поле снизу или нажми «Записать трату».
+in the box at the top, or press Log spending.|в поле сверху или нажми «Записать трату».
+Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.|Отмечай подход, когда закончишь. Dingus подставит прошлые веса, запустит таймер отдыха (3 минуты для тяжёлых упражнений, 60–90 секунд для лёгких) и скажет, если это новый рекорд.
+=a month|в месяц
+=Gym days|Дни с тренировкой
+=Other days|Другие дни
+=workout|тренировка
+=session today|сессия сегодня
+=of 100. Getting stronger.|из 100. Набирается сил.
+=of 100. Warming up.|из 100. Разминается.
+=tasks today|задач сегодня
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
 // Whole-text patterns for things with numbers, dates and names in them
+const ruDur = t => t.replace(/(\d+)h\b/g, '$1 ч').replace(/(\d+)m\b/g, '$1 мин');
 const RUP = [
+  [/^, in (\d.+)\.$/, (m, a) => ', через ' + ruDur(a) + '.'],
+  [/^for (.+) of sleep\. (.+?)\.? Next alarm$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b) + '. Следующий будильник'], [/^for (.+) of sleep\. (Wind down .+)\.$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b) + '.'],
+  [/^Nothing matches “(.+)”\.?$/, 'По запросу «$1» ничего нет'],
+  [/^(£[\d,.]+) to spend today$/, '$1 на сегодня'], [/^(£[\d,.]+) left today$/, 'Осталось $1 на сегодня'], [/^Until (.+), after bills$/, 'До $1, после счетов'],
+  [/^(£[\d,.]+) a day until (.+)$/, '$1 в день до $2'], [/^(£[\d,.]+) a day$/, '$1 в день'],
+  [/^(\d+) sessions? · (.+) today$/, (m, n, t) => n + ' ' + ruN(+n, 'сессия', 'сессии', 'сессий') + ' · ' + t + ' сегодня'],
+  [/^(\d+) creatures?$/, (m, n) => n + ' ' + ruN(+n, 'существо', 'существа', 'существ')], [/^And (\d+) more, the den is getting crowded\.$/, 'И ещё $1: в логове становится тесно.'],
+  [/^(\d+) of (?:the last )?(\d+) days inside$/, '$1 из $2 дней в диапазоне'],
+  [/^(.+) this week, (.+) in total\.$/, (m, a, b) => ruT(a) + ' на этой неделе, всего ' + b + '.'], [/^(\d+ \S+) this week · (.+)$/, (m, a, b) => ruT(a) + ' на этой неделе · ' + b],
+  [/^([\d,]+) energy so far$/, 'Всего энергии: $1'], [/^([\d,]+) more energy until (.+)\.$/, (m, n, a) => 'До уровня «' + ruT(a) + '» ещё ' + n + ' энергии.'],
+  [/^(\d+) (?:points? )?(less|more) than by now last week( · .+)?$/, (m, n, d, x) => 'На ' + n + ' ' + (d === 'less' ? 'меньше' : 'больше') + ', чем к этому дню прошлой недели' + (x ? ruT(x) : '')],
+  [/^On days you work out, you focus (.+) (more|less) on average: (.+), against (.+) on other days\.$/, (m, a, d, b, c) => 'В дни тренировок ты фокусируешься в среднем на ' + a + ' ' + (d === 'more' ? 'дольше' : 'меньше') + ': ' + b + ' против ' + c + ' в другие дни.'],
+  [/^(\d+ \S+) done today$/, (m, a) => ruT(a) + ' сделано сегодня'],
+  [/^Up to four places in the order you tap them, two either side of the \+: (.+)\. Tap a place .+ to go Home\.$/, (m, a) => 'До четырёх разделов в том порядке, в котором ты их нажимаешь, по два с каждой стороны от +: ' + a.split(', ').map(ruT).join(', ') + '. Нажми раздел, чтобы убрать его или вернуть. На телефоне нажми на льва вверху, чтобы открыть главную.'],
+  [/^Nothing yet in (\d+)\. Every task, habit, .+$/, 'В $1 году пока ничего. Каждая задача, привычка, сессия фокуса или тренировка зажигает здесь свой день.'],
   [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
   [/^(\d+) ml$/, '$1 мл'],
   [/^Add to (.+)$/, (m, a) => 'Добавить: ' + ruT(a)],
@@ -6435,7 +6494,7 @@ const RUP = [
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
   [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
-  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + b],
+  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + ruDur(b)],
   [/^(\d+) min$/, '$1 мин'], [/^(\d+) min before$/, 'за $1 мин'], [/^After (\d+) min$/, 'Через $1 мин'], [/^±(\d+) min$/, '±$1 мин'],
   [/^\(up to (\d+) minutes a day\)$/, '(до $1 минут в день)'], [/^\(up to (\d+) a day\)$/, '(до $1 в день)'],
   [/^(.+), (\d+) tasks$/, (m, a, b) => a + ', задач: ' + b], [/^(.+): (\d+) to do, (\d+) done(, a deadline)?$/, (m, a, b, c, d) => a + ': ' + b + ' сделать, ' + c + ' сделано' + (d ? ', срок' : '')],
@@ -7888,8 +7947,8 @@ const fFromList = x => ({ n: fnm(x), por: fpor(x), kcal: x[4], p: x[5], c: x[6],
 function foodConnect(db, uid) {
   try { FS.food = db.doc('data/users/' + uid + '/food'); FS.months = FS.food.collection('months'); } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'fadd' || S.sheet === 'fgoal') renderSheet(); };
-  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, () => {});
-  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, () => {});
+  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, areaBad('food'));
+  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, areaBad('food'));
 }
 function saveFood(part) { S.food = deep(S.food || { goal: null, recent: {} }, part); mergeTo(FS.food, 'food', part); scheduleRender(); }
 function saveDay(d, part) {
@@ -7944,7 +8003,6 @@ function macroBar(l, v, g, col) {
   return `<div class="fmac" style="--mc:${col}"><span class="fm-l">${l}</span><i class="fm-bar"><i style="width:${g ? Math.min(100, Math.round(v / g * 100)) : 0}%"></i></i><span class="fm-v num">${Math.round(v)}${g ? ' / ' + g : ''} ${GR()}</span></div>`;
 }
 function foodHTML() {
-  if (!S.food) return `<div class="card"><p class="muted ldrow">${LOADER}Loading your food diary…</p></div>`;
   const d = foodDay(), td = todayStr(), T = fTot(d), G = fGoal(), E = fEntries(d);
   let h = `<div class="fdnav"><button class="ib" data-act="fd-nav" data-v="-1" aria-label="Day before">${I.left}</button><b>${d === td ? 'Today' : d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(d)}</b>` +
     `<button class="ib" data-act="fd-nav" data-v="1" aria-label="Day after"${d >= td ? ' disabled' : ''}>${I.chev}</button></div>`;
@@ -8256,6 +8314,58 @@ document.addEventListener('keydown', e => {
 }, true);
 
 /* =====================================================================================================
+   LOOK: the pieces behind DESIGN.md. "The lion runs the day, the cat keeps the house."
+   The cat's moments (loading, empty, couldn't load), titles that always fit, and the lion as the Day Arc's sun.
+   ===================================================================================================== */
+{ const l = document.querySelector('.logo'); if (l && l.src) document.documentElement.style.setProperty('--lion', `url("${l.src}")`); }
+
+/* The companion says what's going on. Text is already escaped by the caller; `act` is the one button that moves things on. */
+function catNote(title, text, act = '', cls = '') {
+  return `<div class="catn${cls ? ' ' + cls : ''}">${petSVG(petInfo(), false, { k: '' })}<div class="cat-t"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${act}</div></div>`;
+}
+const RETRY = '<button class="btn pri" data-act="retry">Try again</button>';
+
+/* ---------- each area's connection: loading, or couldn't load ---------- */
+S.lerr = {};
+function areaBad(k) { return () => { S.lerr[k] = 1; scheduleRender(); }; } // given to every onSnapshot as its error handler
+const AREAREADY = { money: () => S.money && S.mtxLoaded, shop: () => S.shop, gym: () => S.gym, food: () => S.food, sleep: () => S.sleepLoaded };
+const AREALOAD = { money: 'Loading your money…', shop: 'Loading your shopping list…', gym: 'Loading your workouts…', food: 'Loading your food diary…', sleep: 'Loading your sleep…' };
+function areaState(k) { // what to show instead of (full) or above (strip) an area's page
+  const ready = !AREAREADY[k] || AREAREADY[k]();
+  if (S.lerr[k]) return ready ? { strip: `<div class="wstrip" role="alert"><span>This page has stopped updating. What you see may be out of date.</span><button class="btn" data-act="retry">Try again</button></div>` }
+    : { full: catNote('Couldn’t load this page', 'Nothing is lost: it’s all saved in your account. Check your connection, then try again.', RETRY, 'bad') };
+  if (ready) return null;
+  if (S.status === 'nodb' || S.status === 'error') return { full: '' }; // the line at the top already says what's wrong
+  return { full: `<div class="catn load" role="status">${LOADER}<p>${AREALOAD[k]}</p></div>` };
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act=retry]')) location.reload(); });
+
+/* ---------- the companion at the foot of the laptop's side rail ---------- */
+let RCAT = '';
+function railCat() {
+  const el = document.getElementById('rcat'); if (!el) return;
+  const show = isWide() && S.settingsLoaded && S.loaded; el.hidden = !show; if (!show) return;
+  const P = petInfo(), M = petMood(), k = [petName(), P.s, P.lvl, P.today >= 100, M.k, JSON.stringify((S.settings.comp || {}).wear || 0)].join('|');
+  if (k === RCAT) return; RCAT = k;
+  el.innerHTML = petSVG(P) + `<span><b translate="no">${esc(petName())}</b><small>Level ${P.lvl}</small></span>`;
+}
+
+/* ---------- a title is never cut off: it steps down in size until it fits ---------- */
+function titleFit() {
+  const h = document.getElementById('h1'); if (!h) return;
+  const key = h.textContent + '|' + innerWidth + '|' + h.parentElement.clientWidth; if (h.dataset.fit === key) return; h.dataset.fit = key;
+  h.style.removeProperty('--h1');
+  const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h), max = isWide() ? 40 : 25;
+  c.font = `800 100px ${cs.fontFamily}`;
+  const w = c.measureText(h.textContent).width / 100, room = h.parentElement.clientWidth - 4;
+  if (w > 0 && room > 0) h.style.setProperty('--h1', Math.max(15, Math.min(max, Math.floor(room / w * 10) / 10)) + 'px');
+}
+const titleRefit = () => { const h = document.getElementById('h1'); if (h) { h.dataset.fit = ''; titleFit(); } };
+// measured again when a font arrives: the Russian letters come in a file of their own, after the first title
+if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(titleRefit); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', titleRefit); }
+window.addEventListener('resize', () => titleFit());
+
+/* =====================================================================================================
    SLEEP & ALARMS
    Research behind the design (December 2026):
    - Alarms like Google Clock and Samsung Clock: several alarms, repeat days, a label, "rings in 7h 20m" when set.
@@ -8299,7 +8409,7 @@ function sleepConnect(db, uid) {
     alarmSync(); nativeEvents();
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.sheet === 'slchk' || S.sheet === 'gosleep') renderSheet();
-  }, () => {});
+  }, areaBad('sleep'));
 }
 function saveSleep(part) { S.sleep = deep(S.sleep, part); mergeTo(SL.doc, 'sleep', part); XPC = null; alarmSync(); scheduleRender(); }
 
@@ -8575,7 +8685,7 @@ function tonightCard() {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
   }
   return `<div class="card slhero${windState() !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}</p>` +
+    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText().replace(/([^.])$/, '$1.'))}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}</p>` +
     `<div class="row2"><button class="btn pri" data-act="gs-open">${I.moon}Going to sleep</button><button class="btn" data-act="sl-set">Change times</button></div>` +
     (morning && !(ln && ln.d === todayStr()) ? '<button class="lnk hlnk" data-act="sl-up">Just woke up? Log it</button>' : '') + '</div>';
 }

@@ -124,11 +124,11 @@ const NOTE = {
   slow: 'Still connecting to your saved tasks…',
   stale: "Can't reach your saved tasks right now, so this may be out of date.",
   nodb: "Dingus can't reach your saved tasks here. Open it from claude.ai or the Claude app while signed in.",
-  error: 'Lost the connection to your saved tasks. Close and reopen Dingus to reconnect.',
+  error: 'Lost the connection to your saved tasks. Nothing is lost.',
 };
 function setStatus(s) {
   S.status = s;
-  $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + esc(NOTE[s] || '');
+  $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + (NOTE[s] ? `<span>${esc(NOTE[s])}</span>` : '') + (s === 'stale' || s === 'nodb' || s === 'error' ? '<button class="btn" data-act="retry">Try again</button>' : '');
   const off = s === 'nodb' || s === 'error';
   $('#qain').disabled = off;
   renderPreview();
@@ -404,7 +404,7 @@ function dayHTML() {
   const wide = isWide();
   let h = '<section class="day">' + stripHTML() + (wide ? '' : `<div class="hstrip">${habitChips(d)}</div>`) + `<div class="tlcol">${nowNext(d, timed)}` +
     `<div class="tlwrap" id="tlwrap" data-keep><div class="tl${hrPx < 40 ? ' tight' : ''}" id="tl" style="height:${Math.round((TL.b - TL.a) * TL.ppm)}px">`;
-  const near = m => d === td && Math.abs(Y(m) - Y(nm)) < 16; // the "now" badge sits there instead
+  const near = m => d === td && Math.abs(Y(m) - Y(nm)) < 21; // the "now" badge sits there instead
   for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
@@ -975,15 +975,16 @@ function weekHTML() {
 /* ---------- Month ---------- */
 function monthHTML() {
   const [y, m] = S.month.split('-').map(Number), first = S.month + '-01', start = V.mondayOf(first), td = todayStr();
-  const weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
-  let h = '<section class="month" data-keep><div class="mgrid">' + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<div class="mh">${x}</div>`).join('');
+  const wide = isWide(), weeks = Math.ceil((V.weekday(first) - 1 + V.dim(y, m)) / 7);
+  let h = '<section class="month" data-keep><div class="mgrid" style="--wk:' + weeks + '">' + [1, 2, 3, 4, 5, 6, 7].map(i => V.DAY_SHORT[i].slice(0, 1)).map(x => `<div class="mh">${x}</div>`).join('');
   for (let i = 0; i < weeks * 7; i++) {
     const d = V.addDays(start, i), items = itemsOn(d), open = items.filter(o => !o.done).length;
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
     const md = '<span class="mdots">' + extOn(d).slice(0, 2).map(e => `<i class="xd" style="background:${COLORS[e.c]}"></i>`).join('') + items.filter(o => !o.done).slice(0, 4 - Math.min(2, extOn(d).length)).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
+    const mt = wide && open ? '<span class="mts">' + items.filter(o => !o.done).slice(0, 2).map(o => `<i style="--tc:${look(o.t).c}" translate="no">${esc(o.t.title)}</i>`).join('') + '</span>' : md;
     const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
     const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
-    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
+    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${wide ? mt : md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
   }
   return h + '</div></section>';
 }
@@ -1022,7 +1023,7 @@ function searchResults() {
   const raw = (S.q || '').trim(), q = raw.toLowerCase(), td = todayStr();
   if (!q) return searchHint();
   const hits = [...S.tasks.values()].filter(t => [t.title, t.notes, ...(t.subtasks || []).map(x => x.text)].join('\n').toLowerCase().includes(q)), [nav, more] = searchMore(raw);
-  if (!hits.length) return nav || more ? nav + more : `<p class="empty">Nothing matches “${esc(raw)}”. Try a shorter word.</p>`;
+  if (!hits.length) return nav || more ? nav + more : catNote(`Nothing matches “${esc(raw)}”`, 'Try a shorter word.');
   const when = t => t.repeat ? (V.occursOn(t, td) ? td : V.nextOccurrence(t, td)) : t.date;
   const up = [], none = [], past = [];
   for (const t of hits) { const d = when(t); if (!t.repeat && t.done) past.push(t); else if (d && d < td) past.push(t); else if (d || t.week) up.push(t); else none.push(t); }
@@ -1055,7 +1056,7 @@ function renderHeader() {
     const [y, m] = S.month.split('-').map(Number);
     h1 = V.MONTH_LONG[m - 1]; sub = String(y); here = S.month === td.slice(0, 7); jl = 'This month';
   }
-  $('#h1').textContent = h1; $('#sub').textContent = sub;
+  $('#h1').textContent = h1; $('#sub').textContent = sub; setTimeout(titleFit, 0); // after ru.js has swapped the words
   document.querySelectorAll('.top [data-act=prev],.top [data-act=next]').forEach(b => { b.hidden = !isCal(S.view); });
   const cs = $('#cseg'); if (cs) { cs.hidden = !isCal(S.view); const ch = isCal(S.view) ? calSegHTML() : ''; if (cs.innerHTML !== ch) cs.innerHTML = ch; }
   const bk = $('#back'); if (bk) { bk.hidden = !(S.view === 'life' && S.life && !navTabs().includes(S.life)); $('.top').classList.toggle('subv', !bk.hidden); }
@@ -1070,11 +1071,11 @@ function renderHeader() {
     if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
   const j = $('#jump'); j.hidden = here; j.textContent = jl;
-  navSync(); const ct = curTab();
+  navSync(); const ct = curTab(), own = S.view === 'life' && S.life && $('.rail [data-act=tab][data-v=' + S.life + ']') ? S.life : ct; // the laptop rail lists areas too
   document.querySelectorAll('[data-act=tab]').forEach(b => {
-    if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.v === (b.closest('.rail') ? own : ct)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  tabInd();
+  tabInd(); railCat();
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
@@ -1127,7 +1128,7 @@ const routineDay = () => S.view === 'day' ? S.day : todayStr();
 function routinesHTML() {
   const d = routineDay(), list = routineList(), lbl = d === todayStr() ? 'Today' : whenLabel(d, null);
   let h = `<div class="sh-h"><h2 id="shTitle">Routines</h2>${xBtn}</div><p class="sub">A routine is a set of steps you add to a day in one tap, like a morning routine. Each time you add it, you get a fresh checklist.</p>`;
-  if (!list.length) h += '<div class="alldone"><b>No routines yet</b>Make one below, or open a task with steps and tap “Save as routine”.</div>';
+  if (!list.length) h += catNote('No routines yet', 'Make one below, or open a task with steps and tap “Save as routine”.');
   h += list.map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon });
     return `<div class="row rrow" data-rid="${esc(r.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
       `<button class="rt" data-act="r-edit"><span class="ti">${esc(r.name)}</span><span class="meta"><span>${esc(routineMeta(r))}</span></span></button>` +
@@ -1578,6 +1579,7 @@ function toast(msg, fn, label) {
   const el = $('#toast'), u = $('#toastUndo');
   $('#toastMsg').textContent = msg; u.hidden = !fn; u.textContent = label || 'Undo';
   u.onclick = fn ? () => { fn(); el.hidden = true; } : null;
+  el.classList.toggle('ok', (!!fn && !label) || /^(Added|Saved|Logged|Moved|Habit added|Imported|Bought|Copied|List copied|Alarm set|Night saved|Bedtime logged|Routine updated|Now )/.test(msg)); // a tick: it worked
   el.hidden = false; clearTimeout(toastT);
   toastT = setTimeout(() => { el.hidden = true; }, fn ? 6000 : 2600);
 }
