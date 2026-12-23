@@ -1,12 +1,9 @@
 package com.vasek.app;
 
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
+import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -26,8 +23,9 @@ import java.util.regex.Pattern;
 
 /**
  * Card payments from bank notifications (switched on by the user in Dingus's Settings).
- * Reads only notifications that look like a card payment ("£4.50 at Tesco"), keeps the amount, the shop and the
- * time on the phone, and shows "Log £4.50 at Tesco?". Nothing goes into Dingus until the user taps Log it.
+ * Reads notifications from the banking and wallet apps below and no others. From a card payment ("£4.50 at Tesco") it
+ * keeps the amount, the shop and the time, encrypted on the phone (BankStore), and asks "Log £4.50 at Tesco?". Nothing
+ * goes into Dingus until the user taps Log it, which works straight from the notification.
  */
 public class BankListener extends NotificationListenerService {
     static final String PREFS = "vasek_bank";
@@ -38,7 +36,7 @@ public class BankListener extends NotificationListenerService {
             "co.uk.Nationwide.Mobile", "com.firstdirect.bankingonthego", "uk.co.tsb.newmobilebank", "uk.co.metrobankonline.mobile.android.production",
             "com.google.android.apps.walletnfcrel", "com.samsung.android.spay", "com.imaginecurve.curve.prd", "com.monese.monese.live", "com.chase.intl"));
     static final Pattern AMT = Pattern.compile("(?:£|GBP\\s?)\\s?(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?)");
-    static final Pattern SPEND = Pattern.compile("(?i)\\b(spent|paid|payment|purchase|card|transaction|contactless|debited|apple pay|google pay|wallet)\\b");
+    static final Pattern NAME = Pattern.compile("(?i)\\b(payment|purchase|card|transaction|contactless|wallet|revolut|monzo|starling|barclays|hsbc|lloyds|halifax|natwest|santander|nationwide|chase|curve)\\b"); // a title like this isn't a shop
     static final Pattern IN = Pattern.compile("(?i)\\b(received|refund|refunded|paid you|sent you|deposit|credited|incoming|salary|top ?up|topped up|cashback|interest|declined|failed)\\b");
     static final Pattern WHO = Pattern.compile("(?i)\\b(?:at|to|with)\\s+([\\p{L}0-9][^.,;!?\\n£]{1,40})");
 
@@ -46,15 +44,53 @@ public class BankListener extends NotificationListenerService {
     static boolean on(Context c) { return prefs(c).getBoolean("on", false); }
     static boolean allowed(Context c) { return NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.getPackageName()); }
 
-    static JSONArray list(Context c) {
-        try { return new JSONArray(prefs(c).getString("caps", "[]")); } catch (Exception e) { return new JSONArray(); }
-    }
-    static void save(Context c, JSONArray a) { prefs(c).edit().putString("caps", a.toString()).apply(); }
-    static void drop(Context c, String id) {
-        JSONArray a = list(c), out = new JSONArray();
+    static JSONArray list(Context c) { return BankStore.get(c, "caps"); }
+    private static JSONArray without(JSONArray a, String id) {
+        JSONArray out = new JSONArray();
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) out.put(o); }
-        save(c, out);
-        NotificationManagerCompat.from(c).cancel(("cap" + id).hashCode());
+        return out;
+    }
+    static int note(String id) { return ("cap" + id).hashCode(); }
+
+    /** "Not this" on the notification, or answered inside Dingus. */
+    static void drop(Context c, String id) {
+        synchronized (BankStore.class) { BankStore.put(c, "caps", without(list(c), id)); }
+        NotificationManagerCompat.from(c).cancel(note(id));
+    }
+
+    /** "Log it" on the notification: moves the payment to the list Dingus adds to your spending (now if it's running, otherwise when it next opens). */
+    static void logIt(Context c, String id) {
+        JSONObject o;
+        synchronized (BankStore.class) {
+            JSONArray a = list(c);
+            o = AlarmStore.find(a, id);
+            if (o == null) { NotificationManagerCompat.from(c).cancel(note(id)); return; } // answered already
+            if (!BankStore.put(c, "log", without(BankStore.get(c, "log"), id).put(o))) return;
+            BankStore.put(c, "caps", without(a, id));
+        }
+        boolean ru = AlarmStore.ru(c);
+        String amt = amount(o.optInt("p")), who = o.optString("who");
+        NotificationCompat.Builder n = new NotificationCompat.Builder(c, AlarmStore.CH_PAY).setSmallIcon(R.drawable.ic_stat_vasek).setColor(0xFFFFC23D)
+            .setContentTitle(ru ? "Записано: " + amt + (who.isEmpty() ? "" : ", " + who) : "Logged " + amt + (who.isEmpty() ? "" : " at " + who))
+            .setOnlyAlertOnce(true).setSilent(true).setAutoCancel(true).setTimeoutAfter(5000)
+            .setContentIntent(AlarmStore.openApp(c, "vasek://money", 5));
+        AlarmStore.notify(c, note(id), n.build());
+        MainActivity.nudge();
+    }
+
+    /** What "Log it" has collected; Dingus says which ones it has saved. */
+    static void logged(Context c, JSONArray ids) {
+        synchronized (BankStore.class) {
+            JSONArray a = BankStore.get(c, "log");
+            for (int i = 0; ids != null && i < ids.length(); i++) a = without(a, ids.optString(i));
+            BankStore.put(c, "log", a);
+        }
+    }
+    static String amount(int p) { return String.format(Locale.UK, "£%.2f", p / 100.0); }
+
+    /** The banking and wallet apps above. The phone-app test on GitHub uses a test build, where Android's own shell may stand in for one. */
+    static boolean bank(Context c, String pkg) {
+        return BANKS.contains(pkg) || ("com.android.shell".equals(pkg) && (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
     }
 
     private static volatile BankListener self;
@@ -80,13 +116,11 @@ public class BankListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         Context c = getApplicationContext();
         try {
-            if (!on(c) || sbn == null || c.getPackageName().equals(sbn.getPackageName())) return;
+            if (sbn == null || !bank(c, sbn.getPackageName()) || !on(c)) return; // any other app: not even looked at
             Bundle ex = sbn.getNotification().extras;
             if (ex == null) return;
             CharSequence t = ex.getCharSequence("android.title"), x = ex.getCharSequence("android.text"), b = ex.getCharSequence("android.bigText");
             String title = t == null ? "" : t.toString(), body = b != null ? b.toString() : x == null ? "" : x.toString(), all = title + " \n" + body;
-            boolean bank = BANKS.contains(sbn.getPackageName());
-            if (!bank && !SPEND.matcher(all).find()) return;
             if (IN.matcher(all).find()) return;
             Matcher m = AMT.matcher(all);
             if (!m.find()) return;
@@ -95,35 +129,45 @@ public class BankListener extends NotificationListenerService {
             String who = "";
             Matcher w = WHO.matcher(all);
             if (w.find()) who = w.group(1).trim();
-            else if (bank && !title.isEmpty() && !AMT.matcher(title).find()) who = title.trim();
+            else if (!title.isEmpty() && !AMT.matcher(title).find() && !NAME.matcher(title).find()) who = title.trim();
             who = who.replaceAll("\\s+", " ").replaceAll("(?i)\\s+(on|using|with) .*$", "");
+            who = who.replaceAll("[^\\p{L}\\p{N}&'’.\\- ]", "").trim(); // no emoji
             if (who.length() > 40) who = who.substring(0, 40);
             long now = System.currentTimeMillis();
-            JSONArray a = list(c);
-            for (int i = 0; i < a.length(); i++) { // the same payment shown twice (banks often do)
-                JSONObject o = a.optJSONObject(i);
-                if (o != null && o.optInt("p") == p && o.optString("who").equalsIgnoreCase(who) && now - o.optLong("at") < 180000) return;
+            String id = Long.toString(now, 36), app = sbn.getPackageName();
+            synchronized (BankStore.class) {
+                JSONArray a = list(c), l = BankStore.get(c, "log");
+                if (twice(a, p, who, app, now) || twice(l, p, who, app, now)) return;
+                JSONArray out = new JSONArray().put(new JSONObject().put("id", id).put("p", p).put("who", who).put("at", now).put("app", app));
+                for (int i = 0; i < a.length() && out.length() < 30; i++) out.put(a.get(i));
+                if (!BankStore.put(c, "caps", out)) return;
             }
-            String id = Long.toString(now, 36);
-            JSONObject o = new JSONObject().put("id", id).put("p", p).put("who", who).put("at", now).put("app", sbn.getPackageName());
-            JSONArray out = new JSONArray().put(o);
-            for (int i = 0; i < a.length() && out.length() < 30; i++) out.put(a.get(i));
-            save(c, out);
             ask(c, id, p, who);
         } catch (Exception ignored) {
         }
     }
 
+    /** The same payment shown twice within 3 minutes: a bank updating its notification, or the bank and Google Wallet both telling you. */
+    private static boolean twice(JSONArray a, int p, String who, String app, long now) {
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && o.optInt("p") == p && now - o.optLong("at") < 180000 && (o.optString("who").equalsIgnoreCase(who) || !app.equals(o.optString("app")))) return true;
+        }
+        return false;
+    }
+
     private static void ask(Context c, String id, int p, String who) {
-        String amt = String.format(Locale.UK, "£%.2f", p / 100.0);
-        boolean ru = c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).getString("json", "").contains("\"ru\":1");
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("vasek://money")).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent pi = PendingIntent.getActivity(c, ("cap" + id).hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder n = new NotificationCompat.Builder(c, "vasek_task")
-                .setSmallIcon(R.drawable.ic_stat_vasek)
+        String amt = amount(p);
+        boolean ru = AlarmStore.ru(c);
+        AlarmStore.channels(c);
+        NotificationCompat.Builder n = new NotificationCompat.Builder(c, AlarmStore.CH_PAY)
+                .setSmallIcon(R.drawable.ic_stat_vasek).setColor(0xFFFFC23D)
                 .setContentTitle(ru ? "Записать " + amt + (who.isEmpty() ? "?" : " в " + who + "?") : "Log " + amt + (who.isEmpty() ? "?" : " at " + who + "?"))
-                .setContentText(ru ? "Нажми, чтобы записать в Dingus" : "Tap to add it to your spending in Dingus")
-                .setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_DEFAULT);
-        try { NotificationManagerCompat.from(c).notify(("cap" + id).hashCode(), n.build()); } catch (SecurityException ignored) { }
+                .setContentText(ru ? "Одно нажатие добавит это в расходы" : "One tap adds it to your spending")
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE) // hidden on the lock screen if your phone hides sensitive notifications
+                .setContentIntent(AlarmStore.openApp(c, "vasek://money", 5)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .addAction(0, ru ? "Записать" : "Log it", AlarmStore.upd(c, AlarmStore.A_BLOG, id))
+                .addAction(0, ru ? "Не надо" : "Not this", AlarmStore.upd(c, AlarmStore.A_BDROP, id));
+        AlarmStore.notify(c, note(id), n.build());
     }
 }

@@ -2276,7 +2276,59 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 /* nobody is using Dingus (see calmSync in app.js): the endless animations hold still, which saves battery */
 .calm :is(.fdot,.ht-live,.beast,.beast .bd,.beast .ey,.beast .mo,.beast .mc,.zz,.spk,.knit .nd1,.knit .nd2,.knit .ball,#fring,.pbar i,.mc-bar i),.calm .now::before{animation-play-state:paused!important}
 
-:root{--build:"202612231346"}
+/* ---------- tasks, events and habits kept apart; reminders ---------- */
+.pv .pv-rem,.remline{display:flex;align-items:flex-start;gap:7px}
+.pv-rem>svg.i,.remline>svg.i{width:18px;height:18px;flex:none;margin-top:1px}
+.pv .pv-rem{color:var(--mut)}
+.pv .pv-ask{font-size:17px;font-weight:700;color:var(--ink);line-height:1.35}
+.askb{margin-top:12px}
+.askb .btn{flex:1 1 auto}
+.blk.ext.own{background:color-mix(in srgb,var(--tc) 24%,var(--bg))}
+.fkind .note-s{margin:8px 0 0}
+.hrow .hdays{grid-column:2 / 4;margin:2px 0 4px;max-width:330px}
+.hrow .hdays button{font-size:14px;max-height:44px}
+.tri-i{margin-top:12px}
+.tri-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:600;line-height:1.35}
+.tri-t>span{min-width:0;overflow-wrap:anywhere}
+.hm-r.tri .tri-t small{display:inline;margin:0;white-space:nowrap}
+.tri-b{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.tri-b button{flex:1 1 auto;min-height:44px;padding:0 10px;border-radius:14px;background:var(--s2);color:var(--ink);font-size:14px;font-weight:700}
+.tri-b button:first-child{background:color-mix(in srgb,var(--tc) 26%,var(--s2))}
+.tri .row2{margin-top:14px}
+.hfix{background:color-mix(in srgb,#8FE388 11%,var(--s1))}
+.hfx{align-items:flex-start;margin-top:14px}
+.hfx .tl b{overflow-wrap:anywhere}
+.fixb{flex:none;padding:8px 12px;border-radius:14px;background:var(--acc);color:var(--on);font-size:14px;font-weight:800;white-space:nowrap}
+.permc .mrow .rt{min-width:0}
+.permc .mrow .rt b{white-space:normal}
+@media (max-width:899px){.hx>.hc{margin-bottom:var(--f2)}}
+.remck{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.remck li{display:flex;align-items:center;gap:9px;font-size:15px}
+.remck svg.i{width:18px;height:18px;flex:none}
+.remck .ok svg.i{color:#8FE388}
+.remck .no{color:var(--mut)}
+.copies{margin-top:16px}
+.copies>.lnk{margin-left:-8px}
+.copies .note-s{margin-bottom:10px}
+.cprow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.cprow small{display:block;color:var(--mut);font-size:14px}
+
+/* ---------- how alarms stop ---------- */
+.stp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px 2px;border-radius:18px;background:var(--s2);color:var(--mut);font-size:14px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+html[lang=ru] .stp button{font-size:12.5px}
+.stp button svg{width:26px;height:26px;stroke-width:1.9}
+.stp button[aria-pressed=true]{background:#B996FF;color:#1d1230}
+.stp button:active{transform:scale(.97)}
+.stp+.note-s,.stp+.stc{margin-top:10px}
+.stc .seg+.seg{margin-top:8px}
+.stc .note-s{margin-top:8px}
+.strow{margin-top:8px;border-top:1px solid var(--line);border-radius:0;padding-top:12px}
+.note-s .lnk{padding:4px 0;min-height:0}
+.stold{color:var(--acc)}
+.note-s+.btn[data-act=cap-off]{margin-top:12px}
+
+:root{--build:"202612232344"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2338,6 +2390,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612231346"></script>
+<script type="module" src="shell.js?v=202612232344"></script>
 </body>
 </html>

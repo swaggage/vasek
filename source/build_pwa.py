@@ -1,11 +1,12 @@
 """Builds the stand-alone Dingus (for GitHub Pages) into pwa/ and vasek-app.zip, from the same source as the Claude version."""
 import pathlib, re, base64, json, shutil, time, zipfile
+from parts import join
 root = pathlib.Path(__file__).parent; src = root / 'src'; ps = root / 'pwa_src'; out = root / 'pwa'
 VERSION = time.strftime('%Y%m%d%H%M')
 b64 = lambda p, mime: f'data:{mime};base64,' + base64.b64encode(p.read_bytes()).decode()
 focus = b64(root / 'assets' / 'focus.jpg', 'image/jpeg'); lion = b64(root / 'assets' / 'lion.jpg', 'image/jpeg')
 core = re.sub(r"\nif \(typeof module.*\n", "\n", (src / 'core.js').read_text())
-app = ((src / 'app.js').read_text() + '\n' + (src / 'life.js').read_text() + '\n' + (src / 'home.js').read_text() + ''.join('\n' + (src / f).read_text() for f in ['plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js', 'delight.js', 'delight2.js', 'delight3.js', 'extra.js', 'food.js']) + '\n' + (src / 'sleep.js').read_text()).replace('__FOCUS_ICON__', focus).replace("'__BUILD__'", repr(VERSION))
+app = join(src).replace('__FOCUS_ICON__', focus).replace("'__BUILD__'", repr(VERSION))
 css = (src / 'style.css').read_text() + '\n:root{--build:"' + VERSION + '"}\n'
 body = (src / 'body.html').read_text().replace('__FOCUS_ICON__', focus).replace('__LION__', lion)
 body = body.replace('<p class="bt2">Dingus</p></div>', '<p class="bt2">Dingus</p><div id="auth"></div></div>', 1)

@@ -36,6 +36,8 @@ final class AlarmStore {
     static final String CH_BED = "vasek_bed";
     static final String CH_KEEP = "vasek_keep";
     static final String CH_SNOOZE = "vasek_snooze";
+    static final String CH_REST = "dingus_rest";
+    static final String CH_PAY = "dingus_pay";
 
     static final String A_FIRE = "com.vasek.app.FIRE";
     static final String A_SNOOZE_FIRE = "com.vasek.app.SNOOZE_FIRE";
@@ -48,8 +50,14 @@ final class AlarmStore {
     static final String A_RDONE = "com.vasek.app.RDONE";      // "Done" on a task or habit reminder
     static final String A_RSNOOZE = "com.vasek.app.RSNOOZE";  // "Snooze" on a task or habit reminder
 
+    static final String A_RACT = "com.vasek.app.RACT";        // "Move to today" or "Drop it" on yesterday's task
+    static final String A_REST = "com.vasek.app.REST";        // a gym rest is over
+    static final String A_BLOG = "com.vasek.app.BLOG";        // "Log it" on a card payment
+    static final String A_BDROP = "com.vasek.app.BDROP";      // "Not this" on a card payment
+
     static final int N_CHECK = 4202;
     static final int N_SNOOZED = 4203;
+    static final int N_REST = 4204;
 
     static final long RING_FOR = 10 * 60 * 1000L; // stop ringing after 10 minutes with no answer
     static final long CHECK_WINDOW = 100 * 1000L; // "Are you up?" waits this long before ringing again
@@ -96,6 +104,44 @@ final class AlarmStore {
 
     static JSONObject alarm(Context c, String id) {
         return find(arr(c, "alarms"), id);
+    }
+
+    /** Dingus is in Russian (the website says so with the widget's text). */
+    static boolean ru(Context c) {
+        return c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).getString("json", "").contains("\"ru\":1");
+    }
+
+    /* ---------- how an alarm stops: tap, hold, swipe or a challenge ---------- */
+
+    /** The answer for the day it rings: "we" holds the weekend's when it differs. Only a challenge has a task. */
+    static JSONObject how(JSONObject a) {
+        JSONObject we = a.optJSONObject("we");
+        int d = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        try {
+            if (we != null && (d == Calendar.SATURDAY || d == Calendar.SUNDAY)) {
+                for (String k : new String[]{"stop", "task", "lvl"}) if (we.has(k)) a.put(k, we.get(k));
+            }
+            String stop = a.optString("stop", "");
+            if (!stop.isEmpty() && !"chal".equals(stop)) a.put("task", "none");
+        } catch (JSONException ignored) {
+        }
+        return a;
+    }
+
+    /** Before ringing again (after a snooze, or the wake-up check): how it stops may have been changed since. */
+    static JSONObject fresh(Context c, JSONObject a) {
+        JSONObject now = a == null ? null : alarm(c, a.optString("id"));
+        if (now == null) return a;
+        try {
+            for (String k : new String[]{"stop", "task", "lvl", "we"}) { if (now.has(k)) a.put(k, now.get(k)); else a.remove(k); }
+        } catch (JSONException ignored) {
+        }
+        return a;
+    }
+
+    static boolean taps(JSONObject a) {
+        String stop = a.optString("stop", "");
+        return "none".equals(a.optString("task", "none")) && (stop.isEmpty() || "tap".equals(stop));
     }
 
     static boolean repeats(JSONObject a) {
@@ -254,6 +300,7 @@ final class AlarmStore {
             }
         }
         putArr(c, "rsnooze", keepSnz);
+        if (!prefs(c).contains("rsince")) prefs(c).edit().putLong("rsince", now).commit(); // missed reminders count from here on
         for (String old : new HashSet<>(prefs(c).getStringSet("rscheduled", new HashSet<>()))) {
             if (!want.contains(old)) cancel(c, A_REMIND, old);
         }
@@ -267,6 +314,29 @@ final class AlarmStore {
     static String refKey(JSONObject it) {
         JSONObject r = it == null ? null : it.optJSONObject("ref");
         return r == null ? "" : r.optString("k") + "|" + r.optString("id") + "|" + r.optString("d");
+    }
+
+    /** Reminders that came while the phone was off (at most the last 12 hours, newest 5): shown once it's back on. */
+    static synchronized List<String> missedReminders(Context c) {
+        long now = System.currentTimeMillis(), from = Math.max(now - 12 * 3600000L, prefs(c).getLong("rsince", now));
+        Set<String> fired = new HashSet<>(prefs(c).getStringSet("rfired", new HashSet<>()));
+        JSONArray items = arr(c, "reminders");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || "sleep".equals(it.optString("kind"))) continue;
+            long at = it.optLong("at");
+            if (at <= now && at > from && !fired.contains(it.optString("id"))) out.add(it.optString("id"));
+        }
+        return out.size() > 5 ? out.subList(out.size() - 5, out.size()) : out;
+    }
+
+    static synchronized void fired(Context c, String id) {
+        Set<String> f = new HashSet<>();
+        JSONArray items = arr(c, "reminders");
+        for (String x : prefs(c).getStringSet("rfired", new HashSet<>())) if (find(items, x) != null) f.add(x); // only ones still on the list matter
+        f.add(id);
+        prefs(c).edit().putStringSet("rfired", f).commit();
     }
 
     /** Remembers a reminder once it has been shown, so its buttons still work after the app has replaced the list. */
@@ -291,7 +361,7 @@ final class AlarmStore {
         JSONArray a = arr(c, "events");
         for (int i = 0; i < a.length(); i++) {
             JSONObject e = a.optJSONObject(i);
-            if (e != null && "rdone".equals(e.optString("type")) && k.equals(e.optString("k") + "|" + e.optString("ref") + "|" + e.optString("d"))) return true;
+            if (e != null && ("rdone".equals(e.optString("type")) || "ract".equals(e.optString("type"))) && k.equals(e.optString("k") + "|" + e.optString("ref") + "|" + e.optString("d"))) return true;
         }
         return false;
     }
@@ -307,7 +377,15 @@ final class AlarmStore {
     }
 
     /** Done: the notification goes, and the app ticks it off (straight away if it's running, otherwise when it next opens). */
-    static synchronized void reminderDone(Context c, String key) {
+    static synchronized void reminderDone(Context c, String key) { answer(c, key, "rdone", null); }
+
+    /** Move to today, or Drop it, on yesterday's task ("today:<key>" or "drop:<key>"). The app offers Undo when it next opens. */
+    static synchronized void reminderAct(Context c, String arg) {
+        int cut = arg.indexOf(':');
+        if (cut > 0) answer(c, arg.substring(cut + 1), "ract", arg.substring(0, cut));
+    }
+
+    private static void answer(Context c, String key, String type, String what) {
         cancelNote(c, noteId(key));
         dropSnoozes(c, key);
         JSONObject it = shown(c, key);
@@ -315,7 +393,7 @@ final class AlarmStore {
         if (r == null) return;
         try {
             JSONObject e = new JSONObject();
-            e.put("type", "rdone"); e.put("id", key); e.put("at", System.currentTimeMillis()); e.put("snoozes", 0);
+            e.put("type", type); if (what != null) e.put("a", what); e.put("id", key); e.put("at", System.currentTimeMillis()); e.put("snoozes", 0);
             e.put("k", r.optString("k")); e.put("ref", r.optString("id")); e.put("d", r.optString("d"));
             JSONArray a = arr(c, "events"); a.put(e);
             while (a.length() > 200) a.remove(0);
@@ -435,6 +513,16 @@ final class AlarmStore {
         NotificationChannel bd = new NotificationChannel(CH_BED, "Bedtime reminders", NotificationManager.IMPORTANCE_HIGH);
         bd.setDescription("Wind-down and lights-out reminders.");
         L.add(bd);
+        NotificationChannel rs = new NotificationChannel(CH_REST, "Gym rest timer", NotificationManager.IMPORTANCE_HIGH);
+        rs.setDescription("When your rest between sets is over and Dingus isn't on screen.");
+        rs.enableVibration(true);
+        rs.setVibrationPattern(new long[]{0, 250, 120, 250, 120, 400});
+        rs.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        L.add(rs);
+        NotificationChannel py = new NotificationChannel(CH_PAY, "Card payments to log", NotificationManager.IMPORTANCE_DEFAULT);
+        py.setDescription("Asks \"Log £4.50 at Tesco?\" after a payment, if you switched that on.");
+        py.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        L.add(py);
         NotificationChannel kp = new NotificationChannel(CH_KEEP, "Sounds and focus timer", NotificationManager.IMPORTANCE_LOW);
         kp.setDescription("Keeps sleep sounds and the focus timer going with the screen off.");
         kp.setShowBadge(false);
@@ -469,6 +557,42 @@ final class AlarmStore {
     static boolean canSnooze(JSONObject a, int n) {
         int snz = a.optInt("snz", 10), max = a.optInt("snzMax", 3);
         return snz > 0 && (max == 0 || n < max);
+    }
+
+    /* ---------- the gym rest timer ---------- */
+
+    /** Rings once at "at" unless Dingus is on screen then (it makes its own sound). 0 cancels it. */
+    static synchronized void rest(Context c, long at, String title, String text) {
+        cancel(c, A_REST, "rest");
+        cancelNote(c, N_REST);
+        putObj(c, "rest", null);
+        if (at <= System.currentTimeMillis()) return;
+        try {
+            putObj(c, "rest", new JSONObject().put("at", at).put("title", title).put("text", text));
+        } catch (JSONException ignored) {
+        }
+        setQuiet(c, at, upd(c, A_REST, "rest"));
+    }
+
+    static void restOver(Context c) {
+        JSONObject r = obj(c, "rest");
+        putObj(c, "rest", null);
+        if (r == null || MainActivity.visible || System.currentTimeMillis() - r.optLong("at") > 10 * 60000L) return;
+        notify(c, N_REST, note(c, CH_REST, R.drawable.ic_stat_vasek, r.optString("title", "Rest over"), r.optString("text", ""))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(Notification.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setTimeoutAfter(5 * 60000L)
+            .setContentIntent(openApp(c, "vasek://gym", 6)).build());
+    }
+
+    static boolean channelOn(Context c, String id) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(id);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     /* ---------- answering an alarm ---------- */

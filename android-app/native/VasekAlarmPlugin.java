@@ -4,16 +4,20 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
@@ -34,6 +38,9 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** What the Dingus website can ask the phone to do when it runs inside the app. */
 @CapacitorPlugin(name = "VasekAlarm", permissions = {@Permission(strings = {Manifest.permission.POST_NOTIFICATIONS}, alias = "notifications")})
@@ -111,6 +118,7 @@ public class VasekAlarmPlugin extends Plugin {
         r.put("notifications", n);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
+        r.put("reminders", AlarmStore.channelOn(c, AlarmStore.CH_TASK));
         r.put("exact", AlarmStore.exactOk(c));
         PowerManager pm = c.getSystemService(PowerManager.class);
         r.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
@@ -148,6 +156,8 @@ public class VasekAlarmPlugin extends Plugin {
         Intent i;
         if ("notif".equals(what) && Build.VERSION.SDK_INT >= 26) {
             i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+        } else if ("chan".equals(what) && Build.VERSION.SDK_INT >= 26) {
+            i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg).putExtra(Settings.EXTRA_CHANNEL_ID, AlarmStore.CH_TASK);
         } else if ("fullscreen".equals(what) && Build.VERSION.SDK_INT >= 34) {
             i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pk);
         } else if ("exact".equals(what) && Build.VERSION.SDK_INT >= 31) {
@@ -407,7 +417,7 @@ public class VasekAlarmPlugin extends Plugin {
         Context c = getContext();
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         BankListener.prefs(c).edit().putBoolean("on", on).apply();
-        if (!on) BankListener.save(c, new JSONArray());
+        if (!on) BankStore.wipe(c);
         BankListener.apply(c, on);
         call.resolve(perms());
     }
@@ -436,5 +446,54 @@ public class VasekAlarmPlugin extends Plugin {
     public void dropCapture(PluginCall call) {
         BankListener.drop(getContext(), call.getString("id", ""));
         call.resolve();
+    }
+
+    /** Payments you pressed "Log it" on, from the notification. */
+    @PluginMethod
+    public void getBankLog(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("items", new JSArray(BankStore.get(getContext(), "log").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void clearBankLog(PluginCall call) {
+        BankListener.logged(getContext(), call.getData().optJSONArray("ids"));
+        call.resolve();
+    }
+
+    /** The gym rest timer, for when the phone is locked or you're in another app. at: when it ends (0 cancels). */
+    @PluginMethod
+    public void restAlert(PluginCall call) {
+        AlarmStore.rest(getContext(), call.getData().optLong("at", 0L), call.getString("title", "Rest over"), call.getString("text", ""));
+        call.resolve();
+    }
+
+    /** Saves a file (a backup, a calendar file) in the phone's Downloads folder. */
+    @PluginMethod
+    public void saveFile(final PluginCall call) {
+        final String name = call.getString("name", "dingus.txt"), text = call.getString("text", "");
+        if (Build.VERSION.SDK_INT < 29) { call.reject("Needs Android 10"); return; }
+        new Thread(() -> {
+            ContentResolver cr = getContext().getContentResolver();
+            Uri u = null;
+            try {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[\\\\/:*?\"<>|]", "-"));
+                v.put(MediaStore.MediaColumns.MIME_TYPE, name.endsWith(".json") ? "application/json" : name.endsWith(".ics") ? "text/calendar" : name.endsWith(".csv") ? "text/csv" : "text/plain");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (u == null) throw new java.io.IOException("no file");
+                try (OutputStream o = cr.openOutputStream(u)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
+                v.clear();
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(u, v, null, null);
+                call.resolve();
+            } catch (Exception e) {
+                if (u != null) try { cr.delete(u, null, null); } catch (Exception ignored) { }
+                call.reject("Couldn't save: " + e.getMessage());
+            }
+        }).start();
     }
 }

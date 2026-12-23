@@ -7,10 +7,11 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `delight.js` (the Day Arc and energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `delight.js` (the Day Arc and energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
+| `source/parts.py` | The order the app’s files are joined in, used by both builds. Add a new file here |
 | `source/build.py` | Builds one test page, `source/dist/index.html`, used by the tests |
 | `source/test/` | Browser tests (Python + Playwright) with a fake Firebase in `test/fakefb/`, plus `parse.test.js` for the parser |
 | `android-app/` | The Android app (Capacitor 8): Java in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/` |
@@ -22,25 +23,34 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
-The JavaScript files are joined in this order inside one block: app, life, home, plus, plus2, cal, sleep2, ru, sleep.
+The JavaScript files are joined inside one block, in the order in `parts.py`. `test/kit.py` is what the newer tests share.
 Function declarations become global (tests can call them); `const` and `let` do not.
 
 ## Data (Firestore, under `data/users/<uid>/`)
 
 `planner` (settings, tasks, habits), `me` (days: energy, tags; weeks: goals; cd: countdowns), `money` (balance, next payment,
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
-workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events).
+workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`.
+
+- `planner/tasks`: `kind: 'event'` is an event (it can't be ticked off or overdue); `nq: 'ring' | 'wake'` is the answer for a reminder
+  that falls in your sleep hours. `planner/habits`: `days: [1..7]` for a habit on chosen days.
+- `settings`: `remDay` ('09:00', or 'off') is when things with no time remind you; `hkeep` marks habits already sorted out;
+  `sleep.stop`, `sleep.stopWe`, `sleep.chal`, `sleep.chalLvl` are how alarms stop. An alarm's own `stop` wins over them.
+- Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
+- Take `copyKeep('before')` before anything that changes old data in bulk.
 
 ## The phone app
 
 - Loads the website, so most changes need no reinstall. Changes to `android-app/` (alarms, widget, card payments, calendar
   downloads, alarm sound) need a new APK: https://github.com/swaggage/vasek/releases/latest/download/vasek.apk
 - Native plugin `VasekAlarm` (Java): alarms, ring screen, reminders, keep-awake, fetchText (calendar .ics), widget, card
-  payments from bank notifications (opt-in).
+  payments from bank notifications (opt-in, encrypted in `BankStore.java`), the gym rest alert, saving files to Downloads.
+- An older phone app loads the new website too, and never answers a call it doesn't know. `natHas('name')` says whether this
+  phone app has it; `nat()` checks by itself and fails straight away.
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install
   over the old app and keep its data.
 

@@ -110,7 +110,7 @@ window.__vasekTL = TL; // read by the automated layout tests
 window.__vasekT = { get S() { return S; }, get SND() { return SND; }, sound: (k, v) => soundPlay(k, v), stop: () => soundStop(true), useCtx: x => { ac = x; }, add: () => openAdd(), go: v => v === 'home' ? tabGo('home') : v === 'focus' ? go('focus') : v === 'life' ? lifeGo(null) : go(v, todayStr()) }; // and by the sound and layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
   view: window.__VASEK_START || 'home', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -142,6 +142,7 @@ async function connect() {
   if (!db || !user) return setStatus('nodb');
   try { uid = await user.id(); } catch (_) {}
   if (!uid) return setStatus('nodb');
+  store.db = db; store.uid = uid;
   try {
     store.planner = db.doc('data/users/' + uid + '/planner'); store.tasks = store.planner.collection('tasks');
     store.habits = store.planner.collection('habits'); store.routines = store.planner.collection('routines'); store.focus = db.doc('data/users/' + uid + '/focus'); store.flog = db.doc('data/users/' + uid + '/focuslog');
@@ -151,8 +152,9 @@ async function connect() {
   const timer = setTimeout(() => { if (!S.confirmed) setStatus(S.loaded ? 'stale' : 'slow'); }, 10000);
   store.tasks.onSnapshot(snap => {
     const m = new Map();
-    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
-    S.tasks = m; S.loaded = true;
+    const ev = new Map(); // your own events live beside your tasks, but are kept apart here: they are never ticked or overdue
+    for (const d of snap.docs) { const x = d.data(); if (x) (x.kind === 'event' ? ev : m).set(d.id, Object.assign({}, x, { id: d.id })); }
+    S.tasks = m; S.evs = ev; S.loaded = true;
     if (!snap.metadata.fromCache) { S.confirmed = true; clearTimeout(timer); }
     if (S.confirmed || S.status === 'loading') setStatus(S.confirmed ? 'ready' : S.status);
     scheduleRender();
@@ -160,8 +162,8 @@ async function connect() {
   }, () => { clearTimeout(timer); setStatus('error'); });
   store.planner.onSnapshot(snap => {
     const x = snap.data();
-    if (x && x.settings) { S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, dayStart: '07:00', dayEnd: '23:00' }, x.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
-    if (!snap.metadata.fromCache || x) { if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
+    if (x && x.settings) { S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, x.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
+    if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   }, () => {});
   store.habits.onSnapshot(snap => {
     const m = new Map();
@@ -205,16 +207,18 @@ function body(t) {
     color: okCol(t.color), icon: okIco(t.icon),
     deadline: /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : null, evening: !!(t.evening && !t.start),
     createdAt: t.createdAt || Date.now(), updatedAt: Date.now(),
+    ...(t.kind === 'event' ? { kind: 'event' } : {}), ...(t.nq === 'ring' || t.nq === 'wake' ? { nq: t.nq } : {}), // nq: what a reminder in your sleep hours does
   };
 }
 function putTask(t) {
-  const b = body(t);
-  S.tasks.set(t.id, Object.assign({}, b, { id: t.id }));
+  const b = body(t), ev = b.kind === 'event';
+  (ev ? S.tasks : S.evs).delete(t.id);
+  (ev ? S.evs : S.tasks).set(t.id, Object.assign({}, b, { id: t.id }));
   scheduleRender();
   if (store.tasks) queue(t.id, () => store.tasks.doc(t.id).set(b));
 }
 function removeTask(id) {
-  S.tasks.delete(id);
+  S.tasks.delete(id); S.evs.delete(id);
   scheduleRender();
   if (store.tasks) queue(id, () => store.tasks.doc(id).delete());
 }
@@ -222,7 +226,7 @@ function saveSettings() {
   if (store.planner) queue('planner', () => store.planner.set({ schema: 1, settings: S.settings }));
 }
 function putHabit(x) {
-  const b = { name: x.name || 'Habit', color: okCol(x.color), icon: okIco(x.icon), wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null,
+  const b = { name: x.name || 'Habit', color: okCol(x.color), icon: okIco(x.icon), wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null, ...(hDays(x) ? { days: hDays(x) } : {}),
     order: x.order || Date.now(), doneDates: x.doneDates || {}, createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.habits.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
@@ -449,10 +453,10 @@ function fitDay() {
    any habits not yet ticked pop up so they can be ticked straight away. */
 function streaks(x, td) {
   const dd = x.doneDates || {};
-  let cur = 0, d = dd[td] ? td : V.addDays(td, -1); // today not ticked yet doesn't break the streak
-  while (dd[d]) { cur++; d = V.addDays(d, -1); }
+  let cur = 0, d = dd[td] ? td : hPrev(x, td); // today not ticked yet doesn't break the streak; days it isn't due don't either
+  while (dd[d]) { cur++; d = hPrev(x, d); }
   let best = 0, run = 0, prev = null;
-  for (const k of Object.keys(dd).filter(k => dd[k] && k <= td).sort()) { run = prev && V.addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; }
+  for (const k of Object.keys(dd).filter(k => dd[k] && k <= td && hDue(x, k)).sort()) { run = prev && hPrev(x, k) === prev ? run + 1 : 1; best = Math.max(best, run); prev = k; }
   return { cur, best };
 }
 const days = n => RUON ? n + ' ' + ruN(n, 'день', 'дня', 'дней') : n + ' day' + (n === 1 ? '' : 's');
@@ -467,7 +471,7 @@ function habitRow(x, d, act) {
 }
 // Habits as one row of tap-to-tick chips (phone: under the week strip; laptop: top of the side panel).
 function habitChips(d) {
-  const list = habitList(), open = list.filter(x => !hDone(x, d)), done = list.filter(x => hDone(x, d));
+  const list = habitsOn(d), open = list.filter(x => !hDone(x, d)), done = list.filter(x => hDone(x, d));
   const td = todayStr(), off = d > td ? ' disabled' : '';
   const chip = (x, on) => { const L = look({ title: x.name, color: x.color, icon: x.icon }), st = streaks(x, td);
     return `<button class="hb${on ? ' on' : ''}" data-act="habit" data-hid="${esc(x.id)}" style="${tone(L.c)}" aria-label="${on ? 'Untick ' : 'Tick '}${esc(x.name)}"${off}><span class="cap">${on ? CHECK : ico(L.icon)}</span><span class="hbt"><b translate="no">${esc(x.name)}</b><small>${hWk(x) ? esc(Math.min(7, wkCount(x, td)) + '/' + hWk(x) + ' this week') : st.cur ? '🔥 ' + days(st.cur) : st.best ? 'Best ' + days(st.best) : 'New'}</small></span></button>`; };
@@ -480,7 +484,7 @@ function habitChips(d) {
   return h + '</div>';
 }
 function habitsBlock(d) {
-  const list = habitList(), done = list.filter(x => hDone(x, d)).length;
+  const list = habitsOn(d), done = list.filter(x => hDone(x, d)).length;
   return `<div class="hab"><div class="hab-h"><h2>Habits${list.length ? ` <span class="n">${done}/${list.length}</span>` : ''}</h2>${list.length ? '<button class="lnk" data-act="habits">Edit</button>' : ''}</div>${habitChips(d)}</div>`;
 }
 function toggleHabit(id, d, el) {
@@ -491,25 +495,25 @@ function toggleHabit(id, d, el) {
   if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 420); } // tick, then slide away
   else putHabit(x);
 }
-function addHabitNamed(v) {
+function addHabitNamed(v, o = {}) { // o: { days:[1..7], rem:['07:00'] }
   v = (v || '').trim(); if (!v) return false;
   const m = v.match(WKRE), wk = m ? (m[1] ? +m[1] : m[2].toLowerCase() === 'once' ? 1 : 2) : 0; if (m && v.replace(WKRE, '').trim()) v = cap(v.replace(WKRE, '').trim());
-  putHabit({ id: newId(), name: v, order: Date.now(), wk: wk > 0 && wk < 7 ? wk : 0 });
-  toast('Habit added: ' + v + ' · ' + (wk > 0 && wk < 7 ? (wk === 1 ? 'once' : wk + ' times') + ' a week' : 'every day'));
+  putHabit({ id: newId(), name: v, order: Date.now(), wk: wk > 0 && wk < 7 ? wk : 0, days: o.days || null, rem: o.rem || null });
+  toast('Habit added: ' + v + ' · ' + (wk > 0 && wk < 7 ? (wk === 1 ? 'once' : wk + ' times') + ' a week' : o.days ? hDaysText(o.days) : 'every day'));
   return true;
 }
 function habitsSheetHTML() {
   let h = `<div class="sh-h"><h2 id="shTitle">Edit habits</h2>${xBtn}</div><p class="sub">Rename habits, choose how often, set reminders, or delete them. A habit “3 times a week” counts as done for the week once it’s ticked 3 times.</p>`;
   h += habitList().map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon });
     return `<div class="row hrow" data-hid="${esc(x.id)}" style="${tone(L.c)}"><span class="cap">${ico(L.icon)}</span>` +
-      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name">${habitFreqSel(x)}<button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button>${habitRemHTML(x)}</div>`; }).join('');
+      `<input class="hin" data-hid="${esc(x.id)}" value="${esc(x.name)}" aria-label="Habit name">${habitFreqSel(x)}<button class="x" data-act="h-del" aria-label="Delete habit">${I.x}</button>${hDaysHTML(x)}${habitRemHTML(x)}</div>`; }).join('');
  h += '<div class="sub-in"><input id="h-new" placeholder="New habit, e.g. drink water, or gym 3 times a week" aria-label="New habit" enterkeyhint="done"><button class="btn" data-act="h-add">Add</button></div>';
   return h + '<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>';
 }
-function addHabit() { const el = $('#h-new'); if (addHabitNamed(el && el.value)) { renderSheet(); const n = $('#h-new'); if (n) n.focus(); } }
+function addHabit() { const el = $('#h-new'); if (addHabitText(el && el.value, 'habits')) { renderSheet(); const n = $('#h-new'); if (n) n.focus(); } }
 // The daily pop-up: today's unticked habits, once per day (remembered across devices)
 function habitsTodayHTML() {
-  const td = todayStr(), open = habitList().filter(x => !hDone(x, td));
+  const td = todayStr(), open = habitsOn(td).filter(x => !hDone(x, td));
   let h = `<div class="sh-h"><h2 id="shTitle">Today's habits</h2>${xBtn}</div>`;
   if (!open.length) return h + `<div class="alldone"><b>All done</b>Nice. See you tomorrow.</div><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Close</button></div>`;
   h += '<p class="sub">Tick what you’ve done. The rest stay on Today.</p>' + open.map(x => habitRow(x, td, 'habit')).join('');
@@ -521,7 +525,7 @@ function maybeHabits() {
   S.habitsChecked = true; // only when the app opens (or a new day starts), not after adding a habit
   if (S.view === 'home') return; // Home already shows today's habits
   if (S.settings.habitsPrompted === td) return;
-  if (!habitList().some(x => !hDone(x, td))) return;
+  if (!habitsOn(td).some(x => !hDone(x, td))) return;
   S.settings.habitsPrompted = td; saveSettings();
   openSheet('habits-today');
 }
@@ -1245,16 +1249,19 @@ function renderPreview() {
     [I.flag, cap(q.priority) + ' priority', !q.priorityGiven],
   ];
   if (q.deadline) chips.splice(1, 0, [I.due, dueText(q.deadline), false]);
-  const r = !q.repeat && routineFor(q.title), L = r ? look({ title: r.name, color: r.color, icon: r.icon }) : look({ title: q.title });
+  const r = !q.event && !q.repeat && routineFor(q.title), L = r ? look({ title: r.name, color: r.color, icon: r.icon }) : look({ title: q.title });
   if (r && !q.start && r.start && (q.date || !q.week)) chips[1] = [I.clock, r.start + (r.duration ? ' · ' + V.fmtDur(r.duration) : ''), false];
   if (r && !q.date && !q.week) chips[0] = [I.cal, 'Today', false];
-  pv.innerHTML = (r ? `<p class="rnote">${I.list}Your routine · ${esc(plural(r.steps.length, 'step'))}: ${esc(r.steps.map(x => x.text).join(', '))}</p>` : '') + `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(r ? r.name : q.title) : 'Type a name for the task'}</b></div><div class="chips">` +
+  if (q.event) { chips.pop(); chips[1] = [I.clock, q.start ? q.start + '–' + V.fromMin(Math.min(1439, V.toMin(q.start) + (q.duration || 60))) : 'All day', !q.start]; }
+  const bell = q.title ? remLine(newTask(fromParse(q))) : ''; // when it will remind you, before you press Add
+  pv.innerHTML = (r ? `<p class="rnote">${I.list}Your routine · ${esc(plural(r.steps.length, 'step'))}: ${esc(r.steps.map(x => x.text).join(', '))}</p>` : '') + `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(r ? r.name : q.title) : q.event ? 'Type a name for the event' : 'Type a name for the task'}</b></div><div class="chips">` +
     chips.map(([ic, l, dim]) => `<button type="button" class="chip${dim ? ' dim' : ''}" data-act="qaedit">${ic}<span>${esc(l)}</span></button>`).join('') +
-    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + lifeTaskChip(q) + '<p>Tap a detail to change it, or press Add.</p>';
+    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + (q.event ? '' : lifeTaskChip(q)) + (bell ? `<p class="pv-rem">${BELL}<span>${bell}</span></p>` : '') + '<p>Tap a detail to change it, or press Add.</p>';
   pv.hidden = false;
 }
 function clearQA() { $('#qain').value = ''; S.qa = null; renderPreview(); }
 function fromParse(q) {
+  if (q.event) return { title: q.title, notes: '', date: q.date || todayStr(), week: null, start: q.start, duration: q.start ? q.duration || 60 : null, repeat: q.repeat, priority: 'medium', subtasks: [], deadline: null, evening: false, kind: 'event' };
   const r = routineFor(q.title);
   if (r && !q.repeat) { const t = routineTask(r, q.date || (q.week ? null : todayStr()), { start: q.start || undefined, duration: q.duration, priority: q.priority }); if (q.week) { t.date = null; t.week = q.week; t.start = null; } t.deadline = q.deadline || null; t.evening = !!q.evening && !t.start; return t; }
   return { title: q.title, notes: '', date: q.date, week: q.week, start: q.start, duration: q.duration, repeat: q.repeat, priority: q.priority, subtasks: [], deadline: q.deadline || null, evening: !!q.evening };
@@ -1282,7 +1289,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1312,15 +1319,18 @@ function openForm(t, fromQA) {
     repeat: t.repeat ? clone(t.repeat) : null, priority: t.priority || 'medium',
     subtasks: clone(t.subtasks || []), notes: t.notes || '', cal: false, calYm: (t.date || base).slice(0, 7),
     color: okCol(t.color), icon: okIco(t.icon),
+    kind: t.kind === 'event' ? 'event' : null, nq: t.nq || null,
     deadline: t.deadline || null, evening: !!t.evening && !t.start, dlCal: false, dlYm: (t.deadline || base).slice(0, 7),
   };
   openSheet('form');
 }
 function formHTML() {
   const f = F, td = todayStr(), seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(l)}</button>`;
-  let h = `<div class="sh-h"><h2 id="shTitle">${f.id ? 'Edit task' : 'New task'}</h2>${f.id ? `<button class="pill fbtn" data-act="focus-open">${PLAY}Focus</button>` : ''}${xBtn}</div>`;
+  const ev = f.kind === 'event';
+  let h = `<div class="sh-h"><h2 id="shTitle">${ev ? f.id ? 'Edit event' : 'New event' : f.id ? 'Edit task' : 'New task'}</h2>${f.id && !ev ? `<button class="pill fbtn" data-act="focus-open">${PLAY}Focus</button>` : ''}${xBtn}</div>`;
   h += `<div class="fld"><input class="tin" id="f-title" placeholder="What do you want to do?" value="${esc(f.title)}" aria-label="Task name" enterkeyhint="done"></div>`;
-  h += `<div class="fld"><span class="lb">When</span><div class="seg">${seg('f-when', 'date', 'On a day', f.when === 'date')}${seg('f-when', 'week', f.when === 'week' ? whenLabel(null, f.week) : whenLabel(null, trayWeek()), f.when === 'week')}${seg('f-when', 'none', 'No date', f.when === 'none')}</div>`;
+  h += `<div class="fld fkind"><div class="seg">${seg('f-kind', 'task', 'Task', !ev)}${seg('f-kind', 'event', 'Event', ev)}</div><p class="note-s">${ev ? 'An event starts and ends by itself. There’s nothing to tick, and it’s never overdue.' : 'A task gets ticked off. If you miss it, Dingus asks about it the next morning.'}</p></div>`;
+  h += `<div class="fld"><span class="lb">When</span><div class="seg">${ev ? '' : seg('f-when', 'date', 'On a day', f.when === 'date') + seg('f-when', 'week', f.when === 'week' ? whenLabel(null, f.week) : whenLabel(null, trayWeek()), f.when === 'week') + seg('f-when', 'none', 'No date', f.when === 'none')}</div>`;
   if (f.when === 'date') {
     h += `<div class="line" style="margin-top:10px"><button class="datebtn" data-act="f-cal" aria-expanded="${f.cal}">${I.cal}<span>${esc(V.fmtDay(f.date))}</span></button>` +
       `<button class="pill" data-act="f-quick" data-d="${td}">Today</button><button class="pill" data-act="f-quick" data-d="${V.addDays(td, 1)}">Tomorrow</button></div>`;
@@ -1333,18 +1343,18 @@ function formHTML() {
     const [hh, mm] = f.start.split(':');
     const hours = Array.from({ length: 24 }, (_, i) => V.pad(i)).map(x => `<option${x === hh ? ' selected' : ''}>${x}</option>`).join('');
     const mins = [...new Set(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', mm])].sort().map(x => `<option${x === mm ? ' selected' : ''}>${x}</option>`).join('');
-    h += `<div class="line"><div class="seg">${seg('f-timed', '0', 'Any time', !f.timed && !f.evening)}${seg('f-timed', 'e', 'This evening', !f.timed && f.evening)}${seg('f-timed', '1', 'At a time', f.timed)}</div>` +
+    h += `<div class="line"><div class="seg">${seg('f-timed', '0', ev ? 'All day' : 'Any time', !f.timed && !f.evening)}${ev ? '' : seg('f-timed', 'e', 'This evening', !f.timed && f.evening)}${seg('f-timed', '1', 'At a time', f.timed)}</div>` +
       (f.timed ? `<span class="line"><select class="sel num" id="f-h" aria-label="Hour">${hours}</select><b>:</b><select class="sel num" id="f-m" aria-label="Minutes">${mins}</select></span>` : '') + '</div>';
   } else h += '<p class="note-s" style="margin:0 0 6px">Choose “On a day” to give it a time or make it repeat.</p>';
   const durs = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
   if (f.duration && !durs.includes(f.duration)) durs.push(f.duration), durs.sort((a, b) => a - b);
   h += `<div class="line" style="margin-top:10px"><label for="f-dur" style="color:var(--mut);font-size:14px;min-width:52px">Length</label><select class="sel" id="f-dur"><option value="">Not set</option>` +
-    durs.map(n => `<option value="${n}"${n === f.duration ? ' selected' : ''}>${V.fmtDur(n)}</option>`).join('') + '</select></div></div>';
+    durs.map(n => `<option value="${n}"${n === f.duration ? ' selected' : ''}>${V.fmtDur(n)}</option>`).join('') + '</select>' + (f.when === 'date' && f.timed && f.duration ? `<span class="muted num">Ends ${V.fromMin((V.toMin(f.start) + f.duration) % 1440)}</span>` : '') + '</div>' + remFormHTML(f) + '</div>';
   // deadline
-  h += `<div class="fld"><span class="lb">Deadline</span><div class="line"><div class="seg">${seg('f-dl', 'none', 'None', !f.deadline)}</div>` +
+  if (!ev) h += `<div class="fld"><span class="lb">Deadline</span><div class="line"><div class="seg">${seg('f-dl', 'none', 'None', !f.deadline)}</div>` +
     `<button class="datebtn${f.deadline ? ' on' : ''}" data-act="f-dl" data-v="pick" aria-expanded="${f.dlCal}">${I.due}<span>${f.deadline ? esc(V.fmtDay(f.deadline)) : 'Pick a date'}</span></button></div>`;
-  if (f.dlCal) h += calHTML(f.dlYm, f.deadline, 'f-dlpick').replace(/data-act="calnav"/g, 'data-act="dlnav"');
-  h += `<p class="note-s">${f.deadline ? esc(dueText(f.deadline)) + '. ' : ''}A deadline counts down on Today, separate from the day you plan to do it.</p></div>`;
+  if (!ev && f.dlCal) h += calHTML(f.dlYm, f.deadline, 'f-dlpick').replace(/data-act="calnav"/g, 'data-act="dlnav"');
+  if (!ev) h += `<p class="note-s">${f.deadline ? esc(dueText(f.deadline)) + '. ' : ''}A deadline counts down on Today, separate from the day you plan to do it.</p></div>`;
   // repeat
   if (f.when === 'date') {
     const wd = V.weekday(f.date), dom = +f.date.slice(8), cur = f.repeat ? f.repeat.type : 'none';
@@ -1361,8 +1371,8 @@ function formHTML() {
       '<button class="btn" data-act="ics">Calendar file (.ics)</button></div>' +
       `<p class="note-s">Google Calendar then reminds you on your phone, even when Dingus is closed.${f.repeat ? ' The repeat is added too.' : ''}</p></div>`;
   }
-  h += `<div class="fld"><span class="lb">Priority</span><div class="seg pr">${['high', 'medium', 'low'].map(p => seg('f-pr', p, cap(p), f.priority === p)).join('')}</div></div>`;
-  h += '<div class="fld subs"><span class="lb">Subtasks</span>' + f.subtasks.map((s, i) =>
+  if (!ev) h += `<div class="fld"><span class="lb">Priority</span><div class="seg pr">${['high', 'medium', 'low'].map(p => seg('f-pr', p, cap(p), f.priority === p)).join('')}</div></div>`;
+  if (!ev) h += '<div class="fld subs"><span class="lb">Subtasks</span>' + f.subtasks.map((s, i) =>
     `<div class="row${s.done ? ' done' : ''}"><button class="tick sm" data-act="f-subtick" data-i="${i}" aria-label="${s.done ? 'Mark step not done' : 'Mark step done'}"><i>${I.check}</i></button>` +
     `<span class="rt"><span class="ti">${esc(s.text)}</span></span><button class="x" data-act="f-subdel" data-i="${i}" aria-label="Remove step">${I.x}</button></div>`).join('') +
     '<div class="sub-in"><input id="f-sub" placeholder="Add a step" aria-label="New subtask" enterkeyhint="done"><button class="btn" data-act="f-subadd">Add</button></div>' +
@@ -1379,22 +1389,23 @@ function addSub() {
 function saveForm() {
   const f = F, title = f.title.trim();
   if (!title) { const el = $('#f-title'); el.focus(); el.placeholder = 'Give the task a name first'; return; }
-  const old = f.id && S.tasks.get(f.id);
+  const old = f.id && taskById(f.id), ev = f.kind === 'event';
   const t = old ? clone(old) : newTask({});
   if (f.id) t.id = f.id;
   let rep = null;
   rep = formRepeat(f);
   Object.assign(t, {
-    title, notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks,
+    title, notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks, kind: ev ? 'event' : null, nq: f.nq || null,
     date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
-    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || null, repeat: rep,
+    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || (ev && f.timed ? 60 : null), repeat: rep,
     color: f.color || null, icon: f.icon || null,
-    deadline: f.deadline || null, evening: !!(f.evening && !f.timed && f.when === 'date'),
+    deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
   });
   putTask(t);
   const wasQA = f.fromQA;
   closeSheet();
   if (wasQA) clearQA();
+  if (nqAsk(t)) return; // its reminder falls in your sleep hours: ask what to do
   if (old) toast('Saved'); else addedToast(t);
 }
 
@@ -1439,7 +1450,9 @@ const fileName = s => (s || 'task').replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().s
 // Save a file through the artifact's downloads; if this app can't save files, show the text with a Copy button instead
 async function saveFile(filename, data, label) {
   const dl = store.dl;
-  if (dl) {
+  if (NATIVE) { // in the phone app: into the phone's Downloads folder (phone apps from before 24/12/2026 show the text to copy instead)
+    try { await nat('saveFile', { name: filename, text: data }); toast(T2('Saved in your phone’s Downloads folder', 'Сохранено в папке «Загрузки»')); return; } catch (_) {}
+  } else if (dl) {
     try { await dl.save({ filename, data }); toast('Saved ' + filename); return; }
     catch (e) {
       const c = e && e.code;
@@ -1470,6 +1483,12 @@ function checkReminders() {
     else if (go && !S.notified.has(k + 'g')) { S.notified.add(k + 'g'); S.notified.add(k + 'p'); remind(o, 'Starting now'); }
   }
 }
+function remindLoose() { // on the laptop: things with a day but no time, once, at the time you chose
+  if (NATIVE || !S.loaded || document.hidden) return;
+  const now = Date.now(); if (!S.remSeen) { S.remSeen = now; return; }
+  const L = taskRems(S.remSeen).filter(x => x.at <= now && !x.timed); S.remSeen = now;
+  if (L.length) toast(L.length === 1 ? L[0].title + ' · ' + trS(L[0].text) : T2(plural(L.length, 'thing') + ' for today', 'На сегодня: ' + L.length), () => go('day', todayStr()), 'Show');
+}
 function remind(o, when) {
   const el = $('#remind'), L = look(o.t);
   el.setAttribute('style', tone(L.c)); el.dataset.id = o.t.id;
@@ -1479,30 +1498,27 @@ function remind(o, when) {
   if (ac) chime('break');
   clearTimeout(S.remT); S.remT = setTimeout(() => { el.hidden = true; }, 3 * 60000);
 }
-beat(checkReminders, 15000, () => !NATIVE); // on the laptop they still come while another window or tab is in front
+beat(() => { checkReminders(); remindLoose(); }, 15000, () => !NATIVE); // on the laptop they still come while another window or tab is in front
 
 /* ---------- backup: export all / import ---------- */
-function exportAll() {
-  const strip = m => [...m.values()].map(x => { const y = clone(x); return y; });
-  const data = { app: 'vasek', version: 1, exportedAt: new Date().toISOString(), settings: S.settings, tasks: strip(S.tasks), habits: strip(S.habits), routines: strip(S.routines), focusLog: (S.flog && S.flog.days) || {}, focusTags: (S.flog && S.flog.tags) || {}, life: lifeExport(), me: S.me };
-  saveFile('vasek-backup-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'Your backup');
-}
 const plural = (n, w) => RUON && RUW[w] ? n + ' ' + ruN(n, ...RUW[w]) : n + ' ' + w + (n === 1 ? '' : 's');
 const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(id) ? id : newId();
 function readBackup(text) {
   let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
-  if (!d || d.app !== 'vasek' || !Array.isArray(d.tasks)) return toast("That file isn't a Dingus backup.");
+  if (!d || d.app !== 'vasek' || !(Array.isArray(d.tasks) || isObj(d.docs))) return toast("That file isn't a Dingus backup.");
   S.imp = d; openSheet('import');
 }
 function importHTML() {
   const d = S.imp || {}, when = d.exportedAt ? new Date(d.exportedAt) : null;
   return `<div class="sh-h"><h2 id="shTitle">Import backup</h2>${xBtn}</div>` +
-    `<p class="sub">Found ${plural((d.tasks || []).length, 'task')} and ${plural((d.habits || []).length, 'habit')}${when && !isNaN(when) ? ', saved on ' + esc(V.ddmm(V.ymd(when)) + '/' + V.ymd(when).slice(0, 4)) : ''}.</p>` +
+    `<p class="sub">Found ${plural(bkCount(d, 'tasks'), 'task')} and ${plural(bkCount(d, 'habits'), 'habit')}${when && !isNaN(when) ? ', saved on ' + esc(V.ddmm(V.ymd(when)) + '/' + V.ymd(when).slice(0, 4)) : ''}.</p>` +
+    (bkAreas(d).length ? `<p class="sub">${T2('Also: ', 'Ещё: ')}${esc(bkAreas(d).join(', '))}.</p>` : '') +
     '<p class="note-s">Everything in the backup is put back. Tasks and habits in both places are replaced by the backup copy. Anything you added since stays, and nothing is deleted.</p>' +
     `<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="imp-go">Import</button></div>`;
 }
 async function importGo() {
   const d = S.imp; if (!d) return; closeSheet();
+  if (isObj(d.docs) && store.db) return bkRestore(d); // a full backup (from 24/12/2026 on); older files carry on below
   const tasks = d.tasks.filter(t => t && typeof t === 'object'), habits = (d.habits || []).filter(x => x && typeof x === 'object');
   let n = 0;
   toast('Importing…');
@@ -1514,10 +1530,10 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); S.flog = { days, tags }; if (store.flog) queue('flog', () => store.flog.set({ days, tags })); }
   lifeImport(d.life);
-  if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {} });
+  if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {}, cd: d.me.cd || {} });
   S.imp = null; scheduleRender();
   toast('Imported ' + plural(n, 'task') + ' and ' + plural(habits.length, 'habit') + '.');
 }
@@ -1603,13 +1619,13 @@ function settingsHTML() {
     `<div class="fld"><span class="lb">Focus timer</span><div class="line"><label for="s-fw" style="font-size:var(--t1);color:var(--mut)">Focus</label><select class="sel num" id="s-fw">${[15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90].map(n => `<option value="${n}"${n === (S.settings.focusWork || 25) ? ' selected' : ''}>${n} min</option>`).join('')}</select>` +
     `<label for="s-fb" style="font-size:var(--t1);color:var(--mut)">Break</label><select class="sel num" id="s-fb">${[1, 2, 3, 5, 10, 15, 20, 30].map(n => `<option value="${n}"${n === (S.settings.focusBreak || 5) ? ' selected' : ''}>${n} min</option>`).join('')}</select></div>` +
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
-    `<div class="fld"><label for="s-rem">${NATIVE ? 'Task reminders' : 'Reminder while Dingus is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
+    `<div class="fld"><label for="s-rem">${NATIVE ? 'Reminders for things with a time' : 'Reminder while Dingus is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
     (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Dingus is closed.</p></div>' : '<p class="note-s">For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
-    plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
+    remSetHTML() + plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
     '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
-    '<p class="note-s">Export saves everything (tasks, habits, focus history, settings) as one file. Keep it somewhere safe, like Google Drive.</p></div>' +
+    '<p class="note-s">Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.</p>' + copiesHTML() + '</div>' +
     (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }
 
@@ -1673,7 +1689,7 @@ document.addEventListener('click', e => {
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
     case 'tick': if (id) toggleDone(id, hd); break;
-    case 'edit': if (id && S.tasks.get(id)) openForm(S.tasks.get(id)); break;
+    case 'edit': if (id && taskById(id)) openForm(taskById(id)); break;
     case 'settings': openSheet('settings'); break;
     case 'gcal': if (F) b.href = gcalUrl(formTask()); break; // keep the link up to date, then let it open
     case 'ics': if (F) { const t = formTask(); saveFile(fileName(t.title) + '.ics', icsFor(t), 'Calendar file'); } break;
@@ -1685,7 +1701,7 @@ document.addEventListener('click', e => {
     case 'rm-ok': $('#remind').hidden = true; break;
     case 'rm-focus': { const id2 = $('#remind').dataset.id; $('#remind').hidden = true; focusOpen(id2); break; }
     case 'habit': { const r = b.closest('[data-hid]'); toggleHabit(r.dataset.hid, S.sheet === 'habits-today' || S.view === 'home' ? todayStr() : S.day, r); if (S.sheet === 'habits-today') setTimeout(() => { renderSheet(); if (!habitList().some(x => !(x.doneDates || {})[todayStr()])) setTimeout(() => { if (S.sheet === 'habits-today') closeSheet(); }, 1300); }, 450); break; }
-    case 'h-inline': { const el = $('#h-inline'); if (addHabitNamed(el && el.value)) { S.hAdd = false; render(); } break; }
+    case 'h-inline': { const el = $('#h-inline'); if (addHabitText(el && el.value)) { S.hAdd = false; render(); } break; }
     case 'qa-habit': if (S.qa && addHabitNamed(S.qa.title)) clearQA(); break;
     case 'habits': openSheet('habits'); break;
     case 'routines': openSheet('routines'); break;
@@ -1715,6 +1731,7 @@ document.addEventListener('click', e => {
     case 'qaedit': if (S.qa) openForm(Object.assign(fromParse(S.qa), { id: null }), true); break;
     case 'calnav': if (S.sheet === 'form') F.calYm = b.dataset.ym; else S.rvYm = b.dataset.ym; renderSheet(); break;
     // form
+    case 'f-kind': F.kind = v === 'event' ? 'event' : null; if (F.kind) { F.when = 'date'; F.evening = false; if (F.timed && !F.duration) F.duration = 60; } renderSheet(); break;
     case 'f-when': F.when = v; if (v !== 'date') F.repeat = null; renderSheet(); break;
     case 'f-cal': F.cal = !F.cal; F.calYm = F.date.slice(0, 7); renderSheet(); break;
     case 'f-quick': case 'f-pick': F.date = b.dataset.d; F.cal = false; renderSheet(); break;
@@ -1735,7 +1752,7 @@ document.addEventListener('click', e => {
       renderSheet(); break;
     }
     case 'f-save': saveForm(); break;
-    case 'f-del': { const t0 = S.tasks.get(F.id); const fid = F.id; closeSheet(); if (t0) { removeTask(fid); toast('Deleted', () => putTask(clone(t0))); } break; }
+    case 'f-del': { const t0 = taskById(F.id); const fid = F.id; closeSheet(); if (t0) { removeTask(fid); toast('Deleted', () => putTask(clone(t0))); } break; }
     // review
     case 'rv':
       if (v === 'pick') { S.rvPick = S.rvPick === id ? null : id; S.rvYm = V.addDays(todayStr(), 1).slice(0, 7); renderSheet(); }
@@ -1743,7 +1760,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1754,7 +1771,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }
   if (e.key === 'Enter' && t.id === 'r-name') { e.preventDefault(); const n = $('#r-step'); if (n) n.focus(); return; }
   if (e.key === 'Enter' && t.id === 'h-new') { e.preventDefault(); addHabit(); return; }
-  if (e.key === 'Enter' && t.id === 'h-inline') { e.preventDefault(); if (addHabitNamed(t.value)) { t.value = ''; render(); const n = $('#h-inline'); if (n) n.focus(); } return; }
+  if (e.key === 'Enter' && t.id === 'h-inline') { e.preventDefault(); if (addHabitText(t.value)) { t.value = ''; render(); const n = $('#h-inline'); if (n) n.focus(); } return; }
   if (e.key === 'Enter' && t.classList && t.classList.contains('hin')) { e.preventDefault(); t.blur(); return; }
   if (e.key === 'Enter' && t.id === 'f-title') { e.preventDefault(); saveForm(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute && t.getAttribute('role') === 'button') { e.preventDefault(); t.click(); }
@@ -1773,8 +1790,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
-  if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); return; }
+  if (remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
   if (t.id === 's-fw' || t.id === 's-fb') { S.settings[t.id === 's-fw' ? 'focusWork' : 'focusBreak'] = +t.value; saveSettings(); return; }
@@ -1793,6 +1810,7 @@ document.addEventListener('change', e => {
   if (!F) return;
   if (t.id === 'f-h' || t.id === 'f-m') F.start = $('#f-h').value + ':' + $('#f-m').value;
   if (t.id === 'f-dur') F.duration = t.value ? +t.value : null;
+  if (t.id === 'f-h' || t.id === 'f-m' || t.id === 'f-dur') renderSheet();
   if (t.id === 'f-rep') {
     const v = t.value;
     F.repeat = v === 'none' ? null : v === 'weekdays' ? { type: 'weekdays', days: [V.weekday(F.date)] } : { type: v };
@@ -1806,7 +1824,8 @@ $('#qaform').addEventListener('submit', e => {
   if (!q || !q.title || !store.tasks) return;
   const t = newTask(fromParse(q));
   putTask(t); clearQA();
-  addedToast(t);
+  if (q.event) { S.addCtx = null; qaSync(); } // the next thing you type is a task again
+  if (!nqAsk(t)) addedToast(t);
 });
 
 /* ---------- dragging on the timeline ----------
@@ -1956,7 +1975,7 @@ function cameBack() { // Dingus is on screen again (unlocked the phone, switched
   if (away > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
   TOUCHT = 0; clockBeat(); fUpdate();
   if (away > 10 * 60000 && S.view === 'day' && S.day === todayStr()) { const w = $('#tlwrap'); if (w) w.scrollTo({ top: initialScroll(), behavior: 'smooth' }); } // show where you are now in the day
-  S.hiddenAt = 0;
+  S.hiddenAt = 0; copyWeekly();
 }
 document.addEventListener('visibilitychange', () => {
   beatSync();
@@ -2030,5 +2049,5 @@ function startApp() { // called at the very end, once every part of Dingus is de
   else if (LAUNCH === 'add') later(() => openAdd());
   else if (LAUNCH === 'spend') { lifeGo('money'); later(() => lifeAct('m-new')); }
   else if (LAUNCH === 'shop') { lifeGo('shop'); later(() => { const el = $('#qain'); if (el) el.focus(); }); }
-  lifeShared(); sleepStart();
+  lifeShared(); sleepStart(); copyWeekly();
 }

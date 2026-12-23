@@ -107,7 +107,7 @@ function weekNums(mon, upto) {
     const d = V.addDays(mon, i); if (d > upto) break;
     const x = X[d] || {};
     o.t += x.t || 0; o.f += x.f || 0; o.w += x.w || 0; o.pr += x.pr || 0; o.m += sp[d] || 0;
-    for (const y of H) if (st[y.id] && st[y.id] <= d) { o.hn++; if ((y.doneDates || {})[d]) o.h++; }
+    for (const y of H) if (st[y.id] && st[y.id] <= d && hDue(y, d)) { o.hn++; if ((y.doneDates || {})[d]) o.h++; }
     if (!o.best || (x.t || 0) > (X[o.best] || {}).t) o.best = (x.t || 0) ? d : o.best;
     const n = S.sleep && S.sleep.nights && S.sleep.nights[d], c = n && nightCalc(n); if (c) o.sl.push(c.tst);
   }
@@ -222,13 +222,14 @@ function wkStreak(x, td) { // weeks in a row that hit the target; this week coun
 }
 function habitMeta(x) {
   const td = todayStr();
+  if (hDays(x)) return hDaysText(hDays(x)) + ' · ' + streakText(streaks(x, td));
   if (!hWk(x)) return streakText(streaks(x, td));
   const n = wkCount(x, td), s = wkStreak(x, td);
   return `${Math.min(n, 7)}/${hWk(x)} this week${s ? ' · ' + s + (s === 1 ? ' week' : ' weeks') + ' in a row' : ''}`;
 }
 const WKRE = /\s*(?:(\d)\s*(?:x|×|times?|раза?)\s*(?:a|per|в)?\s*(?:week|wk|неделю)|(once|twice)\s*(?:a|per)\s*week)\s*$/i;
 function habitFreqSel(x) {
-  return `<select class="sel hfreq" data-hid="${esc(x.id)}" aria-label="How often">${[[0, 'Every day'], [1, 'Once a week'], [2, '2 times a week'], [3, '3 times a week'], [4, '4 times a week'], [5, '5 times a week'], [6, '6 times a week']].map(([v, l]) => `<option value="${v}"${hWk(x) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<select class="sel hfreq" data-hid="${esc(x.id)}" aria-label="How often">${[[0, 'Every day'], [1, 'Once a week'], [2, '2 times a week'], [3, '3 times a week'], [4, '4 times a week'], [5, '5 times a week'], [6, '6 times a week'], ['d', 'On chosen days']].map(([v, l]) => `<option value="${v}"${(hDays(x) ? 'd' : hWk(x)) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 
 /* ---------- morning summary and quiet sleep hours (phone app) ---------- */
@@ -238,9 +239,10 @@ function inSleepHours(at) {
   return t.lo < t.w ? m >= t.lo && m < t.w : m >= t.lo || m < t.w;
 }
 function morningText(d) {
-  const items = itemsOn(d).filter(o => !o.done), first = items.find(o => o.start), ev = extOn(d).filter(e => !e.all), H = habitList().filter(x => !hDone(x, d));
+  const items = itemsOn(d).filter(o => !o.done), first = items.find(o => o.start), ev = extOn(d).filter(e => !e.all), H = habitsOn(d).filter(x => !hDone(x, d));
   const R = RUON, bits = [];
   bits.push(items.length ? plural(items.length, 'task') + (first ? (R ? ', первая в ' : ', first ') + first.start + ' ' + first.t.title : '') : R ? 'Пока нет задач' : 'No tasks yet');
+  const lo = leftAt(d); if (lo.length) bits.push(R ? plural(lo.length, 'task') + ' с прошлых дней' : lo.length + ' left over');
   if (ev.length) bits.push(plural(ev.length, 'event') + (R ? ', первое в ' : ', first ') + V.fromMin(ev[0].s) + ' ' + ev[0].t);
   if (H.length) bits.push(R ? 'не отмечено: ' + plural(H.length, 'habit') : plural(H.length, 'habit') + ' to tick');
   const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? (R ? ' сегодня' : ' today') : n === 1 ? (R ? ' завтра' : ' tomorrow') : (R ? ' через ' + plural(n, 'day') : ' in ' + n + ' days'))); }
@@ -303,7 +305,7 @@ function habitRemItems(now) {
   const out = [];
   for (const x of habitList()) for (const t of hRem(x)) for (let i = 0; i < 7; i++) {
     const d = V.addDays(todayStr(), i), at = atMin(d, V.toMin(t));
-    if (at <= now || hDone(x, d)) continue;
+    if (at <= now || hDone(x, d) || !hDue(x, d)) continue;
     const wk = hWk(x);
     out.push({ id: 'hb' + x.id + d + t.replace(':', ''), at, title: x.name, text: wk ? wkCount(x, d) + ' of ' + wk + ' this week' : 'Not ticked yet today', kind: 'habit', ref: { k: 'habit', id: x.id, d }, acts: NOTEACTS });
   }
@@ -317,7 +319,7 @@ function plusInput(e) {
 function plusChange(e) {
   const t = e.target;
   if (t.dataset && t.dataset.hrem) { const id = t.dataset.hrem, R = hRem(S.habits.get(id)); if (t.value) R[+t.dataset.i] = t.value; else R.splice(+t.dataset.i, 1); habitRemSet(id, R); return true; }
-  if (t.classList && t.classList.contains('hfreq')) { const x = S.habits.get(t.dataset.hid); if (x) { putHabit(Object.assign(clone(x), { wk: +t.value || 0 })); toast(+t.value ? 'Now ' + t.selectedOptions[0].text.toLowerCase() : 'Now every day'); } return true; }
+  if (t.classList && t.classList.contains('hfreq')) { const x = S.habits.get(t.dataset.hid); if (x && t.value === 'd') { putHabit(Object.assign(clone(x), { wk: 0, days: [V.weekday(todayStr())] })); if (S.sheet === 'habits') renderSheet(); return true; } if (x) { putHabit(Object.assign(clone(x), { wk: +t.value || 0, days: null })); if (hDays(x) && S.sheet === 'habits') setTimeout(renderSheet, 0); toast(+t.value ? 'Now ' + t.selectedOptions[0].text.toLowerCase() : 'Now every day'); } return true; }
   if (t.id === 'cd-d' && S.pcd) { S.pcd.d = t.value; return true; }
   return plusChange2(e);
 }

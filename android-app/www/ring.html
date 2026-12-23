@@ -52,6 +52,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 42px/1 Unbounded,system-ui,Roboto,sans-serif}
 .tapb{min-height:64px;border-radius:24px;background:var(--s1);font-weight:800;font-size:18px}
 .done{text-align:center}
+/* Hold and Swipe: the same big yellow button, so it's where your thumb already goes */
+.b.stop.hold{position:relative;overflow:hidden;touch-action:none;background:#d99a1e}
+.b.stop.hold i{position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s ease-out}
+.b.stop.hold.on i{transform:scaleX(1);transition:transform 1.5s linear}
+.b.stop.hold span{position:relative}
+.slide{position:relative;height:84px;border-radius:42px;background:var(--s1);display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
+.slide span{padding-left:76px;padding-right:16px;font-size:19px;font-weight:800;color:var(--ink);text-align:center}
+.slide i{position:absolute;inset:0 auto 0 0;width:84px;border-radius:42px;background:#7a4a1e}
+.knob{position:absolute;left:6px;top:6px;width:72px;height:72px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;touch-action:none}
+.knob svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.slide.back .knob,.slide.back i{transition:all .22s ease-out}
+.b:focus-visible,.knob:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sun{animation:none}}
 .done h2{font-size:34px;margin:0 0 8px}
 </style>
 </head>
@@ -61,6 +74,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div class="acts" id="acts">
   <button class="b snz" id="snz" hidden>Snooze</button>
   <button class="b stop" id="stop">Stop</button>
+  <div class="slide" id="slide" hidden><i id="fill"></i><span id="slt"></span><button class="knob" id="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg></button></div>
   <p class="note" id="note"></p>
 </div>
 <script>
@@ -80,11 +94,40 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   $('snz').onclick = function () { R.snooze(); };
   var quiet = function () { try { R.quiet(25); } catch (e) {} };
   var finish = function () { $('task').innerHTML = '<div class="done"><h2>' + L('Good morning', 'Доброе утро') + '</h2><p class="note">' + L('Opening Dingus…', 'Открываю Dingus…') + '</p></div>'; setTimeout(function () { R.dismiss(); }, 600); };
-  if (task === 'none') { $('stop').onclick = function () { R.dismiss(); }; return; }
+  if (info.stop && info.stop !== 'chal') task = 'none'; // tap, hold and swipe never ask for anything else
+  var gone = false, off = function () { if (gone) return; gone = true; R.dismiss(); };
+  if (task === 'none' && info.stop === 'hold') return hold();
+  if (task === 'none' && info.stop === 'swipe') return swipe();
+  if (task === 'none') { $('stop').onclick = off; return; }
   $('stop').textContent = (RU ? { math: 'Стоп: реши 3 примера', type: 'Стоп: набери фразу', memory: 'Стоп: игра на память', shake: 'Стоп: потряси телефон' } : { math: 'Stop: solve 3 sums', type: 'Stop: type a sentence', memory: 'Stop: memory game', shake: 'Stop: shake your phone' })[task] || L('Stop', 'Стоп');
-  $('note').textContent = 'The sound goes quiet while you do it.';
+  $('note').textContent = L('The sound goes quiet while you do it.', 'Пока ты это делаешь, звук затихает.');
   $('stop').onclick = function () { quiet(); $('sun').style.display = 'none'; $('stop').hidden = true; $('note').hidden = true; $('task').hidden = false; start(); };
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  // Hold: a second and a half without letting go. A press that didn't come from a finger or a key (a screen reader's double tap) counts at once.
+  function hold() {
+    var b = $('stop'), t = 0, seen = 0;
+    b.className = 'b stop hold'; b.innerHTML = '<i></i><span>' + L('Hold to stop', 'Удерживай, чтобы выключить') + '</span>';
+    var on = function () { seen = Date.now(); if (t) return; b.classList.add('on'); t = setTimeout(function () { try { R.buzz(); } catch (e) {} off(); }, 1500); };
+    var let_go = function () { seen = Date.now(); clearTimeout(t); t = 0; if (!gone) b.classList.remove('on'); };
+    b.addEventListener('pointerdown', function (e) { try { b.setPointerCapture(e.pointerId); } catch (x) {} on(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (k) { b.addEventListener(k, let_go); });
+    b.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(); } });
+    b.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); let_go(); } });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function () { if (Date.now() - seen > 700) off(); });
+  }
+  // Swipe: drag the button to the far end. Let go before that and it slides back.
+  function swipe() {
+    $('stop').hidden = true; var box = $('slide'), k = $('knob'), f = $('fill'), x0 = null, dx = 0, seen = 0, max = 0;
+    box.hidden = false; $('slt').textContent = L('Slide to stop', 'Проведи, чтобы выключить'); k.setAttribute('aria-label', L('Slide to stop', 'Проведи, чтобы выключить'));
+    var put = function (v) { dx = v; k.style.transform = 'translateX(' + v + 'px)'; f.style.width = (84 + v) + 'px'; };
+    k.addEventListener('pointerdown', function (e) { seen = Date.now(); x0 = e.clientX; max = box.clientWidth - 84; box.classList.remove('back'); try { k.setPointerCapture(e.pointerId); } catch (x) {} });
+    k.addEventListener('pointermove', function (e) { if (x0 === null || gone) return; put(Math.max(0, Math.min(max, e.clientX - x0))); });
+    var end = function () { seen = Date.now(); if (x0 === null) return; x0 = null; if (dx > max * 0.88) { put(max); try { R.buzz(); } catch (e) {} off(); } else { box.classList.add('back'); put(0); } };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { k.addEventListener(n, end); });
+    k.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); off(); } });
+    k.addEventListener('click', function () { if (Date.now() - seen > 700) off(); });
+  }
   function start() {
     var T = $('task');
     if (task === 'math') {
@@ -109,7 +152,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
       };
     } else if (task === 'type') {
       var P = RU ? ['Я проснулся и уже встаю', 'Сегодня будет хороший день', 'Мои ноги уже на полу', 'Встаю, шаг за шагом', 'Доброе утро, пора вставать'] : ['I am awake and getting up now', 'Today is going to be a good day', 'My feet are on the floor', 'Up I get, one step at a time', 'Good morning, time to rise'];
-      var ph = P[rnd(0, P.length - 1)], norm = function (s) { return s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); };
+      var ph = P[rnd(0, P.length - 1)], norm = function (s) { return s.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я ]/g, '').replace(/\s+/g, ' ').trim(); };
       T.innerHTML = '<p class="prog">' + L('Type this exactly', 'Набери точно так') + '</p><p class="phrase">' + ph + '</p><input class="typ" id="typ" autocomplete="off" autocapitalize="sentences" spellcheck="false" aria-label="Type the sentence"><button class="b stop" id="tok">' + L('Done', 'Готово') + '</button>';
       var inp = $('typ'); inp.focus();
       inp.oninput = function () { quiet(); if (norm(inp.value) === norm(ph)) finish(); };

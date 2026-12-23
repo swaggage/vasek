@@ -30,18 +30,18 @@ function extIndex() { // events by day, worked out again when the saved copy cha
   for (const d in EXI) EXI[d].sort((a, b) => (b.all - a.all) || a.s - b.s);
   return EXI;
 }
-const extOn = d => extIndex()[d] || [];
-const extAll = () => Object.values(extIndex()).flat();
+const extOn = d => { const X = extIndex()[d] || [], own = ownEvs(d); return own.length ? X.concat(own).sort((a, b) => (b.all - a.all) || a.s - b.s) : X; }; // your own events (Add, then Event) come with them
+const extAll = () => Object.values(extIndex()).flat().concat([...S.evs.values()].filter(t => t.date && !t.repeat).flatMap(t => ownEvs(t.date, t)));
 function extTimed(d) { // as timeline blocks
   return extOn(d).filter(e => !e.all).map(e => ({ o: { ext: e, start: V.fromMin(e.s), dur: e.e - e.s, done: false, t: { id: e.id, title: e.t, color: e.c } }, s: e.s, e: Math.max(e.e, e.s + 15) }));
 }
 function extBlk(x, d) {
   const e = x.o.ext, ht = Math.max(MINH, (x.e - x.s) * TL.ppm), sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
-  return `<div class="blk ext${x.ncol > 1 ? ' cols' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
+  return `<div class="blk ext${e.own ? ' own' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
     `<div class="bt"><span class="ti">${esc(e.t)}</span><span class="tm">${V.fromMin(e.s)}–${V.fromMin(Math.min(1439, e.e))}${e.l ? ' · ' + esc(e.l) : ''}</span></div></div>`;
 }
 const extRow = e => `<button class="row xrow" data-act="ext-open" data-v="${esc(e.id)}" data-date="${e.d}" style="${tone(COLORS[e.c])}"><span class="xr-t num">${e.all ? 'All day' : V.fromMin(e.s)}</span><span class="rt"><span class="ti">${esc(e.t)}</span>${e.l ? `<span class="meta"><span>${esc(e.l)}</span></span>` : ''}</span></button>`;
-function extFind(id) { for (const L of Object.values(extIndex())) { const e = L.find(x => x.id === id); if (e) return e; } return null; }
+function extFind(id) { if (/^e~/.test(id || '')) { const t = S.evs.get(id.slice(2)); return t ? ownEvs(t.date, t)[0] || null : null; } for (const L of Object.values(extIndex())) { const e = L.find(x => x.id === id); if (e) return e; } return null; }
 function extInfoHTML() {
   const e = extFind(S.pxe); if (!e) return `<div class="sh-h"><h2 id="shTitle">Event</h2>${xBtn}</div><p class="muted">This event is no longer in the calendar.</p>`;
   const sd = V.ymd(new Date(e.at)), ed = V.ymd(new Date(e.end - 1));
@@ -200,7 +200,7 @@ function calAct(act, b, v) {
     case 'cal-del': { const id = v, c = S.ext && S.ext.cals && S.ext.cals[id]; if (!c) break; const part = { cals: { [id]: null }, ev: { [id]: null } };
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); renderSheet(); render(); toast('Calendar removed'); break; }
     case 'cal-now': calRefresh(true); toast('Updating…'); break;
-    case 'ext-open': S.pxe = v; openSheet('extinfo'); break;
+    case 'ext-open': { const own = /^e~/.test(v) && S.evs.get(v.slice(2)); if (own) { openForm(own); break; } S.pxe = v; openSheet('extinfo'); break; }
     case 'ext-task': { const e = extFind(S.pxe); if (!e) break; closeSheet(); openForm({ title: e.t, date: e.d }); break; }
     case 'ext-cd': { const e = extFind(S.pxe); if (!e) break; closeSheet(); openCd(null); Object.assign(S.pcd, { n: e.t, d: e.d, t: e.all ? '' : V.fromMin(e.s) }); renderSheet(); break; }
     default: return false;
