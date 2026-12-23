@@ -467,7 +467,7 @@ function remindSync() {
 let KEEP = '';
 function keepSync() { // a quiet notification keeps sleep sounds and the focus timer going with the screen off; for focus it counts down by itself
   if (!NATIVE) return;
-  const f = S.focus && !S.focus.pausedAt ? S.focus : null, st = f && fstate(f);
+  const f = focusLive() ? S.focus : null, st = f && fstate(f); // "Break over" stays for 5 minutes, then Dingus stops running
   let o = null;
   if (S.ssnd) o = { title: soundLabel(S.ssnd.kind) + ' playing', text: S.ssnd.end ? 'Fades out at ' + hhmm(S.ssnd.end) : 'Tap to open Dingus', url: 'vasek://sleep' };
   else if (st) {

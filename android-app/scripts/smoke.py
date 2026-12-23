@@ -238,6 +238,15 @@ whens = [int(x) for x in re.findall(r'origWhen (\d+)[^\n]*\n[^\n]*com\.vasek\.ap
 now_ms = int((adb('shell', 'date', '+%s').strip() or '0')) * 1000
 log('snoozed: gone now:', 'Smoke snooze' not in adb('shell', 'dumpsys', 'notification', '--noredact'), '| comes back in about', [round((w - now_ms) / 60000, 1) for w in whens][:3], 'min')
 
+section('the alarm screen closes when the alarm is snoozed from its notification (it keeps the screen on)')
+adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:6, alarm:{label:'Snooze check', task:'none', snz:5, snzMax:2, ramp:false, vib:false}}).then(() => 'scheduled')"))
+ok, t = ring_on_top(24); log('alarm screen opened:', ok)
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12b_snooze.png')
+log(ui_tap('Snooze 5 min')); time.sleep(2); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(3)
+log('alarm screen closed after snoozing:', 'RingActivity' not in top(), '| ringing:', alarm_running(), '| on screen:', top())
+log('screen held on by Dingus:', bool(re.search(r'SCREEN_BRIGHT_WAKE_LOCK[^\n]*(vasek|WindowManager)', adb('shell', 'dumpsys', 'power'))))
+
 section('round 13: phone time, Food, the shop, swipe to replan')
 adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
 log('phone time before access:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','phoneTime').then(r => JSON.stringify(r))"))

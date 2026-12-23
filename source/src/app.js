@@ -559,7 +559,7 @@ const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s /
 const hm = m => RUON ? (m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '')) : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
 const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
-const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: true, focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
+const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: !NATIVE, /* on the phone the timer runs with the screen off */ focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
 function draft() {
   if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId(), mode: S.settings.focusMode === 'flow' ? 'flow' : 'timer' };
   return S.fdraft;
@@ -672,16 +672,57 @@ function soundSync() { // plays during the focus part only, never during breaks 
   if (S.fpreview || S.ssnd) return;
   if ((want || 'off') !== (SND.kind || 'off')) soundPlay(want);
 }
-/* keep the screen on while a session runs (Wake Lock) */
-let wake = null;
-async function wakeSync() {
-  const f = S.focus, st = fstate(f), want = ((FSET().focusAwake && f && st && st.phase !== 'done' && !f.pausedAt) || lifeAwake()) && document.visibilityState === 'visible'; // a workout keeps the screen on too
-  try {
-    if (want && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
-    if (!want && wake) { const w = wake; wake = null; await w.release(); }
-  } catch (_) { wake = null; }
+/* ---------- resting: nothing runs when nobody is using Dingus ----------
+   beat() is setInterval that stops while Dingus is off screen, unless a running timer or a sound needs it
+   (Android keeps the page alive in the background, so plain timers there would go on for hours). */
+const BEATS = [];
+let USED = Date.now(); // the last touch, click, scroll or key press
+function beat(fn, ms, need) { // need(): true if this one must also run off screen
+  const b = { fn, ms, need, id: 0 }; BEATS.push(b); if (!document.hidden) b.id = setInterval(fn, ms);
 }
-document.addEventListener('visibilitychange', () => { wake = null; wakeSync(); });
+function focusLive() { // a focus session that is really going: not paused, not finished more than 5 minutes ago, not a stopwatch left on for over 4 hours
+  const f = S.focus, st = fstate(f);
+  if (!f || f.pausedAt) return false;
+  return st.flow ? st.done < 4 * 3600e3 : Date.now() < f.startedAt + (f.work + f.brk + 5) * 60000;
+}
+const offScreenWork = () => !!(S.ssnd || focusLive() || (S.glive && S.glive.re)); // sleep sounds, the focus timer, a gym rest timer
+function beatSync() {
+  const busy = !document.hidden || offScreenWork();
+  if (!busy && BEATS.some(b => b.id) && typeof keepSync === 'function') keepSync(); // take the "keeps running" notification down before stopping
+  for (const b of BEATS) {
+    const run = busy || !!(b.need && b.need());
+    if (run && !b.id) b.id = setInterval(b.fn, b.ms); else if (!run && b.id) { clearInterval(b.id); b.id = 0; }
+  }
+}
+// Left on screen but not touched for a minute, or another window is in front: the endless little animations hold still until you're back
+function calmSync() { document.documentElement.classList.toggle('calm', Date.now() - USED > 60000 || (!NATIVE && !document.hasFocus())); }
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, () => {
+  USED = Date.now(); if (document.documentElement.classList.contains('calm')) calmSync();
+}, { capture: true, passive: true }));
+window.addEventListener('focus', () => { USED = Date.now(); calmSync(); });
+window.addEventListener('blur', calmSync);
+/* keep the screen on while a session or a workout runs (Wake Lock). One request at a time: two at once would leave
+   one that nothing ever lets go of, and the screen would stay on for as long as Dingus is open. */
+let wake = null, wakeBusy = false;
+function wakeWant() {
+  if (document.visibilityState !== 'visible') return false;
+  const st = fstate(S.focus);
+  return !!(FSET().focusAwake && st && st.phase !== 'done' && focusLive()) || lifeAwake(); // a workout keeps the screen on too
+}
+async function wakeSync() {
+  if (wakeBusy || !navigator.wakeLock || wakeWant() === !!wake) return;
+  wakeBusy = true;
+  try {
+    if (wake) { const w = wake; wake = null; await w.release(); }
+    else {
+      const w = await navigator.wakeLock.request('screen');
+      if (w.released) return;
+      wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
+    }
+  } catch (_) {} finally { wakeBusy = false; }
+  if (wake && !wakeWant()) wakeSync(); // it ended while the phone was answering
+}
+document.addEventListener('visibilitychange', () => { wakeSync(); });
 function notify(title, body) {
   if (!FSET().focusNotify || !('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
   const opts = { body: trS(body), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'vasek-focus' }; title = trS(title);
@@ -822,7 +863,7 @@ function focusOptsHTML() {
     '<p class="note-s">The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.</p></div>' +
     `<div class="fld"><span class="lb">Daily focus goal</span><select class="sel" id="fs-goal" aria-label="Daily focus goal">${opt([0, 30, 60, 90, 120, 180, 240, 300], o.focusGoal, v => v ? hm(v) : 'No goal')}</select></div>` +
     '<div class="fld">' + sw('fs-auto', o.focusAuto, 'Start the next focus automatically', 'When a break ends, the next session begins by itself.') +
-    sw('fs-awake', o.focusAwake, 'Keep the screen on', 'While a session runs and Dingus is open.') +
+    sw('fs-awake', o.focusAwake, 'Keep the screen on', NATIVE ? 'The timer works with the screen off too. If this is on, phone time apps count the whole session as time on Dingus.' : 'While a session runs and Dingus is open.') +
     sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Dingus in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Dingus is open but in the background, e.g. on the laptop.') + '</div>' +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
 }
@@ -861,7 +902,7 @@ function fUpdate() {
   // countdown in the window title (laptop taskbar), like most web timers
   const ttl = st && st.phase !== 'done' ? `${mmss(st.flow ? st.done : st.left)} ${st.flow ? 'Stopwatch' : st.phase === 'work' ? 'Focus' : 'Break'}${f.pausedAt ? ' (paused)' : ''} · Dingus` : 'Dingus';
   if (document.title !== ttl) document.title = ttl;
-  soundSync(); wakeSync();
+  soundSync(); wakeSync(); beatSync();
   if (!bar) return;
   if (!st || onView) { if (!lifeBar(bar)) bar.hidden = true; return; }
   bar.dataset.act = 'focus-show';
@@ -874,7 +915,7 @@ function goalCheck() {
   const g = FSET().focusGoal, s = focusStats(), td = todayStr();
   if (g && s.mins >= g && S.settings.goalHit !== td) { S.settings.goalHit = td; saveSettings(); setTimeout(() => toast('Daily focus goal reached: ' + hm(s.mins) + ' today.'), 2500); }
 }
-setInterval(fUpdate, 1000);
+beat(fUpdate, 1000);
 function focusOpen(taskId) { // from a task: link it, unless a session is already running
   if (!S.focus) { const t = S.tasks.get(taskId), d = draft(); d.taskId = taskId; d.label = t ? t.title : ''; }
   go('focus');
@@ -1438,7 +1479,7 @@ function remind(o, when) {
   if (ac) chime('break');
   clearTimeout(S.remT); S.remT = setTimeout(() => { el.hidden = true; }, 3 * 60000);
 }
-setInterval(checkReminders, 15000);
+beat(checkReminders, 15000, () => !NATIVE); // on the laptop they still come while another window or tab is in front
 
 /* ---------- backup: export all / import ---------- */
 function exportAll() {
@@ -1904,12 +1945,12 @@ function tick() {
   maybeReview();
 }
 function clockBeat() { // runs just after each new minute starts
-  clearTimeout(BEATT);
+  clearTimeout(BEATT); if (document.hidden) return; // cameBack starts it again
   tick(); if (typeof skySync === 'function') skySync();
   BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
 }
 BEATT = setTimeout(clockBeat, 60000 - Date.now() % 60000 + 40);
-setInterval(tick, 5000); // catches up soon after you stop scrolling or typing
+beat(() => { tick(); calmSync(); }, 5000); // catches up soon after you stop scrolling or typing
 function cameBack() { // Dingus is on screen again (unlocked the phone, switched back to it)
   const away = S.hiddenAt ? Date.now() - S.hiddenAt : 0;
   if (away > 30 * 60000) S.reviewDue = true; // back after a while counts as opening
@@ -1918,8 +1959,9 @@ function cameBack() { // Dingus is on screen again (unlocked the phone, switched
   S.hiddenAt = 0;
 }
 document.addEventListener('visibilitychange', () => {
+  beatSync();
   if (document.hidden) { S.hiddenAt = Date.now(); return; }
-  cameBack();
+  USED = Date.now(); calmSync(); cameBack();
 });
 window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 
