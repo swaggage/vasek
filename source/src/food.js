@@ -143,8 +143,8 @@ const fFromList = x => ({ n: fnm(x), por: fpor(x), kcal: x[4], p: x[5], c: x[6],
 function foodConnect(db, uid) {
   try { FS.food = db.doc('data/users/' + uid + '/food'); FS.months = FS.food.collection('months'); } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'fadd' || S.sheet === 'fgoal') renderSheet(); };
-  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, () => {});
-  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, () => {});
+  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, areaBad('food'));
+  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, areaBad('food'));
 }
 function saveFood(part) { S.food = deep(S.food || { goal: null, recent: {} }, part); mergeTo(FS.food, 'food', part); scheduleRender(); }
 function saveDay(d, part) {
@@ -199,7 +199,6 @@ function macroBar(l, v, g, col) {
   return `<div class="fmac" style="--mc:${col}"><span class="fm-l">${l}</span><i class="fm-bar"><i style="width:${g ? Math.min(100, Math.round(v / g * 100)) : 0}%"></i></i><span class="fm-v num">${Math.round(v)}${g ? ' / ' + g : ''} ${GR()}</span></div>`;
 }
 function foodHTML() {
-  if (!S.food) return `<div class="card"><p class="muted ldrow">${LOADER}Loading your food diary…</p></div>`;
   const d = foodDay(), td = todayStr(), T = fTot(d), G = fGoal(), E = fEntries(d);
   let h = `<div class="fdnav"><button class="ib" data-act="fd-nav" data-v="-1" aria-label="Day before">${I.left}</button><b>${d === td ? 'Today' : d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(d)}</b>` +
     `<button class="ib" data-act="fd-nav" data-v="1" aria-label="Day after"${d >= td ? ' disabled' : ''}>${I.chev}</button></div>`;

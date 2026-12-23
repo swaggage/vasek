@@ -7,7 +7,8 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `delight.js` (the Day Arc and energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` |
+| `source/DESIGN.md` | The design rules: what each colour, shape and heading means, and how loading, empty, error and permission states look. Read it before changing how anything looks. |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `delight.js` (the Day Arc and energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `look.js` (the companion's loading, empty and couldn't-load messages, titles that always fit, Home's timetable (the day in order, the lion at now, the cat at lights out)), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `look.css` (the December 2026 look; joined after `style.css`, so it has the last word), `body.html` |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
@@ -26,7 +27,9 @@ for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life h
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
-The JavaScript files are joined in this order inside one block: app, life, home, plus, plus2, cal, sleep2, ru, sleep.
+`p2` in `test/` has failed since before December 2026 (it looks for a habits button that moved), so it is left out of the list above.
+
+The JavaScript files are joined in the order listed in `build.py`, inside one block: `app` first, `ru` before the later files, `look` near the end and `sleep` last.
 Function declarations become global (tests can call them); `const` and `let` do not.
 
 ## Data (Firestore, under `data/users/<uid>/`)
