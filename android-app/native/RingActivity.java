@@ -82,8 +82,8 @@ public class RingActivity extends Activity {
         }
         setContentView(box);
         web.loadUrl("file:///android_asset/public/ring.html");
-        if (getIntent() != null && getIntent().getBooleanExtra("quick", false) && "none".equals(a.optString("task", "none"))) {
-            box.post(this::dismiss); // "Stop" on the notification: no task to do
+        if (getIntent() != null && getIntent().getBooleanExtra("quick", false) && AlarmStore.taps(a)) {
+            box.post(this::dismiss); // "Stop" on the notification, for an alarm that stops with a tap
         }
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { /* Back does nothing while the alarm rings */ });
@@ -102,7 +102,7 @@ public class RingActivity extends Activity {
         setIntent(intent);
         JSONObject a = AlarmService.current;
         if (a == null) finish();
-        else if (intent.getBooleanExtra("quick", false) && "none".equals(a.optString("task", "none"))) dismiss();
+        else if (intent.getBooleanExtra("quick", false) && AlarmStore.taps(a)) dismiss();
     }
 
     @Override
@@ -185,6 +185,7 @@ public class RingActivity extends Activity {
             try {
                 int n = AlarmService.snoozes, max = a.optInt("snzMax", 3);
                 o.put("label", a.optString("label", ""));
+                o.put("stop", a.optString("stop", ""));
                 o.put("task", a.optString("task", "none"));
                 o.put("ru", a.optInt("ru", 0));
                 o.put("lvl", a.optString("lvl", "normal"));

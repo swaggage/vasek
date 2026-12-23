@@ -1011,7 +1011,7 @@ Add a task… e.g. gym mon 18:00 1h every week|Добавь задачу… на
 Calendar file (.ics)|Файл календаря (.ics)
 Google Calendar then reminds you on your phone, even when Dingus is closed.|Тогда Google Календарь напомнит на телефоне, даже когда Dingus закрыт.
 A deadline counts down on Today, separate from the day you plan to do it.|Срок отсчитывается на «Сегодня» отдельно от дня, на который ты запланировал задачу.
-When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.|Когда банковское приложение показывает уведомление об оплате, Dingus спрашивает: «Записать £4.50 в Tesco?». Ничего не записывается без твоего нажатия, и с телефона уходит только то, что ты записал.
+When you pay by card, Dingus asks “Log £4.50 at Tesco?”, and one tap adds it. Nothing is added until you tap.|Когда ты платишь картой, Dingus спрашивает: «Записать £4.50 в Tesco?», и одно нажатие добавляет трату. Без нажатия ничего не записывается.
 Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.|Android попросит включить Dingus в разделе «Доступ к уведомлениям». Он читает уведомления только банковских приложений и кошельков.
 On your laptop, open|На ноутбуке открой
 and sign in.|и войди.
@@ -1222,6 +1222,7 @@ It comes in about 10 seconds. Lock your phone to see it properly.|Придёт �
 If nothing came, check that Do Not Disturb is off and the volume is up.|Если ничего не пришло, проверь, что режим «Не беспокоить» выключен, а звук включён.
 Test reminder on its way. Lock your phone to see it.|Пробное напоминание скоро придёт. Заблокируй телефон, чтобы его увидеть.
 Edit event|Изменить событие
+Type a name for the event|Введи название события
 New event|Новое событие
 =Event|Событие
 =Task|Задача
@@ -1266,6 +1267,29 @@ For a reminder when Dingus is closed, use the Dingus app on your phone, or open 
 A task gets ticked off. If you miss it, Dingus asks about it the next morning.|Задачу отмечаешь, когда сделаешь. Если не успеешь, Dingus спросит о ней утром.
 Import backup|Вернуть из копии
 Everything in the backup is put back. Tasks and habits in both places are replaced by the backup copy. Anything you added since stays, and nothing is deleted.|Всё из копии вернётся на место. Задачи и привычки, которые есть и тут и там, станут такими, как в копии. Всё, что ты добавил позже, останется, и ничего не удалится.
+How it stops|Как выключить
+How alarms stop|Как выключать будильники
+For every alarm, unless you pick another way inside one.|Для всех будильников, если внутри конкретного не выбран другой способ.
+The challenge|Какое задание
+Tap Stop once.|Один раз нажми «Стоп».
+Hold the button for a second and a half. Hard to do half asleep by accident.|Удерживай кнопку полторы секунды. Спросонья случайно не выключишь.
+Slide the button across the screen.|Проведи кнопку через весь экран.
+Solve 3 sums. Your brain has to wake up to do them.|Реши 3 примера. Для этого мозгу придётся проснуться.
+Type a short sentence exactly.|Набери короткую фразу без ошибок.
+Remember which squares light up, then tap them. 2 rounds.|Запомни, какие квадраты загорелись, и нажми на них. 2 раунда.
+Shake your phone 30 times.|Потряси телефон 30 раз.
+Only this alarm.|Только этот будильник.
+Pick another for this alarm only.|Для этого будильника можно выбрать другой способ.
+=Get it|Скачать
+Monday to Friday|С понедельника по пятницу
+Different at weekends|По выходным иначе
+For alarms on Saturday and Sunday|Для будильников в субботу и воскресенье
+Saturday and Sunday|Суббота и воскресенье
+Alarms set separately|Настроены отдельно
+=Use my usual|Как обычно
+Skip the next one|Пропустить следующий
+Turn off and delete captured payments|Выключить и удалить оплаты
+Turned off, and the payments it had caught are deleted|Выключено, пойманные оплаты удалены
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
@@ -1274,6 +1298,7 @@ const RUP = [
   [/^Up to four places in the order you tap them, two either side of the \+: (.+)\. Tap a place to take it off or put it back\. On your phone, tap the lion picture at the top to go Home\.$/, (m, a) => 'До четырёх разделов в том порядке, в каком ты их нажимаешь, по два с каждой стороны от +: ' + a.split(', ').map(ruT).join(', ') + '. Нажми на раздел, чтобы убрать или вернуть его. На телефоне Главную открывает лев вверху.'],
   [/^(Weekly copy|Before a change) · (.+)$/, (m, a, b) => ruT(a) + ' · ' + b],
   [/^Found (.+) and (.+?)(?:, saved on (.+))?\.$/, (m, a, b, c) => 'Внутри: ' + a + ' и ' + b + (c ? ', сохранено ' + c : '') + '.'],
+  [/^(.+) only, then it carries on as normal$/, 'Только $1, дальше как обычно'],
   [/^Look up barcode (\d+)$/, 'Найти штрихкод $1'],
   [/^Habit added: (.+) · ((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Weekdays|Weekends).*)$/, (m, a, b) => 'Привычка добавлена: ' + a + ' · ' + ruT(b).toLowerCase()],
   [/^(\d+) ml$/, '$1 мл'],

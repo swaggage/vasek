@@ -84,7 +84,7 @@ public class AlarmService extends Service {
     public int onStartCommand(Intent in, int flags, int startId) {
         JSONObject a = null;
         try {
-            if (in != null) a = new JSONObject(in.getStringExtra("alarm"));
+            if (in != null) a = AlarmStore.how(new JSONObject(in.getStringExtra("alarm")));
         } catch (Exception ignored) {
         }
         // Android needs the notification straight away, even if something is wrong
@@ -116,11 +116,12 @@ public class AlarmService extends Service {
     }
 
     private Notification build(JSONObject a, int n) {
-        String label = a.optString("label", ""), task = a.optString("task", "none"), id = a.optString("id", "x");
+        String label = a.optString("label", ""), id = a.optString("id", "x");
+        boolean ru = a.optInt("ru", 0) == 1, taps = AlarmStore.taps(a), chal = !"none".equals(a.optString("task", "none"));
         Intent ring = new Intent(this, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         PendingIntent full = PendingIntent.getActivity(this, 10, ring, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder b = AlarmStore.note(this, AlarmStore.CH_ALARM, R.drawable.ic_stat_alarm, label.isEmpty() ? "Alarm" : label,
-                AlarmStore.hhmm(System.currentTimeMillis()) + ("none".equals(task) ? "" : " · Do the task to stop it"))
+        NotificationCompat.Builder b = AlarmStore.note(this, AlarmStore.CH_ALARM, R.drawable.ic_stat_alarm, label.isEmpty() ? (ru ? "Будильник" : "Alarm") : label,
+                AlarmStore.hhmm(System.currentTimeMillis()) + (taps ? "" : chal ? (ru ? " · Чтобы выключить, выполни задание" : " · Do the challenge to stop it") : ru ? " · Открой, чтобы выключить" : " · Open it to stop"))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -129,10 +130,10 @@ public class AlarmService extends Service {
             .setFullScreenIntent(full, true)
             .setContentIntent(full);
         if (a.length() > 0 && AlarmStore.canSnooze(a, n)) {
-            b.addAction(0, "Snooze " + a.optInt("snz", 10) + " min", AlarmStore.upd(this, AlarmStore.A_SNOOZE, id));
+            b.addAction(0, (ru ? "Отложить на " : "Snooze ") + a.optInt("snz", 10) + (ru ? " мин" : " min"), AlarmStore.upd(this, AlarmStore.A_SNOOZE, id));
         }
         Intent stop = new Intent(this, RingActivity.class).putExtra("quick", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        b.addAction(0, "none".equals(task) ? "Stop" : "Stop (do the task)", PendingIntent.getActivity(this, 11, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        b.addAction(0, taps ? (ru ? "Стоп" : "Stop") : ru ? "Открыть" : "Open", PendingIntent.getActivity(this, 11, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return b.build();
     }
 

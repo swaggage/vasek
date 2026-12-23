@@ -163,7 +163,7 @@ async function connect() {
   store.planner.onSnapshot(snap => {
     const x = snap.data();
     if (x && x.settings) { S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, x.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
-    if (!snap.metadata.fromCache || x) { if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
+    if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   }, () => {});
   store.habits.onSnapshot(snap => {
     const m = new Map();
@@ -1289,7 +1289,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (remSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1498,7 +1498,7 @@ function remind(o, when) {
   if (ac) chime('break');
   clearTimeout(S.remT); S.remT = setTimeout(() => { el.hidden = true; }, 3 * 60000);
 }
-beat(checkReminders, 15000, () => !NATIVE); beat(remindLoose, 30000, () => !NATIVE); // on the laptop they still come while another window or tab is in front
+beat(() => { checkReminders(); remindLoose(); }, 15000, () => !NATIVE); // on the laptop they still come while another window or tab is in front
 
 /* ---------- backup: export all / import ---------- */
 const plural = (n, w) => RUON && RUW[w] ? n + ' ' + ruN(n, ...RUW[w]) : n + ' ' + w + (n === 1 ? '' : 's');
@@ -1760,7 +1760,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!remAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1790,7 +1790,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (remChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }

@@ -16,7 +16,7 @@
    - In the phone app, alarms ring through Android's alarm clock (setAlarmClock) with a full-screen alarm screen, even
      when Dingus is closed. Stopping the alarm records when you woke; going to sleep or setting an alarm at night records
      when you went to bed.
-   Data: data/users/<uid>/sleep { alarms:{id:{t,days,on,label,snd,sndName,vib,ramp,snz,snzMax,task,lvl,chk,skip,at}},
+   Data: data/users/<uid>/sleep { alarms:{id:{t,days,on,label,snd,sndName,vib,ramp,snz,snzMax,stop,task,lvl,chk,skip,at}}, (stop, task, lvl: see stop.js)
           nights:{wakeDate:{bed,wake,lat,awn,awm,q,snz,src,chk,at}}, cur:{bed,aw:[{s,e}]}|null }
    ===================================================================================================== */
 Object.assign(S, { sleep: { alarms: {}, nights: {}, cur: null }, sleepLoaded: false, perm: null, aed: null, chk: null, gs: null, cs: null, chkDue: null });
@@ -81,11 +81,11 @@ function daysText(a) {
 }
 let ALT = 0;
 function alarmSync() {
-  if (!NATIVE || !S.sleepLoaded) return;
+  if (!NATIVE || !S.sleepLoaded || !S.settingsLoaded) return;
   clearTimeout(ALT);
   ALT = setTimeout(() => {
     const alarms = alarmList().map(a => ({ id: a.id, h: +a.t.slice(0, 2), m: +a.t.slice(3), days: a.days || [], on: !!a.on, label: a.label || '', snd: a.snd || '', vib: a.vib !== false,
-      ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0 }));
+      ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0, ...stopForPhone(a) }));
     nat('setAlarms', { alarms }).catch(e => console.warn('Dingus alarms', e));
   }, 250);
 }
@@ -107,17 +107,17 @@ function saveAlarm(a, quiet) {
 function quickAlarm(t) { // one-off alarm at a time, reusing a matching one if it exists
   const ex = alarmList().find(a => a.t === t && !(a.days || []).length);
   if (ex) return saveAlarm(Object.assign({}, ex, { on: true }));
-  return saveAlarm({ t, days: [], on: true, label: '', vib: true, ramp: true, snz: 10, snzMax: 3, task: 'none', lvl: 'normal', chk: 0 });
+  return saveAlarm({ t, days: [], on: true, label: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0 });
 }
-const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, task: 'none', lvl: 'normal', chk: 0, skip: null });
-function openAlarm(a) { S.aed = Object.assign(blankAlarm(), a ? clone(a) : {}); openSheet('alarm'); }
-const TASKS = [['none', 'None'], ['math', 'Maths'], ['type', 'Type a sentence'], ['memory', 'Memory'], ['shake', 'Shake']];
+const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0, skip: null });
+function openAlarm(a) { S.aed = Object.assign(blankAlarm(), a ? Object.assign({ stop: null }, clone(a)) : {}); openSheet('alarm'); }
 function alarmHTML() {
   const A = S.aed, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`, rep = (A.days || []).length;
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
   if (NATIVE && alarmBlockers().length) h += alarmBlockers().map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('');
   const at = nextRing(A);
   h += `<div class="al-t"><input type="time" id="al-time" class="al-time num" value="${esc(A.t)}" aria-label="Alarm time"><p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
+  h += stopFieldHTML(A);
   h += `<div class="fld"><span class="lb">Repeat</span><div class="aldays" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button data-act="al-day" data-v="${d}" aria-pressed="${(A.days || []).includes(d)}" aria-label="${V.DAY_LONG[d]}">${V.DAY_SHORT[d].slice(0, 1)}</button>`).join('')}</div>` +
     `<div class="seg sm">${seg('al-rep', 'once', 'Once', !rep)}${seg('al-rep', 'wk', 'Weekdays', (A.days || []).slice().sort().join() === '1,2,3,4,5')}${seg('al-rep', 'all', 'Every day', rep === 7)}</div></div>`;
   h += `<div class="fld"><label for="al-label">Label <span class="muted">Optional</span></label><input id="al-label" class="tin tsm" maxlength="40" placeholder="e.g. Lecture at 9" value="${esc(A.label || '')}"></div>`;
@@ -128,9 +128,6 @@ function alarmHTML() {
     `<label class="tog"><input type="checkbox" id="al-vib"${A.vib !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Vibrate</b></span></label></div>`;
   h += `<div class="fld"><span class="lb">Snooze</span><div class="seg sm">${[[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min']].map(([v, l]) => seg('al-snz', v, l, (A.snz ?? 10) === v)).join('')}</div>` +
     ((A.snz ?? 10) ? `<span class="lb lbt">Snoozes allowed</span><div class="seg sm">${[[1, '1'], [2, '2'], [3, '3'], [0, 'No limit']].map(([v, l]) => seg('al-snzmax', v, l, (A.snzMax ?? 3) === v)).join('')}</div>` : '') + '</div>';
-  h += `<div class="fld"><span class="lb">To stop it</span><div class="seg sm">${TASKS.map(([v, l]) => seg('al-task', v, l, (A.task || 'none') === v)).join('')}</div>` +
-    (A.task === 'math' ? `<span class="lb lbt">How hard</span><div class="seg sm">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, l]) => seg('al-lvl', v, l, (A.lvl || 'normal') === v)).join('')}</div>` : '') +
-    `<p class="note-s">${{ none: 'Tap Stop to turn it off.', math: 'Solve 3 sums to turn it off. Your brain has to wake up to do them.', type: 'Type a short sentence exactly to turn it off.', memory: 'Remember which squares light up, then tap them. 2 rounds.', shake: 'Shake your phone 30 times to turn it off.' }[A.task || 'none']}</p></div>`;
   h += `<div class="fld"><span class="lb">Wake-up check</span><div class="seg sm">${[[0, 'Off'], [3, 'After 3 min'], [5, 'After 5 min'], [10, 'After 10 min']].map(([v, l]) => seg('al-chk', v, l, (A.chk || 0) === v)).join('')}</div>` +
     '<p class="note-s">After you stop the alarm, Dingus asks if you’re up. If you don’t tap “I’m up” within 100 seconds, it rings again.</p></div>';
   if (rep && A.id) { const nx = nextRing(Object.assign({}, A, { skip: null })); if (nx) h += `<label class="tog"><input type="checkbox" id="al-skip"${A.skip ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Skip the next one</b><small>${esc(V.fmtDay(A.skip || V.ymd(new Date(nx))))} only, then it carries on as normal</small></span></label>`; }
@@ -182,7 +179,7 @@ function doneFromNote(e) {
   if (k === 'task') { const t = S.tasks.get(id); if (t && !isDone(t, d)) { toggleDone(id, d); S.petHop = Date.now(); } }
   else if (k === 'habit') { const x = S.habits.get(id); if (x && !(x.doneDates || {})[d]) toggleHabit(id, d); }
 }
-window.dingusEvents = () => { nativeEvents(); }; // the phone app calls this when you press Done while Dingus is in the background
+window.dingusEvents = () => { nativeEvents(); bankSync(); }; // the phone app calls this when you press Done (or Log it) while Dingus is in the background
 function openCheckin(d) {
   d = d || S.chkDue || (lastNight() || {}).d || todayStr();
   const n = S.sleep.nights[d] || {}, t = sleepTimes();
@@ -305,8 +302,9 @@ function alarmsCard() {
   let h = `<div class="card alc"><h2 class="ch">Alarms<button class="lnk cn" data-act="al-new">+ Add</button></h2>`;
   if (!L.length) h += `<p class="muted">No alarms yet. Set one for your get-up time, ${esc(SLP().wake)}.</p><button class="btn wide" data-act="al-new">${hico('alarm')}Add an alarm</button>`;
   h += L.map(a => { const at = a.on ? nextRing(a) : null;
-    return `<div class="alrow${a.on ? '' : ' off'}"><button class="alt" data-act="al-edit" data-id="${esc(a.id)}"><b class="num">${esc(a.t)}</b><small>${esc(daysText(a))}${a.label ? ' · ' + esc(a.label) : ''}${a.skip ? ' · skipping ' + esc(shortDay(a.skip)) : ''}${at ? ' · ' + untilText(at) : ''}</small></button>` +
+    return `<div class="alrow${a.on ? '' : ' off'}"><button class="alt" data-act="al-edit" data-id="${esc(a.id)}"><b class="num">${esc(a.t)}</b><small>${esc(trS(daysText(a)))}${a.label ? ' · ' + esc(a.label) : ''}${a.skip ? ' · skipping ' + esc(shortDay(a.skip)) : ''}${at ? ' · ' + T2(untilText(at), untilText(at).replace(/^in /, 'через ').replace(/(\d)h/, '$1 ч').replace(/(\d)m$/, '$1 мин').replace(/ min$/, ' мин')) : ''}${ownStop(a) ? ' · ' + (ownStop(a) === 'chal' ? trS(chalName(a.task)) : stopName(a.stop)).toLowerCase() : ''}</small></button>` +
       `<label class="tog"><input type="checkbox" data-alarm="${esc(a.id)}"${a.on ? ' checked' : ''} aria-label="Alarm ${esc(a.t)} on or off"><span class="tg"></span></label></div>`; }).join('');
+  if (L.length) h += stopRow();
   if (!NATIVE) h += '<p class="note-s">Alarms ring from the Dingus app on your phone. You can set them here and they sync.</p>';
   return h + '</div>';
 }
@@ -530,6 +528,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
   if (what === 'money') { lifeGo('money'); bankSync(); }
   if (what === 'spend') { lifeGo('money'); setTimeout(() => openSpend(), 250); }
+  if (what === 'gym') lifeGo('gym');
   if (what === 'focus') go('focus');
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }
   if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
@@ -539,7 +538,7 @@ function sleepStart() { // called once when Dingus starts
   try {
     Capacitor.addListener('App', 'backButton', () => backButton());
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
-    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); render(); });
+    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); if (natHas('restAlert') && !RSIG) nat('restAlert', { at: 0 }).catch(() => {}); render(); });
     setTimeout(bankSync, 2500); setTimeout(refreshPerm, 600);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
   } catch (e) { console.warn('Dingus app hooks', e); }
@@ -555,7 +554,7 @@ function sleepAct(act, b) {
     case 'al-rep': A.days = v === 'once' ? [] : v === 'wk' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7]; renderSheet(); break;
     case 'al-snz': A.snz = +v; renderSheet(); break;
     case 'al-snzmax': A.snzMax = +v; renderSheet(); break;
-    case 'al-task': A.task = v; renderSheet(); break;
+    case 'al-task': A.stop = 'chal'; A.task = v; renderSheet(); break;
     case 'al-lvl': A.lvl = v; renderSheet(); break;
     case 'al-chk': A.chk = +v; renderSheet(); break;
     case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Dingus app on your phone'); break; }
@@ -563,7 +562,7 @@ function sleepAct(act, b) {
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
     case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }
     case 'al-del': { const id = A.id, old = S.sleep.alarms[id]; saveSleep({ alarms: { [id]: null } }); S.aed = null; closeSheet(); toast('Alarm deleted', () => saveSleep({ alarms: { [id]: old } })); break; }
-    case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, task: a.task || 'none', lvl: a.lvl || 'normal', chk: 0, ru: RUON ? 1 : 0 } })
+    case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, chk: 0, ru: RUON ? 1 : 0, ...stopForPhone(Object.assign({}, a, { on: true })) } })
       .then(() => toast('Test alarm in 8 seconds. Lock your phone to see it properly.')).catch(e => toast('Couldn’t start a test: ' + (e && e.message || 'error'))); break; }
     case 'gs-open': openGoSleep(); break;
     case 'gs-alarm': quickAlarm(SLP().wake); renderSheet(); break;

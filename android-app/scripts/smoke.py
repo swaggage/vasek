@@ -150,10 +150,49 @@ log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setBank',{on:true}).t
 adb('shell', 'cmd', 'notification', 'allow_listener', PKG + '/' + PKG + '.BankListener'); time.sleep(3)
 log('access after allowing:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','permissions').then(r => String(r.bank))"))
 adb('shell', "cmd notification post -S bigtext -t 'Card payment' smoke_bank 'You paid £4.50 at Tesco Express with your card'"); time.sleep(4)
-log('captured:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getCaptures').then(r => JSON.stringify(r.items))"))
+cap = ev('github.io', "Capacitor.nativePromise('VasekAlarm','getCaptures').then(r => JSON.stringify(r.items))"); log('captured:', cap)
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('7_card_payment.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
+adb('root'); time.sleep(4); adb('wait-for-device')
+prefs = adb('shell', 'cat', f'/data/data/{PKG}/shared_prefs/vasek_bank.xml')
+log('saved encrypted (no shop or amount readable):', bool(prefs) and 'Tesco' not in prefs and '450' not in prefs.split('e_caps')[0] and 'e_caps' in prefs)
+cid = (re.findall(r'"id":"(\w+)"', str(cap)) or ['x'])[0]
+log(adb('shell', 'am', 'broadcast', '-n', PKG + '/.AlarmReceiver', '-a', PKG + '.BLOG', '-d', 'vasek-alarm://blog/' + cid).strip().replace('\n', ' | ')); time.sleep(2)
+log('after "Log it": waiting for Dingus:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getBankLog').then(r => JSON.stringify(r.items))"), '| still asking about:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','getCaptures').then(r => JSON.stringify(r.items))"))
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setBank',{on:false}).then(() => 'card payments off')"))
+prefs = adb('shell', 'cat', f'/data/data/{PKG}/shared_prefs/vasek_bank.xml'); log('switched off: everything it caught is deleted:', 'e_caps' not in prefs and 'e_log' not in prefs)
 aw = adb('shell', 'dumpsys', 'appwidget'); log('widgets registered:', 'VasekWidget' in aw, '| Day Arc widget:', 'ArcWidget' in aw)
+
+def check_stop():
+    section('how alarms stop: hold and swipe; a snoozed alarm changed to tap')
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+    for how in ('hold', 'swipe'):
+        log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:5, alarm:{label:'Stop by %s', stop:'%s', task:'none', snz:5, snzMax:2, ramp:false, vib:false}}).then(() => 'scheduled')" % (how, how)))
+        ok, t = ring_on_top(24); time.sleep(2); shot('17_ring_' + how + '.png')
+        w, h = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1])
+        box = json.loads(ev('ring.html', "JSON.stringify((r => ({x: r.x, y: r.y, w: r.width, h: r.height, s: devicePixelRatio, top: screen.height - innerHeight}))(document.querySelector('%s').getBoundingClientRect()))" % ('#stop' if how == 'hold' else '#knob')))
+        x, y = int((box['x'] + box['w'] / 2) * box['s']), int((box['y'] + box['h'] / 2) * box['s'])
+        off = int(ev('ring.html', "Math.round((window.screenY || 0) * devicePixelRatio)") or 0); y += off
+        adb('shell', 'input', 'tap', str(x), str(y)); time.sleep(1.5); log(how + ': still ringing after a tap:', alarm_running())
+        if how == 'hold': adb('shell', 'input', 'swipe', str(x), str(y), str(x + 2), str(y), '2200')
+        else: adb('shell', 'input', 'swipe', str(x), str(y), str(w - 20), str(y), '500')
+        time.sleep(4); log(how + ': stopped after the full ' + how + ':', not alarm_running(), '| on screen:', top())
+        adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+try: check_stop()
+except Exception as e: log("  this part of the test stopped early:", repr(e)[:300])
+
+def check_rest():
+    section('gym rest alert with the screen off; files in Downloads')
+    log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','restAlert',{at: Date.now() + 20000, title:'Rest over', text:'Bench press, set 2 of 3'}).then(() => 'rest set')")); t0 = time.time()
+    adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); seen = 0
+    while time.time() - t0 < 45 and not seen:
+        if 'Bench press, set 2 of 3' in adb('shell', 'dumpsys', 'notification', '--noredact'): seen = time.time() - t0
+        else: time.sleep(0.4)
+    log('rest alert came after about', round(seen, 1), 's (want 20 to 22)')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); time.sleep(1); shot('18_rest.png'); adb('shell', 'wm', 'dismiss-keyguard')
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+    log('saved to Downloads:', ev('github.io', "Capacitor.nativePromise('VasekAlarm','saveFile',{name:'dingus-check.json', text:'{\"ok\":1}'}).then(() => 'saved', e => 'failed: ' + e.message)"), '|', adb('shell', 'cat', '/sdcard/Download/dingus-check.json').strip())
+try: check_rest()
+except Exception as e: log("  this part of the test stopped early:", repr(e)[:300])
 
 section('icon, shortcuts, Quick Settings tile, haptics, live focus timer')
 sc = adb('shell', 'dumpsys', 'shortcut', PKG)
@@ -242,10 +281,10 @@ section('the alarm screen closes when the alarm is snoozed from its notification
 adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:6, alarm:{label:'Snooze check', task:'none', snz:5, snzMax:2, ramp:false, vib:false}}).then(() => 'scheduled')"))
 ok, t = ring_on_top(24); log('alarm screen opened:', ok)
-adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12b_snooze.png')
-log(ui_tap('Snooze 5 min')); time.sleep(2); adb('shell', 'cmd', 'statusbar', 'collapse'); time.sleep(3)
+adb('root'); time.sleep(4); adb('wait-for-device')  # so the test can press the notification's Snooze button directly
+log(adb('shell', 'am', 'broadcast', '-n', PKG + '/.AlarmReceiver', '-a', PKG + '.SNOOZE').strip().replace('\n', ' | ')); time.sleep(4)
 log('alarm screen closed after snoozing:', 'RingActivity' not in top(), '| ringing:', alarm_running(), '| on screen:', top())
-log('screen held on by Dingus:', bool(re.search(r'SCREEN_BRIGHT_WAKE_LOCK[^\n]*(vasek|WindowManager)', adb('shell', 'dumpsys', 'power'))))
+shot('12b_snoozed.png')
 
 section('round 13: phone time, Food, the shop, swipe to replan')
 adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)

@@ -594,6 +594,17 @@ function saveLive(soon) {
   S.gliveAt = Date.now(); clearTimeout(S.glT);
   const go = () => mergeTo(LS.gym, 'glive', { live: S.glive ? clone(S.glive) : null });
   if (soon) S.glT = setTimeout(go, 700); else go();
+  restSync();
+}
+/* The rest timer with the phone locked or another app open: the phone rings by itself when the rest ends (phone app only).
+   While Dingus is on screen, gymTick makes the sound instead. */
+let RSIG = 0;
+function restNext(L) { for (const e of L.ex) { const j = e.sets.findIndex(z => !z.ok); if (j >= 0 && e.sets.some(z => z.ok)) return trS(exDef(e.x).n) + T2(', set ' + (j + 1) + ' of ' + e.sets.length, ', подход ' + (j + 1) + ' из ' + e.sets.length); } return T2('Time for your next set.', 'Пора делать следующий подход.'); }
+function restSync() {
+  if (!natHas('restAlert')) return;
+  const L = S.glive, now = Date.now(), at = L && L.re && L.re > now ? L.re : 0; if (at === RSIG) return;
+  const over = !at && RSIG && RSIG <= now; RSIG = at; if (over) return; // it ended by itself: leave the notification up
+  nat('restAlert', at ? { at, title: T2('Rest over', 'Отдых окончен'), text: restNext(L) } : { at: 0 }).catch(() => {});
 }
 const blankSet = () => ({ w: '', r: '', ok: false, pr: false });
 function gStart(pid) {
@@ -666,6 +677,7 @@ function gSet(i, j) {
   saveLive(); render();
 }
 function gymTick() {
+  restSync();
   const L = S.glive; if (!L) return;
   const now = Date.now(), el = $('#g-el'); if (el) el.textContent = mmss(now - L.s);
   const hb = $('#hub-gel'); if (hb) hb.textContent = mmss(now - L.s);
@@ -675,7 +687,9 @@ function gymTick() {
     if (pb) pb.style.width = Math.max(0, Math.min(100, left / 10 / Math.max(1, L.rt))) + '%';
     if (bar) bar.classList.toggle('off', left <= 0);
     if (left <= 0) {
-      L.re = null; saveLive(true); chime('break');
+      L.re = null; saveLive(true);
+      if (natHas('restAlert') && (document.hidden || left < -4000)) return; // the phone has already told you
+      chime('break');
       try { navigator.vibrate && navigator.vibrate([180, 90, 180]); } catch (_) {}
       if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
         try { navigator.serviceWorker.ready.then(r => r.showNotification('Rest over', { body: 'Time for your next set.', icon: 'icon-192.png', tag: 'vasek-rest' })); } catch (_) {}

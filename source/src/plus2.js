@@ -55,9 +55,28 @@ function goalHTML() {
 }
 
 /* ---------- card payments from bank notifications (phone app) ---------- */
-async function bankSync() {
-  if (!NATIVE || !S.settings.bank) return;
+async function bankSync(last) {
+  if (!NATIVE || !(S.settings.bank || last)) return;
+  await bankLogged();
   try { const r = await nat('getCaptures'); const L = (r && r.items) || []; const sig = JSON.stringify(L); if (sig !== S.capSig) { S.capSig = sig; S.caps = L; scheduleRender(); } } catch (_) {}
+}
+// "Log it" pressed on the notification: the phone kept the payment, and here it joins your spending. Its id makes sure of once.
+async function bankLogged() {
+  if (!natHas('getBankLog') || !LS.months || S.capBusy) return;
+  S.capBusy = true;
+  try {
+    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
+    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id]) continue; putTx(id, t); made.push([id, m, t]); }
+    if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
+    if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbp(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
+  } catch (_) {}
+  S.capBusy = false;
+}
+function capTx(c) { const n = cap(String(c.who || 'Card payment').slice(0, 60)); return { k: 'out', p: c.p, c: guessCat(n), n, d: V.ymd(new Date(c.at)), at: c.at }; }
+function bankOff() { // what you already said to log is saved first; everything else caught on the phone is deleted
+  bankSync(true).then(() => nat('setBank', { on: false })).then(() => { S.caps = []; S.capSig = ''; scheduleRender(); refreshPerm(); }).catch(() => {});
+  S.settings.bank = false; saveSettings(); renderSheet(); scheduleRender();
+  toast('Turned off, and the payments it had caught are deleted');
 }
 function capsCard() {
   const L = (S.caps || []).slice(0, 5); if (!L.length || !S.settings.bank) return '';
@@ -66,15 +85,17 @@ function capsCard() {
 }
 function capLog(id) {
   const c = (S.caps || []).find(x => x.id === id); if (!c) return;
-  const d = V.ymd(new Date(c.at)), n = cap(String(c.who || 'Card payment').slice(0, 60)), tid = newId(), t = { k: 'out', p: c.p, c: guessCat(n), n, d, at: c.at };
-  putTx(tid, t); capDrop(id); toast('Logged ' + gbp(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(d)));
+  const t = capTx(c), tid = 'cp' + c.id;
+  putTx(tid, t); capDrop(id); toast('Logged ' + gbp(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
 }
 function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSig = ''; nat('dropCapture', { id }).catch(() => {}); scheduleRender(); }
 function bankSetHTML() {
   if (!NATIVE || !areaOn('money')) return '';
   const on = !!S.settings.bank, P = S.perm || {};
-  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When your bank app shows a payment notification, Dingus asks “Log £4.50 at Tesco?”. Nothing is logged until you tap, and nothing leaves your phone except what you log.</small></span></label>` +
-    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') + '</div>';
+  return `<div class="fld"><span class="lb">Card payments</span><label class="tog"><input type="checkbox" id="s-bank"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Offer to log card payments</b><small>When you pay by card, Dingus asks “Log £4.50 at Tesco?”, and one tap adds it. Nothing is added until you tap.</small></span></label>` +
+    (on && P.bank === false ? '<button class="btn" data-act="cap-perm">Allow notification access</button><p class="note-s">Android asks you to switch Dingus on under “Notification access”. It only reads notifications from banking and wallet apps.</p>' + BANKHELP : '') +
+    (on ? `<p class="note-s">${T2('It only looks at notifications from banking and wallet apps:', 'Он смотрит только уведомления банков и кошельков:')} <span translate="no">Revolut, Monzo, Starling, Barclays, HSBC, Lloyds, Halifax, NatWest, RBS, Santander, Nationwide, first direct, TSB, Metro, Chase, Curve, Monese, Google Wallet, Samsung Wallet</span>. ${natHas('getBankLog') ? T2('It keeps the amount, the shop and the time, encrypted on this phone, never your balance or account number.', 'Он хранит только сумму, магазин и время, в зашифрованном виде на этом телефоне. Баланс и номер счёта не сохраняются.') : ''}</p>` +
+      (natHas('getBankLog') ? '' : `<p class="note-s stold">${T2('One-tap logging needs the newest phone app.', 'Для записи одним нажатием нужна новая версия приложения.')} <button class="lnk" data-act="app-get">Get it</button></p>`) + '<button class="btn" data-act="cap-off">Turn off and delete captured payments</button>' : '') + '</div>';
 }
 
 /* ---------- Shopping ---------- */
@@ -232,6 +253,7 @@ function plusAct2(act, b, v) {
     case 'gl-del': { const id = S.pgl.id, old = M().goals[id]; saveMoney({ goals: { [id]: null } }); closeSheet(); toast('Goal deleted', () => saveMoney({ goals: { [id]: old } })); break; }
     case 'cap-log': capLog(v); break;
     case 'cap-no': capDrop(v); break;
+    case 'cap-off': bankOff(); break;
     case 'cap-perm': nat('openSettings', { what: 'listener' }).catch(() => {}); setTimeout(refreshPerm, 4000); break;
     case 'sp-st': S.shopSt = v || ''; render(); break;
     case 'sp-share': shareList(); break;
@@ -264,7 +286,7 @@ function plusChange2(e) {
   if (t.dataset && t.dataset.cal) { const part = { cals: { [t.dataset.cal]: { on: t.checked } } }; S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); render(); return true; }
   if (id === 's-msum') { S.settings.msum = t.checked; saveSettings(); remindSync(); return true; }
   if (id === 's-quiet') { S.settings.quiet = t.checked; saveSettings(); remindSync(); return true; }
-  if (id === 's-bank') { S.settings.bank = t.checked; saveSettings(); nat('setBank', { on: t.checked }).then(refreshPerm).catch(() => {}); if (t.checked && (S.perm || {}).bank === false) nat('openSettings', { what: 'listener' }).catch(() => {}); renderSheet(); return true; }
+  if (id === 's-bank') { if (!t.checked) { bankOff(); return true; } S.settings.bank = true; saveSettings(); nat('setBank', { on: true }).then(refreshPerm).catch(() => {}); if (t.checked && (S.perm || {}).bank === false) nat('openSettings', { what: 'listener' }).catch(() => {}); renderSheet(); return true; }
   return delightChange(e) || ['gl-n', 'gl-t', 'gl-add', 'cal-n', 'cal-u', 'lc-n', 'lc-num', 'it-p', 'it-nt', 'cd-n', 'cd-t'].includes(id);
 }
 function plusSheet2(k) {

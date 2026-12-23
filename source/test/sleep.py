@@ -65,7 +65,7 @@ async def main():
         await page.click('.tabs [data-act=plus]'); print('+ types:', await page.locator('#qtypes .qt').all_inner_texts()); await shot(page, 'p0_plus')
         await page.click('#qtypes [data-v=alarm]'); await page.wait_for_timeout(300)
         print('alarm sheet:', (await txt(page, '#sheet'))[:200]); await shot(page, 'p1_alarm'); await audit(page, 'alarm editor')
-        await page.fill('#al-time', '07:30'); await page.click('[data-act=al-task][data-v=math]'); await page.click('[data-act=al-chk][data-v="5"]')
+        await page.fill('#al-time', '07:30'); await page.click('[data-act=st-own][data-v=chal]'); await page.click('[data-act=al-task][data-v=math]'); await page.click('[data-act=al-chk][data-v="5"]')
         await page.click('[data-act=al-sound]'); await page.wait_for_timeout(150); print('picked sound:', await txt(page, '[data-act=al-sound]'))
         await page.click('[data-act=al-save]'); await page.wait_for_timeout(400)
         print('toast:', await txt(page, '#toastMsg'))

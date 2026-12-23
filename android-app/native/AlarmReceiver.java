@@ -22,6 +22,10 @@ public class AlarmReceiver extends BroadcastReceiver {
         switch (act) {
             case Intent.ACTION_BOOT_COMPLETED:
             case Intent.ACTION_MY_PACKAGE_REPLACED:
+                AlarmStore.scheduleAll(c);
+                for (String m : AlarmStore.missedReminders(c)) remind(c, m, true);
+                AlarmStore.scheduleReminders(c);
+                break;
             case Intent.ACTION_TIME_CHANGED:
             case Intent.ACTION_TIMEZONE_CHANGED:
             case "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED":
@@ -42,7 +46,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 if (s == null || id == null || !id.equals(s.optString("id"))) break;
                 AlarmStore.putObj(c, "snoozed", null);
                 AlarmStore.cancelNote(c, AlarmStore.N_SNOOZED);
-                JSONObject a = s.optJSONObject("alarm");
+                JSONObject a = AlarmStore.fresh(c, s.optJSONObject("alarm"));
                 if (a != null) AlarmService.start(c, a, s.optInt("n"), "snooze");
                 break;
             }
@@ -71,7 +75,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 break;
             }
             case AlarmStore.A_RECHECK: {
-                JSONObject a = AlarmStore.obj(c, "check");
+                JSONObject a = AlarmStore.fresh(c, AlarmStore.obj(c, "check"));
                 AlarmStore.putObj(c, "check", null);
                 AlarmStore.cancelNote(c, AlarmStore.N_CHECK);
                 if (a == null) break;
@@ -88,7 +92,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 AlarmStore.up(c);
                 break;
             case AlarmStore.A_REMIND:
-                remind(c, id);
+                remind(c, id, false);
                 break;
             case AlarmStore.A_RDONE:
                 if (id != null) AlarmStore.reminderDone(c, id);
@@ -96,21 +100,36 @@ public class AlarmReceiver extends BroadcastReceiver {
             case AlarmStore.A_RSNOOZE:
                 if (id != null) AlarmStore.reminderSnooze(c, id);
                 break;
+            case AlarmStore.A_RACT:
+                if (id != null) AlarmStore.reminderAct(c, id);
+                break;
+            case AlarmStore.A_REST:
+                AlarmStore.restOver(c);
+                break;
+            case AlarmStore.A_BLOG:
+                if (id != null) BankListener.logIt(c, id);
+                break;
+            case AlarmStore.A_BDROP:
+                if (id != null) BankListener.drop(c, id);
+                break;
             default:
                 break;
         }
     }
 
-    private void remind(Context c, String id) {
+    private void remind(Context c, String id, boolean late) {
         if (id == null) return;
         JSONObject it = AlarmStore.find(AlarmStore.arr(c, "reminders"), id);
         if (it == null) it = AlarmStore.find(AlarmStore.arr(c, "rsnooze"), id); // one you snoozed
         if (it == null || AlarmStore.doneAlready(c, it)) return;
+        AlarmStore.fired(c, id);
+        String text = it.optString("text", "");
+        if (late && it.optBoolean("timed")) text = (AlarmStore.ru(c) ? "Телефон был выключен в " : "Your phone was off at ") + AlarmStore.hhmm(it.optLong("at"));
         String key = it.optString("orig", id); // a snoozed one replaces the notification it came from
         boolean bed = "sleep".equals(it.optString("kind"));
         String url = bed ? (key.startsWith("lo") ? "vasek://sleepnow" : "vasek://sleep") : "vasek://open";
         NotificationCompat.Builder b = AlarmStore.note(c, bed ? AlarmStore.CH_BED : AlarmStore.CH_TASK, R.drawable.ic_stat_vasek,
-                it.optString("title", "Dingus"), it.optString("text", ""))
+                it.optString("title", "Dingus"), text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(bed ? NotificationCompat.CATEGORY_REMINDER : NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)
@@ -121,6 +140,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             if (a == null) continue;
             String what = a.optString(0), label = a.optString(1);
             if ("done".equals(what)) b.addAction(0, label, AlarmStore.upd(c, AlarmStore.A_RDONE, key));
+            else if ("today".equals(what) || "drop".equals(what)) b.addAction(0, label, AlarmStore.upd(c, AlarmStore.A_RACT, what + ":" + key));
             else if (what.startsWith("snz:")) b.addAction(0, label, AlarmStore.upd(c, AlarmStore.A_RSNOOZE, what.substring(4) + ":" + key));
         }
         if (acts != null) AlarmStore.rememberShown(c, it, key);

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing goes to Google's phone backup: everything you save is in your own Dingus account. Moving to a new phone may
+     copy the rest, but never the card payments waiting to be logged (their key can't leave this phone anyway). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="vasek_bank.xml" />
+    </device-transfer>
+</data-extraction-rules>
