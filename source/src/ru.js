@@ -19,6 +19,7 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+money is locked|деньги закрыты
 Switch it on in the phone app|Включи это в приложении на телефоне
 Phone time comes from the Dingus phone app. Switch it on there and it shows here too.|Время в телефоне приходит из приложения Dingus на телефоне. Включи его там, и оно появится здесь.
 =Last 30 days|Последние 30 дней
@@ -1340,7 +1341,7 @@ const RUP = [
   [/^Good morning · (.+)$/, 'Доброе утро · $1'],
   [/^(.+) free trial ends in 3 days$/, 'Пробный период $1 закончится через 3 дня'], [/^(.+) renews tomorrow$/, '$1: продление завтра'],
   [/^Then (£[\d,.]+) (.+)\. Cancel before (.+) if you don’t want it\.$/, (m, a, b, c) => 'Потом ' + a + ' ' + ({ 'a week': 'в неделю', 'a month': 'в месяц', 'every 3 months': 'каждые 3 месяца', 'a year': 'в год' }[b] || ruT(b)) + '. Отмени до ' + c + ', если не нужно.'],
-  [/^(£[\d,.]+) will go out on (.+)\.$/, '$1 спишется $2.'],
+  [/^(£[\d,.]+) will go out on (.+)\.$/, '$1 спишется $2.'], [/^The payment goes out on (.+)\.$/, 'Платёж спишется $1.'], [/^Cancel before (.+) if you don’t want it\.$/, 'Отмени до $1, если не нужно.'],
   [/^(.+) done\. Enjoy the rest of your day\.$/, '$1 — готово. Отдыхай!'],
   [/^until (\d\d:\d\d)$/, 'до $1'], [/^Your day starts at (\d\d:\d\d)\. Sleep is the best thing you can do now\.$/, 'Твой день начинается в $1. Сейчас лучше всего спать.'],
   [/^Your energy today: (.+)$/, (m, a) => 'Твоя энергия сегодня: ' + ruT(a)],

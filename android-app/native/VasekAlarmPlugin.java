@@ -3,15 +3,19 @@ package com.vasek.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.KeyguardManager;
 import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.os.VibrationEffect;
@@ -495,5 +499,61 @@ public class VasekAlarmPlugin extends Plugin {
                 call.reject("Couldn't save: " + e.getMessage());
             }
         }).start();
+    }
+
+    /**
+     * "Is it you?" before Money opens: fingerprint, face, or the phone's own PIN, pattern or password. Android asks and
+     * answers yes or no; Dingus never sees any of it. why: 'none' when the phone has no screen lock at all.
+     */
+    @PluginMethod
+    public void unlock(final PluginCall call) {
+        final Activity a = getActivity();
+        final KeyguardManager km = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        if (a == null || km == null) { call.reject("Not on screen"); return; }
+        if (!km.isDeviceSecure()) { answer(call, false, "none"); return; }
+        final String title = call.getString("title", "Dingus"), text = call.getString("text", "");
+        if (Build.VERSION.SDK_INT < 29) { // before Android 10 the phone's own unlock screen does it
+            Intent i = km.createConfirmDeviceCredentialIntent(title, text);
+            if (i == null) answer(call, false, "none"); else startActivityForResult(call, i, "unlocked");
+            return;
+        }
+        a.runOnUiThread(() -> {
+            try {
+                BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title).setSubtitle(text);
+                if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                else b.setDeviceCredentialAllowed(true);
+                b.build().authenticate(new CancellationSignal(), a.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { answer(call, true, ""); }
+
+                    @Override
+                    public void onAuthenticationError(int code, CharSequence why) { answer(call, false, "error " + code); }
+                });
+            } catch (Exception e) {
+                answer(call, false, "error");
+            }
+        });
+    }
+
+    @ActivityCallback
+    private void unlocked(PluginCall call, ActivityResult r) {
+        if (call != null) answer(call, r.getResultCode() == Activity.RESULT_OK, "");
+    }
+
+    private static void answer(PluginCall call, boolean ok, String why) {
+        JSObject o = new JSObject();
+        o.put("ok", ok);
+        o.put("why", why);
+        call.resolve(o);
+    }
+
+    /** While Money is locked with your fingerprint, Dingus is blank in the recent-apps view. */
+    @PluginMethod
+    public void setPrivate(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        MainActivity.prefs(getContext()).edit().putBoolean("private", on).apply();
+        final Activity a = getActivity();
+        if (a != null) a.runOnUiThread(() -> MainActivity.recents(a));
+        call.resolve();
     }
 }

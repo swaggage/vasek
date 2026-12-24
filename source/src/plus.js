@@ -123,7 +123,7 @@ function weekReviewHTML() {
   tiles.push([hm(A.f), 'of focus', cmp(A.f, B.f, hm)]);
   if (areaOn('gym')) tiles.push([A.w, A.w === 1 ? 'workout' : 'workouts', cmp(A.w, B.w, String) + (A.pr ? ' · ' + plural(A.pr, 'new best') : '')]);
   if (areaOn('sleep') && A.slAvg != null) tiles.push([hm(A.slAvg), 'asleep a night, on average', B.slAvg != null ? cmp(A.slAvg, B.slAvg, hm) : '']);
-  if (areaOn('money')) tiles.push([gbp(A.m, true), 'spent', cmp(A.m, B.m, x => gbp(x, true))]);
+  if (areaOn('money') && !mHid()) tiles.push([gbp(A.m, true), 'spent', cmp(A.m, B.m, x => gbp(x, true))]);
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
@@ -133,7 +133,7 @@ function weekReviewHTML() {
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
   h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.</p></div>`;
   h += `<div class="card"><h2 class="ch">Last week<span class="cn">${V.ddmm(lmon)} to ${V.ddmm(V.addDays(lmon, 6))}</span></h2><div class="rvt sm">` +
-    [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') ? [[gbp(BF.m, true), 'spent']] : [])
+    [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') && !mHid() ? [[gbp(BF.m, true), 'spent']] : [])
       .map(([v, l]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span></div>`).join('') + '</div></div>';
   return h;
 }
@@ -246,7 +246,7 @@ function morningText(d) {
   if (ev.length) bits.push(plural(ev.length, 'event') + (R ? ', первое в ' : ', first ') + V.fromMin(ev[0].s) + ' ' + ev[0].t);
   if (H.length) bits.push(R ? 'не отмечено: ' + plural(H.length, 'habit') : plural(H.length, 'habit') + ' to tick');
   const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? (R ? ' сегодня' : ' today') : n === 1 ? (R ? ' завтра' : ' tomorrow') : (R ? ' через ' + plural(n, 'day') : ' in ' + n + ' days'))); }
-  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + ' ' + gbp(x.s.p)).join(', ') + (R ? ' сегодня' : ' today')); }
+  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + (mlPriv() ? '' : ' ' + gbpX(x.s.p))).join(', ') + (R ? ' сегодня' : ' today')); }
   if (areaOn('sleep')) bits.push((R ? 'Кофе до ' : 'Coffee until ') + cafTime() + (R ? ', отбой ' : ', lights out ') + V.fromMin(sleepTimes().lo));
   return bits.join(' · ');
 }
@@ -264,7 +264,7 @@ function billItems(now) {
   const out = []; if (!areaOn('money') || !S.money) return out;
   for (const x of subsDue(todayStr(), V.addDays(todayStr(), 10))) {
     const lead = x.s.trial ? 3 : 1, at = atMin(V.addDays(x.d, -lead), 18 * 60);
-    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: x.s.trial ? 'Then ' + gbp(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbp(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
+    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: mlPriv() ? (x.s.trial ? 'Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : 'The payment goes out on ' + shortDay(x.d) + '.') : x.s.trial ? 'Then ' + gbpX(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbpX(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
   }
   return out;
 }

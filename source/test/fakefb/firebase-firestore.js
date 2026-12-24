@@ -14,3 +14,4 @@ export const setDoc = async (r, d, o) => { data.set(r.path, o && o.merge ? dm(da
 export const updateDoc = async (r, d) => { data.set(r.path, Object.assign({}, data.get(r.path), d)); ping(); };
 export const deleteDoc = async r => { data.delete(r.path); ping(); };
 export const getDoc = async r => dsnap(r);
+export const runTransaction = async (fs, fn) => { const W = []; const r = await fn({ get: async r => dsnap(r), set: (r, d) => { W.push([r.path, JSON.parse(JSON.stringify(d))]); } }); W.forEach(([p, d]) => data.set(p, d)); ping(); return r; };

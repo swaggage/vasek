@@ -19,6 +19,7 @@
      (Balban et al., Cell Reports Medicine 2023), plus box and 4-7-8 breathing.
    Data, all under data/users/<uid>/ (nothing here is shared with anyone):
      money                  { bal:{p,d,at}, pay:{d,p}, subs:{id:{n,p,cyc,day,next,trial,c,at}}, learn:{word:category} }
+     (once Money is encrypted, both hold "e" instead: see lock.js)
      money/months/<YYYY-MM> { tx:{id:{k:'out'|'in', p:pence, c:category, n:note, d:'YYYY-MM-DD', at:ms, s?:subId}} }
      shop                   { items:{id:{n,q,c,done,at}}, hist:{key:{n,c,k:count,t:ms}}, cat:{key:aisle} }
      gym                    { plans:{id:{n,ex:[{x,sets,rest}],at,last}}, custom:{id:{n,g,k,rest}}, live:{workout in progress}|null }
@@ -45,7 +46,7 @@ const LP = { // extra icons (24px grid, stroked)
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
-  share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
+  share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7', lock: 'M6 11h12v9H6zM8.5 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500',
 };
 const lico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${LP[k] || ICONS[k] || LP.dots}"/></svg>`;
 const kept = o => Object.entries(o || {}).filter(([, v]) => v && typeof v === 'object');
@@ -70,15 +71,9 @@ function lifeConnect(db, uid) {
     LS.gym = db.doc('data/users/' + uid + '/gym'); LS.gmonths = LS.gym.collection('months');
   } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
-  LS.money.onSnapshot(s => {
-    const x = s.data() || {};
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
-    moneyCatchUp(); redraw();
-  }, () => {});
-  LS.months.onSnapshot(s => {
-    const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.tx) || {}; }
-    S.mtx = m; S.mtxLoaded = true; moneyCatchUp(); redraw();
-  }, () => {});
+  VL.keys = keysLoad(); // Money may be encrypted: lock.js opens it and fills S.money and S.mtx
+  LS.money.onSnapshot(s => { if (!s.exists && s.metadata && s.metadata.fromCache && lsGet('vasek.menc')) return; vlTake(s.data() || {}, null); }, () => {}); // offline with nothing kept here isn't the same as empty
+  LS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); }, () => {});
   LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
   LS.gym.onSnapshot(s => {
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
@@ -92,14 +87,15 @@ function lifeConnect(db, uid) {
 }
 
 /* ---------- navigation ---------- */
-function lifeGo(sub) {
+function lifeGo(sub, quiet) {
   if (sub === 'insights' || sub === 'year') { S.rvt = sub === 'year' ? 'year' : 'patterns'; sub = 'review'; }
   S.view = 'life'; S.life = sub || null; S.night = false;
-  render();
+  render(); if (sub === 'money' && !quiet && VL.pref === 'n' && mLocked()) mUnlock(); // on the phone, asked for straight away
   const lv = $('#main .lv'); if (lv) lv.scrollTop = 0;
 }
 function lifeHead() {
   const L = S.life;
+  if (L === 'money' && mHid()) return { h1: 'Money', sub: mHead() };
   if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + ' left today' : gbp(-sf.left) + ' over today') : 'Spending and subscriptions' }; }
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
@@ -125,6 +121,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
     `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep', food: 'Food', phone: 'Phone time' }[k]}</b>${extra}</span>` +
     `<span class="ht-n num">${big}</span><span class="ht-l">${label}</span><span class="ht-s">${sub}</span></button>`;
   if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
+  if (k === 'money' && mHid()) return tile('lock', '£•••', mHead(), vlMiss() ? T2('Tap to type it', 'Нажми, чтобы ввести') : T2('Tap to open', 'Нажми, чтобы открыть'));
   if (k === 'money') { const sf = safe(), wk = weekSpent();
     return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
@@ -137,7 +134,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
     : tile('rest', T.big, T.label, esc(T.sub));
 }
 function hubHTML() {
-  const on = AREAS.map(a => a[0]).filter(areaOn), A = areaOn('money') ? subAlerts() : [];
+  const on = AREAS.map(a => a[0]).filter(areaOn), A = areaOn('money') && !mHid() ? subAlerts() : [];
   let h = on.length ? '<div class="hub">' + on.map(k => areaTile(k)).join('') + '</div>' : '';
   if (A.length) h += `<div class="card"><h2 class="ch">Payments coming up</h2>${A.map(x => subRow(x.s)).join('')}</div>`;
   return h + hubMore();
@@ -187,7 +184,8 @@ function pence(v) {
   const p = +m[1] * 100 + (m[2] ? +(m[2] + '0').slice(0, 2) : 0);
   return neg ? -p : p;
 }
-function gbp(p, short) {
+const gbp = (p, short) => mHid() ? '£•••' : gbpX(p, short); // hidden while Money is locked, wherever it's shown
+function gbpX(p, short) { // for amounts that aren't part of Money, like prices on the shopping list, or that you've just typed
   const v = Math.abs(p || 0) / 100;
   const s = short && (v >= 100 || Number.isInteger(v)) ? Math.round(v).toLocaleString('en-GB') : v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (p < 0 ? '−' : '') + '£' + s;
@@ -198,14 +196,16 @@ function allTx() {
   for (const m in S.mtx) for (const [id, t] of kept(S.mtx[m])) if (t.d && t.p) out.push(Object.assign({}, t, { id, m }));
   return out.sort((a, b) => b.d.localeCompare(a.d) || (b.at || 0) - (a.at || 0));
 }
-function saveMoney(part) { S.money = deep(M(), part); mergeTo(LS.money, 'money', part); scheduleRender(); }
+function saveMoney(part) { if (vlStop()) return; S.money = deep(M(), part); moneyPut(part); scheduleRender(); }
 function putTx(id, t) {
+  if (vlStop()) return;
   const m = ymOf(t.d); S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: t });
-  mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: { [id]: t } }); scheduleRender();
+  txPut(m, { [id]: t }); scheduleRender();
 }
 function dropTx(id, m) {
+  if (vlStop()) return;
   S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: null });
-  mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: { [id]: null } }); scheduleRender();
+  txPut(m, { [id]: null }); scheduleRender();
 }
 // A spend counts against the balance if it happened after the balance was typed in (earlier ones are already in it)
 const counts = (t, b) => !b || t.d > b.d || (t.d === b.d && (t.at || 0) > (b.at || 0));
@@ -268,6 +268,7 @@ function moneyCatchUp() {
   if (n) setTimeout(() => toast(n === 1 ? 'A subscription payment was added to your spending.' : n + ' subscription payments were added to your spending.'), 900);
 }
 function moneyHTML() {
+  if (mHid()) return lockPage();
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
   if (!S.money) h += '<div class="card"><p class="muted ldrow">' + LOADER + 'Loading…</p></div>';
@@ -285,7 +286,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
+  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -365,6 +366,7 @@ function spendHTML() {
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="m-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="m-save">${L.id ? 'Save' : out ? 'Log it' : 'Add it'}</button></div>`;
 }
 function spendSave() {
+  if (vlStop()) return;
   const L = S.lsh, p = pence(L.amt);
   if (!p || p < 0) { toast('Type an amount, like 4.50'); const el = $('#m-amt'); if (el) el.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(L.d || '')) L.d = todayStr();
@@ -377,7 +379,7 @@ function spendSave() {
   const w = noteWords(L.note)[0];
   if (L.k === 'out' && L.c && w && L.c !== guessCat(L.note)) saveMoney({ learn: { [w]: L.c } }); // remember "pret" = Eating out
   closeSheet();
-  if (!L.id) toast((L.k === 'in' ? 'Added ' : 'Logged ') + gbp(p) + (L.k === 'in' ? '' : ' · ' + mcat(c).n), () => dropTx(id, ymOf(t.d)));
+  if (!L.id) toast((L.k === 'in' ? 'Added ' : 'Logged ') + gbpX(p) + (L.k === 'in' ? '' : ' · ' + mcat(c).n), () => dropTx(id, ymOf(t.d)));
 }
 function openMoneySetup() {
   const m = M(), bal = balanceNow();
@@ -533,13 +535,13 @@ function shopHTML() {
   }
   if (list) h += `<div class="card slist">${list}</div>`;
   const tro = done.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0);
-  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbp(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
+  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
     `<div class="sp-f"><button class="btn pri wide" data-act="sp-done">${lico('pound')}Done shopping, log what I spent</button></div>`;
   return h;
 }
 function shopRow(x) {
   return `<div class="srow${x.done ? ' done' : ''}" data-iid="${esc(x.id)}"><button class="tick" data-act="sp-tick" aria-label="${x.done ? 'Put back on the list' : 'Got it'}" style="${tone(COLORS.peach)}"><i>${I.check}</i></button>` +
-    `<button class="st" data-act="sp-edit"><b translate="no">${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}${x.nt || (x.st && !S.shopSt) ? `<small>${esc([x.nt, S.shopSt ? '' : x.st].filter(Boolean).join(' · '))}</small>` : ''}${x.p ? `<span class="pr num">${gbp(x.p * (x.q || 1))}</span>` : ''}</button></div>`;
+    `<button class="st" data-act="sp-edit"><b translate="no">${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}${x.nt || (x.st && !S.shopSt) ? `<small>${esc([x.nt, S.shopSt ? '' : x.st].filter(Boolean).join(' · '))}</small>` : ''}${x.p ? `<span class="pr num">${gbpX(x.p * (x.q || 1))}</span>` : ''}</button></div>`;
 }
 function itemHTML() {
   const L = S.lsh;
@@ -907,7 +909,7 @@ function lifePreview(q, pv) {
     pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><b class="empty-t">Add an amount, like 4.50 ${esc(q.title)}</b></div><p>Start with + for money coming in.</p>`;
   } else {
     const c = mcat(q.c);
-    pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS[c.c])}">${lico(c.i)}</span><b>${q.k === 'in' ? '+' : ''}${gbp(q.p)}${q.note ? ' · ' + esc(q.note) : ''}</b></div><div class="chips">` +
+    pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS[c.c])}">${lico(c.i)}</span><b>${q.k === 'in' ? '+' : ''}${gbpX(q.p)}${q.note ? ' · ' + esc(q.note) : ''}</b></div><div class="chips">` +
       `<button type="button" class="chip" data-act="qa-medit">${lico(q.k === 'in' ? 'pound' : 'bag')}<span>${q.k === 'in' ? 'Money in' : 'Spent'}</span></button>` +
       (q.k === 'in' ? '' : `<button type="button" class="chip" data-act="qa-medit">${lico(c.i)}<span>${c.n}</span></button>`) +
       `<button type="button" class="chip" data-act="qa-medit">${I.cal}<span>Today</span></button></div>` +
@@ -926,10 +928,10 @@ function lifeSubmit(q) {
     toast(n ? 'Added ' + plural(n, 'item') : 'Already on your list');
     return true;
   }
-  if (q.need || !LS.money) return false;
+  if (q.need || !LS.money || vlStop()) return false;
   const id = newId(), t = { k: q.k, p: q.p, c: q.c, n: q.note.slice(0, 80), d: todayStr(), at: Date.now() };
   putTx(id, t);
-  toast((q.k === 'in' ? 'Added ' : 'Logged ') + gbp(q.p) + (q.k === 'in' ? '' : ' · ' + mcat(q.c).n), () => dropTx(id, ymOf(t.d)));
+  toast((q.k === 'in' ? 'Added ' : 'Logged ') + gbpX(q.p) + (q.k === 'in' ? '' : ' · ' + mcat(q.c).n), () => dropTx(id, ymOf(t.d)));
   return true;
 }
 
@@ -939,7 +941,7 @@ function lifeSubmit(q) {
 function alertTile(x) {
   const { s, n } = x, big = n === 0 ? '!' : n;
   const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : 'Renews tomorrow';
-  return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)} · ${gbp(s.p)}</span></span></button>`;
+  return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)}${mHid() ? '' : ' · ' + gbp(s.p)}</span></span></button>`;
 }
 function lifeTiles() { return !areaOn('money') ? '' : subAlerts().slice(0, 3).map(alertTile).join(''); }
 function lifeBlock() { const A = areaOn('money') ? subAlerts() : []; return A.length ? `<div class="dues"><div class="hab-h"><h2>Payments <span class="n">${A.length}</span></h2></div><div class="due-l">${A.map(alertTile).join('')}</div></div>` : ''; }
@@ -990,7 +992,7 @@ function sharedHTML() {
     `<div class="seg sm">${[['today', 'Today'], ['week', 'This week'], ['none', 'No date']].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +
     `<button class="btn${many || L.p ? '' : ' pri'} wide" data-act="sh-task">Add task</button></div>` +
     (L.items.length ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peach)}">${lico('cart')}</span><span><b>On the shopping list</b><small>${esc(L.items.slice(0, 6).map(i => i.n).join(', ') + (L.items.length > 6 ? '…' : ''))}</small></span></div><button class="btn${many && !L.p ? ' pri' : ''} wide" data-act="sh-shop">Add ${plural(L.items.length, 'item')}</button></div>` : '') +
-    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>As spending</b><small>${gbp(L.p)}, today</small></span></div><button class="btn pri wide" data-act="sh-spend">Log ${gbp(L.p)}</button></div>` : '');
+    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>As spending</b><small>${gbpX(L.p)}, today</small></span></div><button class="btn pri wide" data-act="sh-spend">Log ${gbpX(L.p)}</button></div>` : '');
 }
 function sharedTitle() {
   const L = S.lsh, first = (L.text.split('\n').map(x => x.trim()).find(Boolean) || '');
@@ -1012,6 +1014,7 @@ function lifeSheet(k) {
     : k === 'exm' ? exmHTML() : k === 'wview' ? wviewHTML() : k === 'sleepset' ? sleepSetHTML() : k === 'shared' ? sharedHTML() : '';
 }
 function lifeClose(was) {
+  if (was === 'mlock') S.lk = null; // a code on screen is forgotten here
   if (was === 'breathe' && S.br) { clearTimeout(S.br.t); S.br = null; }
   if (LIFE_SHEETS.has(was)) { S.lsh = null; S.lpick = null; S.lplan = null; }
 }
@@ -1049,8 +1052,9 @@ function lifeAct(act, b) {
     case 'sp-skip': { const n = clearTicked(); closeSheet(); toast(plural(n, 'item') + ' cleared'); break; }
     case 'sp-donesave': {
       const p = pence(L.amt); if (!p || p < 0) { toast('Type what you paid, like 23.40'); break; }
+      if (vlStop()) break;
       const n = clearTicked(), id = newId(), t = { k: 'out', p, c: 'groc', n: (L.store.trim() || 'Food shop') + ' · ' + plural(n, 'item'), d: todayStr(), at: Date.now() };
-      putTx(id, t); closeSheet(); toast('Logged ' + gbp(p) + ' as groceries', () => dropTx(id, ymOf(t.d))); break;
+      putTx(id, t); closeSheet(); toast('Logged ' + gbpX(p) + ' as groceries', () => dropTx(id, ymOf(t.d))); break;
     }
     case 'it-q': L.q = Math.max(1, Math.min(99, L.q + num(v))); renderSheet(); break;
     case 'it-aisle': L.c = v; renderSheet(); break;
@@ -1158,13 +1162,15 @@ function lifeKey(e) {
 
 /* ---------- backup ---------- */
 function lifeExport() {
-  return { money: S.money, moneyMonths: S.mtx, shop: S.shop, gym: S.gym ? { plans: S.gym.plans, custom: S.gym.custom } : null, gymMonths: S.gwk };
+  const sealed = vlOn(); // encrypted: it's only in "docs", still sealed
+  return { money: sealed ? undefined : S.money, moneyMonths: sealed ? undefined : S.mtx, shop: S.shop, gym: S.gym ? { plans: S.gym.plans, custom: S.gym.custom } : null, gymMonths: S.gwk };
 }
 function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
   if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {} });
-  if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: d.moneyMonths[m] }); }
+  if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });
   if (obj(d.gymMonths)) for (const m in d.gymMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.gymMonths[m])) { S.gwk[m] = Object.assign({}, S.gwk[m], d.gymMonths[m]); mergeTo(LS.gmonths && LS.gmonths.doc(m), 'gm' + m, { w: d.gymMonths[m] }); }

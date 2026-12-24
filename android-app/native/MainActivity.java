@@ -2,8 +2,12 @@ package com.vasek.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 
+import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -29,12 +33,23 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(VasekAlarmPlugin.class);
         super.onCreate(savedInstanceState);
         live = new java.lang.ref.WeakReference<>(this);
+        recents(this);
         // Back: ask the page first (close a sheet, go back a page, then Home). Only when it says there's nowhere left
         // to go does Dingus go to the background. Added after the plugins, so it runs instead of their handler.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() { back(); }
         });
+    }
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vasek_ui", MODE_PRIVATE); }
+
+    /** With the fingerprint lock on Money, the recent-apps view shows Dingus blank. Before Android 13 that also stops screenshots. */
+    static void recents(Activity a) {
+        boolean on = prefs(a).getBoolean("private", false);
+        if (Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(!on);
+        else if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
     private void back() {

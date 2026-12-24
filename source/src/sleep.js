@@ -511,7 +511,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'sleepnow') { lifeGo('sleep'); openGoSleep(); return; }
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
   if (what === 'money') { lifeGo('money'); bankSync(); }
-  if (what === 'spend') { lifeGo('money'); setTimeout(() => openSpend(), 250); }
+  if (what === 'spend') { lifeGo('money', true); setTimeout(() => openSpend(), 250); }
   if (what === 'gym') lifeGo('gym');
   if (what === 'focus') go('focus');
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }

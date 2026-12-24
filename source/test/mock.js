@@ -27,9 +27,10 @@ if (!("__VASEK_START" in window)) window.__VASEK_START = "day"; // older tests s
       listeners.add(f); setTimeout(f, 40); return () => listeners.delete(f);
     },
   });
-  const db = { doc: docRef, collection: colRef };
+  const atomic = async fn => { const W = []; const r = await fn({ get: async p => data.has(p) ? JSON.parse(JSON.stringify(data.get(p))) : null, set: (p, d) => { W.push([p, JSON.parse(JSON.stringify(d))]); } }); if (window.__txFail) throw Object.assign(new Error('offline'), { code: 'unavailable' }); W.forEach(([p, d]) => data.set(p, d)); setTimeout(notify, 5); return r; };
+  const db = { doc: docRef, collection: colRef, atomic };
   const user = { id: async () => 'u123', isOwner: async () => true };
-  window.__data = data;
+  window.__data = data; window.__notify = notify;
   const downloads = { save: async ({ filename, data }) => { if (window.__dlFail) { const e = new Error('x'); e.code = window.__dlFail; throw e; } window.__saved = { filename, data: typeof data === 'string' ? data : '[binary]' }; return { status: 'saved' }; } };
   window.claude = { use: (n) => new Promise(r => setTimeout(() => r(n === 'db' ? db : n === 'user' ? user : n === 'downloads' ? downloads : null), 50)) };
 })();

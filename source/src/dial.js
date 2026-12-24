@@ -150,6 +150,12 @@ function dialSVG(D, o = {}) {
 }
 /* The lion and the cat, asleep on each other. The cat is your own companion's colours; the lion keeps the tongue
    from its photo. */
+const napCat = (c, st, belly, cl, line = '#3A1E16') => // your cat asleep, also on the safe in Money
+  `<g class="nap-c"><path d="M104 64c2-22 20-32 40-31 21 1 32 16 29 33-2 8-9 9-16 9h-38c-9 0-15-3-15-11z" fill="${c}"/><path d="M141 35q2 5 0 10M151 36q1 5-1 10M160 41q0 5-3 9" fill="none" stroke="${st}" stroke-width="2.8" stroke-linecap="round"/>` +
+  `<path d="M168 66c6 12-6 20-20 17-6-1-10-4-14-7" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M147 87l2-7M156 84.500l0-7" stroke="${st}" stroke-width="2.6" stroke-linecap="round"/>` +
+  `<path d="M100 45l1-17 12 9zM131 45l-1-17-12 9z" fill="${c}"/><path d="M102.5 41l.8-9 6.5 5zM128.5 41l-.8-9-6.5 5z" fill="#F29AA6" opacity=".85"/><ellipse cx="115.5" cy="53" rx="19" ry="16" fill="${c}"/><path d="M112 39.500v5.500M116 38.800v6M120 39.500v5.5" stroke="${st}" stroke-width="2.2" stroke-linecap="round"/>` +
+  `<path d="M102.5 53q4 3.8 8 0M120.5 53q4 3.8 8 0" fill="none" stroke="${cl}" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="115.5" cy="60" rx="7.5" ry="5" fill="${belly}"/><path d="M113.5 57h4l-2 2.500z" fill="#F29AA6"/><path d="M112.5 61q1.5 1.5 3 0q1.5 1.5 3 0" fill="none" stroke="${line}" stroke-width="1.5" stroke-linecap="round"/>` +
+  `<ellipse cx="106" cy="70" rx="8" ry="4.5" fill="${belly}"/><ellipse cx="124" cy="71" rx="8" ry="4.5" fill="${belly}"/></g>`;
 function napSVG() {
   const [kind, c, st, belly] = petBeast().fur, dark = kind === 'midnight', L = '#E9A650', M = '#9A5426', M2 = '#7B3F1B', B = '#FFE3BC', line = '#3A1E16', cl = dark ? '#E9E4FF' : line;
   let mane = ''; for (let i = 0; i < 13; i++) { const a = i / 13 * Math.PI * 2; mane += `<circle cx="${(62 + 31 * Math.cos(a)).toFixed(1)}" cy="${(74 + 28 * Math.sin(a)).toFixed(1)}" r="11.5"/>`; }
@@ -159,11 +165,7 @@ function napSVG() {
     `<ellipse cx="62" cy="77" rx="27" ry="24" fill="${L}"/><path d="M57 55q2 5 0 9M62 53.5v10M67 55q-2 5 0 9" fill="none" stroke="${M}" stroke-width="2.6" stroke-linecap="round"/>` +
     `<path d="M41 77q6 5.5 12 0M71 77q6 5.5 12 0" fill="none" stroke="${line}" stroke-width="2.8" stroke-linecap="round"/><ellipse cx="62" cy="89" rx="14" ry="9.5" fill="${B}"/><path d="M60 92.5q3 9 6.5 0z" fill="#F28C9A"/>` +
     `<path d="M57 82h10l-5 5.5z" fill="#7A3B2C"/><path d="M55.5 90.5q3.2 3 6.5 0q3.3 3 6.5 0" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round"/><ellipse cx="42" cy="114" rx="16" ry="7.5" fill="${B}"/><ellipse cx="80" cy="115" rx="16" ry="7" fill="${B}"/></g>` +
-    `<g class="nap-c"><path d="M104 64c2-22 20-32 40-31 21 1 32 16 29 33-2 8-9 9-16 9h-38c-9 0-15-3-15-11z" fill="${c}"/><path d="M141 35q2 5 0 10M151 36q1 5-1 10M160 41q0 5-3 9" fill="none" stroke="${st}" stroke-width="2.8" stroke-linecap="round"/>` +
-    `<path d="M168 66c6 12-6 20-20 17-6-1-10-4-14-7" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M147 87l2-7M156 84.500l0-7" stroke="${st}" stroke-width="2.6" stroke-linecap="round"/>` +
-    `<path d="M100 45l1-17 12 9zM131 45l-1-17-12 9z" fill="${c}"/><path d="M102.5 41l.8-9 6.5 5zM128.5 41l-.8-9-6.5 5z" fill="#F29AA6" opacity=".85"/><ellipse cx="115.5" cy="53" rx="19" ry="16" fill="${c}"/><path d="M112 39.500v5.500M116 38.800v6M120 39.500v5.5" stroke="${st}" stroke-width="2.2" stroke-linecap="round"/>` +
-    `<path d="M102.5 53q4 3.8 8 0M120.5 53q4 3.8 8 0" fill="none" stroke="${cl}" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="115.5" cy="60" rx="7.5" ry="5" fill="${belly}"/><path d="M113.5 57h4l-2 2.500z" fill="#F29AA6"/><path d="M112.5 61q1.5 1.5 3 0q1.5 1.5 3 0" fill="none" stroke="${line}" stroke-width="1.5" stroke-linecap="round"/>` +
-    `<ellipse cx="106" cy="70" rx="8" ry="4.5" fill="${belly}"/><ellipse cx="124" cy="71" rx="8" ry="4.5" fill="${belly}"/></g><g class="nap-z" fill="currentColor"><text x="140" y="24" font-size="15">z</text><text x="152" y="13" font-size="11">z</text></g></svg>`;
+    napCat(c, st, belly, cl) + `<g class="nap-z" fill="currentColor"><text x="140" y="24" font-size="15">z</text><text x="152" y="13" font-size="11">z</text></g></svg>`;
 }
 const SUNI = '<svg class="i" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.500M12 19.500V22M2 12h2.500M19.5 12H22M4.9 4.900l1.8 1.800M17.3 17.300l1.8 1.800M4.9 19.100l1.8-1.800M17.3 6.700l1.8-1.8"/></svg>';
 const GRIPI = '<svg class="i" viewBox="0 0 24 24"><path d="M9 7v10M15 7v10"/></svg>';

@@ -1649,7 +1649,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1866,18 +1866,18 @@ const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(
 function readBackup(text) {
   let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
   if (!d || d.app !== 'vasek' || !(Array.isArray(d.tasks) || isObj(d.docs))) return toast("That file isn't a Dingus backup.");
-  S.imp = d; openSheet('import');
+  S.imp = d; S.impCode = ''; openSheet('import');
 }
 function importHTML() {
   const d = S.imp || {}, when = d.exportedAt ? new Date(d.exportedAt) : null;
   return `<div class="sh-h"><h2 id="shTitle">Import backup</h2>${xBtn}</div>` +
     `<p class="sub">Found ${plural(bkCount(d, 'tasks'), 'task')} and ${plural(bkCount(d, 'habits'), 'habit')}${when && !isNaN(when) ? ', saved on ' + esc(V.ddmm(V.ymd(when)) + '/' + V.ymd(when).slice(0, 4)) : ''}.</p>` +
     (bkAreas(d).length ? `<p class="sub">${T2('Also: ', 'Ещё: ')}${esc(bkAreas(d).join(', '))}.</p>` : '') +
-    '<p class="note-s">Everything in the backup is put back. Tasks and habits in both places are replaced by the backup copy. Anything you added since stays, and nothing is deleted.</p>' +
+    '<p class="note-s">Everything in the backup is put back. Tasks and habits in both places are replaced by the backup copy. Anything you added since stays, and nothing is deleted.</p>' + impLockHTML(d) +
     `<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="imp-go">Import</button></div>`;
 }
 async function importGo() {
-  const d = S.imp; if (!d) return; closeSheet();
+  const d = S.imp; if (!d || !await impCodeOK(d)) return; closeSheet();
   if (isObj(d.docs) && store.db) return bkRestore(d); // a full backup (from 24/12/2026 on); older files carry on below
   const tasks = d.tasks.filter(t => t && typeof t === 'object'), habits = (d.habits || []).filter(x => x && typeof x === 'object');
   let n = 0;
@@ -1985,7 +1985,7 @@ function settingsHTML() {
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
     '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
-    '<p class="note-s">Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.</p>' + copiesHTML() + '</div>' +
+    '<p class="note-s">Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.' + (vlOn() ? T2(' Money stays encrypted in it, and opens with your recovery code.', ' «Деньги» в нём остаются зашифрованными и открываются твоим кодом восстановления.') : '') + '</p>' + copiesHTML() + '</div>' +
     (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }
 
@@ -2034,6 +2034,7 @@ document.addEventListener('click', e => {
   if (Date.now() < S.noClick) { e.preventDefault(); e.stopPropagation(); return; }
   const b = e.target.closest('[data-act]');
   if (!b) { if (e.target.id === 'scrim' && S.sheet !== 'form') closeSheet(); return; }
+  if (lockGate(b.dataset.act, b)) return;
   const act = b.dataset.act, host = b.closest('[data-id]'), id = host ? host.dataset.id : null, hd = host ? host.dataset.date || null : null, v = b.dataset.v;
   switch (act) {
     case 'tab': vtTab(v); break;
@@ -2120,13 +2121,13 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
   if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain' && t.value) clearQA(); else if (S.adding) closeAdd(); return; }
-  if (lifeKey(e)) return;
+  if (lockKeyDown(e) || lifeKey(e)) return;
   if (e.key === 'Enter' && t.id === 'f-sub') { e.preventDefault(); addSub(); return; }
   if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }
   if (e.key === 'Enter' && t.id === 'r-name') { e.preventDefault(); const n = $('#r-step'); if (n) n.focus(); return; }
@@ -2139,7 +2140,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
+  if (lockInput(e) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -2150,7 +2151,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (lockChange(e) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -2378,7 +2379,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612240002'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612240035'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2433,6 +2434,7 @@ function startApp() { // called at the very end, once every part of Dingus is de
      (Balban et al., Cell Reports Medicine 2023), plus box and 4-7-8 breathing.
    Data, all under data/users/<uid>/ (nothing here is shared with anyone):
      money                  { bal:{p,d,at}, pay:{d,p}, subs:{id:{n,p,cyc,day,next,trial,c,at}}, learn:{word:category} }
+     (once Money is encrypted, both hold "e" instead: see lock.js)
      money/months/<YYYY-MM> { tx:{id:{k:'out'|'in', p:pence, c:category, n:note, d:'YYYY-MM-DD', at:ms, s?:subId}} }
      shop                   { items:{id:{n,q,c,done,at}}, hist:{key:{n,c,k:count,t:ms}}, cat:{key:aisle} }
      gym                    { plans:{id:{n,ex:[{x,sets,rest}],at,last}}, custom:{id:{n,g,k,rest}}, live:{workout in progress}|null }
@@ -2459,7 +2461,7 @@ const LP = { // extra icons (24px grid, stroked)
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
-  share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
+  share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7', lock: 'M6 11h12v9H6zM8.5 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500',
 };
 const lico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${LP[k] || ICONS[k] || LP.dots}"/></svg>`;
 const kept = o => Object.entries(o || {}).filter(([, v]) => v && typeof v === 'object');
@@ -2484,15 +2486,9 @@ function lifeConnect(db, uid) {
     LS.gym = db.doc('data/users/' + uid + '/gym'); LS.gmonths = LS.gym.collection('months');
   } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
-  LS.money.onSnapshot(s => {
-    const x = s.data() || {};
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
-    moneyCatchUp(); redraw();
-  }, () => {});
-  LS.months.onSnapshot(s => {
-    const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.tx) || {}; }
-    S.mtx = m; S.mtxLoaded = true; moneyCatchUp(); redraw();
-  }, () => {});
+  VL.keys = keysLoad(); // Money may be encrypted: lock.js opens it and fills S.money and S.mtx
+  LS.money.onSnapshot(s => { if (!s.exists && s.metadata && s.metadata.fromCache && lsGet('vasek.menc')) return; vlTake(s.data() || {}, null); }, () => {}); // offline with nothing kept here isn't the same as empty
+  LS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); }, () => {});
   LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
   LS.gym.onSnapshot(s => {
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
@@ -2506,14 +2502,15 @@ function lifeConnect(db, uid) {
 }
 
 /* ---------- navigation ---------- */
-function lifeGo(sub) {
+function lifeGo(sub, quiet) {
   if (sub === 'insights' || sub === 'year') { S.rvt = sub === 'year' ? 'year' : 'patterns'; sub = 'review'; }
   S.view = 'life'; S.life = sub || null; S.night = false;
-  render();
+  render(); if (sub === 'money' && !quiet && VL.pref === 'n' && mLocked()) mUnlock(); // on the phone, asked for straight away
   const lv = $('#main .lv'); if (lv) lv.scrollTop = 0;
 }
 function lifeHead() {
   const L = S.life;
+  if (L === 'money' && mHid()) return { h1: 'Money', sub: mHead() };
   if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + ' left today' : gbp(-sf.left) + ' over today') : 'Spending and subscriptions' }; }
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
@@ -2539,6 +2536,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
     `<span class="ht-h"><span class="cap">${lico(icon)}</span><b>${{ money: 'Money', shop: 'Shopping', gym: 'Gym', sleep: 'Sleep', food: 'Food', phone: 'Phone time' }[k]}</b>${extra}</span>` +
     `<span class="ht-n num">${big}</span><span class="ht-l">${label}</span><span class="ht-s">${sub}</span></button>`;
   if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
+  if (k === 'money' && mHid()) return tile('lock', '£•••', mHead(), vlMiss() ? T2('Tap to type it', 'Нажми, чтобы ввести') : T2('Tap to open', 'Нажми, чтобы открыть'));
   if (k === 'money') { const sf = safe(), wk = weekSpent();
     return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
@@ -2551,7 +2549,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
     : tile('rest', T.big, T.label, esc(T.sub));
 }
 function hubHTML() {
-  const on = AREAS.map(a => a[0]).filter(areaOn), A = areaOn('money') ? subAlerts() : [];
+  const on = AREAS.map(a => a[0]).filter(areaOn), A = areaOn('money') && !mHid() ? subAlerts() : [];
   let h = on.length ? '<div class="hub">' + on.map(k => areaTile(k)).join('') + '</div>' : '';
   if (A.length) h += `<div class="card"><h2 class="ch">Payments coming up</h2>${A.map(x => subRow(x.s)).join('')}</div>`;
   return h + hubMore();
@@ -2601,7 +2599,8 @@ function pence(v) {
   const p = +m[1] * 100 + (m[2] ? +(m[2] + '0').slice(0, 2) : 0);
   return neg ? -p : p;
 }
-function gbp(p, short) {
+const gbp = (p, short) => mHid() ? '£•••' : gbpX(p, short); // hidden while Money is locked, wherever it's shown
+function gbpX(p, short) { // for amounts that aren't part of Money, like prices on the shopping list, or that you've just typed
   const v = Math.abs(p || 0) / 100;
   const s = short && (v >= 100 || Number.isInteger(v)) ? Math.round(v).toLocaleString('en-GB') : v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (p < 0 ? '−' : '') + '£' + s;
@@ -2612,14 +2611,16 @@ function allTx() {
   for (const m in S.mtx) for (const [id, t] of kept(S.mtx[m])) if (t.d && t.p) out.push(Object.assign({}, t, { id, m }));
   return out.sort((a, b) => b.d.localeCompare(a.d) || (b.at || 0) - (a.at || 0));
 }
-function saveMoney(part) { S.money = deep(M(), part); mergeTo(LS.money, 'money', part); scheduleRender(); }
+function saveMoney(part) { if (vlStop()) return; S.money = deep(M(), part); moneyPut(part); scheduleRender(); }
 function putTx(id, t) {
+  if (vlStop()) return;
   const m = ymOf(t.d); S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: t });
-  mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: { [id]: t } }); scheduleRender();
+  txPut(m, { [id]: t }); scheduleRender();
 }
 function dropTx(id, m) {
+  if (vlStop()) return;
   S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: null });
-  mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: { [id]: null } }); scheduleRender();
+  txPut(m, { [id]: null }); scheduleRender();
 }
 // A spend counts against the balance if it happened after the balance was typed in (earlier ones are already in it)
 const counts = (t, b) => !b || t.d > b.d || (t.d === b.d && (t.at || 0) > (b.at || 0));
@@ -2682,6 +2683,7 @@ function moneyCatchUp() {
   if (n) setTimeout(() => toast(n === 1 ? 'A subscription payment was added to your spending.' : n + ' subscription payments were added to your spending.'), 900);
 }
 function moneyHTML() {
+  if (mHid()) return lockPage();
   const m = M(), sf = safe(), td = todayStr();
   let h = '';
   if (!S.money) h += '<div class="card"><p class="muted ldrow">' + LOADER + 'Loading…</p></div>';
@@ -2699,7 +2701,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>';
+  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -2779,6 +2781,7 @@ function spendHTML() {
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="m-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="m-save">${L.id ? 'Save' : out ? 'Log it' : 'Add it'}</button></div>`;
 }
 function spendSave() {
+  if (vlStop()) return;
   const L = S.lsh, p = pence(L.amt);
   if (!p || p < 0) { toast('Type an amount, like 4.50'); const el = $('#m-amt'); if (el) el.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(L.d || '')) L.d = todayStr();
@@ -2791,7 +2794,7 @@ function spendSave() {
   const w = noteWords(L.note)[0];
   if (L.k === 'out' && L.c && w && L.c !== guessCat(L.note)) saveMoney({ learn: { [w]: L.c } }); // remember "pret" = Eating out
   closeSheet();
-  if (!L.id) toast((L.k === 'in' ? 'Added ' : 'Logged ') + gbp(p) + (L.k === 'in' ? '' : ' · ' + mcat(c).n), () => dropTx(id, ymOf(t.d)));
+  if (!L.id) toast((L.k === 'in' ? 'Added ' : 'Logged ') + gbpX(p) + (L.k === 'in' ? '' : ' · ' + mcat(c).n), () => dropTx(id, ymOf(t.d)));
 }
 function openMoneySetup() {
   const m = M(), bal = balanceNow();
@@ -2947,13 +2950,13 @@ function shopHTML() {
   }
   if (list) h += `<div class="card slist">${list}</div>`;
   const tro = done.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0);
-  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbp(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
+  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
     `<div class="sp-f"><button class="btn pri wide" data-act="sp-done">${lico('pound')}Done shopping, log what I spent</button></div>`;
   return h;
 }
 function shopRow(x) {
   return `<div class="srow${x.done ? ' done' : ''}" data-iid="${esc(x.id)}"><button class="tick" data-act="sp-tick" aria-label="${x.done ? 'Put back on the list' : 'Got it'}" style="${tone(COLORS.peach)}"><i>${I.check}</i></button>` +
-    `<button class="st" data-act="sp-edit"><b translate="no">${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}${x.nt || (x.st && !S.shopSt) ? `<small>${esc([x.nt, S.shopSt ? '' : x.st].filter(Boolean).join(' · '))}</small>` : ''}${x.p ? `<span class="pr num">${gbp(x.p * (x.q || 1))}</span>` : ''}</button></div>`;
+    `<button class="st" data-act="sp-edit"><b translate="no">${esc(x.n)}</b>${x.q > 1 ? `<span class="q num">× ${x.q}</span>` : ''}${x.nt || (x.st && !S.shopSt) ? `<small>${esc([x.nt, S.shopSt ? '' : x.st].filter(Boolean).join(' · '))}</small>` : ''}${x.p ? `<span class="pr num">${gbpX(x.p * (x.q || 1))}</span>` : ''}</button></div>`;
 }
 function itemHTML() {
   const L = S.lsh;
@@ -3321,7 +3324,7 @@ function lifePreview(q, pv) {
     pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><b class="empty-t">Add an amount, like 4.50 ${esc(q.title)}</b></div><p>Start with + for money coming in.</p>`;
   } else {
     const c = mcat(q.c);
-    pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS[c.c])}">${lico(c.i)}</span><b>${q.k === 'in' ? '+' : ''}${gbp(q.p)}${q.note ? ' · ' + esc(q.note) : ''}</b></div><div class="chips">` +
+    pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS[c.c])}">${lico(c.i)}</span><b>${q.k === 'in' ? '+' : ''}${gbpX(q.p)}${q.note ? ' · ' + esc(q.note) : ''}</b></div><div class="chips">` +
       `<button type="button" class="chip" data-act="qa-medit">${lico(q.k === 'in' ? 'pound' : 'bag')}<span>${q.k === 'in' ? 'Money in' : 'Spent'}</span></button>` +
       (q.k === 'in' ? '' : `<button type="button" class="chip" data-act="qa-medit">${lico(c.i)}<span>${c.n}</span></button>`) +
       `<button type="button" class="chip" data-act="qa-medit">${I.cal}<span>Today</span></button></div>` +
@@ -3340,10 +3343,10 @@ function lifeSubmit(q) {
     toast(n ? 'Added ' + plural(n, 'item') : 'Already on your list');
     return true;
   }
-  if (q.need || !LS.money) return false;
+  if (q.need || !LS.money || vlStop()) return false;
   const id = newId(), t = { k: q.k, p: q.p, c: q.c, n: q.note.slice(0, 80), d: todayStr(), at: Date.now() };
   putTx(id, t);
-  toast((q.k === 'in' ? 'Added ' : 'Logged ') + gbp(q.p) + (q.k === 'in' ? '' : ' · ' + mcat(q.c).n), () => dropTx(id, ymOf(t.d)));
+  toast((q.k === 'in' ? 'Added ' : 'Logged ') + gbpX(q.p) + (q.k === 'in' ? '' : ' · ' + mcat(q.c).n), () => dropTx(id, ymOf(t.d)));
   return true;
 }
 
@@ -3353,7 +3356,7 @@ function lifeSubmit(q) {
 function alertTile(x) {
   const { s, n } = x, big = n === 0 ? '!' : n;
   const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : 'Renews tomorrow';
-  return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)} · ${gbp(s.p)}</span></span></button>`;
+  return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)}${mHid() ? '' : ' · ' + gbp(s.p)}</span></span></button>`;
 }
 function lifeTiles() { return !areaOn('money') ? '' : subAlerts().slice(0, 3).map(alertTile).join(''); }
 function lifeBlock() { const A = areaOn('money') ? subAlerts() : []; return A.length ? `<div class="dues"><div class="hab-h"><h2>Payments <span class="n">${A.length}</span></h2></div><div class="due-l">${A.map(alertTile).join('')}</div></div>` : ''; }
@@ -3404,7 +3407,7 @@ function sharedHTML() {
     `<div class="seg sm">${[['today', 'Today'], ['week', 'This week'], ['none', 'No date']].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +
     `<button class="btn${many || L.p ? '' : ' pri'} wide" data-act="sh-task">Add task</button></div>` +
     (L.items.length ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peach)}">${lico('cart')}</span><span><b>On the shopping list</b><small>${esc(L.items.slice(0, 6).map(i => i.n).join(', ') + (L.items.length > 6 ? '…' : ''))}</small></span></div><button class="btn${many && !L.p ? ' pri' : ''} wide" data-act="sh-shop">Add ${plural(L.items.length, 'item')}</button></div>` : '') +
-    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>As spending</b><small>${gbp(L.p)}, today</small></span></div><button class="btn pri wide" data-act="sh-spend">Log ${gbp(L.p)}</button></div>` : '');
+    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>As spending</b><small>${gbpX(L.p)}, today</small></span></div><button class="btn pri wide" data-act="sh-spend">Log ${gbpX(L.p)}</button></div>` : '');
 }
 function sharedTitle() {
   const L = S.lsh, first = (L.text.split('\n').map(x => x.trim()).find(Boolean) || '');
@@ -3426,6 +3429,7 @@ function lifeSheet(k) {
     : k === 'exm' ? exmHTML() : k === 'wview' ? wviewHTML() : k === 'sleepset' ? sleepSetHTML() : k === 'shared' ? sharedHTML() : '';
 }
 function lifeClose(was) {
+  if (was === 'mlock') S.lk = null; // a code on screen is forgotten here
   if (was === 'breathe' && S.br) { clearTimeout(S.br.t); S.br = null; }
   if (LIFE_SHEETS.has(was)) { S.lsh = null; S.lpick = null; S.lplan = null; }
 }
@@ -3463,8 +3467,9 @@ function lifeAct(act, b) {
     case 'sp-skip': { const n = clearTicked(); closeSheet(); toast(plural(n, 'item') + ' cleared'); break; }
     case 'sp-donesave': {
       const p = pence(L.amt); if (!p || p < 0) { toast('Type what you paid, like 23.40'); break; }
+      if (vlStop()) break;
       const n = clearTicked(), id = newId(), t = { k: 'out', p, c: 'groc', n: (L.store.trim() || 'Food shop') + ' · ' + plural(n, 'item'), d: todayStr(), at: Date.now() };
-      putTx(id, t); closeSheet(); toast('Logged ' + gbp(p) + ' as groceries', () => dropTx(id, ymOf(t.d))); break;
+      putTx(id, t); closeSheet(); toast('Logged ' + gbpX(p) + ' as groceries', () => dropTx(id, ymOf(t.d))); break;
     }
     case 'it-q': L.q = Math.max(1, Math.min(99, L.q + num(v))); renderSheet(); break;
     case 'it-aisle': L.c = v; renderSheet(); break;
@@ -3572,13 +3577,15 @@ function lifeKey(e) {
 
 /* ---------- backup ---------- */
 function lifeExport() {
-  return { money: S.money, moneyMonths: S.mtx, shop: S.shop, gym: S.gym ? { plans: S.gym.plans, custom: S.gym.custom } : null, gymMonths: S.gwk };
+  const sealed = vlOn(); // encrypted: it's only in "docs", still sealed
+  return { money: sealed ? undefined : S.money, moneyMonths: sealed ? undefined : S.mtx, shop: S.shop, gym: S.gym ? { plans: S.gym.plans, custom: S.gym.custom } : null, gymMonths: S.gwk };
 }
 function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
   if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {} });
-  if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); mergeTo(LS.months && LS.months.doc(m), 'mt' + m, { tx: d.moneyMonths[m] }); }
+  if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });
   if (obj(d.gymMonths)) for (const m in d.gymMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.gymMonths[m])) { S.gwk[m] = Object.assign({}, S.gwk[m], d.gymMonths[m]); mergeTo(LS.gmonths && LS.gmonths.doc(m), 'gm' + m, { w: d.gymMonths[m] }); }
@@ -3884,7 +3891,7 @@ function mornHTML() {
     (first ? 'Next: ' + first.start + ' ' + esc(first.t.title) : open.length ? 'None at a set time' : 'Tap + to add something') + (e ? ' · finish around ' + (e.fin >= 1440 ? 'midnight' : V.fromMin(e.fin)) : ''));
   h += planWarnRow() + energyPlanRow();
   { const ev = extOn(td).filter(x => x.all || x.e > n); if (ev.length) h += hrow(I.cal, plural(ev.length, 'event') + ' today', esc(ev.slice(0, 3).map(x => (x.all ? '' : V.fromMin(x.s) + ' ') + x.t).join(', ') + (ev.length > 3 ? '…' : ''))); }
-  if (areaOn('money')) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
+  if (areaOn('money') && !mHid()) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
   if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(I.moon, 'Lights out ' + V.fromMin(t.lo) + ' tonight', 'For ' + hm(t.need) + ' of sleep before ' + V.fromMin(t.w)); }
   return h + `</div><div class="row2 hm-f"><button class="btn" data-act="hm-openday">Open today</button><button class="btn pri" data-act="hm-plan">${CHECK}Plan done</button></div></div>`;
 }
@@ -3894,7 +3901,7 @@ function eveHTML() {
   if (H.length) st.push([hd + '/' + H.length, 'habits']);
   const fm = focusStats().mins; if (fm) st.push([hm(fm), 'focus']);
   if (areaOn('gym')) { const w = workouts().filter(w => V.ymd(new Date(w.s)) === td).length; if (w) st.push([w === 1 ? 'Done' : w + ' done', 'workout']); }
-  if (areaOn('money')) st.push([gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), 'spent']);
+  if (areaOn('money') && !mHid()) st.push([gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), 'spent']);
   const L = reviewCandidates(), tom = itemsOn(tm).filter(o => !o.done), tf = tom.find(o => o.start);
   let h = `<div class="hc hmode eve" style="${tone(COLORS.lav)}"><div class="hm-h"><span class="cap">${I.moon}</span><div><h2>Close the day</h2><p>${done ? plural(done, 'task') + ' done today' : 'Here’s how today went'}</p></div></div>`;
   h += `<div class="hstats">${st.map(([v, l]) => `<div class="hst"><b class="num">${esc(v)}</b><small>${l}</small></div>`).join('')}</div><div class="hm-l">`;
@@ -3906,20 +3913,21 @@ function eveHTML() {
 }
 
 /* ---------- at a glance ---------- */
+const mGl = () => ({ v: '£•••', l: 'money is locked', go: 'money', c: COLORS.mint });
 const GLANCE = {
   next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
   habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
-  left: { n: 'Money left today', area: 'money', get() { const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
-  spent: { n: 'Spent today', area: 'money', get() { const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
+  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
+  spent: { n: 'Spent today', area: 'money', get() { if (mHid()) return mGl(); const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
   gym: { n: 'Workouts this week', area: 'gym', get() { const g = gymWeek(); return { v: g.n, l: g.n === 1 ? 'workout this week' : 'workouts this week', go: 'gym', c: COLORS.sky }; } },
   shop: { n: 'Shopping list', area: 'shop', get() { return { v: shopItems().filter(i => !i.done).length, l: 'to buy', go: 'shop', c: COLORS.peach }; } },
   bed: { n: 'Lights out', area: 'sleep', get() { return { v: V.fromMin(sleepTimes().lo), l: 'lights out', go: 'sleep', c: COLORS.lav }; } },
   streak: { n: 'Best habit streak', get() { const td = todayStr(); let b = 0; for (const x of habitList()) b = Math.max(b, streaks(x, td).cur); return b ? { v: days(b), l: 'best habit streak', go: 'habits', c: COLORS.sage } : null; } },
   week: { n: 'Done this week', get() { const X = xpDays(), mon = V.mondayOf(todayStr()); let n = 0; for (let i = 0; i < 7; i++) n += (X[V.addDays(mon, i)] || {}).t || 0; return { v: n, l: 'tasks done this week', go: 'week' }; } },
   energy: { n: 'Companion energy', get() { const p = petInfo(); return { v: Math.min(100, p.today) + '%', l: 'energy today', go: 'pet', c: COLORS.butter }; } },
-  bill: { n: 'Next payment', area: 'money', get() { const s = subList()[0]; if (!s) return null; const n = dayDiff(todayStr(), s.next); return { v: n <= 0 ? 'Today' : n === 1 ? 'Tmrw' : n + ' days', l: s.n + ' · ' + gbp(s.p), go: 'money', c: COLORS.peri }; } },
+  bill: { n: 'Next payment', area: 'money', get() { const s = subList()[0]; if (!s) return null; const n = dayDiff(todayStr(), s.next); return { v: n <= 0 ? 'Today' : n === 1 ? 'Tmrw' : n + ' days', l: s.n + (mHid() ? '' : ' · ' + gbp(s.p)), go: 'money', c: COLORS.peri }; } },
 };
 function glanceHTML() {
   const L = homeCfg().chips.map(k => GLANCE[k]).filter(g => g && (!g.area || areaOn(g.area))).map(g => { try { return g.get(); } catch (_) { return null; } }).filter(Boolean);
@@ -4065,7 +4073,7 @@ function wrHTML() {
     h += `<div><b class="num">${hm(a.f)}</b><span>of focus</span><small>${a.f === b.f ? 'Same as the week before' : hm(Math.abs(a.f - b.f)) + (a.f > b.f ? ' more' : ' less') + ' than the week before'}</small></div>`;
     if (a.hp != null) h += `<div><b class="num">${a.hp}%</b><span>of habits ticked</span><small>${b.hp == null || a.hp === b.hp ? 'Same as the week before' : Math.abs(a.hp - b.hp) + ' points ' + (a.hp > b.hp ? 'higher' : 'lower') + ' than the week before'}</small></div>`;
     if (areaOn('gym')) h += `<div><b class="num">${a.w}</b><span>${a.w === 1 ? 'workout' : 'workouts'}</span><small>${cmpN(a.w, b.w)}</small></div>`;
-    if (areaOn('money')) h += `<div><b class="num">${gbp(a.m, true)}</b><span>spent</span><small>${a.m === b.m ? 'Same as the week before' : gbp(Math.abs(a.m - b.m), true) + (a.m > b.m ? ' more' : ' less') + ' than the week before'}</small></div>`;
+    if (areaOn('money') && !mHid()) h += `<div><b class="num">${gbp(a.m, true)}</b><span>spent</span><small>${a.m === b.m ? 'Same as the week before' : gbp(Math.abs(a.m - b.m), true) + (a.m > b.m ? ' more' : ' less') + ' than the week before'}</small></div>`;
     h += '</div>';
     const hl = [];
     if (a.best) hl.push(`Best day: ${V.DAY_LONG[V.weekday(a.best)]}, with ${plural(a.bestN, 'thing')} ticked off.`);
@@ -4190,7 +4198,7 @@ function insights() {
   if (areaOn('gym')) { const by = {}; for (const w of workouts()) { const d = V.ymd(new Date(w.s)); by[d] = (by[d] || 0) + 1; }
     const W = weeks(d => by[d] || 0); if (W.reduce((a, w) => a + w[1], 0) >= 2) { const av = wavg(W);
       out.push({ title: 'Workouts each week', text: `${plural(W[7][1], 'workout')} this week so far.` + (av != null ? ` Before this you averaged ${one(av)} a week.` : ''), viz: vizWeeks(W, COLORS.sky, v => v || '') }); } }
-  if (areaOn('money')) {
+  if (areaOn('money') && !mHid()) {
     const T = allTx().filter(t => t.k === 'out'), first = T.length ? T[T.length - 1].d : null;
     const M = first ? R.filter(r => r.d >= first) : [];
     if (M.length >= 14 && new Set(T.map(t => t.d)).size >= 10) {
@@ -4225,7 +4233,7 @@ function hubMore() {
 
 /* ---------- year in pixels: everything, or one area ---------- */
 const YMET = [['all', 'Everything', 'var(--acc)'], ['tasks', 'Tasks', 'var(--acc)'], ['habits', 'Habits', COLORS.sage], ['focus', 'Focus', COLORS.rose], ['gym', 'Gym', COLORS.sky, 'gym'], ['money', 'Spending', COLORS.mint, 'money']];
-const ymetList = () => YMET.filter(m => !m[3] || areaOn(m[3]));
+const ymetList = () => YMET.filter(m => !m[3] || (areaOn(m[3]) && !(m[3] === 'money' && mHid())));
 const ymetSeg = k => `<div class="ymet" role="group" aria-label="What the squares show">${ymetList().map(([v, l]) => `<button class="chip" data-act="ymet" data-v="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
 function yearMetric(k0) {
   const k = ymetList().some(m => m[0] === k0) ? k0 : 'all', X = xpDays(), D = {}, col = YMET.find(m => m[0] === k)[2];
@@ -4259,7 +4267,7 @@ function searchMore(raw) {
   const row = (attrs, col, ic, t, s, amt) => `<button class="mrow" ${attrs} style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${amt ? `<span class="amt num">${amt}</span>` : ''}</button>`;
   grp('Habits and routines', habitList().filter(x => has(x.name)).map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon }), s = streaks(x, todayStr()); return row('data-act="habits"', tone(L.c), ico(L.icon), x.name, 'Daily habit' + (s.cur ? ' · ' + days(s.cur) + ' streak' : '')); })
     .concat(routineList().filter(r => has(r.name) || (r.steps || []).some(st => has(st.text))).map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon }); return row(`data-act="sr-rt" data-rid="${esc(r.id)}"`, tone(L.c), ico(L.icon), r.name, 'Routine · ' + esc(routineMeta(r))); })));
-  if (areaOn('money')) {
+  if (areaOn('money') && !mHid()) {
     const num = q.replace(/[£\s]/g, ''), isNum = /^\d+(\.\d{1,2})?$/.test(num);
     grp('Spending', allTx().filter(t => has(t.n) || has(mcat(t.k === 'in' ? 'in' : t.c).n) || (isNum && (t.p / 100).toFixed(2).startsWith(num))).map(t => { const c = mcat(t.k === 'in' ? 'in' : t.c);
       return row(`data-act="m-edit" data-tid="${esc(t.id)}"`, tone(COLORS[c.c]), lico(c.i), t.n || c.n, V.fmtDay(t.d) + (t.n ? ' · ' + c.n : ''), (t.k === 'in' ? '+' : '') + gbp(t.p)); }));
@@ -4468,7 +4476,7 @@ function weekReviewHTML() {
   tiles.push([hm(A.f), 'of focus', cmp(A.f, B.f, hm)]);
   if (areaOn('gym')) tiles.push([A.w, A.w === 1 ? 'workout' : 'workouts', cmp(A.w, B.w, String) + (A.pr ? ' · ' + plural(A.pr, 'new best') : '')]);
   if (areaOn('sleep') && A.slAvg != null) tiles.push([hm(A.slAvg), 'asleep a night, on average', B.slAvg != null ? cmp(A.slAvg, B.slAvg, hm) : '']);
-  if (areaOn('money')) tiles.push([gbp(A.m, true), 'spent', cmp(A.m, B.m, x => gbp(x, true))]);
+  if (areaOn('money') && !mHid()) tiles.push([gbp(A.m, true), 'spent', cmp(A.m, B.m, x => gbp(x, true))]);
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
@@ -4478,7 +4486,7 @@ function weekReviewHTML() {
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
   h += `<button class="btn ${reviewDueW() ? 'pri ' : ''}wide" data-act="wr-open">${hico('review')}${W.done ? 'Do the weekly review again' : 'Do the weekly review'}</button><p class="note-s">About 5 minutes: look back, sort what’s left over, then plan next week. Dingus offers it on Sunday from 16:00 and on Monday.</p></div>`;
   h += `<div class="card"><h2 class="ch">Last week<span class="cn">${V.ddmm(lmon)} to ${V.ddmm(V.addDays(lmon, 6))}</span></h2><div class="rvt sm">` +
-    [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') ? [[gbp(BF.m, true), 'spent']] : [])
+    [[BF.t, 'tasks'], [hm(BF.f), 'focus']].concat(areaOn('gym') ? [[BF.w, 'workouts']] : []).concat(areaOn('sleep') && BF.slAvg != null ? [[hm(BF.slAvg), 'sleep a night']] : []).concat(areaOn('money') && !mHid() ? [[gbp(BF.m, true), 'spent']] : [])
       .map(([v, l]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span></div>`).join('') + '</div></div>';
   return h;
 }
@@ -4591,7 +4599,7 @@ function morningText(d) {
   if (ev.length) bits.push(plural(ev.length, 'event') + (R ? ', первое в ' : ', first ') + V.fromMin(ev[0].s) + ' ' + ev[0].t);
   if (H.length) bits.push(R ? 'не отмечено: ' + plural(H.length, 'habit') : plural(H.length, 'habit') + ' to tick');
   const c = cdList()[0]; if (c) { const n = dayDiff(d, c.d); if (n >= 0 && n <= 30) bits.push(c.n + (n === 0 ? (R ? ' сегодня' : ' today') : n === 1 ? (R ? ' завтра' : ' tomorrow') : (R ? ' через ' + plural(n, 'day') : ' in ' + n + ' days'))); }
-  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + ' ' + gbp(x.s.p)).join(', ') + (R ? ' сегодня' : ' today')); }
+  if (areaOn('money')) { const due = subsDue(d, V.addDays(d, 1)); if (due.length) bits.push(due.map(x => x.s.n + (mlPriv() ? '' : ' ' + gbpX(x.s.p))).join(', ') + (R ? ' сегодня' : ' today')); }
   if (areaOn('sleep')) bits.push((R ? 'Кофе до ' : 'Coffee until ') + cafTime() + (R ? ', отбой ' : ', lights out ') + V.fromMin(sleepTimes().lo));
   return bits.join(' · ');
 }
@@ -4609,7 +4617,7 @@ function billItems(now) {
   const out = []; if (!areaOn('money') || !S.money) return out;
   for (const x of subsDue(todayStr(), V.addDays(todayStr(), 10))) {
     const lead = x.s.trial ? 3 : 1, at = atMin(V.addDays(x.d, -lead), 18 * 60);
-    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: x.s.trial ? 'Then ' + gbp(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbp(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
+    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: mlPriv() ? (x.s.trial ? 'Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : 'The payment goes out on ' + shortDay(x.d) + '.') : x.s.trial ? 'Then ' + gbpX(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbpX(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
   }
   return out;
 }
@@ -4701,11 +4709,11 @@ function usualSpends() {
   return Object.values(by).filter(o => o.k >= 2).sort((a, b) => b.k - a.k || b.last.localeCompare(a.last)).slice(0, 6);
 }
 function usualChips() {
-  const L = usualSpends(); if (!L.length) return '';
+  const L = mHid() ? [] : usualSpends(); if (!L.length) return '';
   return `<div class="fld"><span class="lb">Your usual <span class="muted">· one tap logs it for today</span></span><div class="chips">${L.map((o, i) => `<button class="chip" data-act="m-usual" data-v="${i}" style="${tone(COLORS[mcat(o.c).c])}">${esc(o.n)} <b class="num">${gbp(o.p)}</b></button>`).join('')}</div></div>`;
 }
 function lastSpendLike(note) {
-  const k = skey(note); if (k.length < 2) return null;
+  const k = skey(note); if (k.length < 2 || mHid()) return null;
   return allTx().find(t => t.k === 'out' && !t.s && skey(t.n) === k) || null;
 }
 const goalList = () => kept(M().goals).map(([id, g]) => Object.assign({ id }, g)).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -4741,13 +4749,13 @@ async function bankSync(last) {
 }
 // "Log it" pressed on the notification: the phone kept the payment, and here it joins your spending. Its id makes sure of once.
 async function bankLogged() {
-  if (!natHas('getBankLog') || !LS.months || S.capBusy) return;
+  if (!natHas('getBankLog') || !LS.months || S.capBusy || !S.mtxLoaded || vlMiss()) return; // kept on the phone, encrypted, until Money can be opened
   S.capBusy = true;
   try {
     const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
     for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id]) continue; putTx(id, t); made.push([id, m, t]); }
     if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
-    if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbp(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
+    if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
   } catch (_) {}
   S.capBusy = false;
 }
@@ -4763,9 +4771,9 @@ function capsCard() {
     `<button class="btn" data-act="cap-no" data-v="${esc(c.id)}">Skip</button><button class="btn pri" data-act="cap-log" data-v="${esc(c.id)}">Log it</button></div>`).join('') + '</div>';
 }
 function capLog(id) {
-  const c = (S.caps || []).find(x => x.id === id); if (!c) return;
+  const c = (S.caps || []).find(x => x.id === id); if (!c || vlStop()) return;
   const t = capTx(c), tid = 'cp' + c.id;
-  putTx(tid, t); capDrop(id); toast('Logged ' + gbp(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
+  putTx(tid, t); capDrop(id); toast('Logged ' + gbpX(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
 }
 function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSig = ''; nat('dropCapture', { id }).catch(() => {}); scheduleRender(); }
 function bankSetHTML() {
@@ -4790,7 +4798,7 @@ function shopTop() {
     (cards.length ? cards.map(([id, c]) => `<button class="chip" data-act="lc-show" data-v="${esc(id)}">${lico('ticket')}${esc(c.n)}</button>`).join('') : '') +
     `<button class="chip" data-act="lc-new">${lico('ticket')}${cards.length ? '+' : 'Add a loyalty card'}</button>` +
     (todo.length ? `<button class="chip" data-act="sp-share">${lico('share')}Share list</button>` : '') + '</div>';
-  if (priced) h += `<p class="shsum num">About ${gbp(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
+  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
   return h + '</div>';
 }
 function buyAgain2() { // what's usually bought again around now comes first
@@ -4911,7 +4919,7 @@ function plusSetHTML() {
     calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
-    bankSetHTML();
+    bankSetHTML() + lockSetHTML();
 }
 
 /* ---------- clicks and typing ---------- */
@@ -5325,6 +5333,7 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+money is locked|деньги закрыты
 Switch it on in the phone app|Включи это в приложении на телефоне
 Phone time comes from the Dingus phone app. Switch it on there and it shows here too.|Время в телефоне приходит из приложения Dingus на телефоне. Включи его там, и оно появится здесь.
 =Last 30 days|Последние 30 дней
@@ -6646,7 +6655,7 @@ const RUP = [
   [/^Good morning · (.+)$/, 'Доброе утро · $1'],
   [/^(.+) free trial ends in 3 days$/, 'Пробный период $1 закончится через 3 дня'], [/^(.+) renews tomorrow$/, '$1: продление завтра'],
   [/^Then (£[\d,.]+) (.+)\. Cancel before (.+) if you don’t want it\.$/, (m, a, b, c) => 'Потом ' + a + ' ' + ({ 'a week': 'в неделю', 'a month': 'в месяц', 'every 3 months': 'каждые 3 месяца', 'a year': 'в год' }[b] || ruT(b)) + '. Отмени до ' + c + ', если не нужно.'],
-  [/^(£[\d,.]+) will go out on (.+)\.$/, '$1 спишется $2.'],
+  [/^(£[\d,.]+) will go out on (.+)\.$/, '$1 спишется $2.'], [/^The payment goes out on (.+)\.$/, 'Платёж спишется $1.'], [/^Cancel before (.+) if you don’t want it\.$/, 'Отмени до $1, если не нужно.'],
   [/^(.+) done\. Enjoy the rest of your day\.$/, '$1 — готово. Отдыхай!'],
   [/^until (\d\d:\d\d)$/, 'до $1'], [/^Your day starts at (\d\d:\d\d)\. Sleep is the best thing you can do now\.$/, 'Твой день начинается в $1. Сейчас лучше всего спать.'],
   [/^Your energy today: (.+)$/, (m, a) => 'Твоя энергия сегодня: ' + ruT(a)],
@@ -8433,11 +8442,11 @@ function bkAreas(d) { // what a full backup holds, in words
 }
 const noNull = x => { if (!isObj(x)) return x; const o = {}; for (const k in x) if (x[k] !== null && x[k] !== undefined) o[k] = noNull(x[k]); return o; };
 async function bkRestore(d) {
-  const P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])); let n = 0;
+  const own = vlOn() || fileLock(d.docs), D = {}, P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])).filter(p => !own || !(p === 'money' || p.startsWith('money/')) || !(D[p] = d.docs[p])); let n = 0, left = false;
   if (!await copyKeep('before') && !confirmNoCopy()) return;
   toast('Importing…');
   for (const p of P) {
-    const x = d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
@@ -8448,8 +8457,9 @@ async function bkRestore(d) {
     } catch (e) { console.warn('Dingus restore', p, e); S.impBad = (S.impBad || 0) + 1; }
     if (++n % 40 === 0) toast('Importing… ' + n + ' of ' + P.length);
   }
+  if (hasMoney(D)) try { left = !await vlRestore(D); } catch (e) { console.warn('Dingus restore', 'money', e); S.impBad = (S.impBad || 0) + 1; } // encrypted here or in the file: lock.js knows how
   const bad = S.impBad || 0; S.impBad = 0; S.imp = null; EXI = null; scheduleRender();
-  toast(bad ? T2(bad + ' parts couldn’t be put back. Try the import again.', 'Не удалось вернуть частей: ' + bad + '. Попробуй ещё раз.') : T2('Everything is back: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' and the rest', 'Всё вернулось: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' и остальное'));
+  toast(left && !bad ? T2('Everything except Money is back', 'Вернулось всё, кроме «Денег»') : bad ? T2(bad + ' parts couldn’t be put back. Try the import again.', 'Не удалось вернуть частей: ' + bad + '. Попробуй ещё раз.') : T2('Everything is back: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' and the rest', 'Всё вернулось: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' и остальное'));
 }
 const confirmNoCopy = () => true; // no room for a safety copy on this device: importing only ever adds, so it can go ahead
 
@@ -9063,6 +9073,12 @@ function dialSVG(D, o = {}) {
 }
 /* The lion and the cat, asleep on each other. The cat is your own companion's colours; the lion keeps the tongue
    from its photo. */
+const napCat = (c, st, belly, cl, line = '#3A1E16') => // your cat asleep, also on the safe in Money
+  `<g class="nap-c"><path d="M104 64c2-22 20-32 40-31 21 1 32 16 29 33-2 8-9 9-16 9h-38c-9 0-15-3-15-11z" fill="${c}"/><path d="M141 35q2 5 0 10M151 36q1 5-1 10M160 41q0 5-3 9" fill="none" stroke="${st}" stroke-width="2.8" stroke-linecap="round"/>` +
+  `<path d="M168 66c6 12-6 20-20 17-6-1-10-4-14-7" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M147 87l2-7M156 84.500l0-7" stroke="${st}" stroke-width="2.6" stroke-linecap="round"/>` +
+  `<path d="M100 45l1-17 12 9zM131 45l-1-17-12 9z" fill="${c}"/><path d="M102.5 41l.8-9 6.5 5zM128.5 41l-.8-9-6.5 5z" fill="#F29AA6" opacity=".85"/><ellipse cx="115.5" cy="53" rx="19" ry="16" fill="${c}"/><path d="M112 39.500v5.500M116 38.800v6M120 39.500v5.5" stroke="${st}" stroke-width="2.2" stroke-linecap="round"/>` +
+  `<path d="M102.5 53q4 3.8 8 0M120.5 53q4 3.8 8 0" fill="none" stroke="${cl}" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="115.5" cy="60" rx="7.5" ry="5" fill="${belly}"/><path d="M113.5 57h4l-2 2.500z" fill="#F29AA6"/><path d="M112.5 61q1.5 1.5 3 0q1.5 1.5 3 0" fill="none" stroke="${line}" stroke-width="1.5" stroke-linecap="round"/>` +
+  `<ellipse cx="106" cy="70" rx="8" ry="4.5" fill="${belly}"/><ellipse cx="124" cy="71" rx="8" ry="4.5" fill="${belly}"/></g>`;
 function napSVG() {
   const [kind, c, st, belly] = petBeast().fur, dark = kind === 'midnight', L = '#E9A650', M = '#9A5426', M2 = '#7B3F1B', B = '#FFE3BC', line = '#3A1E16', cl = dark ? '#E9E4FF' : line;
   let mane = ''; for (let i = 0; i < 13; i++) { const a = i / 13 * Math.PI * 2; mane += `<circle cx="${(62 + 31 * Math.cos(a)).toFixed(1)}" cy="${(74 + 28 * Math.sin(a)).toFixed(1)}" r="11.5"/>`; }
@@ -9072,11 +9088,7 @@ function napSVG() {
     `<ellipse cx="62" cy="77" rx="27" ry="24" fill="${L}"/><path d="M57 55q2 5 0 9M62 53.5v10M67 55q-2 5 0 9" fill="none" stroke="${M}" stroke-width="2.6" stroke-linecap="round"/>` +
     `<path d="M41 77q6 5.5 12 0M71 77q6 5.5 12 0" fill="none" stroke="${line}" stroke-width="2.8" stroke-linecap="round"/><ellipse cx="62" cy="89" rx="14" ry="9.5" fill="${B}"/><path d="M60 92.5q3 9 6.5 0z" fill="#F28C9A"/>` +
     `<path d="M57 82h10l-5 5.5z" fill="#7A3B2C"/><path d="M55.5 90.5q3.2 3 6.5 0q3.3 3 6.5 0" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round"/><ellipse cx="42" cy="114" rx="16" ry="7.5" fill="${B}"/><ellipse cx="80" cy="115" rx="16" ry="7" fill="${B}"/></g>` +
-    `<g class="nap-c"><path d="M104 64c2-22 20-32 40-31 21 1 32 16 29 33-2 8-9 9-16 9h-38c-9 0-15-3-15-11z" fill="${c}"/><path d="M141 35q2 5 0 10M151 36q1 5-1 10M160 41q0 5-3 9" fill="none" stroke="${st}" stroke-width="2.8" stroke-linecap="round"/>` +
-    `<path d="M168 66c6 12-6 20-20 17-6-1-10-4-14-7" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M147 87l2-7M156 84.500l0-7" stroke="${st}" stroke-width="2.6" stroke-linecap="round"/>` +
-    `<path d="M100 45l1-17 12 9zM131 45l-1-17-12 9z" fill="${c}"/><path d="M102.5 41l.8-9 6.5 5zM128.5 41l-.8-9-6.5 5z" fill="#F29AA6" opacity=".85"/><ellipse cx="115.5" cy="53" rx="19" ry="16" fill="${c}"/><path d="M112 39.500v5.500M116 38.800v6M120 39.500v5.5" stroke="${st}" stroke-width="2.2" stroke-linecap="round"/>` +
-    `<path d="M102.5 53q4 3.8 8 0M120.5 53q4 3.8 8 0" fill="none" stroke="${cl}" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="115.5" cy="60" rx="7.5" ry="5" fill="${belly}"/><path d="M113.5 57h4l-2 2.500z" fill="#F29AA6"/><path d="M112.5 61q1.5 1.5 3 0q1.5 1.5 3 0" fill="none" stroke="${line}" stroke-width="1.5" stroke-linecap="round"/>` +
-    `<ellipse cx="106" cy="70" rx="8" ry="4.5" fill="${belly}"/><ellipse cx="124" cy="71" rx="8" ry="4.5" fill="${belly}"/></g><g class="nap-z" fill="currentColor"><text x="140" y="24" font-size="15">z</text><text x="152" y="13" font-size="11">z</text></g></svg>`;
+    napCat(c, st, belly, cl) + `<g class="nap-z" fill="currentColor"><text x="140" y="24" font-size="15">z</text><text x="152" y="13" font-size="11">z</text></g></svg>`;
 }
 const SUNI = '<svg class="i" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.500M12 19.500V22M2 12h2.500M19.5 12H22M4.9 4.900l1.8 1.800M17.3 17.300l1.8 1.800M4.9 19.100l1.8-1.800M17.3 6.700l1.8-1.8"/></svg>';
 const GRIPI = '<svg class="i" viewBox="0 0 24 24"><path d="M9 7v10M15 7v10"/></svg>';
@@ -9261,6 +9273,474 @@ function nightTick() { // every second, but it only touches what changed
   const n = nowMin(); if (+el.dataset.m === n) return;
   el.dataset.m = n; set($('#nt-clock'), V.fromMin(n)); set($('#nt-alarm'), nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'No alarm set');
   const [dx, dy] = bedShift(n).match(/-?\d+px/g); el.style.setProperty('--dx', dx); el.style.setProperty('--dy', dy);
+}
+
+/* =====================================================================================================
+   MONEY, LOCKED AND ENCRYPTED
+   Two separate things, both off until you switch them on (Money, Privacy and lock):
+   1. Encryption: balances, spending, subscriptions and goals are scrambled on your device before they're saved online.
+      - A random key does the scrambling. It lives in this browser or phone app, marked "can't be read out" (dingus-lock).
+      - Your recovery code (16 characters, 80 random bits) is the only other way to that key: it's stretched with
+        PBKDF2-SHA-256, 600,000 rounds (OWASP's figure), and opens a wrapped copy of the key saved next to your data.
+        Dingus never saves the code itself.
+      - Nothing readable is removed until the code has been typed back once, best on a second device. Then: a full copy on
+        this device, everything read fresh, sealed, opened again and compared, and saved in one go (all or nothing).
+      - "Turn encryption off" puts the readable layout back the same way.
+   2. The lock: your fingerprint, face or the device's own PIN opens Money on this device, and amounts are hidden
+      everywhere else until then. It guards the screen; encryption guards what's saved online.
+   Data: money { lock: { v, kid (which key), salt, it, w (wrapped key), on, at },
+                 e: { bal, pay, subs: {id}, goals: {id}, learn: {h}, subNo: {h} } }   h is a keyed hash, so shop names don't show
+         money/months/<YYYY-MM> { e: {id} }   ids, month names and how many entries there are stay visible.
+   Every entry is sealed by itself (AES-256-GCM, tied to its place), so the phone and laptop adding things at once still
+   merge. Readable entries that turn up later (an old tab, an old backup) are sealed as soon as a device with the key sees them.
+   ===================================================================================================== */
+const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null };
+VL.first = new Promise(r => { VL.go = r; });
+try { VL.pref = localStorage.getItem('vasek.mlock') || ''; } catch (_) {}
+const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo'];
+const vlOn = () => !!(VL.L && VL.L.on);
+const vlKey = () => (VL.L && VL.KS[VL.L.kid]) || null;
+const vlMiss = () => vlOn() && !!VL.keysIn && !vlKey(); // encrypted, and this device hasn't been given the code yet
+const mlPriv = () => !!VL.pref; // the lock is switched on for this device
+const mLocked = () => !!VL.pref && !VL.open && (VL.pref === 'n' || !VL.raw || vlOn()); // on a computer the code is the way back in, so no code, no lock
+const mHid = () => mLocked() || vlMiss();
+
+/* ---------- codes and keys ---------- */
+const U8 = s => new TextEncoder().encode(s);
+const b64 = u => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // no I, L, O or U: nothing to mix up when you write it down
+const codeMake = (n = 16) => [...rnd(n)].map(x => B32[x & 31]).join('');
+const codeShow = c => c.match(/.{1,4}/g).join('-');
+const CYR2 = { А: 'A', В: 'B', Е: 'E', З: '3', К: 'K', М: 'M', Н: 'H', О: '0', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X' }; // the same letters from a Russian keyboard
+const codeRead = s => String(s || '').toUpperCase().replace(/[А-Я]/g, c => CYR2[c] || c).replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+const AES = { name: 'AES-GCM', length: 256 };
+async function codeKey(code, salt, it) {
+  const k = await crypto.subtle.importKey('raw', U8(code), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: Math.min(5e6, it) }, k, AES, false, ['encrypt', 'decrypt']);
+}
+async function keysFrom(mk, kid) { // one key for the values, one for hiding words used as names; neither can be read out again
+  const h = await crypto.subtle.importKey('raw', mk, 'HKDF', false, ['deriveKey']);
+  const d = (info, alg, use) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: U8('dingus money ' + kid), info: U8(info) }, h, alg, false, use);
+  return { kid, enc: await d('values', AES, ['encrypt', 'decrypt']), mac: await d('names', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign']) };
+}
+async function lockMake() { // a new code, its key, and the wrapped copy that goes online
+  const code = codeMake(), kid = codeMake(8), mk = rnd(32), salt = rnd(16), it = 600000, iv = rnd(12);
+  const w = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: U8('dingus|key|' + kid) }, await codeKey(code, salt, it), mk));
+  const K = await keysFrom(mk, kid); mk.fill(0);
+  return { code, K, lock: { v: 1, kid, salt: b64(salt), it, w: b64(iv) + '.' + b64(w), on: false, at: Date.now() } };
+}
+async function lockTry(L, text) { // the key, or null if that isn't the code
+  const code = codeRead(text); if (code.length !== 16 || !isObj(L)) return null;
+  try {
+    const [iv, w] = String(L.w).split('.').map(unb64);
+    const mk = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: U8('dingus|key|' + L.kid) }, await codeKey(code, unb64(L.salt), L.it), w));
+    const K = await keysFrom(mk, L.kid); mk.fill(0); return K;
+  } catch (_) { return null; }
+}
+async function vSeal(K, path, val) {
+  const raw = U8(JSON.stringify(val)), u = new Uint8Array(Math.ceil(raw.length / 128) * 128).fill(32), iv = rnd(12); u.set(raw); // padded, so the length doesn't give a big amount away
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: U8('dingus|' + K.kid + '|' + path) }, K.enc, u)), out = new Uint8Array(12 + c.length);
+  out.set(iv); out.set(c, 12); return '1.' + K.kid + '.' + b64(out);
+}
+const blobKid = b => typeof b === 'string' ? b.split('.')[1] : '';
+async function vOpen(KS, path, blob) { // undefined if this device can't open it
+  const id = path + '|' + blob, hit = VL.seen.get(id); if (hit !== undefined) return JSON.parse(hit);
+  const K = KS[blobKid(blob)]; if (!K) return undefined;
+  try {
+    const u = unb64(blob.split('.')[2]), t = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12), additionalData: U8('dingus|' + K.kid + '|' + path) }, K.enc, u.subarray(12)));
+    const v = JSON.parse(t); VL.seen.set(id, t.trimEnd()); return v;
+  } catch (_) { return undefined; }
+}
+const hashName = async (K, box, w) => b64(new Uint8Array(await crypto.subtle.sign('HMAC', K.mac, U8(box + '|' + w))).subarray(0, 12)).replace(/\+/g, '-').replace(/\//g, '_');
+
+/* ---------- the keys kept on this device ---------- */
+function lkDB() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB || !window.crypto || !crypto.subtle) return rej(new Error('no store'));
+    const r = indexedDB.open('dingus-lock', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
+  });
+}
+async function keysLoad() {
+  try { const db = await lkDB(), L = await cpReq(db, 'k', 'readonly', s => s.getAll()); db.close(); for (const x of L) if (x.uid === store.uid) VL.KS[x.K.kid] = x.K; }
+  catch (e) { console.warn('Dingus lock', e); }
+  VL.keysIn = true;
+}
+async function keyKeep(K) { const db = await lkDB(); await cpReq(db, 'k', 'readwrite', s => s.put({ id: store.uid + '/' + K.kid, uid: store.uid, K, at: Date.now() })); db.close(); VL.KS[K.kid] = K; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {} }
+
+/* ---------- reading: what's saved → what Dingus works with ---------- */
+async function vlRead(raw, rawM, KS) { // opens everything, then lays readable entries that turned up later on top
+  const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
+  const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : v; };
+  const M1 = out.money, jobs = [];
+  for (const k of ['bal', 'pay']) jobs.push(get('', k, e[k]).then(v => { M1[k] = v; }));
+  for (const k of ['subs', 'goals']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
+  for (const k of ['learn', 'subNo']) for (const h in e[k] || {}) jobs.push(get('', k + '/' + h, e[k][h]).then(v => { if (Array.isArray(v)) M1[k][v[0]] = v[1]; }));
+  for (const m in rawM) { const E1 = rawM[m].e || {}, T = out.months[m] = {}; for (const id in E1) jobs.push(get(m, 'tx/' + m + '/' + id, E1[id]).then(v => { if (v) T[id] = v; })); }
+  await Promise.all(jobs);
+  if (PLAINK.some(k => k in raw)) out.old.add('');
+  if (isObj(raw.bal)) M1.bal = raw.bal;
+  if ('pay' in raw) M1.pay = raw.pay || null;
+  const lay = (to, from) => { for (const id in from || {}) { const v = from[id]; if (isObj(v)) to[id] = isObj(to[id]) ? Object.assign({}, to[id], v) : v; else if (v == null) delete to[id]; else to[id] = v; } };
+  for (const k of ['subs', 'learn', 'goals', 'subNo']) lay(M1[k], raw[k]);
+  for (const m in rawM) if ('tx' in rawM[m]) { out.old.add(m); lay(out.months[m], rawM[m].tx); }
+  return out;
+}
+const isSealed = (raw, rawM) => isObj(raw.e) || Object.values(rawM || {}).some(d => isObj(d.e));
+const vlRedraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
+function vlTake(raw, rawM) { // a change arrived, from this device or the other one
+  if (raw) { VL.raw = raw; VL.L = isObj(raw.lock) ? raw.lock : null; VL.go(); try { if (vlOn()) localStorage.setItem('vasek.menc', '1'); else localStorage.removeItem('vasek.menc'); } catch (_) {} }
+  if (rawM) VL.rawM = rawM;
+  if (!VL.raw) return;
+  const q = ++VL.seq, x = VL.raw;
+  const front = () => S.sheet === 'mlock' && S.lk && S.lk.step === 'home' && !S.lk.busy; if (raw && front()) setTimeout(() => { if (front()) renderSheet(); }, 0); // never while you're typing the code
+  if (!vlOn() && !isSealed(x, VL.rawM)) { // the plain layout, as before
+    VL.mine.clear();
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
+    if (VL.rawM) { const m = {}; for (const k in VL.rawM) m[k] = VL.rawM[k].tx || {}; S.mtx = m; S.mtxLoaded = true; }
+    return vlShown();
+  }
+  VL.keys.then(async () => {
+    if (q !== VL.seq) return;
+    if (vlOn() && !vlKey()) { S.money = null; S.mtx = {}; S.mtxLoaded = false; return vlShown(); }
+    const seen = VL.seen, P = await vlRead(x, VL.rawM || {}, VL.KS); if (q !== VL.seq) return;
+    if (seen.size > 20000) VL.seen = new Map();
+    VL.bad = P.bad; mineOver(P); S.money = P.money;
+    if (VL.rawM) { S.mtx = P.months; S.mtxLoaded = true; }
+    vlShown();
+    if (VL.rawM && (P.old.size || !vlOn())) sweepSoon();
+  }).catch(e => console.warn('Dingus lock', e));
+}
+function vlShown() { moneyCatchUp(); vlRedraw(); if (!VL.shown && S.mtxLoaded) { VL.shown = true; if (NATIVE) bankSync(); } }
+// Your own change shows at once and stays until the saved copy has it too
+function mineOver(P) {
+  for (const [path, o] of VL.mine) {
+    let at = VL.raw.e; const p = path.split('/');
+    if (p[0] === 'tx') at = ((VL.rawM || {})[p[1]] || {}).e;
+    const now = o.at ? o.at.reduce((a, k) => a == null ? a : a[k], at) : undefined;
+    if (Date.now() - o.t > 8000 || (o.at && (o.blob === null ? now == null : now === o.blob))) { VL.mine.delete(path); continue; }
+    if (p[0] === 'tx') { const T = P.months[p[1]] = P.months[p[1]] || {}; if (o.val) T[p.slice(2).join('/')] = o.val; else delete T[p.slice(2).join('/')]; }
+    else if (p.length === 1) P.money[path] = o.val;
+    else { const id = p.slice(1).join('/'); if (o.val == null) delete P.money[p[0]][id]; else P.money[p[0]][id] = o.val; }
+  }
+}
+
+/* ---------- writing ---------- */
+const mergeNow = (ref, p) => ref.merge ? ref.merge(p) : ref.get().then(s => ref.set(deep(s.exists ? s.data() : {}, p)));
+async function sealReady() { // true: seal it, false: the plain layout. Never guesses on a device that has seen Money encrypted
+  if (!VL.raw) await Promise.race([VL.first, sleep(12000)]);
+  if (!VL.raw && lsGet('vasek.menc')) throw new Error('not loaded yet');
+  if (!vlOn()) return false;
+  await VL.keys; if (!vlKey()) throw new Error('needs the recovery code');
+  return true;
+}
+function vlPut(ref, qk, part, cells) { // part: the plain change; cells: the same change as [path, whole entry]
+  if (!ref) return;
+  if (VL.raw && !vlOn()) return mergeTo(ref, qk, part);
+  const t = Date.now(), own = {}; part = clone(part); cells = clone(cells);
+  if (vlOn()) for (const [path, val] of cells) VL.mine.set(path, own[path] = { val, t });
+  queue(qk, async () => {
+    if (!await sealReady()) return mergeNow(ref, part);
+    const K = vlKey(), e = {};
+    for (const [path, val] of cells) {
+      const p = path.split('/'), box = p[0], id = p.slice(box === 'tx' ? 2 : 1).join('/');
+      const at = box === 'tx' ? [id] : p.length === 1 ? [box] : [box, box === 'learn' || box === 'subNo' ? await hashName(K, box, id) : id];
+      const blob = val == null ? null : await vSeal(K, box === 'tx' ? path : at.join('/'), box === 'learn' || box === 'subNo' ? [id, val] : val);
+      if (at.length === 1) e[at[0]] = blob; else (e[at[0]] = e[at[0]] || {})[at[1]] = blob;
+      if (own[path]) Object.assign(own[path], { at, blob });
+    }
+    await mergeNow(ref, { e });
+  });
+}
+function moneyPut(part) {
+  const cells = [], m = M();
+  for (const k in part) if (k === 'bal' || k === 'pay') cells.push([k, m[k] || null]); else for (const id in part[k] || {}) cells.push([k + '/' + id, (m[k] || {})[id] ?? null]);
+  vlPut(LS.money, 'money', part, cells);
+}
+const txPut = (m, tx) => vlPut(LS.months && LS.months.doc(m), 'mt' + m, { tx }, Object.entries(tx).map(([id, t]) => ['tx/' + m + '/' + id, t]));
+function vlStop() { // Money can't be saved here until this device has the code
+  if (!vlMiss()) return false;
+  toast(T2('Money needs your recovery code on this device first', 'Сначала введи код восстановления для «Денег» на этом устройстве'), () => lifeGo('money'), T2('Open', 'Открыть')); return true;
+}
+
+/* ---------- changing the whole layout: all or nothing, on what's saved online right now ---------- */
+const canon = x => JSON.stringify(x, (k, v) => isObj(v) ? Object.fromEntries(Object.keys(v).sort().map(j => [j, v[j]])) : v);
+const oops = code => Object.assign(new Error(code), { code });
+async function sealAll(P, K) { // { money: e, months: { m: e } }
+  const e = { subs: {}, goals: {}, learn: {}, subNo: {} }, months = {}, m = P.money, jobs = [];
+  for (const k of ['bal', 'pay']) if (m[k]) jobs.push(vSeal(K, k, m[k]).then(b => { e[k] = b; }));
+  for (const k of ['subs', 'goals']) for (const [id, v] of kept(m[k])) jobs.push(vSeal(K, k + '/' + id, v).then(b => { e[k][id] = b; }));
+  for (const k of ['learn', 'subNo']) for (const w in m[k]) if (m[k][w] != null) jobs.push(hashName(K, k, w).then(h => vSeal(K, k + '/' + h, [w, m[k][w]]).then(b => { e[k][h] = b; })));
+  for (const mo in P.months) { months[mo] = {}; for (const [id, t] of kept(P.months[mo])) jobs.push(vSeal(K, 'tx/' + mo + '/' + id, t).then(b => { months[mo][id] = b; })); }
+  await Promise.all(jobs); return { money: e, months };
+}
+const bare = (d, ...ks) => { const o = Object.assign({}, d); for (const k of ks) delete o[k]; return o; };
+async function vlRewrite(how, K, L) { // on: seal it all · sweep: tidy up strays · code: a new key · off: readable again · wipe: start empty
+  if (!store.db || !store.db.atomic || navigator.onLine === false) throw oops('unavailable');
+  await Promise.all([...queues.values()]).catch(() => {});
+  const list = await bkCol('money/months'); if (list.part) throw oops('unavailable');
+  const base = 'data/users/' + store.uid + '/money', ids = list.docs.map(d => d[0]), KS = Object.assign({}, VL.KS); if (K) KS[K.kid] = K;
+  const end = await store.db.atomic(async t => {
+    const raw = await t.get(base) || {}, rawM = {}, cur = isObj(raw.lock) ? raw.lock : null; for (const m of ids) rawM[m] = await t.get(base + '/months/' + m) || {};
+    const lockOn = !!(cur && cur.on);
+    if (how === 'wipe') { t.set(base, bare(raw, 'lock', 'e', ...PLAINK)); for (const m of ids) t.set(base + '/months/' + m, bare(rawM[m], 'e', 'tx')); return null; }
+    if (how === 'on' && (!cur || cur.kid !== L.kid)) throw oops('moved');
+    if (how === 'on' && lockOn) return null; // the other device finished it a moment ago
+    if ((how === 'code' || how === 'off') && !(lockOn && KS[cur.kid])) throw oops('moved');
+    const P = await vlRead(raw, rawM, KS), to = how === 'off' || (how === 'sweep' && !lockOn) ? null : how === 'sweep' ? KS[cur.kid] : K;
+    if (how === 'sweep' && ((lockOn && !to) || !(P.old.size || (!lockOn && isSealed(raw, rawM))))) return null;
+    if (how !== 'sweep' && P.bad) throw oops('unreadable');
+    const D = { money: bare(raw, 'e', ...PLAINK), months: {} };
+    if (to) {
+      const s = await sealAll(P, to); D.money.lock = how === 'sweep' ? cur : Object.assign({}, how === 'on' ? cur : L, { on: true, at: Date.now() });
+      const gone = x => { const o = {}; for (const id in x || {}) if (x[id] == null) o[id] = null; return o; }, safely = how === 'sweep' && P.bad; // something here can't be opened: leave it as it is
+      D.money.e = safely ? deep(deep(raw.e || {}, { subs: gone(raw.subs), goals: gone(raw.goals) }), s.money) : s.money;
+      for (const m of ids) D.months[m] = Object.assign(bare(rawM[m], 'e', 'tx'), { e: safely ? Object.assign({}, rawM[m].e, gone(rawM[m].tx), s.months[m]) : s.months[m] });
+    } else {
+      if (how === 'off') delete D.money.lock;
+      Object.assign(D.money, P.money); for (const m of ids) D.months[m] = Object.assign(bare(rawM[m], 'e', 'tx'), { tx: P.months[m] });
+      if (P.bad) { D.money.e = raw.e || {}; for (const m of ids) if (rawM[m].e) D.months[m].e = rawM[m].e; }
+    }
+    const seen = VL.seen; VL.seen = new Map(); // open what was just made, from scratch, and compare it with what went in
+    const back = await vlRead(D.money, D.months, KS); VL.seen = seen;
+    if (canon([back.money, back.months]) !== canon([P.money, P.months])) throw oops('mismatch');
+    t.set(base, D.money); for (const m of ids) if (how !== 'sweep' || P.old.has(m) || !lockOn) t.set(base + '/months/' + m, D.months[m]);
+    return P;
+  });
+  if (end && how !== 'sweep') { // and once more from what the server has now
+    const r = {}; for (const m of ids) { const s = await LS.months.doc(m).get(); r[m] = s.exists ? s.data() : {}; }
+    const s = await LS.money.get(), now = await vlRead(s.exists ? s.data() : {}, r, KS); if (now.bad) throw oops('mismatch');
+  }
+  return true;
+}
+let SWT = 0, SWN = 0;
+function sweepSoon() { // readable entries in an encrypted Money (or the other way round), sorted out by whichever device has the key
+  if (SWT || SWN > 5 || (vlOn() && !vlKey())) return;
+  SWT = setTimeout(async () => { try { await vlRewrite('sweep'); SWN = 0; } catch (e) { SWN++; console.warn('Dingus lock', e); } SWT = 0; }, 2000 + SWN * 30000);
+}
+const lkFail = e => ({ unavailable: T2('This needs the internet. Nothing was changed. Connect and try again.', 'Нужен интернет. Ничего не изменилось. Подключись и попробуй ещё раз.'),
+  copy: T2('Couldn’t save a safety copy on this device first, so nothing was changed. Try again in a moment.', 'Не удалось сначала сохранить копию на этом устройстве, поэтому ничего не изменилось. Попробуй чуть позже.'),
+  moved: T2('Something changed on your other device meanwhile. Close this and open it again.', 'Тем временем что-то изменилось на другом устройстве. Закрой и открой заново.'),
+  unreadable: T2('Some entries were saved by your other device with a different code. Open Money there first, then try again. Nothing was changed.', 'Часть записей сохранена на другом устройстве с другим кодом. Сначала открой «Деньги» там, потом попробуй ещё раз. Ничего не изменилось.') }[e && e.code]
+  || T2('That didn’t work, and nothing was changed. Try again.', 'Не получилось, и ничего не изменилось. Попробуй ещё раз.'));
+
+/* ---------- the lock on this device ---------- */
+function mlSet(v) { VL.pref = v; try { if (v) localStorage.setItem('vasek.mlock', v); else localStorage.removeItem('vasek.mlock'); } catch (_) {} if (natHas('setPrivate')) nat('setPrivate', { on: !!v }).catch(() => {}); try { remindSync(); } catch (_) {} }
+const helloOK = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (_) { return false; } };
+async function helloMake() { // Windows Hello, Touch ID and the like. It stays on this computer
+  const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Dingus' }, user: { id: rnd(16), name: 'Dingus Money', displayName: 'Dingus Money' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+  return b64(new Uint8Array(c.rawId));
+}
+async function helloAsk(id) {
+  const c = await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(id), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  return !!(new Uint8Array(c.response.authenticatorData)[32] & 4); // "the person was checked", not just "a key was there"
+}
+const natAsk = () => nat('unlock', { title: T2('Open Money', 'Открыть «Деньги»'), text: T2('Amounts stay hidden until it’s you', 'Суммы скрыты, пока это не ты') });
+async function mUnlock() {
+  if (!mLocked()) return true;
+  if (Date.now() - VL.ask < 90000) return false; // already asking
+  VL.ask = Date.now(); let r = false;
+  try {
+    if (VL.pref === 'n') { const x = await natAsk(); r = !!(x && x.ok); if (x && x.why === 'none') { mlSet(''); r = true; toast(T2('Your phone has no screen lock any more, so Money isn’t locked either', 'На телефоне больше нет блокировки экрана, поэтому и «Деньги» не заблокированы')); } }
+    else r = await helloAsk(VL.pref.slice(2));
+  } catch (e) { r = false; }
+  VL.ask = 0; if (r) mOpened(); return r;
+}
+function mOpened() { VL.open = true; homeFresh(); render(); }
+function mLockNow() {
+  if (!VL.pref || !VL.open) return;
+  VL.open = false; const k = S.sheet;
+  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) closeSheet();
+  homeFresh(); render();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) VL.hid = Date.now(); else if (VL.hid && Date.now() - VL.hid > 60000) mLockNow(); });
+// Things that show an amount ask first; adding new spending doesn't
+const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open']);
+function lockGate(act, b) {
+  if (!GATED.has(act) || !mHid()) return false;
+  if (vlMiss()) { if (act === 'lk-open') return false; lifeGo('money'); return true; }
+  mUnlock().then(ok => { if (ok) { if (b.isConnected) b.click(); else { const c = document.createElement('button'); Object.assign(c.dataset, b.dataset); c.hidden = true; document.body.appendChild(c); c.click(); c.remove(); } } });
+  return true;
+}
+
+/* ---------- on screen ---------- */
+HP.lock = LP.lock;
+HP.finger = 'M7 19c1.500-2.500 2-5 2-7a3 3 0 0 1 6 0c0 3-.6 5.600-1.800 8M4.500 15.500c.6-1.500.8-2.500.8-3.700a6.700 6.700 0 0 1 11.200-5M18.600 10c.3 3.500.1 6-.8 9M12 12c0 3-.6 5.500-2 8';
+function safeSVG() { // the cat asleep on the safe
+  const [, c, st, belly] = petBeast().fur, dark = petBeast().fur[0] === 'midnight', cl = dark ? '#E9E4FF' : '#3A1E16';
+  return `<svg class="nap safe" viewBox="66 8 142 146" aria-hidden="true"><rect x="82" y="142" width="16" height="10" rx="3" fill="#1D4A3C"/><rect x="176" y="142" width="16" height="10" rx="3" fill="#1D4A3C"/><rect x="72" y="76" width="130" height="70" rx="12" fill="#2B6B57"/><rect x="82" y="85" width="110" height="52" rx="8" fill="#38866D"/>` +
+    '<g stroke="#C9F7E2" stroke-width="3.500" stroke-linecap="round" fill="none"><circle cx="137" cy="111" r="13"/><path d="M137 94v7M137 121v7M120 111h7M147 111h7M125 99l5 5M144 118l5 5M149 99l-5 5M130 118l-5 5"/></g><circle cx="137" cy="111" r="4.500" fill="#4FE0A8"/><path d="M89 96v8M89 118v8" stroke="#1D4A3C" stroke-width="4" stroke-linecap="round"/>' +
+    `<g transform="translate(0 -5)">${napCat(c, st, belly, cl)}</g></svg>`;
+}
+const mHead = () => vlMiss() ? T2('Needs your recovery code', 'Нужен код восстановления') : T2('Locked', 'Закрыто');
+function lockPage() { // instead of the Money page
+  const miss = vlMiss();
+  return `<div class="card mlk">${safeSVG()}<h2 class="ch">${miss ? T2('Money is encrypted', '«Деньги» зашифрованы') : T2('Money is locked', '«Деньги» закрыты')}</h2>` +
+    `<p>${miss ? T2('Type your recovery code once, and this device can open it from then on.', 'Введи код восстановления один раз, и дальше это устройство будет открывать их само.') : T2('Amounts stay hidden here, on Home and in search until it’s you.', 'Суммы скрыты здесь, на Главной и в поиске, пока это не ты.')}</p>` +
+    (miss ? `<div class="mlk-b"><button class="btn pri" data-act="lk-type" data-v="miss">${T2('Type my recovery code', 'Ввести код')}</button><button class="lnk" data-act="lk-step" data-v="lost">${T2('I’ve lost the code', 'Я потерял код')}</button></div>`
+      : `<div class="mlk-b"><button class="btn pri" data-act="lk-unlock">${hico('finger')}${T2('Open Money', 'Открыть «Деньги»')}</button><button class="btn" data-act="m-new">${T2('Log spending', 'Записать трату')}</button>${VL.pref !== 'n' && vlOn() ? `<button class="lnk" data-act="lk-type" data-v="open">${T2('Use my recovery code instead', 'Ввести код восстановления')}</button>` : ''}</div>`) + '</div>';
+}
+function lockCard() { // the offer on the Money page, until it's done or you say not now
+  if (!store.db || !store.db.atomic || !S.money || vlOn()) return '';
+  const wait = !!VL.L, mine = !!vlKey(); if (!wait && lsGet('vasek.mlno')) return '';
+  return `<div class="card lkc"><span class="cap">${hico('lock')}</span><div class="rt"><h2 class="ch">${!wait ? T2('Keep Money private', 'Спрячь свои «Деньги»') : mine ? T2('One step left', 'Остался один шаг') : T2('Finish keeping Money private', 'Осталось спрятать «Деньги»')}</h2>` +
+    `<p>${!wait ? T2('Your balance and spending are saved online in a form that can be read. Encrypt them, so only your devices can.', 'Баланс и траты хранятся в сети в читаемом виде. Зашифруй их, чтобы читать могли только твои устройства.') : mine ? T2('Open Money on your other device and type the recovery code there. Nothing is encrypted until then.', 'Открой «Деньги» на другом устройстве и введи там код восстановления. До этого ничего не шифруется.') : T2('Type the recovery code you made on your other device. That proves it works, and then Money gets encrypted.', 'Введи код, который ты сделал на другом устройстве. Так проверяется, что он работает, и «Деньги» шифруются.')}</p>` +
+    `<div class="lkb"><button class="btn pri" data-act="${wait && !mine ? 'lk-type' : 'lk-open'}" data-v="first">${!wait ? T2('Set it up', 'Настроить') : mine ? T2('Show me', 'Показать') : T2('Type the code', 'Ввести код')}</button>${wait ? '' : `<button class="btn" data-act="lk-no">${T2('Not now', 'Не сейчас')}</button>`}</div></div></div>`;
+}
+const lockLink = () => store.db && store.db.atomic && S.money ? `<button class="lnk lkl" data-act="lk-open">${hico('lock')}${vlOn() ? T2('Encrypted · Privacy and lock', 'Зашифровано · Защита') : T2('Privacy and lock', 'Защита')}</button>` : '';
+const lockSetHTML = () => !store.db || !store.db.atomic || !areaOn('money') ? '' : `<div class="fld"><span class="lb">${T2('Money: privacy and lock', '«Деньги»: защита')}</span><button class="btn" data-act="lk-open">${vlOn() ? T2('Encrypted. Change it', 'Зашифровано. Изменить') : T2('Encrypt or lock Money', 'Зашифровать или закрыть')}</button><p class="note-s">${T2('Scrambles your balance and spending before they’re saved online, and opens Money with your fingerprint.', 'Шифрует баланс и траты до сохранения в сети и открывает «Деньги» по отпечатку.')}</p></div>`;
+function lockTog() { // the switch for this device
+  const on = !!VL.pref; let t = '', s = '';
+  if (NATIVE) {
+    if (!natHas('unlock')) return `<p class="note-s stold">${T2('Opening Money with your fingerprint needs the newest phone app.', 'Чтобы открывать «Деньги» по отпечатку, нужна новая версия приложения.')} <button class="lnk" data-act="app-get">${T2('Get it', 'Скачать')}</button></p>`;
+    t = T2('Open Money with my fingerprint', 'Открывать «Деньги» по отпечатку'); s = T2('Or your face, or the phone’s own PIN. Amounts are hidden on Home, in search and in notifications, and Dingus shows blank in recent apps. Your phone does the check: Dingus never sees your fingerprint or PIN.', 'Или по лицу, или PIN-кодом телефона. Суммы скрыты на Главной, в поиске и в уведомлениях, а в списке недавних приложений Dingus пустой. Проверяет сам телефон: Dingus не видит ни отпечаток, ни PIN.');
+  } else {
+    if (VL.hello === null) { VL.hello = false; helloOK().then(x => { VL.hello = x; if (x && S.sheet === 'mlock') renderSheet(); }); }
+    if (!on && !VL.hello) return '';
+    if (!on && !vlOn()) return `<p class="note-s">${T2('Once Money is encrypted, you can also lock it on this device with your fingerprint, face or PIN.', 'Когда «Деньги» будут зашифрованы, их можно закрыть на этом устройстве отпечатком, лицом или PIN-кодом.')}</p>`;
+    t = T2('Lock Money on this device', 'Закрывать «Деньги» на этом устройстве'); s = T2('It opens with the fingerprint, face or PIN you sign in to this device with (Windows Hello). Your recovery code opens it too.', 'Открывается отпечатком, лицом или PIN-кодом, которым ты входишь в это устройство (Windows Hello). Код восстановления тоже подходит.');
+  }
+  return `<label class="tog lkt"><input type="checkbox" id="lk-on"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${t}</b><small>${s}</small></span></label>`;
+}
+const LK_T = { first: ['Type your recovery code', 'Введи код восстановления', 'Check it and encrypt', 'Проверить и зашифровать'], one: ['Type your recovery code', 'Введи код восстановления', 'Check it and encrypt', 'Проверить и зашифровать'],
+  new: ['Type the new code', 'Введи новый код', 'Use the new code', 'Перейти на новый код'], miss: ['Type your recovery code', 'Введи код восстановления', 'Open Money', 'Открыть «Деньги»'], open: ['Type your recovery code', 'Введи код восстановления', 'Open Money', 'Открыть «Деньги»'] };
+function mlockHTML() {
+  const L = S.lk || (S.lk = { step: 'home' }), H = (en, ru) => `<div class="sh-h"><h2 id="shTitle">${T2(en, ru)}</h2>${xBtn}</div>`, foot = b => `<div class="sh-f"><span class="sp"></span>${b}</div>`;
+  if (L.step === 'code') return H('Your recovery code', 'Твой код восстановления') +
+    `<p class="sub">${T2('Write it on paper or save it in a password manager. It’s the only way to open Money on a new device.', 'Запиши на бумаге или сохрани в менеджере паролей. Только он откроет «Деньги» на новом устройстве.')}</p>` +
+    `<div class="lkcode" translate="no"><b>${codeShow(L.made.code.slice(0, 8))}</b><b>${codeShow(L.made.code.slice(8))}</b></div>` +
+    `<p class="note-s">${T2('Dingus doesn’t keep it and can’t show it again. Don’t leave it only on this device: if the device is lost, the code goes with it.', 'Dingus его не хранит и не сможет показать снова. Не оставляй его только на этом устройстве: пропадёт оно, пропадёт и код.')}</p>` +
+    foot(`<button class="btn" data-act="lk-copy">${T2('Copy', 'Копировать')}</button><button class="btn pri" data-act="lk-saved"${L.busy ? ' disabled' : ''}>${T2('I’ve saved it', 'Код записан')}</button>`);
+  if (L.step === 'type') { const x = LK_T[L.why] || LK_T.first;
+    return H(x[0], x[1]) + (L.why === 'one' ? `<p class="sub">${T2('Typing it back proves you have it. Read it from where you saved it.', 'Так видно, что код у тебя есть. Прочитай его оттуда, где записал.')}</p>` : L.why === 'new' ? `<p class="sub">${T2('Once it’s right, the old code stops working, and your other devices ask for the new one.', 'Когда он совпадёт, старый код перестанет работать, а другие устройства попросят новый.')}</p>` : '') +
+      `<div class="fld"><label for="lk-in">${T2('16 letters and numbers', '16 букв и цифр')}</label><input id="lk-in" class="tin tsm lkin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" translate="no" value="${esc(L.t || '')}"${L.busy ? ' disabled' : ''}>` +
+      `<p class="hint2">${T2('Capitals, spaces and dashes don’t matter.', 'Регистр, пробелы и дефисы не важны.')}</p>${L.err ? `<p class="lkerr" role="alert">${esc(L.err)}</p>` : ''}</div>` +
+      foot((L.why === 'miss' ? `<button class="lnk" data-act="lk-step" data-v="lost">${T2('I’ve lost it', 'Я его потерял')}</button>` : '') + `<button class="btn pri" data-act="lk-go"${L.busy ? ' disabled' : ''}>${L.busy ? esc(L.busy) : T2(x[2], x[3])}</button>`); }
+  if (L.step === 'lost') return H('Lost the code?', 'Потерял код?') +
+    `<p class="sub"><b>${T2('If Money still opens on another device:', 'Если «Деньги» ещё открываются на другом устройстве:')}</b> ${T2('open it there, scroll down to Privacy and lock, and tap Make a new recovery code. Then type that one here.', 'открой их там, пролистай вниз до «Защита» и нажми «Сделать новый код». Потом введи его здесь.')}</p>` +
+    `<p class="sub"><b>${T2('If no device opens it:', 'Если не открываются нигде:')}</b> ${T2('nobody can read the old entries, not even Dingus. You can start Money again, empty. A locked copy stays on this device in case the code turns up.', 'старые записи не прочитать никому, даже Dingus. Можно начать «Деньги» заново, с нуля. Закрытая копия останется на этом устройстве, вдруг код найдётся.')}</p>` +
+    (L.err ? `<p class="lkerr" role="alert">${esc(L.err)}</p>` : '') +
+    foot(`<button class="btn del" data-act="lk-wipe"${L.busy ? ' disabled' : ''}>${L.busy ? esc(L.busy) : L.sure ? T2('Tap again to start empty', 'Нажми ещё раз, чтобы начать с нуля') : T2('Start Money again', 'Начать заново')}</button><button class="btn pri" data-act="lk-type" data-v="miss">${T2('I have the code', 'Код у меня')}</button>`);
+  if (L.step === 'off') return H('Turn encryption off?', 'Выключить шифрование?') +
+    `<p class="sub">${T2('Your balance and spending go back to being saved online in a form that can be read, and the recovery code stops working. Nothing is lost.', 'Баланс и траты снова будут храниться в сети в читаемом виде, а код восстановления перестанет работать. Ничего не пропадёт.')}</p>` + (L.err ? `<p class="lkerr" role="alert">${esc(L.err)}</p>` : '') +
+    foot(`<button class="btn" data-act="lk-step" data-v="home">${T2('Keep it on', 'Оставить')}</button><button class="btn del" data-act="lk-off"${L.busy ? ' disabled' : ''}>${L.busy ? esc(L.busy) : T2('Turn it off', 'Выключить')}</button>`);
+  // the front page of the sheet
+  if (vlOn()) return H('Privacy and lock', 'Защита') +
+    `<div class="lkst"><span class="cap">${hico('lock')}</span><span class="rt"><b>${T2('Money is encrypted', '«Деньги» зашифрованы')}</b><small>${T2('Only your devices can read it, with the key they keep or your recovery code.', 'Прочитать их могут только твои устройства: своим ключом или твоим кодом.')}</small></span></div>` +
+    (VL.bad ? `<p class="note-s stold">${T2('Some entries can’t be opened here: ' + VL.bad + '. They were saved with a different code. Open Money on your other device to sort it out.', 'Не открываются записей: ' + VL.bad + '. Они сохранены с другим кодом. Открой «Деньги» на другом устройстве, чтобы это исправить.')}</p>` : '') + lockTog() +
+    `<div class="fld"><span class="lb">${T2('Recovery code', 'Код восстановления')}</span><button class="btn" data-act="lk-make">${T2('Make a new recovery code', 'Сделать новый код')}</button><p class="note-s">${T2('For when you’ve lost the old one or someone has seen it. The old one stops working.', 'Если старый потерялся или его кто-то увидел. Старый перестанет работать.')}</p></div>` +
+    foot(`<button class="btn" data-act="lk-step" data-v="off">${T2('Turn encryption off', 'Выключить шифрование')}</button><button class="btn pri" data-act="close">${T2('Done', 'Готово')}</button>`);
+  if (VL.L && vlKey()) return H('Now try the code', 'Теперь проверь код') +
+    `<ol class="steps lks"><li>${T2('On your other device, open Dingus, then Life, then Money.', 'На другом устройстве открой Dingus, потом «Жизнь», потом «Деньги».')}</li><li>${T2('Tap <b>Type the code</b> and type it in.', 'Нажми <b>Ввести код</b> и введи его.')}</li></ol>` +
+    `<p class="sub">${T2('That proves the code works. Then Money is encrypted on both, and the readable copy is removed. Until then nothing changes.', 'Так видно, что код работает. После этого «Деньги» шифруются на обоих, а читаемая копия удаляется. До этого ничего не меняется.')}</p>` + lockTog() +
+    foot(`<button class="btn" data-act="lk-make">${T2('Start again', 'Начать заново')}</button><button class="btn" data-act="lk-type" data-v="one">${T2('I only use this device', 'Одно устройство')}</button>`);
+  return H('Keep Money private', 'Защита «Денег»') +
+    `<p class="sub">${T2('Encryption scrambles your balance and spending before they leave this device, so only your devices can read them.', 'Шифрование прячет баланс и траты ещё до отправки с этого устройства, и прочитать их могут только твои устройства.')}</p>` +
+    `<ol class="steps lks"><li>${T2('Dingus makes a recovery code, and you write it down.', 'Dingus делает код восстановления, а ты его записываешь.')}</li><li>${T2('You type it on your other device, which proves it works.', 'Ты вводишь его на другом устройстве, и видно, что он работает.')}</li><li>${T2('Money is encrypted, and only then is the readable copy removed.', '«Деньги» шифруются, и только потом удаляется читаемая копия.')}</li></ol>` +
+    `<p class="note-s">${T2('One real cost: if you lose both devices and the code, nobody can open Money again. You can turn encryption off at any time.', 'Есть одна цена: если потеряешь оба устройства и код, «Деньги» не откроет уже никто. Шифрование можно выключить в любой момент.')}</p>` +
+    (L.err ? `<p class="lkerr" role="alert">${esc(L.err)}</p>` : '') + lockTog() + foot(`<button class="btn pri" data-act="lk-make"${L.busy ? ' disabled' : ''}>${T2('Make my recovery code', 'Сделать код')}</button>`);
+}
+const lockSheet = k => k === 'mlock' ? mlockHTML() : undefined;
+
+/* ---------- clicks and typing ---------- */
+const lkOpen = (step, more) => { S.lk = Object.assign({ step }, more); openSheet('mlock'); if (step === 'type') setTimeout(() => { const el = $('#lk-in'); if (el) el.focus(); }, 80); };
+async function lkBusy(text, fn) { // one thing at a time, with the button saying what's happening
+  const L = S.lk; if (!L || L.busy) return; L.busy = text; L.err = ''; const show = () => { if (S.sheet === 'mlock' && S.lk === L) renderSheet(); }; show();
+  try { await fn(L); } catch (e) { console.warn('Dingus lock', e && e.code, e); L.err = lkFail(e); if (S.lk !== L) toast(L.err); }
+  L.busy = ''; show();
+}
+async function lkGo() {
+  const why = S.lk.why;
+  return lkBusy(T2('Checking…', 'Проверяю…'), async L => {
+    const lock = why === 'new' ? L.made.lock : VL.L, K = await lockTry(lock, L.t);
+    if (!K) { L.err = codeRead(L.t).length === 16 ? T2('That isn’t the right code. Check each letter and number.', 'Код не подходит. Проверь каждую букву и цифру.') : T2('The code has 16 letters and numbers. This has ' + codeRead(L.t).length + '.', 'В коде 16 букв и цифр. Здесь: ' + codeRead(L.t).length + '.'); return; }
+    if (why === 'open') { closeSheet(); return mOpened(); }
+    if (why === 'miss') { await keyKeep(K); closeSheet(); vlTake(VL.raw); toast(T2('Done. This device can open Money now.', 'Готово. Это устройство теперь открывает «Деньги».')); return; }
+    L.busy = T2('Saving a copy…', 'Сохраняю копию…'); renderSheet();
+    if (navigator.onLine === false) throw oops('unavailable');
+    await lkDB().then(db => db.close(), () => { throw oops('copy'); }); if (!await copyKeep('before')) throw oops('copy');
+    L.busy = T2('Encrypting…', 'Шифрую…'); renderSheet();
+    await vlRewrite(why === 'new' ? 'code' : 'on', K, lock);
+    VL.KS[K.kid] = K; await keyKeep(K).catch(() => {}); vlTake(VL.raw); closeSheet(); toast(why === 'new' ? T2('The new code is in use. Your other devices will ask for it.', 'Новый код действует. Другие устройства попросят его.') : T2('Money is encrypted, and the readable copy is gone', '«Деньги» зашифрованы, читаемой копии больше нет'));
+  });
+}
+function lockAct(act, v) {
+  const L = S.lk;
+  switch (act) {
+    case 'lk-open': lkOpen('home'); break;
+    case 'lk-no': try { localStorage.setItem('vasek.mlno', '1'); } catch (_) {} render(); toast(T2('It’s at the bottom of Money whenever you want it', 'Это всегда есть внизу раздела «Деньги»')); break;
+    case 'lk-unlock': mUnlock(); break;
+    case 'lk-type': lkOpen('type', { why: v, made: L && L.made }); break;
+    case 'lk-step': lkOpen(v); break;
+    case 'lk-make': if (!L) lkOpen('home'); lkBusy('…', async x => { if (navigator.onLine === false) throw oops('unavailable'); const db = await lkDB().catch(() => { throw oops('copy'); }); db.close(); x.made = await lockMake(); x.step = 'code'; }); break;
+    case 'lk-copy': navigator.clipboard.writeText(codeShow(L.made.code)).then(() => toast(T2('Copied. Paste it into your password manager.', 'Скопировано. Вставь в менеджер паролей.'))).catch(() => toast('Couldn’t copy')); break;
+    case 'lk-saved': if (vlOn()) { lkOpen('type', { why: 'new', made: L.made }); break; }
+      lkBusy('…', async x => { await keyKeep(x.made.K); await LS.money.merge({ lock: x.made.lock }); VL.L = x.made.lock; x.made = null; x.step = 'home'; }); break; // the code itself is forgotten here
+    case 'lk-go': lkGo(); break;
+    case 'lk-off': lkBusy(T2('Turning off…', 'Выключаю…'), async () => { if (!await copyKeep('before')) throw oops('copy'); await vlRewrite('off'); if (VL.pref && VL.pref !== 'n') mlSet(''); closeSheet(); toast(T2('Encryption is off', 'Шифрование выключено')); }); break;
+    case 'lk-wipe': if (!L.sure) { L.sure = true; renderSheet(); break; }
+      lkBusy(T2('Starting again…', 'Начинаю заново…'), async () => { if (!await copyKeep('before')) throw oops('copy'); await vlRewrite('wipe'); closeSheet(); toast(T2('Money is empty and ready', '«Деньги» пустые и готовы к работе')); }); break;
+    default: return false;
+  }
+  return true;
+}
+function lockInput(e) {
+  const t = e.target; if (t.id === 'lk-in' && S.lk) { S.lk.t = t.value; return true; }
+  if (t.id === 'imp-code') { S.impCode = t.value; return true; }
+  return false;
+}
+function lockChange(e) {
+  const t = e.target; if (t.id === 'lk-in' || t.id === 'imp-code') return true;
+  if (t.id !== 'lk-on') return false;
+  const want = t.checked; t.disabled = true;
+  (async () => {
+    try {
+      if (!want) mlSet('');
+      else if (NATIVE) { const x = await natAsk(); if (x && x.ok) { VL.open = true; mlSet('n'); } else if (x && x.why === 'none') toast(T2('Set a screen lock on your phone first, then try again', 'Сначала включи блокировку экрана на телефоне, потом попробуй снова')); }
+      else { const id = await helloMake(); VL.open = true; mlSet('w:' + id); }
+      if (want && VL.pref) toast(T2('Money locks itself on this device from now on', 'Теперь «Деньги» закрываются на этом устройстве сами'));
+    } catch (_) { toast(T2('Nothing was changed', 'Ничего не изменилось')); }
+    if (S.sheet === 'mlock') renderSheet(); render();
+  })();
+  return true;
+}
+const lockKeyDown = e => { if (e.key !== 'Enter' || (e.target && e.target.id) !== 'lk-in') return false; e.preventDefault(); lkGo(); return true; };
+
+/* ---------- backups: Money stays sealed in the file, and opens with the code that was in use when it was made ---------- */
+const fileLock = D => isObj(D) && isObj(D.money) && isObj(D.money.lock) && D.money.lock.on ? D.money.lock : null;
+const hasMoney = D => isObj(D) && Object.keys(D).some(p => p === 'money' || p.startsWith('money/months/'));
+const plainHere = () => !vlOn() && !!S.money && !!(S.money.bal || kept(S.money.subs).length || kept(S.money.goals).length || allTx().length);
+function impNeed(d) { // 'code': the file has its own code · 'miss': this device hasn't opened Money yet
+  const D = d && d.docs, F = fileLock(D); if (!hasMoney(D)) return '';
+  if (F && !VL.KS[F.kid] && (plainHere() || (vlOn() && VL.L.kid !== F.kid))) return 'code';
+  return vlMiss() && !(F && F.kid === VL.L.kid) ? 'miss' : '';
+}
+function impLockHTML(d) {
+  const n = impNeed(d), F = fileLock(d && d.docs);
+  if (n === 'code') return `<div class="fld"><label for="imp-code">${T2('Recovery code for Money in this backup', 'Код восстановления для «Денег» в этой копии')}</label><input id="imp-code" class="tin tsm lkin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" translate="no" value="${esc(S.impCode || '')}"><p class="hint2">${T2('Money was locked with a different code when this was saved. Leave it empty to bring back everything except Money.', 'Когда сохранялась эта копия, «Деньги» были закрыты другим кодом. Оставь пустым, чтобы вернуть всё, кроме «Денег».')}</p></div>`;
+  if (n === 'miss') return `<p class="note-s stold">${T2('Money will be left out: this device needs your recovery code first. Open Money, type it, then import again.', '«Деньги» не вернутся: сначала этому устройству нужен код восстановления. Открой «Деньги», введи его и повтори импорт.')}</p>`;
+  return F ? `<p class="note-s">${T2('Money in this backup is encrypted. It opens with your recovery code.', '«Деньги» в этой копии зашифрованы. Они откроются твоим кодом восстановления.')}</p>` : '';
+}
+async function impCodeOK(d) { // false: stay on the sheet, the code was wrong
+  if (impNeed(d) !== 'code' || !codeRead(S.impCode)) return true;
+  const K = await lockTry(fileLock(d.docs), S.impCode); if (!K) { toast(T2('That code doesn’t open this backup', 'Этот код не подходит к копии')); return false; }
+  VL.KS[K.kid] = K; await keyKeep(K).catch(() => {}); S.impCode = ''; return true;
+}
+async function vlRestore(D) { // the money parts of a full backup, when either side is encrypted. false: Money was left out
+  const F = fileLock(D), rawM = {}; for (const p in D) if (p.startsWith('money/months/')) rawM[p.slice(13)] = D[p];
+  if (impNeed({ docs: D })) return false;
+  if (F && (!vlOn() || VL.L.kid === F.kid)) { // the same key, or nothing here yet: put it back as it is
+    for (const m in rawM) await mergeNow(LS.months.doc(m), noNull(rawM[m]));
+    await mergeNow(LS.money, noNull(vlOn() ? bare(D.money, 'lock') : D.money)); return true;
+  }
+  const P = await vlRead(D.money || {}, rawM, VL.KS);
+  const part = {}; for (const k of PLAINK) if (P.money[k] && (k === 'bal' || k === 'pay' || Object.keys(P.money[k]).length)) part[k] = P.money[k];
+  if (Object.keys(part).length) saveMoney(part);
+  for (const m in P.months) if (Object.keys(P.months[m]).length) { S.mtx[m] = Object.assign({}, S.mtx[m], P.months[m]); txPut(m, P.months[m]); }
+  await Promise.all([...queues.values()]); return true;
 }
 
 /* =====================================================================================================
@@ -9776,7 +10256,7 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'sleepnow') { lifeGo('sleep'); openGoSleep(); return; }
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
   if (what === 'money') { lifeGo('money'); bankSync(); }
-  if (what === 'spend') { lifeGo('money'); setTimeout(() => openSpend(), 250); }
+  if (what === 'spend') { lifeGo('money', true); setTimeout(() => openSpend(), 250); }
   if (what === 'gym') lifeGo('gym');
   if (what === 'focus') go('focus');
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }

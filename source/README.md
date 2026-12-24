@@ -7,7 +7,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
@@ -23,7 +23,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
@@ -41,6 +41,15 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
 - `settings`: `remDay` ('09:00', or 'off') is when things with no time remind you; `hkeep` marks habits already sorted out;
   `sleep.stop`, `sleep.stopWe`, `sleep.chal`, `sleep.chalLvl` are how alarms stop. An alarm's own `stop` wins over them.
   `sleep.town` is the town for sunrise and sunset (only its name is kept; the list is `TOWNS` in `dial.js`).
+- Money can be encrypted (`lock.js`, off until the owner sets it up). Then `money` and its months hold `lock` and `e` instead of
+  the readable fields: every entry sealed by itself with AES-256-GCM, under a random key that lives in the browser store
+  `dingus-lock` on each device. The 16-character recovery code opens a wrapped copy of that key; the code itself is saved nowhere.
+  - Never write to `LS.money` or `LS.months` directly: use `saveMoney`, `putTx`, `dropTx` (or `moneyPut`, `txPut`). `S.money` and
+    `S.mtx` are always the opened version, filled by `vlTake`. A new field in `money` must be added to `PLAINK`, `vlRead`, `sealAll` and `moneyPut`.
+  - `vlRewrite` changes the whole layout in one Firestore transaction (`db.atomic` in `shell.js`): sealing it, a new code, turning it
+    off, starting empty, and sealing readable entries that turn up later. It opens and compares what it made before saving.
+  - `mHid()` is true while Money is locked or this device has no key. `gbp()` then shows £•••, so use it for anything from Money;
+    `gbpX()` is for other prices. Notifications leave amounts out when the lock is on (`mlPriv()`).
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
 - Take `copyKeep('before')` before anything that changes old data in bulk.
 
@@ -49,7 +58,8 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
 - Loads the website, so most changes need no reinstall. Changes to `android-app/` (alarms, widget, card payments, calendar
   downloads, alarm sound) need a new APK: https://github.com/swaggage/vasek/releases/latest/download/vasek.apk
 - Native plugin `VasekAlarm` (Java): alarms, ring screen, reminders, keep-awake, fetchText (calendar .ics), widget, card
-  payments from bank notifications (opt-in, encrypted in `BankStore.java`), the gym rest alert, saving files to Downloads.
+  payments from bank notifications (opt-in, encrypted in `BankStore.java`), the gym rest alert, saving files to Downloads, the
+  fingerprint question (`unlock`) and a blank recent-apps view (`setPrivate`).
 - An older phone app loads the new website too, and never answers a call it doesn't know. `natHas('name')` says whether this
   phone app has it; `nat()` checks by itself and fails straight away.
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install

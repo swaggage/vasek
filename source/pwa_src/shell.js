@@ -3,7 +3,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const APP_VERSION = '__VERSION__';
 const fb = initializeApp(firebaseConfig);
@@ -33,7 +33,11 @@ function cref(c) {
     onSnapshot: (next, bad) => onSnapshot(c, { includeMetadataChanges: true }, s => next({ docs: s.docs.map(wrapDoc), size: s.size, empty: s.empty, metadata: s.metadata, docChanges: () => [] }), e => bad && bad(err(e))),
   };
 }
-const db = { doc: p => dref(doc(fs, p)), collection: p => cref(collection(fs, p)) };
+const db = {
+  doc: p => dref(doc(fs, p)), collection: p => cref(collection(fs, p)),
+  // All or nothing, on what's saved online right now (so it needs a connection). fn gets { get(path), set(path, data) }: every get before the first set.
+  atomic: fn => runTransaction(fs, t => fn({ get: async p => { const s = await t.get(doc(fs, p)); return s.exists() ? s.data() : null; }, set: (p, d) => { t.set(doc(fs, p), d); } })),
+};
 const downloads = {
   save: async ({ filename, data }) => {
     const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));

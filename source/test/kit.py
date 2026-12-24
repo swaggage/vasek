@@ -48,7 +48,7 @@ async def small(page, sel, name, least=40):
     r = await page.evaluate("([s, n]) => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => [e.innerText.slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < n)", [sel, least])
     ok('big enough to tap: ' + name, not r, r)
 LATIN = r"""(sel) => { const out = new Set(), skip = '.ti,[translate=no],script,style,textarea,.num'; for (const r of document.querySelectorAll(sel)) { const w = document.createTreeWalker(r, 4); let n;
-  while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest(skip) || !p.getClientRects().length) continue; if (/[A-Za-z]{3,}/.test(n.nodeValue.replace(/Dingus|Samsung|Google|Android|Revolut|Garnet|Tesco|English|\.ics|RMIT/g, ''))) out.add(n.nodeValue.trim()); } } return [...out]; }"""
+  while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest(skip) || !p.getClientRects().length) continue; if (/[A-Za-z]{3,}/.test(n.nodeValue.replace(/Dingus|Samsung|Google|Android|Revolut|Garnet|Tesco|English|PIN|Windows Hello|\.ics|RMIT/g, ''))) out.add(n.nodeValue.trim()); } } return [...out]; }"""
 async def russian(page, sel, name):
     r = await page.evaluate(LATIN, sel); ok('all in Russian: ' + name, not r, r)
 def finish():
