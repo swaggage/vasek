@@ -138,7 +138,7 @@ function setStatus(s) {
    (after 5 s, then less and less often). A mistake while reading one record never stops the listener. */
 // Everything read from the database or a backup file goes through plain() first. Only names and notes may hold any character (the pages
 // draw those with esc()); every other text, like a date, a time or an id, loses < > and ". The phone's own counts have no names in them.
-const FREETXT = new Set(['title', 'notes', 'text', 'n', 'name', 'label', 'nt']), WORDKEYS = new Set(['hist', 'cat', 'learn', 'subNo', 'recent', 'm']), ODD = /[<>"]/;
+const FREETXT = new Set(['title', 'notes', 'text', 'n', 'name', 'label', 'nt']), WORDKEYS = new Set(['hist', 'cat', 'learn', 'subNo', 'recent', 'm', 'stops']), ODD = /[<>"]/;
 function plain(x, key, strict) {
   if (key === 'ev' && !strict) return x; // calendar events are kept as JSON text, and extIndex checks each one
   if (typeof x === 'string') return !ODD.test(x) || (!strict && FREETXT.has(key)) ? x : x.replace(/[<>"]/g, '');
@@ -230,7 +230,7 @@ async function connect() {
   });
   listen(store.planner, snap => {
     const x = snap.data();
-    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
+    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); recListen(); }
     if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   });
   listen(store.habits, snap => {
@@ -252,7 +252,7 @@ async function connect() {
     if (S.view === 'focus') scheduleRender();
     focusCatch(); fUpdate(); hfLook();
   });
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid); draftsConnect(db, uid); stepsConnect(db, uid); hobbyConnect(db, uid);
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid); draftsConnect(db, uid); stepsConnect(db, uid); labConnect(db, uid); hobbyConnect(db, uid);
 }
 function keepStorage() { // ask once for storage the browser won't clear by itself, so changes made offline are safe from the first day
   const s = navigator.storage; if (!s || !s.persist || lsGet('vasek.keepask')) return;
@@ -1432,7 +1432,7 @@ function sheetHTML() {
   return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (draftsSheet(S.sheet) ?? weatherSheet(S.sheet) ?? stepsSheet(S.sheet) ?? hobbySheet(S.sheet) ?? lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? affordSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (labSheet(S.sheet) ?? draftsSheet(S.sheet) ?? weatherSheet(S.sheet) ?? stepsSheet(S.sheet) ?? hobbySheet(S.sheet) ?? lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? affordSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
 function calHTML(ym, sel, act) {
@@ -1764,7 +1764,7 @@ function settingsHTML() {
     '<p class="note-s">These are the starting lengths on the Focus tab. You can also start focus from a task: tap it, then Focus.</p></div>' +
     `<div class="fld"><label for="s-rem">${NATIVE ? 'Reminders for things with a time' : 'Reminder while Dingus is open'}</label><select class="sel" id="s-rem">${[[-1, 'Off'], [0, 'At the start time'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before']].map(([v, l]) => `<option value="${v}"${v === (S.settings.remindLead ?? 10) ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
     (NATIVE ? '<p class="note-s">Sent as phone notifications, even when Dingus is closed.</p></div>' : '<p class="note-s">For a reminder when Dingus is closed, use the Dingus app on your phone, or open a task with a time and tap Add to Google Calendar.</p></div>') +
-    remSetHTML() + plusSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
+    remSetHTML() + plusSetHTML() + labSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
     '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
@@ -1903,7 +1903,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!draftsAct(act, b) && !weatherAct(act, b) && !stepsAct(act) && !hobbyAct(act, b) && !lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !scarfAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!labAct(act, b) && !draftsAct(act, b) && !weatherAct(act, b) && !stepsAct(act) && !hobbyAct(act, b) && !lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !scarfAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1922,7 +1922,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (draftsInput(t) || weatherInput(t) || hobbyInput(t) || lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
+  if (labInput(t) || draftsInput(t) || weatherInput(t) || hobbyInput(t) || lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -1933,7 +1933,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (draftsChange(t) || stepsChange(t) || hobbyChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (labChange(t) || draftsChange(t) || stepsChange(t) || hobbyChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }

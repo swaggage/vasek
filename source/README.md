@@ -69,6 +69,12 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
     off, starting empty, and sealing readable entries that turn up later. It opens and compares what it made before saving.
   - `mHid()` is true while Money is locked or this device has no key. `gbp()` then shows £•••, so use it for anything from Money;
     `gbpX()` is for other prices. Notifications leave amounts out when the lock is on (`mlPriv()`).
+- Try-outs (`lab.js`) are three features that stay off until `settings.lab.exp`, `.tp` or `.srs` is true. While off they must show, ask for and save nothing
+  (`test/lab.py off`). How each works, and what hasn't been tried for real: `docs/experiments-transit-fsrs.md`.
+  - Experiments (`exper.js`) are `me.exp`; the sums are in `exper-core.js`. Don't show a result early, and don't judge more than one number.
+  - Live transit (`transit.js`, rules in `transit-core.js`): linked stops are in `settings.lab.stops`, but **keys stay in `localStorage` (`vasek.tp`)** and must never reach the account, a backup, a message or a log. An address can hold a key, so never show or log one.
+  - Questions for an exam (`recall.js`) are `recall/decks/<countdown id>`, timed by `fsrs.js` (FSRS-6, checked against `ts-fsrs` 5.4.2).
+  - Tests: `for t in fsrs exper transit weather-edge gmail-dry; do node test/$t.test.js; done` and `for p in off exp tp srs bad; do python3 test/lab.py $p; done`
 - A bill is one entry in `money.subs`; the calendar draws it from there (`billsOn(day)`), so nothing has to be kept in step.
   Optional fields: `warn` (days before, -1 off), `cur` and `cp` (price in euros or dollars; `p` is always pence).
   `billLike(text)` decides whether typed text is a bill: 2 asks straight away, 1 only offers it.

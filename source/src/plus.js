@@ -92,7 +92,7 @@ function tagsCard(d) {
 function reviewPageHTML() {
   const t = S.rvt || 'week';
   let h = `<div class="seg rvseg" role="group" aria-label="Review">${[['week', 'This week'], ['patterns', 'Patterns'], ['year', 'Year']].map(([k, l]) => `<button data-act="rv-t" data-v="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>`;
-  if (t === 'patterns') return h + (areaOn('sleep') ? tagsCard(todayStr()) : '') + insightsHTML();
+  if (t === 'patterns') return h + (areaOn('sleep') ? tagsCard(todayStr()) : '') + expCard() + insightsHTML();
   if (t === 'year') {
     if (!S.year) S.year = +todayStr().slice(0, 4);
     return h + `<div class="rvy"><button class="ib" data-act="rv-y" data-v="-1" aria-label="Previous year">${I.left}</button><b class="num">${S.year}</b><button class="ib" data-act="rv-y" data-v="1" aria-label="Next year"${S.year >= +todayStr().slice(0, 4) ? ' disabled' : ''}>${I.chev}</button></div>` + yearHTML();

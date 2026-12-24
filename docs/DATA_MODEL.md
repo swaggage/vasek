@@ -15,7 +15,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `planner/routines/<id>` | One routine and its steps | `putRoutine` (app.js) | whole document |
 | `focus` | The session running now. Not in backups | `app.js` | whole document |
 | `focuslog` | `days` (minutes by session), `tags`, `at` (35 days) | `logFocus` (app.js) | only what changed |
-| `me` | `days`, `weeks`, `cd` (countdowns) | `saveMe` (home.js) | merge |
+| `me` | `days`, `weeks`, `cd` (countdowns), `exp` (two-week experiments) | `saveMe` (home.js) | merge |
 | `money` | `bal`, `pay`, `subs`, `learn`, `goals`, `buys`, `subNo`; or `lock` and `e` when encrypted | `saveMoney` (life.js) | merge |
 | `money/months/<yyyy-mm>` | `tx`; or `e` when encrypted | `putTx`, `dropTx`, `txMove` (life.js) | merge |
 | `shop` | `items`, `hist`, `cat`, `cards`, `usual` | `saveShop` (life.js) | merge |
@@ -26,6 +26,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `ext/ev/<calendar id>` | `ev`: that calendar's events as text, up to 2,500, and `at` | `calRefresh` (cal.js) | whole document |
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
+| `recall/decks/<countdown id>` | `cards`: `title` (the question), `notes` (the answer) and when it's next due | `recall.js`, only while switched on | merge |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
 | `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |
 | `hobby/months/<yyyy-mm>` | One packed text for each service | `hbPut` (hobby.js) | merge |

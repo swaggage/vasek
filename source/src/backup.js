@@ -6,7 +6,7 @@
    Copies: once a week, and before anything that changes old data in bulk, a full copy is kept on this device, in a
    browser store called "dingus-copies". It's encrypted with a key that never leaves the device. Settings, Your data.
    ===================================================================================================== */
-const BK = { docs: ['planner', 'focuslog', 'me', 'money', 'shop', 'gym', 'sleep', 'ext', 'food', 'hobby'], cols: ['planner/tasks', 'planner/habits', 'planner/routines', 'money/months', 'gym/months', 'food/months', 'phone/months', 'steps/days', 'ext/ev', 'hobby/months'] };
+const BK = { docs: ['planner', 'focuslog', 'me', 'money', 'shop', 'gym', 'sleep', 'ext', 'food', 'hobby'], cols: ['planner/tasks', 'planner/habits', 'planner/routines', 'money/months', 'gym/months', 'food/months', 'phone/months', 'steps/days', 'ext/ev', 'hobby/months', 'recall/decks'] };
 const bkOk = p => BK.docs.includes(p) || BK.cols.some(c => p.startsWith(c + '/') && okId(p.slice(c.length + 1)) === p.slice(c.length + 1));
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const bkRef = p => store.db.doc('data/users/' + store.uid + '/' + p);

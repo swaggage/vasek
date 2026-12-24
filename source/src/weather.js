@@ -7,7 +7,7 @@
    - Starts with the town of the Day Dial. Other places come from the same offline list. "Where I am" is only ever asked for
      when you tap it, stays on this device, and isn't offered in the phone app, which has no location permission.
    ===================================================================================================== */
-const WXS = { c: {}, fail: {}, busy: {}, here: null, pick: '' };
+const WXS = { c: {}, fail: {}, code: {}, busy: {}, here: null, pick: '' };
 try { const j = JSON.parse(localStorage.getItem('vasek.wx') || '{}'); WXS.c = isObj(j.c) ? j.c : {}; WXS.pick = typeof j.pick === 'string' ? j.pick : ''; WXS.here = j.here && isFinite(j.here.lat) && isFinite(j.here.lon) ? { lat: +j.here.lat, lon: +j.here.lon } : null; } catch (_) {}
 function wxKeep() { // the newest 6 places
   WXS.c = Object.fromEntries(Object.entries(WXS.c).filter(([, x]) => x && x.w && Array.isArray(x.w.h)).sort((a, b) => b[1].at - a[1].at).slice(0, 6));
@@ -27,17 +27,17 @@ const wxName = p => T2(p.n, p.ru);
 
 /* ---------- asking ---------- */
 async function wxLoad(p, force) {
-  const k = WX.key(p), c = WXS.c[k]; if (WXS.busy[k] || document.hidden || !(force || WX.due(c, Date.now(), WXS.fail[k]))) return;
+  const k = WX.key(p), c = WXS.c[k]; if (WXS.busy[k] || document.hidden || !(force || WX.due(c, Date.now(), WXS.fail[k], WXS.code[k]))) return;
   if (navigator.onLine === false || !S.settingsLoaded) return; // your settings say which town
-  WXS.busy[k] = true; const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  WXS.busy[k] = true; let code = 0; const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await fetch(WX.url(p), { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }), w = r.ok ? WX.shape(await r.json()) : null;
+    const r = await fetch(WX.url(p), { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }), w = (code = r.status, r.ok) ? WX.shape(await r.json()) : null;
     if (!w) throw new Error('no forecast'); WXS.c[k] = { at: Date.now(), w }; delete WXS.fail[k]; wxKeep();
-  } catch (_) { WXS.fail[k] = Date.now(); }
+  } catch (_) { WXS.fail[k] = Date.now(); WXS.code[k] = code; }
   clearTimeout(t); WXS.busy[k] = false; wxDraw();
 }
 function wxDraw() { if (S.view === 'home') scheduleRender(); if (S.sheet === 'wx') renderSheet(); }
-addEventListener('online', () => { WXS.fail = {}; if (S.view === 'home' || S.sheet === 'wx') wxDraw(); });
+addEventListener('online', () => { for (const k in WXS.fail) if (WXS.code[k] !== 429) delete WXS.fail[k]; if (S.view === 'home' || S.sheet === 'wx') wxDraw(); });
 
 /* ---------- words ---------- */
 const deg = n => { const r = Math.round(n); return (r < 0 ? '−' + -r : r === 0 ? '0' : r) + '°'; };
@@ -56,6 +56,7 @@ const WXO = ['umbrella', 'waterproof', 'hood', 'packbrolly', 'boots', 'windproof
 function wxWear(o, n = 3) { const s = wxAnd([o.top, ...WXO.filter(k => o.extra.includes(k))].slice(0, n).map(k => T2(...WXW[k]))); return s.charAt(0).toUpperCase() + s.slice(1); }
 function wxRain(L, clock, day) { // honest about what an hourly forecast knows
   const r = WX.rain(L), snow = L.some(x => WX.kind(x.w) === 'snow'), W = snow ? T2('Snow', 'Снег') : T2('Rain', 'Дождь'), pc = r.max + '%', h = t => clock(t).t;
+  if (r.unknown) return T2('This forecast says nothing about rain, so check before you go.', 'В этом прогнозе нет данных о дожде, проверь перед выходом.');
   if (r.from == null) return r.max >= 25 ? T2(`Probably dry, ${pc} chance around ${h(r.at)}.`, `Скорее всего сухо, около ${h(r.at)} вероятность ${pc}.`) : T2('No rain expected.', 'Дождя не ожидается.');
   if (r.now && !day) return r.to ? T2(`${W} likely this hour, easing around ${h(r.to)}.`, `${W} вероятен в этот час, стихнет около ${h(r.to)}.`) : T2(`${W} likely on and off for the rest of the day.`, `${W} вероятен до конца дня.`);
   return T2(`${W} likely from about ${h(r.from)}, ${pc} chance.`, `${W} вероятен примерно с ${h(r.from)}, шанс ${pc}.`);
@@ -74,7 +75,7 @@ function wxPet(o) { // your companion, dressed the way it suggests
   return `<span class="wxpet${up ? ' up' : ''}" aria-hidden="true">${bits}${up ? WXG.brolly : ''}<span class="wxp" style="--pb:${petBeast().fur[1]}">${beastSVG(petBeast()).replace(/<\/g><\/svg>$/, gear + '</g></svg>')}</span></span>`;
 }
 function wxStrip(L, clock) { // twelve hours: how likely rain is, and how warm
-  const say = L.map(x => clock(x.t).t + ' ' + deg(x.c) + ', ' + WX.wetness(x) + '%').join('; ');
+  const say = L.map(x => clock(x.t).t + ' ' + deg(x.c) + (x.nr ? '' : ', ' + WX.wetness(x) + '%')).join('; ');
   return `<div class="wxs" role="img" aria-label="${T2('Hour by hour: temperature and chance of rain. ', 'По часам: температура и вероятность дождя. ')}${esc(say)}">` + L.map((x, i) => { const p = WX.wetness(x);
     return `<span class="wxh${p >= 50 ? ' wet' : ''}"><b class="num">${deg(x.c)}</b><i><u style="height:${Math.max(p ? 6 : 0, p)}%"></u></i><small class="num">${i % 3 ? '' : clock(x.t).t.slice(0, 2)}</small></span>`; }).join('') + '</div>';
 }
@@ -86,7 +87,7 @@ function wxNow() { // everything the card and the page need, or why there's noth
 }
 function wxNone(p) {
   const off = navigator.onLine === false, bad = WXS.fail[WX.key(p)];
-  return off ? T2('No internet, and no saved forecast for here yet.', 'Нет интернета, и сохранённого прогноза пока нет.') : bad ? T2('The forecast didn’t load. Dingus tries again in a few minutes.', 'Прогноз не загрузился. Dingus попробует ещё раз через несколько минут.') : T2('Getting the forecast…', 'Загружаю прогноз…');
+  return off ? T2('No internet, and no saved forecast for here yet.', 'Нет интернета, и сохранённого прогноза пока нет.') : bad && WXS.code[WX.key(p)] === 429 ? T2('The forecast service is busy. Dingus tries again in about an hour.', 'Сервис прогноза перегружен. Dingus попробует ещё раз примерно через час.') : bad ? T2('The forecast didn’t load. Dingus tries again in a few minutes.', 'Прогноз не загрузился. Dingus попробует ещё раз через несколько минут.') : T2('Getting the forecast…', 'Загружаю прогноз…');
 }
 const wxOld = N => N.st === 'old' ? `<p class="wxold">${T2(`Saved forecast from ${clockAt(N.at)}. It updates when you’re online.`, `Сохранённый прогноз от ${clockAt(N.at)}. Обновится, когда будет интернет.`)}</p>` : '';
 const clockAt = t => { const d = new Date(t), day = V.ymd(d); return (day === todayStr() ? '' : V.ddmm(day) + ' ') + V.pad(d.getHours()) + ':' + V.pad(d.getMinutes()); };
@@ -116,7 +117,7 @@ function wxHTML() {
     const { o, next, clock } = N;
     h += `<div class="wxhero${o.rain === 2 || o.snow ? ' wet' : ''}">${wxPet(o)}<div class="wxt"><small class="wxpl">${N.day ? T2('Tomorrow', 'Завтра') : T2('Today', 'Сегодня')}</small><b class="wxw">${wxWear(o, 9)}</b><span class="wxr">${wxRain(N.L, clock, N.day)} ${wxWhy(o)}</span></div></div>` + wxOld(N) +
       `<div class="wxl" role="table" aria-label="${T2('The next 24 hours', 'Следующие 24 часа')}"><div class="wxrow wxhd" role="row">${[T2('Hour', 'Час'), '', T2('Feels', 'Ощущ.'), T2('Rain', 'Дождь'), T2('Wind, mph', 'Ветер, миль/ч')].map(x => `<span role="columnheader">${x}</span>`).join('')}</div>` +
-      next.map((x, i) => { const c = clock(x.t), nd = i && c.h === 0; return (nd ? `<div class="wxnd">${V.DAY_LONG[V.weekday(c.d)]}</div>` : '') + `<div class="wxrow" role="row"><span class="num" role="cell">${c.t}</span><span role="cell">${wxi(x)}<b class="num">${deg(x.c)}</b><em>${T2(...WXK[WX.kind(x.w)])}</em></span><span class="num" role="cell">${deg(x.f)}</span><span class="num${WX.wetness(x) >= 50 ? ' wet' : ''}" role="cell">${x.p == null ? x.mm.toFixed(1) + T2(' mm', ' мм') : x.p + '%'}</span><span class="num" role="cell">${Math.round(x.v)}</span></div>`; }).join('') + '</div>';
+      next.map((x, i) => { const c = clock(x.t), nd = i && c.h === 0; return (nd ? `<div class="wxnd">${V.DAY_LONG[V.weekday(c.d)]}</div>` : '') + `<div class="wxrow" role="row"><span class="num" role="cell">${c.t}</span><span role="cell">${wxi(x)}<b class="num">${deg(x.c)}</b><em>${T2(...WXK[WX.kind(x.w)])}</em></span><span class="num" role="cell">${deg(x.f)}</span><span class="num${WX.wetness(x) >= 50 ? ' wet' : ''}" role="cell">${x.nr ? '–' : x.p == null ? x.mm.toFixed(1) + T2(' mm', ' мм') : x.p + '%'}</span><span class="num" role="cell">${Math.round(x.v)}</span></div>`; }).join('') + '</div>';
   }
   h += `<div class="fld wxpls"><span class="lb">${T2('Place', 'Место')}</span><div class="towns">${chip('', wxName(home), !p.here && p.n === home.n)}${wxSaved().filter(x => x.n !== home.n).map(x => chip(x.n, wxName(x), !p.here && p.n === x.n, `<button class="ib" data-act="wx-del" data-v="${esc(x.n)}" aria-label="${T2('Remove ', 'Убрать: ')}${esc(wxName(x))}">${I.x}</button>`)).join('')}` +
     (wxCan() ? `<button class="chip wxhere" data-act="wx-here" aria-pressed="${!!p.here}">${WXS.asking ? T2('Finding you…', 'Ищу тебя…') : T2('Where I am', 'Где я')}</button>` : '') + '</div>' +

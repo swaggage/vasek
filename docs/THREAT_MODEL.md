@@ -32,6 +32,7 @@ What Dingus protects, from whom, and where the gaps are. Checked against the cod
 | **A changed outside file** | HTTPS; Firebase pinned to version 10.14.1 | No Content-Security-Policy, so outside code runs with full access |
 | **Someone changing the repo** | GitHub access to one account | A push to `main` is live in a minute and can also release a phone build |
 | **Losing the phone, or the browser clearing its storage** | Everything syncs to Firestore; weekly copies on the device; Export | Changes not sent yet. If the recovery code is lost too, Money |
+| **Someone using the unlocked laptop or phone** | Transit keys never leave the device's own browser: not in Firestore, backups or messages | They are readable there (`localStorage`, `vasek.tp`). They only open free timetable services |
 
 **Test for bad text, 24/12/2026:** names, notes, shops, calendar events and foods were all replaced with HTML that would run a
 script. None ran on 28 screens, at phone and laptop size in English and at phone size in Russian.
@@ -44,14 +45,14 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
    else is refused. Another app on the phone could still catch a real one. *Better:* a verified `https` app link or Android's own Google sign-in, and a
    "sign in as …?" question. Needs a phone build.
 2. **No Content-Security-Policy.** One listing only our site, `www.gstatic.com`, Google sign-in and Firestore, the font hosts,
-   `api.frankfurter.dev`, Open Food Facts and the music and hobby services would limit what injected code could do. It needs careful testing with sign-in.
+   `api.frankfurter.dev`, Open Food Facts and the transit, music and hobby services would limit what injected code could do. It needs careful testing with sign-in.
 3. **Database rules aren't in the repo.** A copy with a small test would catch a bad edit.
 4. **Private calendar links are readable** in `ext`. Anyone with a link can read that calendar. They could be sealed like Money.
 5. **A readable Money entry can appear for a moment** if an old tab or old backup adds one. `sweepSoon` seals it when a device with the key is online.
 6. **Exports hold calendar links in readable form**, like `ext` itself. Money is only exported after unlocking, or sealed if it is encrypted.
 7. **The key-store password is written in `.github/workflows/android.yml`.** On its own it opens nothing: the signing key is made from
    a phrase in a private draft release. That phrase is the real secret. Losing it means updates can't install over the current app.
-7. **The Spotify sign-in and the ActivityWatch key are readable in `localStorage`** once those are switched on, like anything else there, by any
+8. **The Spotify sign-in and the ActivityWatch key are readable in `localStorage`** once those are switched on, like anything else there, by any
    page on `swaggage.github.io`. The sign-in can only read recent songs, and Disconnect deletes it. Details: `docs/integrations-wave2.md`.
 
 ## What leaves the device
@@ -62,6 +63,9 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 | `www.gstatic.com`, Google Fonts | Ordinary file requests | On opening |
 | Open Food Facts | The food you typed or the barcode number | When you look up food |
 | `api.frankfurter.dev` | A currency name, never an amount | When a bill is in euros or dollars |
+| Reading Buses (`reading-opendata.r2p.com`) | A stop code and your key, in the address | Only when live transit is on: once a minute at most while Home is open, from 2½ hours before something at a linked place |
+| Rail Data Marketplace (`api1.raildata.org.uk`) | Two station codes and your key, in a header | The same |
+| Bus Open Data Service (`data.bus-data.dft.gov.uk`) | A bus company, a line and your key, in the address | The same |
 | ListenBrainz, Chess.com, OpenDota, Codeforces, Letterboxd | The name typed there, and a contact if one was typed (phone app only) | Only when switched on, every few hours while Dingus is open |
 | `accounts.spotify.com`, `api.spotify.com` | The Spotify sign-in, in a browser | Only when switched on, while Review is open |
 | `localhost:5600` (ActivityWatch, on the same laptop) | Questions about app use, and its key if there is one | Only when switched on. Nothing leaves the laptop |
