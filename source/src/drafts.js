@@ -12,12 +12,12 @@ const DRF = { items: null, doc: null, max: 100 };
 S.drafts = new Map(); S.dgone = {}; S.dids = [];
 function draftsConnect(db, uid) {
   try { DRF.doc = db.doc('data/users/' + uid + '/inbox'); DRF.items = DRF.doc.collection('items'); } catch (_) { return; }
-  DRF.doc.onSnapshot(s => { S.dgone = ((s.data() || {}).gone) || {}; draftsDraw(); }, () => {});
-  DRF.items.onSnapshot(s => {
+  listen(DRF.doc, s => { if (notHere(s)) return; S.dgone = ((s.data() || {}).gone) || {}; draftsDraw(); });
+  listen(DRF.items, s => {
     const m = new Map(), raw = []; S.dids = s.docs.map(d => d.id);
     for (const d of s.docs) { const x = DR.check(d.data()); if (!x) continue; if (x.raw) raw.push([d.id, x]); else m.set(d.id, Object.assign(x, { id: d.id })); }
     S.drafts = m; S.draftsLoaded = true; if (raw.length && S.settingsLoaded) draftsRaw(raw); draftsDraw(); draftsPull();
-  }, () => {});
+  });
 }
 const draftsDraw = () => { if (S.view === 'home' || S.view === 'life') scheduleRender(); if (S.sheet === 'drafts' && !($('#dr-in') && document.activeElement === $('#dr-in'))) renderSheet(); };
 const draftList = () => [...S.drafts.values()].filter(x => !(S.dgone[x.id] >= x.at)).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.st || '').localeCompare(b.st || '') || b.at - a.at);

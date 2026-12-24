@@ -39,7 +39,7 @@ function riseAct(act, id) {
   if (act === 'rise-no') { saveMoney({ subs: { [id]: { np: p } } }); render(); toast(T2('Left at ', 'Осталось ') + gbp(s.p), () => { saveMoney({ subs: { [id]: { np: s.np || null } } }); render(); }); return true; }
   const due = t && nearDue(x.d, s), aid = due && 's' + id + due.replace(/-/g, ''), m = due && ymOf(due), au = due && t.id !== aid && (S.mtx[m] || {})[aid], twin = au && !au.rv && !au.rm ? clone(au) : null, raw = t && clone(S.mtx[t.m][t.id]);
   saveMoney({ subs: { [id]: { p, np: null } } });
-  if (twin) { dropTx(aid, m); putTx(t.id, Object.assign({}, raw, { s: id })); } // Dingus had added this payment too, at the old price: only the real one stays
-  buzz(10); render(); toast(T2(`${s.n} is now ${gbp(p)}`, `${s.n}: теперь ${gbp(p)}`), () => { saveMoney({ subs: { [id]: { p: s.p, np: s.np || null } } }); if (twin) { putTx(aid, twin); putTx(t.id, raw); } render(); });
+  if (twin) txMove([[m, aid, null], [t.m, t.id, Object.assign({}, raw, { s: id })]]); // Dingus had added this payment too, at the old price: only the real one stays
+  buzz(10); render(); toast(T2(`${s.n} is now ${gbp(p)}`, `${s.n}: теперь ${gbp(p)}`), () => { saveMoney({ subs: { [id]: { p: s.p, np: s.np || null } } }); if (twin) txMove([[m, aid, twin], [t.m, t.id, raw]]); render(); });
   return true;
 }

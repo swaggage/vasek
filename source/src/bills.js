@@ -111,7 +111,7 @@ const billLabel = d => { const n = billsOn(d).length; return n ? T2(', ' + plura
 /* ---------- reminders ---------- */
 function billRems(now) {
   const out = [], td = todayStr(); if (!areaOn('money') || !S.money) return out;
-  for (const x of subsDue(td, V.addDays(td, 18))) {
+  for (const x of subsDue(td, V.addDays(td, REMDAYS + 7))) {
     const s = x.s, w = bWarn(s), tr = s.trial && x.d === s.next; if (w < 0) continue;
     let at = w ? atMin(V.addDays(x.d, -w), 18 * 60) : atMin(x.d, V.toMin(remDay() || '09:00')); if (inSleepHours(at)) at = wakeAfter(at); if (at <= now) continue;
     const when = w === 0 ? T2('today', 'сегодня') : w === 1 ? T2('tomorrow', 'завтра') : w === 7 ? T2('in a week', 'через неделю') : T2('in ' + w + ' days', 'через ' + w + ' ' + ruN(w, 'день', 'дня', 'дней')), day = shortDay(x.d), own = s.cur && s.cp && BCUR[s.cur] ? BCUR[s.cur] + (s.cp / 100).toFixed(2) : gbpX(s.p);

@@ -9,7 +9,7 @@ S.steps = {};
 function stepsConnect(db, uid) {
   try { STP.days = db.doc('data/users/' + uid + '/steps').collection('days'); } catch (_) { return; }
   const from = V.addDays(todayStr(), -13), c = STP.days.since ? STP.days.since('date', from) : STP.days; // two weeks: this one and the one before, to compare
-  c.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = stepOk(d.id, d.data()); if (x) m[x.date] = x; } S.steps = m; if (S.view === 'home' || S.view === 'life') scheduleRender(); if (S.sheet === 'steps') renderSheet(); }, () => {});
+  listen(c, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) { const x = stepOk(d.id, d.data()); if (x) m[x.date] = x; } S.steps = m; if (S.view === 'home' || S.view === 'life') scheduleRender(); if (S.sheet === 'steps') renderSheet(); });
 }
 function stepOk(id, x) { return x && x.date === id && DR.check({ t: 'x', s: 'paste', d: id, at: 0 }).d && Number.isInteger(x.count) && x.count >= 0 && x.count <= 300000 ? { date: id, count: x.count, source: x.source === 'health-connect' ? x.source : 'other', updatedAt: num0(x.updatedAt) } : null; }
 const stepWeek = (end = todayStr()) => Array.from({ length: 7 }, (_, i) => { const d = V.addDays(end, i - 6), x = S.steps[d]; return { d, n: x ? x.count : null }; });

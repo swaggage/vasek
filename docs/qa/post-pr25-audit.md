@@ -22,6 +22,8 @@ Everything here was checked in a test browser (Chromium) with a stand-in for the
 
 ## 2. For a decision: privacy and security, not changed
 
+*Later the same day: P1 and P2 were fixed. P3 and P4 are still open.*
+
 | # | Finding | How bad | How to see it | Suggested fix |
 | --- | --- | --- | --- | --- |
 | P1 | With the fingerprint lock on but encryption **off**, Settings, Export saves Money in readable form without asking to unlock. With encryption on, the file is sealed | Medium: someone holding the unlocked phone | Phone: turn encryption off but keep the lock, let Money lock, then Settings, Export. The balance is in the file | Ask to unlock before exporting. Small |
@@ -113,6 +115,8 @@ The trail, the scarf, the price rise, "Can I afford it?" and the evening card ha
 Bytes; compressed with `gzip -9`.
 
 ## 9. Noticed, not touching
+
+*Later the same day all but these were fixed: the statement payment at a different shop, the foreign price, and the scarf on a laptop.*
 
 - The night before the clocks go forward, Sleep and the evening check still say lights out at 23:30 gives 8h. It gives 7h. In October it gives 9h. To see it: Sleep on 27/03/2027 in the evening.
 - Russian: "6 days" on the Home tile, "£16 a day" in This week, "a month" beside a subscription and "a day until" on the Money tile are still in English. The tests skip numbers, which hid it.

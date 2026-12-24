@@ -65,13 +65,20 @@ async function bankLogged() {
   if (!natHas('getBankLog') || !LS.months || S.capBusy || !S.mtxLoaded || vlMiss()) return; // kept on the phone, encrypted, until Money can be opened
   S.capBusy = true;
   try {
-    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
-    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t]); }
-    if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
+    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [], seen = capSeen(), ref0 = REFN;
+    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if (seen.includes(c.id) || (S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t, c.id]); }
+    if (L.length) capSeen(seen.concat(L.map(c => c.id)));
     if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
+    if (L.length) { // the phone lets go of a payment only once it's safely saved online: offline, it's kept until next time
+      await Promise.all(made.map(([, m]) => queues.get('mt' + m)));
+      const a = await store.db.settled(), bad = REFN > ref0;
+      if (a.ok && !bad) await nat('clearBankLog', { ids: L.map(c => c.id) }); else if (bad) capSeen(capSeen().filter(k => !made.some(x => x[3] === k))); // refused: try them again next time
+    }
   } catch (_) {}
   S.capBusy = false;
 }
+// Which payments have already been added on this phone, so one you undid (or that's still on its way) isn't added twice
+function capSeen(L) { try { if (L) localStorage.setItem('vasek.capseen', JSON.stringify([...new Set(L)].slice(-300))); return JSON.parse(localStorage.getItem('vasek.capseen') || '[]'); } catch (_) { return L || []; } }
 function capTx(c) { const n = cap(String(c.who || 'Card payment').slice(0, 60)); return { k: 'out', p: c.p, c: guessCat(n), n, d: V.ymd(new Date(c.at)), at: c.at }; }
 function bankOff() { // what you already said to log is saved first; everything else caught on the phone is deleted
   bankSync(true).then(() => nat('setBank', { on: false })).then(() => { S.caps = []; S.capSig = ''; scheduleRender(); refreshPerm(); }).catch(() => {});
@@ -221,7 +228,7 @@ function widgetSync() {
     const data = { d: td, day: V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td), left: items.filter(o => !o.done).length, done: items.filter(o => o.done).length, rows,
       alarm: nx && nx.at - Date.now() < 24 * 3600e3 ? 'Alarm ' + hhmm(nx.at) : '', lo: areaOn('sleep') ? 'Lights out ' + V.fromMin(sleepTimes().lo) : '', ru: S.settings.lang === 'ru' ? 1 : 0, arc: arcWidgetData() };
     const sig = JSON.stringify(data); if (sig === WGS) return; WGS = sig;
-    nat('setWidget', { json: sig }).catch(() => {});
+    natKeep('setWidget', { json: sig }, () => { WGS = ''; }, widgetSync);
   }, 2500);
 }
 

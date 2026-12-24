@@ -362,7 +362,7 @@ details.hd summary{min-height:36px;font-size:var(--t1)}
 @media (min-width:900px){ .focusv{padding-top:var(--f3)} }
 
 /* phase 3: calendar buttons, reminders, backup */
-.gcal{display:inline-flex;align-items:center;gap:var(--f2);text-decoration:none;color:var(--on);background:var(--acc);box-shadow:var(--glow)}
+.gcal,.btn.gcal{display:inline-flex;align-items:center;gap:var(--f2);text-decoration:none;color:var(--on);background:var(--acc);box-shadow:var(--glow)}
 .gcal svg.i{width:18px;height:18px}
 .filebtn{display:inline-flex;align-items:center;cursor:pointer}
 details.paste{margin-top:var(--f3)}
@@ -2663,7 +2663,7 @@ html[lang=ru] .stp button{font-size:12.5px}
 .buy .btn .i{width:16px;height:16px;margin-right:6px}
 .buy-q{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
 .afc .buy+.note-s{margin-top:14px}
-#by-d{margin-top:10px}
+.dtb:has(>#by-d){margin-top:10px}
 .af{margin-top:18px;padding:16px;border-radius:18px;background:color-mix(in srgb,#4FE0A8 10%,var(--s2));min-height:132px}
 .af-a{font:800 19px/1.2 var(--disp);margin:0 0 10px}
 .af-s{margin:8px 0 0;font-size:14px;color:var(--mut)}

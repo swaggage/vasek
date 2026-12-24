@@ -1,7 +1,11 @@
-# Reliability bugs to fix
+# Reliability bugs
 
-Found on 24/12/2026 by reading the whole repo and trying the worst ones in a test browser. Part A is a list, **not fixed here**; part B is fixed.
-Line numbers are for the branch this file arrived on.
+**Part A (the website) was fixed on 24/12/2026**, all 26, each with a check in `source/test/reliable.py` (run it after touching saving,
+listening, reminders or calendars). The descriptions stay as a record of what went wrong. **Part B (the phone
+app) is fixed too**, and arrives with the first phone build after build 26.
+
+Found on 24/12/2026 by reading the whole repo and trying the worst ones in a test browser. Line numbers are
+for the branch this file arrived on, before the fixes.
 
 - **Tried** means it was made to happen in a throwaway test. **Read** means it follows from the code but was not made to happen.
 - Order: how likely it is, times how much it hurts. Fix part A in one pass; it updates by itself. Part B arrives with a new phone build.
@@ -127,5 +131,4 @@ that change is merged. None has been tried on a real phone yet: the steps are in
 
 ## Noticed, not a reliability bug
 
-- `android-app/www/offline.html` and `android-app/package.json` still say "Vasek".
 - Security gaps are in [`../THREAT_MODEL.md`](../THREAT_MODEL.md).

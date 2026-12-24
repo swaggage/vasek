@@ -72,18 +72,18 @@ function lifeConnect(db, uid) {
   } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   VL.keys = keysLoad(); // Money may be encrypted: lock.js opens it and fills S.money and S.mtx
-  LS.money.onSnapshot(s => { if (!s.exists && s.metadata && s.metadata.fromCache && lsGet('vasek.menc')) return; vlTake(s.data() || {}, null); }, () => {}); // offline with nothing kept here isn't the same as empty
-  LS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); }, () => {});
-  LS.shop.onSnapshot(s => { const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); }, () => {});
-  LS.gym.onSnapshot(s => {
+  listen(LS.money, s => { if (!notHere(s)) vlTake(s.data() || {}, null); });
+  listen(LS.months, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); });
+  listen(LS.shop, s => { if (notHere(s)) return; const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); });
+  listen(LS.gym, s => {
+    if (notHere(s)) return;
     const x = s.data() || {}, R = x.live || null, Lc = S.glive;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
-    if (Date.now() - S.gliveAt > 4000) { // a change from the other device (our own recent edits win)
-      if (!R) S.glive = null; else if (!Lc || Lc.id !== R.id) S.glive = clone(R);
-    }
+    if (R && Lc && Lc.id === R.id) { if ((R.u || 0) > (Lc.u || 0)) S.glive = clone(R); } // the same workout on two devices: whichever changed last
+    else if (Date.now() - S.gliveAt > 4000) S.glive = R ? clone(R) : null; // started or finished on the other device (our own recent edits win)
     redraw();
-  }, () => {});
-  LS.gmonths.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); }, () => {});
+  });
+  listen(LS.gmonths, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); });
 }
 
 /* ---------- navigation ---------- */
@@ -201,6 +201,11 @@ function putTx(id, t) {
   if (vlStop()) return;
   const m = ymOf(t.d); S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: t });
   txPut(m, { [id]: t }); scheduleRender();
+}
+function txMove(L) { // [[month, id, payment or null], …]: moving a payment to another month is one save, so it can't end up in both or in neither
+  if (vlStop()) return; const by = {};
+  for (const [m, id, t] of L) { (by[m] = by[m] || {})[id] = t; S.mtx[m] = Object.assign({}, S.mtx[m], { [id]: t }); }
+  if (LS.months) vlPutAll(Object.entries(by).map(([m, tx]) => [LS.months.doc(m), 'mt' + m, { tx }, txCells(m, tx)])); scheduleRender();
 }
 function dropTx(id, m) {
   if (vlStop()) return;
@@ -376,8 +381,7 @@ function spendSave() {
   const t = { k: L.k, p, c, n: cap(L.note.trim()).slice(0, 80), d: L.d, at: old ? old.at : Date.now() };
   if (L.s) t.s = L.s;
   if (old) for (const k of ['rv', 'im', 'rm', 'sp']) if (old[k]) t[k] = old[k]; // still the same line of the statement
-  if (old && L.m !== ymOf(L.d)) dropTx(L.id, L.m);
-  putTx(id, t);
+  if (old && L.m !== ymOf(L.d)) txMove([[L.m, L.id, null], [ymOf(L.d), id, t]]); else putTx(id, t);
   const w = noteWords(L.note)[0];
   if (L.k === 'out' && L.c && w && L.c !== guessCat(L.note)) saveMoney({ learn: { [w]: L.c } }); // remember "pret" = Eating out
   closeSheet();
@@ -519,9 +523,9 @@ function clearTicked() {
   const done = shopItems().filter(x => x.done), items = {}, hist = {}, H = (S.shop && S.shop.hist) || {};
   for (const x of done) { const k = skey(x.n); items[x.id] = null; hist[k] = { n: x.n, c: x.c, k: ((H[k] && H[k].k) || 0) + 1, t: Date.now(), p: x.p || (H[k] && H[k].p) || null, st: x.st || '', ts: ((H[k] && H[k].ts) || []).slice(-5).concat(Date.now()) }; }
   if (done.length) saveShop({ items, hist });
-  // tidy: once lots of deleted items have built up, rewrite the list without them
-  const dead = Object.values((S.shop && S.shop.items) || {}).filter(v => !v).length;
-  if (dead > 60 && LS.shop) { const Sh = S.shop; Sh.items = Object.fromEntries(kept(Sh.items)); queue('shop', () => LS.shop.set(clone(Sh))); }
+  // tidy: once lots of deleted items have built up, take out only those, so anything your other device just added stays
+  const all = (S.shop && S.shop.items) || {}, dead = Object.keys(all).filter(k => k && !all[k]);
+  if (dead.length > 60 && LS.shop) { S.shop.items = Object.fromEntries(kept(all)); queue('shop', () => LS.shop.put(dead.map(k => [['items', k], undefined]))); }
   return done.length;
 }
 function shopHTML() {
@@ -594,7 +598,7 @@ const gymWeekText = () => { const g = gymWeek(); return g.n ? plural(g.n, 'worko
 const planList = () => kept(S.gym && S.gym.plans).map(([id, p]) => Object.assign({}, p, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
 function saveGym(part) { S.gym = deep(S.gym || { plans: {}, custom: {} }, part); mergeTo(LS.gym, 'gym', part); scheduleRender(); }
 function saveLive(soon) {
-  S.gliveAt = Date.now(); clearTimeout(S.glT);
+  S.gliveAt = Date.now(); clearTimeout(S.glT); if (S.glive) S.glive.u = Math.max(Date.now(), (S.glive.u || 0) + 1); // u: when it last changed
   const go = () => mergeTo(LS.gym, 'glive', { live: S.glive ? clone(S.glive) : null });
   if (soon) S.glT = setTimeout(go, 700); else go();
   restSync();
@@ -606,8 +610,8 @@ function restNext(L) { for (const e of L.ex) { const j = e.sets.findIndex(z => !
 function restSync() {
   if (!natHas('restAlert')) return;
   const L = S.glive, now = Date.now(), at = L && L.re && L.re > now ? L.re : 0; if (at === RSIG) return;
-  const over = !at && RSIG && RSIG <= now; RSIG = at; if (over) return; // it ended by itself: leave the notification up
-  nat('restAlert', at ? { at, title: T2('Rest over', 'Отдых окончен'), text: restNext(L) } : { at: 0 }).catch(() => {});
+  const over = !at && RSIG > 0 && RSIG <= now; RSIG = at; if (over) return; // it ended by itself: leave the notification up
+  natKeep('restAlert', at ? { at, title: T2('Rest over', 'Отдых окончен'), text: restNext(L) } : { at: 0 }, () => { RSIG = -1; }, restSync, 3000);
 }
 const blankSet = () => ({ w: '', r: '', ok: false, pr: false });
 function gStart(pid) {
@@ -1161,7 +1165,7 @@ function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
-  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {} });
+  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {}, subNo: d.money.subNo || {} });
   if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });

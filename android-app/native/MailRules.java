@@ -31,7 +31,9 @@ final class MailRules {
         "\\b\\d{3}[- ]?\\d{1,5} is your\\b|\\b\\d{3}[- ]?\\d{1,5} to (?:verify|sign|log|confirm|continue)\\b",
         "одноразов|двухфакторн|двухэтапн|пин[- ]?код|проверочн\\S* код|защитн\\S* код|секретн\\S* код|(?:ваш|твой|введи|введите) код",
         "код\\S* (?:подтверждения|безопасности|доступа|для входа|входа|авторизации|активации|восстановления|проверки)|код:? ?\\d{4,8}",
-        "(?:сброс|восстанов|смен|измен)\\S* (?:\\S+ )?парол|нов\\S+ парол|забыл\\S* парол|ссылк\\S+ для (?:входа|авторизации)"
+        "(?:сброс|восстанов|смен|измен)\\S* (?:\\S+ )?парол|нов\\S+ парол|забыл\\S* парол|ссылк\\S+ для (?:входа|авторизации)",
+        "\\bpass(?:word|phrase)s?(?: is| was)?\\b ?[:=]|\\bpassword is\\b|\\b(?:temporary|temp|initial|default|your|one[- ]?off) pass(?:word|phrase)\\b|\\bpasscode(?: is)?:? ?\\d|\\bpin(?: is)?:? ?\\d{4,8}\\b|\\bsort code\\b",
+        "парол\\S* ?[:=]|(?:временн|ваш|твой)\\S* парол|(?:^| )пин:? ?\\d{4,8}"
     );
     /** Only a hint, so emails with nothing like a day in them aren't stored while they wait. Dingus works out the real date. */
     private static final Pattern DAY = Pattern.compile("\\d|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b(?:today|tonight|tomorrow)\\b|сегодня|завтра|понедельник|вторник|сред[ауы]|четверг|пятниц|суббот|воскресен");
