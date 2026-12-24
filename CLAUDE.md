@@ -9,7 +9,7 @@ on a Samsung phone and a Windows laptop. It was called Vasek: keep "vasek" in th
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the parts fit, start-up, offline, publishing.
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md): Firestore paths, rules, Money encryption.
 - [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): what is protected and the known gaps.
-- [`docs/qa/reliability-bugs.md`](docs/qa/reliability-bugs.md): bugs found but not fixed yet. Check here before hunting.
+- [`docs/qa/reliability-bugs.md`](docs/qa/reliability-bugs.md): known bugs, and which are fixed. Check here before hunting.
 - `.claude/rules/`: extra rules that load for the folder you are in.
 
 ## The owner
@@ -79,8 +79,10 @@ Work on a branch and open a pull request. Merge only when the owner has said yes
 ## Easy to get wrong
 
 - Files are joined into one block. Functions are visible everywhere; `const` and `let` aren't visible outside it, so tests reach only functions.
-- A snapshot can say "nothing here" only because the device is offline. Check `metadata.fromCache` before treating it as empty.
-- `queue()` can't tell that the server refused a write (see the bug list).
+- A snapshot can say "nothing here" only because the device is offline. Check `notHere(snap)` before treating it as empty.
+- A refused write is only heard about later, as a `dingus-refused` event. Use `store.db.settled()` where you must know.
+- Listen through `listen()`, never `onSnapshot` directly. Change several things at once with `putTasks` or `txMove`, not one by one.
+- `putTask` and `putHabit` save the difference from the copy in `S`, so pass a changed `clone()`, never the object from `S` itself.
 - In merged documents a deletion is `null`. Read lists through `kept()`.
 - New documents go into `BK` in `backup.js`. A new top-level field in `sleep` must be read in `sleepConnect`.
 - An older phone app loads the newest website. Check `natHas('name')` first.

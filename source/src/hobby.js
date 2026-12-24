@@ -27,8 +27,8 @@ function hobbyConnect(db, uid) { try { HBS.ref = db.doc('data/users/' + uid + '/
 function hobbyWake() { // listens to the last four months, once something is switched on
   if (!HBS.ref || !S.settingsLoaded || !hbAny() || HBS.awake) return; HBS.awake = true;
   const drawn = () => { HBS.C = {}; if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'hob') renderSheet(); };
-  HBS.ref.onSnapshot(s => { const x = (s.exists && s.data()) || {}; S.hob.s = isObj(x.s) ? x.s : {}; S.hob.life = x.life ? HB.life(x.life) : null; S.hob.meta = true; drawn(); setTimeout(hobbySync, 1500); }, () => {});
-  for (let i = 0; i < 4; i++) { const ym = hbMonth(i); HBS.ref.collection('months').doc(ym).onSnapshot(s => { S.hob.m[ym] = (s.exists && s.data()) || {}; drawn(); }, () => {}); }
+  listen(HBS.ref, s => { const x = (s.exists && s.data()) || {}; S.hob.s = isObj(x.s) ? x.s : {}; S.hob.life = x.life ? HB.life(x.life) : null; S.hob.meta = true; drawn(); setTimeout(hobbySync, 1500); });
+  for (let i = 0; i < 4; i++) { const ym = hbMonth(i); listen(HBS.ref.collection('months').doc(ym), s => { S.hob.m[ym] = (s.exists && s.data()) || {}; drawn(); }); }
 }
 const hbReady = () => S.hob.meta && [0, 1, 2, 3].every(i => S.hob.m[hbMonth(i)]);
 function hbItems(k) { return HBS.C[k] || (HBS.C[k] = Object.keys(S.hob.m).sort().flatMap(ym => HB.unpack(k, S.hob.m[ym][k]))); }

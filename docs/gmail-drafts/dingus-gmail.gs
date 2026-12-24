@@ -22,6 +22,7 @@ const DENY = [
   /\b(?:your|use|enter|this) (?:[\w'’-]+ ){0,3}(?:pass)?code\b|\bcode(?: is)?:? ?\d{3}[- ]?\d{1,5}\b|\b[a-z]-\d{4,8}\b/, /\b\d{3}[- ]?\d{1,5} is your\b|\b\d{3}[- ]?\d{1,5} to (?:verify|sign|log|confirm|continue)\b/,
   /одноразов|двухфакторн|двухэтапн|пин[- ]?код|проверочн\S* код|защитн\S* код|секретн\S* код|(?:ваш|твой|введи|введите) код/, /код\S* (?:подтверждения|безопасности|доступа|для входа|входа|авторизации|активации|восстановления|проверки)|код:? ?\d{4,8}/,
   /(?:сброс|восстанов|смен|измен)\S* (?:\S+ )?парол|нов\S+ парол|забыл\S* парол|ссылк\S+ для (?:входа|авторизации)/,
+  /\bpass(?:word|phrase)s?(?: is| was)?\b ?[:=]|\bpassword is\b|\b(?:temporary|temp|initial|default|your|one[- ]?off) pass(?:word|phrase)\b|\bpasscode(?: is)?:? ?\d|\bpin(?: is)?:? ?\d{4,8}\b|\bsort code\b/, /парол\S* ?[:=]|(?:временн|ваш|твой)\S* парол|(?:^| )пин:? ?\d{4,8}/,
 ];
 const plainer = s => String(s ?? '').replace(HIDDEN, '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, ' ');
 function secret(s) { const t = plainer(s); return DENY.some(re => re.test(t)); }

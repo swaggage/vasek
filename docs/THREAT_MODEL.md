@@ -40,14 +40,16 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 
 1. **Sign-in hand-over to the phone app** (`source/pwa_src/shell.js`, `showHandoff` and `takeSignin`). Google blocks sign-in
    inside apps, so Chrome passes the session to the app through a `vasek://signin` link. Android lets any app claim that kind of
-   link, and the app accepts one without asking. *Better:* a verified `https` app link or Android's own Google sign-in, and a
+   link. Since 24/12/2026 the app only accepts a link that carries back the one-time number it sent out, so a link made by someone
+   else is refused. Another app on the phone could still catch a real one. *Better:* a verified `https` app link or Android's own Google sign-in, and a
    "sign in as …?" question. Needs a phone build.
 2. **No Content-Security-Policy.** One listing only our site, `www.gstatic.com`, Google sign-in and Firestore, the font hosts,
    `api.frankfurter.dev`, Open Food Facts and the music and hobby services would limit what injected code could do. It needs careful testing with sign-in.
 3. **Database rules aren't in the repo.** A copy with a small test would catch a bad edit.
 4. **Private calendar links are readable** in `ext`. Anyone with a link can read that calendar. They could be sealed like Money.
 5. **A readable Money entry can appear for a moment** if an old tab or old backup adds one. `sweepSoon` seals it when a device with the key is online.
-6. **The key-store password is written in `.github/workflows/android.yml`.** On its own it opens nothing: the signing key is made from
+6. **Exports hold calendar links in readable form**, like `ext` itself. Money is only exported after unlocking, or sealed if it is encrypted.
+7. **The key-store password is written in `.github/workflows/android.yml`.** On its own it opens nothing: the signing key is made from
    a phrase in a private draft release. That phrase is the real secret. Losing it means updates can't install over the current app.
 7. **The Spotify sign-in and the ActivityWatch key are readable in `localStorage`** once those are switched on, like anything else there, by any
    page on `swaggage.github.io`. The sign-in can only read recent songs, and Disconnect deletes it. Details: `docs/integrations-wave2.md`.
