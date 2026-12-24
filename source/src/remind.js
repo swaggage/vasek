@@ -226,7 +226,8 @@ function hfixCard() {
   const L = hfixList(); if (!L.length) return '';
   const one = L.filter(o => o.to === 'task').length;
   return `<div class="hc hfix"><div class="hc-h"><h2>${one ? T2(plural(L.length, 'habit') + (L.length === 1 ? ' has' : ' have') + ' a date or time in the name', 'Привычки с датой или временем в названии: ' + L.length) : T2(plural(L.length, 'habit') + (L.length === 1 ? ' has' : ' have') + ' a time in the name', 'Привычки со временем в названии: ' + L.length)}</h2></div>` +
-    `<p class="hc-e">${T2('These were probably meant as tasks, so they never reminded you. Choose what happens to each one.', 'Скорее всего, это задачи, поэтому напоминаний не было. Выбери, что сделать с каждой.')}</p><div class="row2"><button class="btn" data-act="hfix-no">Leave them</button><button class="btn pri" data-act="hfix-open">Review them</button></div></div>`;
+    `<p class="hc-e">${L.length === 1 ? T2('It was probably meant as a task, so it never reminded you. Choose what happens to it.', 'Скорее всего, это задача, поэтому напоминаний не было. Выбери, что с ней сделать.')
+      : T2('These were probably meant as tasks, so they never reminded you. Choose what happens to each one.', 'Скорее всего, это задачи, поэтому напоминаний не было. Выбери, что сделать с каждой.')}</p><div class="row2"><button class="btn" data-act="hfix-no">Leave them</button><button class="btn pri" data-act="hfix-open">Review them</button></div></div>`;
 }
 function hfixHTML() {
   const L = hfixList(), off = S.hfx || (S.hfx = {});

@@ -711,7 +711,7 @@ let wake = null, wakeBusy = false;
 function wakeWant() {
   if (document.visibilityState !== 'visible') return false;
   const st = fstate(S.focus);
-  return !!(FSET().focusAwake && st && st.phase !== 'done' && focusLive()) || lifeAwake(); // a workout keeps the screen on too
+  return !!(FSET().focusAwake && st && st.phase !== 'done' && focusLive()) || lifeAwake() || bedAwake(); // a workout keeps the screen on too, and the bedside clock if you asked
 }
 async function wakeSync() {
   if (wakeBusy || !navigator.wakeLock || wakeWant() === !!wake) return;

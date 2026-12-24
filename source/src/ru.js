@@ -932,8 +932,8 @@ Turn off after|Выключить через
 1 hour|1 час
 1½ hours|1,5 часа
 Keeps playing with the screen off, then fades out gently.|Играет с выключенным экраном, затем плавно затихает.
-Night screen|Ночной экран
-Close the night screen|Закрыть ночной экран
+Bedside clock|Часы у кровати
+Close the bedside clock|Закрыть часы у кровати
 Stop sound|Остановить звук
 I’m up|Я встал
 In bed since|В кровати с
@@ -1290,6 +1290,8 @@ Alarms set separately|Настроены отдельно
 Skip the next one|Пропустить следующий
 Turn off and delete captured payments|Выключить и удалить оплаты
 Turned off, and the payments it had caught are deleted|Выключено, пойманные оплаты удалены
+=Today only|Только сегодня
+=Tomorrow only|Только завтра
 English|English`;
 const RUX = new Map(), RUXE = new Set();
 for (const line of RUTXT.split('\n')) { const i = line.indexOf('|'); if (i < 1) continue; let en = line.slice(0, i), ru = line.slice(i + 1); if (en[0] === '=') { en = en.slice(1); RUXE.add(en); } RUX.set(en, ru); }
@@ -1348,7 +1350,7 @@ const RUP = [
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
   [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
-  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + b],
+  [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + ruDu(b)],
   [/^(\d+) min$/, '$1 мин'], [/^(\d+) min before$/, 'за $1 мин'], [/^After (\d+) min$/, 'Через $1 мин'], [/^±(\d+) min$/, '±$1 мин'],
   [/^\(up to (\d+) minutes a day\)$/, '(до $1 минут в день)'], [/^\(up to (\d+) a day\)$/, '(до $1 в день)'],
   [/^(.+), (\d+) tasks$/, (m, a, b) => a + ', задач: ' + b], [/^(.+): (\d+) to do, (\d+) done(, a deadline)?$/, (m, a, b, c, d) => a + ': ' + b + ' сделать, ' + c + ' сделано' + (d ? ', срок' : '')],
@@ -1357,8 +1359,8 @@ const RUP = [
   [/^(.+) (less|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'], [/^(\d+) more$/, 'ещё $1'], [/^(.+) by now$/, '$1 к этому дню'],
   [/^No alarms yet\. Set one for your get-up time, (\d\d:\d\d)\.$/, 'Будильников пока нет. Поставь на время подъёма, $1.'],
   [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, (m, a) => 'Цвет: ' + ({ peri: 'сиреневый', sky: 'голубой', mint: 'мятный', sage: 'оливковый', butter: 'жёлтый', peach: 'персиковый', rose: 'розовый', lav: 'лавандовый' }[a] || a)], [/^Icon (\w+)$/, (m, a) => 'Значок: ' + ({ gym: 'зал', move: 'движение', food: 'еда', shop: 'покупки', study: 'учёба', work: 'работа', social: 'общение', home: 'дом', rest: 'отдых', health: 'здоровье', money: 'деньги', travel: 'поездки', music: 'музыка', spark: 'другое' }[a] || a)],
-  [/^Rings in (.+)$/, 'Зазвонит через $1'], [/^in (.+)$/, 'через $1'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + c : '')],
-  [/^alarm in (.+)$/, 'будильник через $1'], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
+  [/^Rings in (.+)$/, (m, a) => 'Зазвонит через ' + ruDu(a)], [/^in (.+)$/, (m, a) => 'через ' + ruDu(a)], [/^, in (.+)\.$/, (m, a) => ', через ' + ruDu(a) + '.'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + ruDu(c) : '')],
+  [/^alarm in (.+)$/, (m, a) => 'будильник через ' + ruDu(a)], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
   [/^For (.+) of sleep before (\d\d:\d\d)\.?$/, 'Чтобы поспать $1 до $2'], [/^for (.+) of sleep\. (.*)$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b)], [/^Wind down from (\d\d:\d\d), in (.+)$/, 'Подготовка ко сну с $1, через $2'],
   [/^Wind-down time: lights out in (.+)$/, 'Время готовиться ко сну: отбой через $1'], [/^No alarm set yet\. (.*)$/, (m, a) => 'Будильник ещё не установлен. ' + ruT(a)],
   [/^Last night (.+) asleep$/, 'Прошлой ночью $1 сна'], [/^(.+) a night$/, '$1 за ночь'], [/^Week of (.+)$/, 'Неделя с $1'], [/^Week (\d+)$/, 'Неделя $1'], [/^Wk (\d+)$/, 'Нед. $1'],
@@ -1435,6 +1437,7 @@ function ruBuild() {
   const keys = [...RUX.keys()].filter(k => !RUXE.has(k) && /[A-Za-z]/.test(k)).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   RUFRE = new RegExp('(?<![A-Za-z])(?:' + keys.join('|') + ')(?![A-Za-z])', 'g');
 }
+const ruDu = s => s.replace(/(\d+)h\b/g, '$1 ч').replace(/(\d+)m\b/g, '$1 м').replace(/(\d+) min\b/g, '$1 мин'); // 5h 16m, 40 min; short, as it goes in small places
 function ruT(s) {
   if (!s || !/[A-Za-z]/.test(s)) return s;
   const m = String(s).match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];

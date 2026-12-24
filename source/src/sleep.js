@@ -6,7 +6,7 @@
      alarm (maths, typing a sentence, a memory game, shaking the phone), and Alarmy's "wake-up check": a few minutes
      after you stop it, it asks if you're up, and rings again if you don't answer.
    - Bedtime (Google Clock's Bedtime tab, Sleep as Android's bedtime notification): reminders to wind down and for
-     lights out, sleep sounds, and a dark night screen that slowly brightens before the alarm (Sunrise Alarm).
+     lights out, sleep sounds, and a bedside clock (dial.js) that slowly brightens before the alarm (Sunrise Alarm).
    - Insomnia help, from CBT-I (the first-choice treatment; NICE recommends the Sleepio programme on the NHS):
      a sleep diary (Consensus Sleep Diary: into bed, how long to fall asleep, waking in the night, final wake-up),
      sleep efficiency (time asleep / time in bed, 85% is the usual target), a steady wake-up time, and stimulus control
@@ -313,7 +313,7 @@ function tonightCard() {
   if (sleeping) {
     const aw = (cur.aw || []).length;
     return `<div class="card slhero on"><span class="mh-l">In bed since</span><b class="mh-n num">${hhmm(cur.bed)}</b><p>${nx ? 'Alarm ' + hhmm(nx.at) + ', ' + untilText(nx.at) + '.' : 'No alarm set.'}${aw ? ' Awake ' + plural(aw, 'time') + ' so far.' : ''}</p>` +
-      `<div class="row2"><button class="btn" data-act="sl-night">${I.moon}Night screen</button><button class="btn" data-act="cs-open">Can’t sleep</button><button class="btn pri" data-act="sl-up">I’m up</button></div></div>`;
+      `<div class="row2"><button class="btn" data-act="sl-night">${I.moon}Bedside clock</button><button class="btn" data-act="cs-open">Can’t sleep</button><button class="btn pri" data-act="sl-up">I’m up</button></div></div>`;
   }
   if (ln && ln.d === todayStr() && !ln.chk && morning) {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
@@ -370,7 +370,7 @@ function soundsCard() {
   return `<div class="card"><h2 class="ch">Sleep sounds</h2><div class="seg sm" role="group" aria-label="Sound">${SOUNDS.filter(o => o[0] !== 'off').map(([k, l]) => `<button data-act="sl-sound" data-v="${k}" aria-pressed="${s.sound === k}">${l}</button>`).join('')}</div>` +
     `<span class="lb lbt">Turn off after</span><div class="seg sm" role="group" aria-label="Timer">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1½ hours'], [0, 'Never']].map(([v, l]) => `<button data-act="sl-timer" data-v="${v}" aria-pressed="${s.timer === v}">${l}</button>`).join('')}</div>` +
     `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
-    (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Night screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
+    (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Bedside clock</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
     `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Dingus open and turn your screen off.'}</p></div>`;
 }
@@ -395,22 +395,6 @@ function sleepHome() {
   if (S.night) h += nightHTML();
   return h;
 }
-function nightHTML() {
-  const x = S.ssnd, nx = nextAlarm();
-  return `<div class="night" id="night"><button class="nt-x" data-act="sl-nightoff" aria-label="Close the night screen">${I.x}</button><b class="num" id="nt-clock">${V.fromMin(nowMin())}</b>` +
-    `<span id="nt-alarm">${nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'No alarm set'}</span>` + (x ? `<span id="nt-left">${x.end ? 'Sound fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Sound playing'}</span>` : '<span id="nt-left"></span>') +
-    `<div class="nt-b">${x ? '<button class="btn" data-act="sl-stop">Stop sound</button>' : ''}<button class="btn" data-act="cs-open">Can’t sleep</button>${inBed() ? '<button class="btn" data-act="sl-up">I’m up</button>' : ''}</div><small>The screen gets brighter in the last 15 minutes before your alarm.</small></div>`;
-}
-function nightTick() { // the night screen's clock, and a slow sunrise before the alarm (Google Clock's Sunrise Alarm)
-  const m0 = $('#cs-min'); if (m0 && S.cs) m0.textContent = Math.floor((Date.now() - S.cs.s) / 60000) + ' min';
-  const el = $('#night'); if (!el) return;
-  const c = $('#nt-clock'); if (c) c.textContent = V.fromMin(nowMin());
-  const nx = nextAlarm(), a = $('#nt-alarm'); if (a) a.textContent = nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'No alarm set';
-  const f = nx ? Math.max(0, Math.min(1, 1 - (nx.at - Date.now()) / 900000)) : 0;
-  el.style.setProperty('--sun', f.toFixed(3));
-  const m = $('#cs-min'); if (m && S.cs) m.textContent = Math.floor((Date.now() - S.cs.s) / 60000) + ' min';
-}
-
 /* ---------- on Home, in the glance row, in the Life tile ---------- */
 function sleepTileData() {
   const nx = nextAlarm(), ln = lastNight(), c = ln && nightCalc(ln), t = sleepTimes();
@@ -607,6 +591,7 @@ function sleepChange(e) {
   if (id === 'al-skip' && S.aed) { const nx = nextRing(Object.assign({}, S.aed, { skip: null })); S.aed.skip = t.checked && nx ? V.ymd(new Date(nx)) : null; renderSheet(); return true; }
   if (id === 'gs-sound' && S.gs) { S.gs.sound = t.checked; return true; }
   if ((id === 'ck-bed' || id === 'ck-wake') && S.chk) { if (/^\d\d:\d\d$/.test(t.value)) { S.chk[id === 'ck-bed' ? 'bed' : 'wake'] = t.value; renderSheet(); } return true; }
+  if (id === 'nt-on') { try { localStorage.setItem('vasek.bedon', t.checked ? '1' : '0'); } catch (_) {} render(); wakeSync(); return true; }
   if (id === 'sl-remw') { setSleep({ remWind: t.checked }); remindSync(); return true; }
   if (id === 'sl-reml') { setSleep({ remLights: t.checked }); remindSync(); return true; }
   if (id === 'sl-remc') { setSleep({ remCaf: t.checked }); remindSync(); return true; }
