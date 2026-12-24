@@ -2727,3 +2727,26 @@ html[lang=ru] .stp button{font-size:12.5px}
 .scf-k{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 8px;padding:0;font-size:14px}
 .scf-k li{display:flex;align-items:center;gap:8px}
 .scf-k svg{width:18px;height:22px;flex:none}
+
+/* date and time boxes: the text on show, with the browser's own box see-through on top (phone) or out of the way (laptop) */
+.dtb{position:relative;display:grid;min-width:0}
+.dtb.b-tin{width:100%}
+.dtb.b-datein{display:inline-grid;width:160px}
+.dtb.b-al-time{justify-items:center;width:100%}
+.dtb>input{grid-area:1/1;min-width:0}
+.dtb>.dtr{opacity:0;z-index:1;color-scheme:dark;cursor:pointer}
+.dtb:not(.dt-k)>.dtr::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dt-k>.dtr{pointer-events:none;z-index:-1}
+.dtx::placeholder{color:var(--mut);font-weight:600;opacity:1}
+.dtb:not(.dt-k):focus-within>.dtx{outline:none;box-shadow:inset 0 0 0 2px var(--acc)}
+.dtx[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--now)}
+.dt-date>input{padding-right:46px}
+.dt-i{position:absolute;right:3px;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;color:var(--mut);border-radius:12px;z-index:2;pointer-events:none}
+.dt-i svg{width:20px;height:20px}
+.dt-k>.dt-i{pointer-events:auto;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.dt-k>.dt-i:hover{color:var(--ink)}}
+.dt-pop{position:absolute;left:0;top:calc(100% + 6px);width:310px;max-width:86vw;z-index:9}
+.dt-pop .cal{margin:0;background:var(--s3);box-shadow:0 14px 36px rgba(0,0,0,.45);color:var(--ink);font-size:15px;scroll-margin:90px}
+.dt-pop .cal-g button:disabled{opacity:.3;pointer-events:none}
+.hrt .dtb{display:inline-grid;width:64px}
+.hrt .dtb input{width:64px;min-width:0}

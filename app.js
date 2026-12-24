@@ -2402,7 +2402,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241514'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241529'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2801,7 +2801,7 @@ function spendHTML() {
     `<div class="fld"><label for="m-amt">Amount</label><div class="amt-in"><span>£</span><input id="m-amt" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
     `<div class="fld"><label for="m-note">${out ? 'What for' : 'From'}</label><input id="m-note" class="tin tsm" autocomplete="off" maxlength="80" placeholder="${out ? 'e.g. meal deal' : 'e.g. student loan'}" value="${esc(L.note)}"><p class="hint2" id="m-hint"></p></div>` +
     (out ? `<div class="fld"><span class="lb">Category${L.c ? '' : ' <span class="muted">· picked from what you typed</span>'}</span><div class="seg mcats" id="m-cats">${catChips(c)}</div></div>` : '') +
-    `<div class="fld"><span class="lb">When</span><div class="seg">${dayChips('m-day', L.d)}<input type="date" id="m-date" class="datein" max="${td}" value="${L.d}" aria-label="Pick a date"></div></div>` +
+    `<div class="fld"><span class="lb">When</span><div class="seg">${dayChips('m-day', L.d)}${dateBox('m-date', L.d, { max: td, label: 'Pick a date', cls: 'datein' })}</div></div>` +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="m-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="m-save">${L.id ? 'Save' : out ? 'Log it' : 'Add it'}</button></div>`;
 }
 function spendSave() {
@@ -2830,7 +2830,7 @@ function msetupHTML() {
   const L = S.lsh, td = todayStr();
   return `<div class="sh-h"><h2>Your money</h2>${xBtn}</div><p class="sub">Only you can see this. Check your banking app for the exact figure.</p>` +
     `<div class="fld"><label for="ms-bal">How much is in your account right now?</label><div class="amt-in"><span>£</span><input id="ms-bal" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.bal)}"></div></div>` +
-    `<div class="fld"><label for="ms-payd">When does money next come in?</label><input type="date" id="ms-payd" class="tin tsm" min="${V.addDays(td, 1)}" value="${esc(L.payd)}">` +
+    `<div class="fld"><label for="ms-payd">When does money next come in?</label>${dateBox('ms-payd', L.payd, { min: V.addDays(td, 1), label: 'When does money next come in?' })}` +
     `<p class="hint2">Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.</p></div>` +
     `<div class="fld"><label for="ms-payp">How much will it be? <span class="muted">Optional</span></label><div class="amt-in"><span>£</span><input id="ms-payp" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="e.g. 3500" value="${esc(L.payp)}"></div>` +
     `<p class="hint2">If you add it, Dingus adds it to your balance on the day, then asks for the next date.</p></div>` +
@@ -2859,7 +2859,7 @@ function subHTML() {
     `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>${BCUR[L.cur] || '£'}</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}">${billCurHTML(L)}</div></div>` + billGbpHTML(L) +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
     `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you before it ends, so you can cancel in time.</small></span></label>` +
-    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` + billWarnHTML(L) +
+    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label>${dateBox('sub-next', L.next, { min: td, label: L.trial ? 'Trial ends (first payment)' : 'Next payment' })}</div>` + billWarnHTML(L) +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}${billOut(L)}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
 function subSave() {
@@ -3287,10 +3287,10 @@ function sleepHTML() {
 function sleepSetHTML() {
   const L = S.lsh;
   return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
-    `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
+    `<div class="fld"><label for="sl-wake">Get up at</label>${timeBox('sl-wake', L.wake, { label: 'Get up at' })}</div>` +
     `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].concat([420, 450, 480, 510, 540].includes(L.need) ? [] : [[L.need, hm(L.need)]]).map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
-    `<div class="fld"><label for="sl-caf">Last coffee or tea by</label><input type="time" id="sl-caf" class="tin tsm" value="${esc(L.caf || '14:00')}"><p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
+    `<div class="fld"><label for="sl-caf">Last coffee or tea by</label>${timeBox('sl-caf', L.caf || '14:00', { label: 'Last coffee or tea by' })}<p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="sl-save">Save</button></div>`;
 }
 const BREATH = {
@@ -4572,7 +4572,7 @@ function cdHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
     (sg.length ? `<div class="fld"><span class="lb">From your calendar and deadlines</span><div class="chips">${sg.map((x, i) => `<button class="chip" data-act="cd-sg" data-v="${i}">${esc(x.n)} · ${esc(V.ddmm(x.d))}</button>`).join('')}</div></div>` : '') +
     `<div class="fld"><label for="cd-n">What</label><input id="cd-n" class="tin tsm" maxlength="60" placeholder="e.g. Statistics exam" value="${esc(C.n)}"></div>` +
-    `<div class="ck-t"><label><span>Date</span><input type="date" id="cd-d" class="tin tsm" min="${todayStr()}" value="${esc(C.d)}"></label><label><span>Time <span class="muted">optional</span></span><input type="time" id="cd-t" class="tin tsm num" value="${esc(C.t)}"></label></div>` + rwField() +
+    `<div class="ck-t"><label><span>Date</span>${dateBox('cd-d', C.d, { min: todayStr(), label: T2('Date', 'Дата') })}</label><label><span>Time <span class="muted">optional</span></span>${timeBox('cd-t', C.t, { label: T2('Time', 'Время') })}</label></div>` + rwField() +
     `<div class="sh-f">${C.id ? '<button class="btn del" data-act="cd-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="cd-save">Save</button></div>`;
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
@@ -4665,7 +4665,7 @@ function plusAct(act, b) {
     case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id], r = rwSpread(id, { n: old.n, d: old.d, h: 0 }, true); saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => { saveMe({ cd: { [id]: old } }); r.undo(); }); break; }
     case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;
       R.push(n ? V.fromMin(Math.min(21 * 60, V.toMin(R[n - 1]) + 240)) : '09:00'); habitRemSet(id, R);
-      setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); try { el.showPicker(); } catch (_) {} } }, 60); break; }
+      setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); if (!DTYPE) try { el.showPicker(); } catch (_) {} } }, 60); break; }
     case 'hrem-del': { const id = b.dataset.hid, R = hRem(S.habits.get(id)); R.splice(+v, 1); habitRemSet(id, R); break; }
     default: return plusAct2(act, b, v);
   }
@@ -4676,7 +4676,7 @@ const hRem = x => (Array.isArray(x && x.rem) ? x.rem : []).filter(t => /^\d\d:\d
 const BELL = '<svg class="i" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
 function habitRemHTML(x) {
   const R = hRem(x), id = esc(x.id);
-  return `<div class="hrem">${BELL}` + R.map((t, i) => `<span class="hrt"><input type="time" value="${t}" data-hrem="${id}" data-i="${i}" aria-label="Reminder time"><button class="x" data-act="hrem-del" data-hid="${id}" data-v="${i}" aria-label="Remove reminder">${I.x}</button></span>`).join('') +
+  return `<div class="hrem">${BELL}` + R.map((t, i) => `<span class="hrt">${timeBox('', t, { label: 'Reminder time', cls: '', data: ` data-hrem="${id}" data-i="${i}"` })}<button class="x" data-act="hrem-del" data-hid="${id}" data-v="${i}" aria-label="Remove reminder">${I.x}</button></span>`).join('') +
     (R.length < 3 ? `<button class="lnk" data-act="hrem-add" data-hid="${id}">${R.length ? 'Add a time' : 'Remind me'}</button>` : '') + (R.length && !NATIVE ? '<small>On your phone</small>' : '') + '</div>';
 }
 function habitRemSet(id, R) { const x0 = S.habits.get(id); if (!x0) return; putHabit(Object.assign(clone(x0), { rem: [...new Set(R)].sort() })); if (S.sheet === 'habits') renderSheet(); }
@@ -4763,7 +4763,7 @@ function goalHTML() {
       `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
     `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
     `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
-    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
+    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label>${dateBox('gl-by', G.by, { min: V.addDays(todayStr(), 1), label: T2('By', 'К какому дню') })}<p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
     `<div class="sh-f">${G.id ? '<button class="btn del" data-act="gl-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="gl-save">Save</button></div>`;
 }
 
@@ -8016,6 +8016,94 @@ function extraAfter() {
 }
 
 /* =====================================================================================================
+   DATE AND TIME BOXES: always DD/MM/YYYY and 24-hour, whatever language the browser or the phone is set to
+   A browser draws its own date box in its own language, so an English (US) browser shows 01/11/2027 and AM/PM. Each box here is two
+   on top of each other: the browser's box, which holds the value (2027-01-11, 07:30) and keeps the id, and a text box that shows it.
+     laptop: you type in the text box, or pick a day from Dingus's own calendar (Monday first). The browser's box is only storage.
+     phone: the browser's box is on top and see-through, so a tap still opens the phone's own calendar or clock.
+   New date or time box: dateBox(id, value, { min, max, label, cls }) or timeBox(...). Read it as before, by its id, in the input and
+   change listeners. Never put type="date" or type="time" in the page by hand.
+   ===================================================================================================== */
+const DTYPE = !!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches);
+const dtShow = (k, v) => !v ? '' : k === 'date' ? v.split('-').reverse().join('/') : v.slice(0, 5);
+function dtBox(k, id, v, o) {
+  const cls = o.cls ?? 'tin tsm', hint = k === 'date' ? T2('dd/mm/yyyy', 'дд/мм/гггг') : T2('hh:mm', 'чч:мм'), lab = o.label ? ` aria-label="${esc(o.label)}"` : '', off = ' tabindex="-1" aria-hidden="true"';
+  return `<span class="dtb dt-${k}${DTYPE ? ' dt-k' : ''}${cls ? ' b-' + cls.split(' ')[0] : ''}"><input type="text" class="dtx num ${cls}" size="${k === 'date' ? 10 : 5}" value="${dtShow(k, v || '')}" placeholder="${hint}" autocomplete="off" inputmode="numeric" maxlength="16" translate="no"${lab}${DTYPE ? '' : ' readonly' + off}>` +
+    `<input type="${k}" class="dtr ${cls}"${id ? ` id="${id}"` : ''} value="${esc(v || '')}"${o.min ? ` min="${o.min}"` : ''}${o.max ? ` max="${o.max}"` : ''}${o.data || ''}${DTYPE ? off : lab}>` +
+    (k === 'date' ? DTYPE ? `<button type="button" class="dt-i" data-dt="cal" aria-label="${T2('Pick a day', 'Выбрать день')}">${I.cal}</button>` : `<span class="dt-i" aria-hidden="true">${I.cal}</span>` : '') + '</span>';
+}
+const dateBox = (id, v, o = {}) => dtBox('date', id, v, o), timeBox = (id, v, o = {}) => dtBox('time', id, v, o);
+function dtParse(k, s, min, max) { // what was typed as 2027-01-11 or 07:30; '' when it's empty, null when it makes no sense
+  s = s.trim().toLowerCase(); if (!s) return ''; let m;
+  if (k === 'time') {
+    m = /^(\d{1,2})(?:[:. ]?(\d\d))?\s*(am|pm)?$/.exec(s); if (!m) return null; let h = +m[1]; const n = +(m[2] || 0);
+    if (m[3]) { if (h < 1 || h > 12) return null; h = h % 12 + (m[3] === 'pm' ? 12 : 0); } return h < 24 && n < 60 ? V.pad(h) + ':' + V.pad(n) : null;
+  }
+  let y, mo, d; const real = (a, b, c) => b >= 1 && b <= 12 && c >= 1 && c <= V.dim(a, b), iso = (a, b, c) => a + '-' + V.pad(b) + '-' + V.pad(c);
+  if ((m = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(s))) [, y, mo, d] = m.map(Number);
+  else if ((m = /^(\d\d)(\d\d)(\d{4})$/.exec(s) || /^(\d\d?)[/. -]+(\d\d?)(?:[/. -]+(\d{4}|\d\d))?[/. -]*$/.exec(s))) { d = +m[1]; mo = +m[2]; if (m[3]) y = +m[3] + (m[3].length < 3 ? 2000 : 0); } else return null;
+  if (y) return y > 1999 && y < 2100 && real(y, mo, d) ? iso(y, mo, d) : null;
+  const Y = +todayStr().slice(0, 4), L = [Y, Y + 1, Y - 1].filter(a => real(a, mo, d)).map(a => iso(a, mo, d)); // no year typed: the first that the box allows
+  return L.find(x => (!min || x >= min) && (!max || x <= max)) || L[0] || null;
+}
+const dtDone = (k, s) => k === 'time' ? /^\d{1,2}[:.]\d\d$|^\d{4}$/.test(s) : /^\d\d?[/.]\d\d?[/.]\d{4}$|^\d{8}$|^\d{4}-\d\d-\d\d$/.test(s);
+const dtParts = t => { const b = t.closest('.dtb'), r = b.querySelector('.dtr'); return { b, x: b.querySelector('.dtx'), r, k: r.type === 'time' ? 'time' : 'date' }; };
+function dtBad(p, v) { const why = v === null ? (p.k === 'date' ? T2('Type the date like 25/12/2026', 'Напиши дату так: 25.12.2026') : T2('Type the time like 18:30', 'Напиши время так: 18:30')) : v && p.r.min && v < p.r.min ? T2('Pick a day from ', 'Выбери день с ') + dtShow('date', p.r.min) + T2(' on', '') : v && p.r.max && v > p.r.max ? T2('Pick a day up to ', 'Выбери день не позже ') + dtShow('date', p.r.max) : ''; return why; }
+function dtSay(p, v, change) { // hands the value on the way the browser's own box would; the page may be drawn again, so the cursor goes back
+  const same = p.r.value === v, sel = p.r.id ? '#' + CSS.escape(p.r.id) : p.r.dataset.hrem ? `[data-hrem="${CSS.escape(p.r.dataset.hrem)}"][data-i="${p.r.dataset.i}"]` : '', had = document.activeElement === p.x;
+  if (!same) { p.r.value = v; p.r.dispatchEvent(new Event('input', { bubbles: true })); p.b.dataset.ch = '1'; }
+  if (!change || !p.b.dataset.ch) return; delete p.b.dataset.ch; p.r.dispatchEvent(new Event('change', { bubbles: true }));
+  if (had && !p.x.isConnected && sel) { const n = document.querySelector(sel), x = n && n.closest('.dtb') && dtParts(n).x; if (x) { x.dataset.keep = '1'; x.focus({ preventScroll: true }); x.setSelectionRange(x.value.length, x.value.length); } }
+}
+let DTDOWN = false, DTLATE = null;
+function dtLeave(p) { // leaving the box: 7 becomes 07:00, 28/12 gets its year, and nonsense is pointed out
+  const v = dtParse(p.k, p.x.value, p.r.min, p.r.max), why = p.x.value === dtShow(p.k, p.r.value) ? '' : dtBad(p, v); p.x.setAttribute('aria-invalid', !!why); if (why) { toast(why); return; }
+  if (v === null) return; p.x.value = dtShow(p.k, v); dtSay(p, v, false);
+  if (!p.b.dataset.ch) return; const go = () => { if (p.r.isConnected) dtSay(p, v, true); }; if (DTDOWN) DTLATE = go; else go(); // a button is being pressed: let it finish before anything is drawn again
+}
+function dtPop(p, ym) {
+  dtShut(); const min = p.r.min, max = p.r.max, v = p.r.value; ym = ym || (v || (min > todayStr() ? min : todayStr())).slice(0, 7);
+  const h = calHTML(ym, v, 'x').replace(/data-act="calnav"/g, 'data-dt="nav" type="button"').replace(/data-act="x" data-d="([\d-]+)"/g, (_, d) => `data-dt="day" type="button" data-d="${d}"${(min && d < min) || (max && d > max) ? ' disabled' : ''}`);
+  const c = document.createElement('span'); c.className = 'dt-pop'; c.innerHTML = h; p.b.appendChild(c); c.firstElementChild.scrollIntoView({ block: 'nearest' });
+}
+const dtShut = () => { const o = document.querySelector('.dt-pop'); if (o) o.remove(); return !!o; };
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.classList) return;
+  if (t.classList.contains('dtr')) { const p = dtParts(t); if (document.activeElement !== p.x) { p.x.value = dtShow(p.k, t.value); p.x.removeAttribute('aria-invalid'); } return; }
+  if (!t.classList.contains('dtx')) return; e.stopPropagation(); dtShut(); t.removeAttribute('aria-invalid');
+  const p = dtParts(t), sep = p.k === 'time' ? ':' : '/', end = t.selectionStart === t.value.length;
+  if (end && !/^delete/.test(e.inputType || '')) { let s = t.value.replace(/([:/.-])[:/.-]+$/, '$1'); if (/^\d\d$/.test(s) || (p.k === 'date' && /^\d\d?\/\d\d$/.test(s))) s += sep; if (s !== t.value) t.value = s; }
+  if (t.value.trim() && !dtDone(p.k, t.value)) return;
+  const v = dtParse(p.k, t.value); if (v === null || (v === '' ? p.r.dataset.hrem : dtBad(p, v))) return; if (v) { t.value = dtShow(p.k, v); } dtSay(p, v, true);
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.classList) return;
+  if (t.classList.contains('dtx')) e.stopPropagation(); else if (t.classList.contains('dtr')) dtParts(t).x.value = dtShow(dtParts(t).k, t.value);
+}, true);
+document.addEventListener('focusin', e => {
+  const t = e.target; if (!DTYPE || !t.classList) return;
+  if (t.classList.contains('dtr')) dtParts(t).x.focus(); else if (t.classList.contains('dtx')) { if (t.dataset.keep) delete t.dataset.keep; else t.select(); }
+  const o = document.querySelector('.dt-pop'); if (o && !o.parentNode.contains(t)) dtShut();
+});
+document.addEventListener('focusout', e => { const t = e.target; if (DTYPE && t.classList && t.classList.contains('dtx') && t.isConnected) dtLeave(dtParts(t)); });
+document.addEventListener('pointerdown', e => { DTDOWN = true; const o = document.querySelector('.dt-pop'); if (o && !o.parentNode.contains(e.target)) dtShut(); }, true);
+['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, () => setTimeout(() => { DTDOWN = false; const f = DTLATE; DTLATE = null; if (f) f(); }, 0), true));
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-dt]'), s = !b && e.target.closest && e.target.closest('[data-act$="-save"]');
+  if (DTYPE && e.target.matches && e.target.matches('.dtx[aria-invalid=true]')) { e.target.select(); return; } // so the next try replaces it
+  if (s) { const x = s.closest('#sheet') && s.closest('#sheet').querySelector('.dtx[aria-invalid=true]'); if (x) { e.preventDefault(); e.stopPropagation(); const p = dtParts(x); toast(dtBad(p, dtParse(p.k, x.value, p.r.min, p.r.max)) || dtBad(p, null)); x.focus(); x.select(); } return; } // nothing is saved with a date that wasn't understood
+  if (!b) return; e.preventDefault(); e.stopPropagation(); const p = dtParts(b), a = b.dataset.dt;
+  if (a === 'cal') { if (!dtShut()) dtPop(p); } else if (a === 'nav') dtPop(p, b.dataset.ym); else { dtShut(); p.x.removeAttribute('aria-invalid'); p.x.value = dtShow('date', b.dataset.d); p.x.dataset.keep = '1'; p.x.focus(); dtSay(p, b.dataset.d, true); }
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && dtShut()) { e.preventDefault(); e.stopPropagation(); return; }
+  const t = e.target; if (!t.classList || !t.classList.contains('dtx') || t.readOnly) return; const p = dtParts(t);
+  if (e.key === 'Enter') { dtLeave(p); return; } const n = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!n) return; e.preventDefault();
+  const v = dtParse(p.k, t.value, p.r.min, p.r.max) || p.r.value; let w = p.k === 'time' ? V.fromMin((V.toMin(v || '12:00') + n * 5 + 1440) % 1440) : v ? V.addDays(v, n) : p.r.min || todayStr(); // up and down: a day, or five minutes
+  if (p.r.min && w < p.r.min) w = p.r.min; if (p.r.max && w > p.r.max) w = p.r.max; t.value = dtShow(p.k, w); t.removeAttribute('aria-invalid'); dtSay(p, w, true);
+}, true);
+
+/* =====================================================================================================
    FOOD: calories and water (FatSecret, Cal AI, MyFitnessPal), kept simple.
    A daily calorie goal (worked out with the Mifflin-St Jeor formula, or typed in), four meals, a built-in list of
    everyday UK foods, your recent foods for one-tap logging, quick add, an online search of Open Food Facts
@@ -11193,13 +11281,13 @@ function buyHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${B.id ? T2('Planned buy', 'Планируемая покупка') : T2('Can I afford it?', 'Могу ли я это купить?')}</h2>${xBtn}</div>` +
     `<div class="fld"><label for="by-n">${T2('What is it?', 'Что это?')}</label><input id="by-n" class="tin tsm" maxlength="40" autocomplete="off" placeholder="${T2('e.g. trainers', 'напр. кроссовки')}" value="${esc(B.n)}"></div>` +
     `<div class="fld"><label for="by-p">${T2('Price', 'Цена')}</label><div class="amt-in"><span>£</span><input id="by-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(B.p)}"></div></div>` +
-    `<div class="fld"><label for="by-d">${T2('By when?', 'К какому дню?')}</label><div class="chips">${D.map(([d, l]) => `<button class="chip" data-act="buy-day" data-v="${d}" aria-pressed="${B.d === d}">${l}</button>`).join('')}</div><input type="date" id="by-d" class="tin tsm" min="${td}" value="${esc(B.d)}"></div>` +
+    `<div class="fld"><label for="by-d">${T2('By when?', 'К какому дню?')}</label><div class="chips">${D.map(([d, l]) => `<button class="chip" data-act="buy-day" data-v="${d}" aria-pressed="${B.d === d}">${l}</button>`).join('')}</div>${dateBox('by-d', B.d, { min: td, label: T2('By when?', 'К какому дню?') })}</div>` +
     `<div class="af" id="by-a" aria-live="polite">${buyAnswer()}</div>` +
     `<div class="sh-f">${B.id ? `<button class="btn del" data-act="buy-del" data-v="${esc(B.id)}">${T2('Remove', 'Убрать')}</button>` : ''}<span class="sp"></span><button class="btn pri" data-act="buy-save">${B.id ? T2('Save', 'Сохранить') : T2('Plan it', 'Запланировать')}</button></div>`;
 }
 const affordSheet = k => k === 'buy' ? buyHTML() : undefined;
 const buyFresh = () => { const a = $('#by-a'); if (a && S.buy) a.innerHTML = buyAnswer(); };
-function affordInput(t) { const B = S.buy, k = { 'by-n': 'n', 'by-p': 'p' }[t.id]; if (!B || !k) return false; B[k] = t.value; if (k === 'p') buyFresh(); return true; }
+function affordInput(t) { const B = S.buy, k = { 'by-n': 'n', 'by-p': 'p' }[t.id]; if (B && t.id === 'by-d' && t.value) { B.d = t.value; return false; } if (!B || !k) return false; B[k] = t.value; if (k === 'p') buyFresh(); return true; }
 function affordChange(t) { if (t.id !== 'by-d' || !S.buy) return false; if (/^\d{4}-\d\d-\d\d$/.test(t.value)) { S.buy.d = t.value; renderSheet(); } return true; }
 function affordAct(act, b) {
   const v = b.dataset.v;
@@ -11397,7 +11485,7 @@ function alarmHTML() {
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
   if (NATIVE && alarmBlockers().length) h += alarmBlockers().map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('');
   const at = nextRing(A);
-  h += `<div class="al-t"><input type="time" id="al-time" class="al-time num" value="${esc(A.t)}" aria-label="Alarm time"><p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
+  h += `<div class="al-t">${timeBox('al-time', A.t, { label: 'Alarm time', cls: 'al-time' })}<p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
   h += stopFieldHTML(A);
   h += `<div class="fld"><span class="lb">Repeat</span><div class="aldays" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button data-act="al-day" data-v="${d}" aria-pressed="${(A.days || []).includes(d)}" aria-label="${V.DAY_LONG[d]}">${V.DAY_SHORT[d].slice(0, 1)}</button>`).join('')}</div>` +
     `<div class="seg sm">${seg('al-rep', 'once', 'Once', !rep)}${seg('al-rep', 'wk', 'Weekdays', (A.days || []).slice().sort().join() === '1,2,3,4,5')}${seg('al-rep', 'all', 'Every day', rep === 7)}</div></div>`;
@@ -11482,7 +11570,7 @@ function checkinHTML() {
   const U = usualTimes(), ex = S.sleep.nights[C.d];
   let h = `<div class="sh-h"><h2 id="shTitle">${C.d === todayStr() ? 'Last night' : 'Night before ' + esc(V.fmtDay(C.d))}</h2>${xBtn}</div><p class="sub">About 10 seconds. Best guesses are fine: this is for spotting patterns, not getting it perfect.</p>`;
   if (U && (U.bed !== C.bed || U.wake !== C.wake)) h += `<div class="chips"><button class="chip" data-act="ck-usual">Usual times: ${esc(U.bed)} to ${esc(U.wake)}</button></div>`;
-  h += `<div class="ck-t"><label><span>Into bed</span><input type="time" id="ck-bed" class="tin tsm num" value="${esc(C.bed)}"></label><label><span>Woke up</span><input type="time" id="ck-wake" class="tin tsm num" value="${esc(C.wake)}"></label></div>`;
+  h += `<div class="ck-t"><label><span>Into bed</span>${timeBox('ck-bed', C.bed, { label: 'Into bed' })}</label><label><span>Woke up</span>${timeBox('ck-wake', C.wake, { label: 'Woke up' })}</label></div>`;
   h += `<div class="fld"><span class="lb">How rested do you feel?</span><div class="seg sm">${RESTED.map(([v, l]) => seg('ck-q', v, l, C.q === v)).join('')}</div></div>`;
   if (!C.more) h += `<button class="lnk hlnk" data-act="ck-more">More detail: falling asleep, waking in the night, the day before</button>`;
   else {

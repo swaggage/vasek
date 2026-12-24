@@ -116,7 +116,7 @@ function alarmHTML() {
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
   if (NATIVE && alarmBlockers().length) h += alarmBlockers().map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('');
   const at = nextRing(A);
-  h += `<div class="al-t"><input type="time" id="al-time" class="al-time num" value="${esc(A.t)}" aria-label="Alarm time"><p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
+  h += `<div class="al-t">${timeBox('al-time', A.t, { label: 'Alarm time', cls: 'al-time' })}<p class="muted" id="al-when">${A.on && at ? 'Rings ' + (V.ymd(new Date(at)) === todayStr() ? 'today' : V.ymd(new Date(at)) === V.addDays(todayStr(), 1) ? 'tomorrow' : shortDay(V.ymd(new Date(at)))) + ', ' + untilText(at) : 'Turned off'}</p></div>`;
   h += stopFieldHTML(A);
   h += `<div class="fld"><span class="lb">Repeat</span><div class="aldays" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button data-act="al-day" data-v="${d}" aria-pressed="${(A.days || []).includes(d)}" aria-label="${V.DAY_LONG[d]}">${V.DAY_SHORT[d].slice(0, 1)}</button>`).join('')}</div>` +
     `<div class="seg sm">${seg('al-rep', 'once', 'Once', !rep)}${seg('al-rep', 'wk', 'Weekdays', (A.days || []).slice().sort().join() === '1,2,3,4,5')}${seg('al-rep', 'all', 'Every day', rep === 7)}</div></div>`;
@@ -201,7 +201,7 @@ function checkinHTML() {
   const U = usualTimes(), ex = S.sleep.nights[C.d];
   let h = `<div class="sh-h"><h2 id="shTitle">${C.d === todayStr() ? 'Last night' : 'Night before ' + esc(V.fmtDay(C.d))}</h2>${xBtn}</div><p class="sub">About 10 seconds. Best guesses are fine: this is for spotting patterns, not getting it perfect.</p>`;
   if (U && (U.bed !== C.bed || U.wake !== C.wake)) h += `<div class="chips"><button class="chip" data-act="ck-usual">Usual times: ${esc(U.bed)} to ${esc(U.wake)}</button></div>`;
-  h += `<div class="ck-t"><label><span>Into bed</span><input type="time" id="ck-bed" class="tin tsm num" value="${esc(C.bed)}"></label><label><span>Woke up</span><input type="time" id="ck-wake" class="tin tsm num" value="${esc(C.wake)}"></label></div>`;
+  h += `<div class="ck-t"><label><span>Into bed</span>${timeBox('ck-bed', C.bed, { label: 'Into bed' })}</label><label><span>Woke up</span>${timeBox('ck-wake', C.wake, { label: 'Woke up' })}</label></div>`;
   h += `<div class="fld"><span class="lb">How rested do you feel?</span><div class="seg sm">${RESTED.map(([v, l]) => seg('ck-q', v, l, C.q === v)).join('')}</div></div>`;
   if (!C.more) h += `<button class="lnk hlnk" data-act="ck-more">More detail: falling asleep, waking in the night, the day before</button>`;
   else {
