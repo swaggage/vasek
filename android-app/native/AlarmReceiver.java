@@ -20,9 +20,15 @@ public class AlarmReceiver extends BroadcastReceiver {
         Uri data = in.getData();
         String id = data == null ? null : Uri.decode(data.getLastPathSegment());
         switch (act) {
-            case Intent.ACTION_BOOT_COMPLETED:
+            case Intent.ACTION_LOCKED_BOOT_COMPLETED: // the phone has restarted, and nobody has unlocked it yet: only the alarms can be read
+                AlarmStore.scheduleAll(c);
+                AlarmStore.restoreCheck(c);
+                break;
+            case Intent.ACTION_BOOT_COMPLETED: // the first unlock after that
             case Intent.ACTION_MY_PACKAGE_REPLACED:
                 AlarmStore.scheduleAll(c);
+                AlarmStore.restoreCheck(c);
+                if (!AlarmStore.unlocked(c)) break;
                 for (String m : AlarmStore.missedReminders(c)) remind(c, m, true);
                 AlarmStore.scheduleReminders(c);
                 break;
@@ -30,11 +36,11 @@ public class AlarmReceiver extends BroadcastReceiver {
             case Intent.ACTION_TIMEZONE_CHANGED:
             case "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED":
                 AlarmStore.scheduleAll(c);
-                AlarmStore.scheduleReminders(c);
+                if (AlarmStore.unlocked(c)) AlarmStore.scheduleReminders(c);
                 break;
             case AlarmStore.A_FIRE: {
                 JSONObject a = AlarmStore.alarm(c, id);
-                if (a != null && a.optBoolean("on")) {
+                if (a != null && a.optBoolean("on") && AlarmStore.take(c, id)) {
                     AlarmStore.turnOffIfOnce(c, id);
                     AlarmService.start(c, a, 0, "fire");
                 }
@@ -71,12 +77,12 @@ public class AlarmReceiver extends BroadcastReceiver {
                     .setContentIntent(AlarmStore.upd(c, AlarmStore.A_UP, "check-tap"))
                     .addAction(0, "I’m up", AlarmStore.upd(c, AlarmStore.A_UP, "check"));
                 AlarmStore.notify(c, AlarmStore.N_CHECK, b.build());
-                AlarmStore.setClock(c, System.currentTimeMillis() + AlarmStore.CHECK_WINDOW, AlarmStore.upd(c, AlarmStore.A_RECHECK, "check"));
+                AlarmStore.setCheck(c, id, System.currentTimeMillis() + AlarmStore.CHECK_WINDOW, true);
                 break;
             }
             case AlarmStore.A_RECHECK: {
                 JSONObject a = AlarmStore.fresh(c, AlarmStore.obj(c, "check"));
-                AlarmStore.putObj(c, "check", null);
+                AlarmStore.dropCheck(c);
                 AlarmStore.cancelNote(c, AlarmStore.N_CHECK);
                 if (a == null) break;
                 try {

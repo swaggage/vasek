@@ -29,7 +29,7 @@ public class DraftsPlugin extends Plugin {
     @PluginMethod
     public void getDrafts(PluginCall call) {
         JSObject r = new JSObject();
-        try { r.put("items", new JSArray(DraftStore.get(getContext(), "mail").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        try { r.put("items", new JSArray(MailCapture.waiting(getContext()).toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
         call.resolve(r);
     }
 

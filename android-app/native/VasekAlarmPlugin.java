@@ -477,7 +477,7 @@ public class VasekAlarmPlugin extends Plugin {
     @PluginMethod
     public void getCaptures(PluginCall call) {
         JSObject r = new JSObject();
-        try { r.put("items", new JSArray(BankListener.list(getContext()).toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        try { r.put("items", new JSArray(BankStore.look(getContext(), "caps").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
         call.resolve(r);
     }
 
@@ -491,7 +491,7 @@ public class VasekAlarmPlugin extends Plugin {
     @PluginMethod
     public void getBankLog(PluginCall call) {
         JSObject r = new JSObject();
-        try { r.put("items", new JSArray(BankStore.get(getContext(), "log").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        try { r.put("items", new JSArray(BankStore.look(getContext(), "log").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
         call.resolve(r);
     }
 

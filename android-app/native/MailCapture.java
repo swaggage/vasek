@@ -29,11 +29,17 @@ final class MailCapture {
         DraftStore.prefs(c).edit().putBoolean(MailRules.OUTLOOK, outlook).putBoolean(MailRules.GMAIL, gmail).putBoolean("undated", undated).commit();
         if (!outlook && !gmail) DraftStore.wipe(c);
         else synchronized (DraftStore.class) { // one switched off: forget what was waiting from it
-            JSONArray a = DraftStore.get(c, "mail"), out = new JSONArray();
-            for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && on(c, o.optString("pkg"))) out.put(o); }
-            if (out.length() != a.length()) DraftStore.put(c, "mail", out);
+            JSONArray a = DraftStore.get(c, "mail"), out = waiting(c);
+            if (a != null && out.length() != a.length()) DraftStore.put(c, "mail", out);
         }
         return true;
+    }
+
+    /** The emails waiting, from the apps that are still switched on. Empty when they can't be read right now. */
+    static JSONArray waiting(Context c) {
+        JSONArray a = DraftStore.get(c, "mail"), out = new JSONArray();
+        for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && on(c, o.optString("pkg"))) out.put(o); }
+        return out;
     }
 
     /** Android 15 and later show this instead of a notification they think holds a code. */
@@ -57,6 +63,7 @@ final class MailCapture {
         try {
             synchronized (DraftStore.class) {
                 JSONArray a = DraftStore.get(c, "mail"), out = new JSONArray(), seen = DraftStore.get(c, "seen");
+                if (a == null || seen == null) return; // can't be read right now: better to miss one than to replace them all
                 for (int i = 0; i < a.length(); i++) if (m.key.equals(a.getJSONObject(i).optString("key"))) return;
                 for (int i = 0; i < seen.length(); i++) if (m.key.equals(seen.optString(i))) return;
                 out.put(new JSONObject().put("key", m.key).put("pkg", m.pkg).put("title", m.from).put("text", m.text).put("at", sbn.getPostTime()));
@@ -72,6 +79,7 @@ final class MailCapture {
     static void clear(Context c, JSONArray keys) {
         synchronized (DraftStore.class) {
             JSONArray a = DraftStore.get(c, "mail"), left = new JSONArray(), seen = new JSONArray(), was = DraftStore.get(c, "seen");
+            if (a == null || was == null) return;
             String all = keys == null ? null : "|" + join(keys) + "|";
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);

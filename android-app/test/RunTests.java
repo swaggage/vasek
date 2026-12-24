@@ -5,6 +5,9 @@ public final class RunTests {
         FocusUseTest.run();
         ShortScrollTest.run();
         SpotifyNowTest.run();
+        PayTextTest.run();
+        AlarmPlanTest.run();
+        SealedTest.run();
         System.out.println(Check.failed == 0 ? "\nALL OK (" + Check.passed + " checks)" : "\n" + Check.failed + " FAILED");
         System.exit(Check.failed == 0 ? 0 : 1);
     }
