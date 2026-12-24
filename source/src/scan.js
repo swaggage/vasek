@@ -41,7 +41,7 @@ async function scStart() {
   if (!here()) return;
   const code = String((r && r.code) || '').replace(/\D/g, '');
   if (code) { haptic('light'); scLook(code); return; }
-  A.sc = !r || r.why === 'cancel' ? null : { fail: r.why || 'error' }; renderSheet();
+  A.sc = !r || r.why === 'cancel' ? null : { fail: r.why || 'error', note: String(r.note || '').slice(0, 160) }; renderSheet();
 }
 const SCFAIL = {
   setup: () => T2('Google is still getting the scanner ready. That happens once and needs the internet. Try again in a minute, or type the number under the barcode.', 'Google ещё готовит сканер. Это нужно один раз и через интернет. Попробуй через минуту или введи номер под штрихкодом.'),
@@ -54,7 +54,7 @@ function scBar(A) { // on the Add food sheet, under the search box
   const c = A.sc || {};
   return `<button class="btn wide sc-go" data-act="sc-go"${c.opening ? ' disabled' : ''}>${c.opening ? LOADER : lico('scan')}${c.opening ? T2('Opening the scanner…', 'Открываю сканер…') : T2('Scan a barcode', 'Сканировать штрихкод')}</button>` +
     (c.opening && c.slow ? `<p class="note-s" role="status">${T2('Getting it ready. The first time can take a minute.', 'Готовлю сканер. В первый раз это может занять минуту.')}</p>` : '') +
-    (c.fail ? `<p class="note-s sc-no" role="alert">${(SCFAIL[c.fail] || SCFAIL.error)()}</p>` : '');
+    (c.fail ? `<p class="note-s sc-no" role="alert">${(SCFAIL[c.fail] || SCFAIL.error)()}${c.note ? ` <small translate="no">${T2('Google’s answer: ', 'Ответ Google: ')}${esc(c.note)}</small>` : ''}</p>` : '');
 }
 const scPageBtn = () => scCan() ? `<button class="btn wide sc-go sc-pg" data-act="sc-go">${lico('scan')}${T2('Scan a barcode', 'Сканировать штрихкод')}</button>` : '';
 
