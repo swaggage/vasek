@@ -176,7 +176,7 @@ async function connect() {
     for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
     S.routines = m; scheduleRender(); if (S.sheet === 'routines') renderSheet();
   }, () => {});
-  store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days, tags: x.tags || {} } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
+  store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days, tags: x.tags || {}, at: x.at || {} } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
   store.focus.onSnapshot(snap => { // a focus session started on one device shows on the other
     const x = snap.data();
     S.focus = x && x.startedAt ? Object.assign({}, x) : null;
@@ -591,12 +591,14 @@ function newSession(src, round) {
 // focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } } — one entry per session, so two devices can't count it twice
 function logFocus(f, mins) {
   if (!f || mins < 1) return;
-  const td = todayStr(), days = clone((S.flog && S.flog.days) || {}), tags = clone((S.flog && S.flog.tags) || {}), sid = f.id || String(f.startedAt);
+  const td = todayStr(), days = clone((S.flog && S.flog.days) || {}), tags = clone((S.flog && S.flog.tags) || {}), at = clone((S.flog && S.flog.at) || {}), sid = f.id || String(f.startedAt);
   days[td] = Object.assign({}, days[td], { [sid]: Math.round(mins) });
   for (const k of Object.keys(days)) if (k < V.addDays(td, -1100)) delete days[k]; // about 3 years
   if (f.label) tags[sid] = f.label.slice(0, 60);
-  S.flog = { days, tags };
-  if (store.flog) queue('flog', () => store.flog.set({ days, tags }));
+  at[sid] = f.startedAt; // when it started, for the cat's scarf (scarf.js)
+  for (const k in at) if (at[k] < Date.now() - 35 * 864e5) delete at[k];
+  S.flog = { days, tags, at };
+  if (store.flog) queue('flog', () => store.flog.set({ days, tags, at }));
 }
 function focusStats() {
   const td = todayStr(), mon = V.mondayOf(td), D = (S.flog && S.flog.days) || {}, T = (S.flog && S.flog.tags) || {};
@@ -1551,7 +1553,7 @@ async function importGo() {
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
   if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
-  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); S.flog = { days, tags }; if (store.flog) queue('flog', () => store.flog.set({ days, tags })); }
+  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); const at = (S.flog && S.flog.at) || {}; S.flog = { days, tags, at }; if (store.flog) queue('flog', () => store.flog.set({ days, tags, at })); }
   lifeImport(d.life);
   if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {}, cd: d.me.cd || {} });
   S.imp = null; scheduleRender();
@@ -1781,7 +1783,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !scarfAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
