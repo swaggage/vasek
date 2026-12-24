@@ -277,13 +277,13 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) closeSheet();
+  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) closeSheet();
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);
 document.addEventListener('visibilitychange', () => { if (document.hidden) VL.hid = Date.now(); else if (VL.hid && Date.now() - VL.hid > 60000) mLockNow(); });
 // Things that show an amount ask first; adding new spending doesn't
-const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open']);
+const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open', 'rx-open']);
 function lockGate(act, b) {
   if (!GATED.has(act) || !mHid()) return false;
   if (vlMiss()) { if (act === 'lk-open') return false; lifeGo('money'); return true; }

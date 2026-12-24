@@ -66,7 +66,7 @@ async function bankLogged() {
   S.capBusy = true;
   try {
     const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
-    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id]) continue; putTx(id, t); made.push([id, m, t]); }
+    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t]); }
     if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
     if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
   } catch (_) {}
@@ -85,7 +85,7 @@ function capsCard() {
 }
 function capLog(id) {
   const c = (S.caps || []).find(x => x.id === id); if (!c || vlStop()) return;
-  const t = capTx(c), tid = 'cp' + c.id;
+  const t = capTx(c), tid = 'cp' + c.id; if (stTwin(t)) { capDrop(id); toast(T2('Already here, from your statement', 'Уже есть, из выписки')); return; }
   putTx(tid, t); capDrop(id); toast('Logged ' + gbpX(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
 }
 function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSig = ''; nat('dropCapture', { id }).catch(() => {}); scheduleRender(); }
