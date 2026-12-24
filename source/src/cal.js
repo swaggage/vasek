@@ -17,11 +17,11 @@ function extIndex() { // events by day, worked out again when the saved copy cha
     if (c.on === false) continue;
     let L = ev[c.id]; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (_) { L = []; } }
     for (const [s, e0, t, l, all] of (Array.isArray(L) ? L : [])) {
-      const e = Math.max(e0, s + (all ? 864e5 : 15 * 60000));
-      let d = V.ymd(new Date(s)), k = 0;
+      let d = V.ymd(new Date(s)), k = 0; // a day is 23 or 25 hours long when the clocks change, so whole days are counted as days and times are read off the clock
+      const e = all ? atMin(V.addDays(d, Math.max(1, Math.round((e0 - s) / 864e5))), 0) : Math.max(e0, s + 15 * 60000), wall = ms => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
       while (k++ < 40) {
         const ds = atMin(d, 0), de = atMin(V.addDays(d, 1), 0); if (ds >= e) break;
-        const sm = Math.max(0, Math.round((s - ds) / 60000)), em = Math.min(1440, Math.round((e - ds) / 60000));
+        const sm = s <= ds ? 0 : wall(s), em = e >= de ? 1440 : Math.max(wall(e), Math.min(1440, sm + 15));
         (EXI[d] || (EXI[d] = [])).push({ id: 'x' + c.id + s + k, cal: c.id, c: COLORS[c.c] ? c.c : 'sky', cn: c.n, t: String(t || 'Busy'), l: l || '', all: !!all || (sm === 0 && em === 1440 && e - s >= 864e5), s: sm, e: em, sm, d, at: s, end: e });
         d = V.addDays(d, 1); if (de >= e) break;
       }

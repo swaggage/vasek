@@ -1113,6 +1113,8 @@ That file isn't a Dingus backup.|Это не резервная копия Dingu
 =Show|Показать
 Time to wind down|Пора готовиться ко сну
 Time for bed. Tap to set your alarm and say good night.|Пора спать. Нажми, чтобы поставить будильник и пожелать спокойной ночи.
+After a full night|Полная ночь
+After a short night|Короткая ночь
 Last coffee or tea for today|Последний кофе или чай на сегодня
 Not ticked yet today|Сегодня ещё не отмечено
 Focus session running|Идёт сессия фокуса

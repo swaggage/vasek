@@ -454,14 +454,23 @@ async function impCodeOK(d) { // false: stay on the sheet, the code was wrong
   const K = await lockTry(fileLock(d.docs), S.impCode); if (!K) { toast(T2('That code doesn’t open this backup', 'Этот код не подходит к копии')); return false; }
   VL.KS[K.kid] = K; await keyKeep(K).catch(() => {}); S.impCode = ''; return true;
 }
+async function vlSift(raw, rawM) { // takes out what a damaged file can't open any more, so it never lands on the good copy here. Gives back how many
+  let bad = 0; const jobs = [];
+  const chk = (o, k, path) => { if (o[k] != null && (typeof o[k] !== 'string' || VL.KS[blobKid(o[k])] || o[k].split('.').length !== 3)) jobs.push(vOpen(VL.KS, path, String(o[k])).then(v => { if (v === undefined) { delete o[k]; bad++; } })); };
+  const e = isObj(raw.e) ? raw.e = clone(raw.e) : {};
+  for (const k in e) if (k === 'bal' || k === 'pay') chk(e, k, k); else for (const id in e[k]) chk(e[k], id, k + '/' + id);
+  for (const m in rawM) if (isObj(rawM[m].e)) { rawM[m] = Object.assign({}, rawM[m], { e: clone(rawM[m].e) }); for (const id in rawM[m].e) chk(rawM[m].e, id, 'tx/' + m + '/' + id); }
+  await Promise.all(jobs); return bad;
+}
 async function vlRestore(D) { // the money parts of a full backup, when either side is encrypted. false: Money was left out
   const F = fileLock(D), rawM = {}; for (const p in D) if (p.startsWith('money/months/')) rawM[p.slice(13)] = D[p];
   if (impNeed({ docs: D })) return false;
   if (F && (!vlOn() || VL.L.kid === F.kid)) { // the same key, or nothing here yet: put it back as it is
+    S.impBad = (S.impBad || 0) + await vlSift(D.money, rawM);
     for (const m in rawM) await mergeNow(LS.months.doc(m), noNull(rawM[m]));
     await mergeNow(LS.money, noNull(vlOn() ? bare(D.money, 'lock') : D.money)); return true;
   }
-  const P = await vlRead(D.money || {}, rawM, VL.KS);
+  const P = await vlRead(D.money || {}, rawM, VL.KS); S.impBad = (S.impBad || 0) + P.bad;
   const part = {}; for (const k of PLAINK) if (P.money[k] && (k === 'bal' || k === 'pay' || Object.keys(P.money[k]).length)) part[k] = P.money[k];
   if (Object.keys(part).length) saveMoney(part);
   for (const m in P.months) if (Object.keys(P.months[m]).length) { S.mtx[m] = Object.assign({}, S.mtx[m], P.months[m]); txPut(m, P.months[m]); }

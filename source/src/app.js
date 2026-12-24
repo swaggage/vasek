@@ -284,7 +284,7 @@ function whenLabel(date, week) {
    A deadline is when something is due; the planned day is when you'll do it (Things 3 / Todoist idea).
    Countdowns stay calm: a missed deadline just says "Was due Mon", never red. */
 // A clock time on a day, as milliseconds (V.toDate gives noon, which is right for counting days but not for times)
-function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, Math.floor(min / 60), min % 60).getTime(); }
+function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, 0, min).getTime(); } // by the clock on the wall; below 0 is the evening before
 const dayDiff = (a, b) => Math.round((V.toDate(b) - V.toDate(a)) / 864e5);
 const shortDay = d => { const n = dayDiff(todayStr(), d); return n >= 0 && n < 7 ? V.DAY_SHORT[V.weekday(d)] : V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d); };
 function dueText(dl) {

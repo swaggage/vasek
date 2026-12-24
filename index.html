@@ -2764,8 +2764,12 @@ html[lang=ru] .stp button{font-size:12.5px}
 .dt-pop .cal-g button:disabled{opacity:.3;pointer-events:none}
 .hrt .dtb{display:inline-grid;width:64px}
 .hrt .dtb input{width:64px;min-width:0}
+/* one long word (a web address as a name) breaks instead of running off its card */
+main,.sheet{overflow-wrap:break-word}
+.cdr>span{min-width:0}
+:lang(ru) :is(.schr,.schx){grid-template-columns:76px minmax(0,1fr) 78px} /* "10 ч 42 мин" */
 
-:root{--build:"202612241529"}
+:root{--build:"202612241646"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2827,6 +2831,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612241529"></script>
+<script type="module" src="shell.js?v=202612241646"></script>
 </body>
 </html>

@@ -23,12 +23,19 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox dst revolut risebounds lockround newscreens; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
 The JavaScript files are joined inside one block, in the order in `parts.py`. `test/kit.py` is what the newer tests share.
 Function declarations become global (tests can call them); `const` and `let` do not.
+
+From the audit after pull request 25 (`docs/qa/post-pr25-audit.md`): `dst.py` (the clocks going forward and back), `revolut.py` (awkward
+statement files), `risebounds.py` (a penny either side of every price-rise limit), `lockround.py` (Money sealed, saved, damaged and put
+back; no sum on screen while locked) and `newscreens.py` (the eight features of pull requests 18 to 25, with every button pressed).
+A day is 23 or 25 hours long when the clocks change: make a moment with `atMin(day, minutes)`, never by adding 86,400,000.
+`run`, `views`, `compact`, `audit`, `focus2`, `v3`, `routines`, `p2b`, `life`, `pwa_test`, `pwa_life`, `home`, `handoff`, `russian` and
+`plus` only print what they see: they end well even if something is wrong, so read what they say.
 
 ## Data (Firestore, under `data/users/<uid>/`)
 
@@ -113,7 +120,7 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   sleep sounds, a focus session or a gym rest timer needs it.
 - Only `wakeSync()` keeps the screen on, with one request at a time. Usage apps count screen-on time, so be sparing.
 - New endless CSS animations go in the `.calm` rule at the end of `style.css`, so they hold still after a minute without a touch.
-- `test/quiet.py` checks all of this.
+- `test/quiet.py` checks all of this, and leaves nine screens alone at 00:00, 06:00, 12:00, 18:00 and 22:00 (`quiet.py hours` for just that).
 
 ## How things move
 

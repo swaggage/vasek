@@ -15,7 +15,7 @@ const V = (() => {
   const ddmm = s => { const [, m, d] = s.split('-'); return d + '/' + m; };
   const fmtDay = s => DAY_SHORT[weekday(s)] + ' ' + ddmm(s);
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-  const fromMin = n => pad(Math.floor(n / 60) % 24) + ':' + pad(n % 60);
+  const fromMin = n => { n = (n % 1440 + 1440) % 1440; return pad(Math.floor(n / 60)) + ':' + pad(n % 60); }; // -30 is 23:30 the evening before
   const fmtDur = n => n < 60 ? n + ' min' : Math.floor(n / 60) + 'h' + (n % 60 ? ' ' + (n % 60) + 'm' : '');
   const ordinal = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
@@ -644,7 +644,7 @@ function whenLabel(date, week) {
    A deadline is when something is due; the planned day is when you'll do it (Things 3 / Todoist idea).
    Countdowns stay calm: a missed deadline just says "Was due Mon", never red. */
 // A clock time on a day, as milliseconds (V.toDate gives noon, which is right for counting days but not for times)
-function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, Math.floor(min / 60), min % 60).getTime(); }
+function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, 0, min).getTime(); } // by the clock on the wall; below 0 is the evening before
 const dayDiff = (a, b) => Math.round((V.toDate(b) - V.toDate(a)) / 864e5);
 const shortDay = d => { const n = dayDiff(todayStr(), d); return n >= 0 && n < 7 ? V.DAY_SHORT[V.weekday(d)] : V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d); };
 function dueText(dl) {
@@ -2402,7 +2402,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241529'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241646'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -5032,11 +5032,11 @@ function extIndex() { // events by day, worked out again when the saved copy cha
     if (c.on === false) continue;
     let L = ev[c.id]; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (_) { L = []; } }
     for (const [s, e0, t, l, all] of (Array.isArray(L) ? L : [])) {
-      const e = Math.max(e0, s + (all ? 864e5 : 15 * 60000));
-      let d = V.ymd(new Date(s)), k = 0;
+      let d = V.ymd(new Date(s)), k = 0; // a day is 23 or 25 hours long when the clocks change, so whole days are counted as days and times are read off the clock
+      const e = all ? atMin(V.addDays(d, Math.max(1, Math.round((e0 - s) / 864e5))), 0) : Math.max(e0, s + 15 * 60000), wall = ms => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
       while (k++ < 40) {
         const ds = atMin(d, 0), de = atMin(V.addDays(d, 1), 0); if (ds >= e) break;
-        const sm = Math.max(0, Math.round((s - ds) / 60000)), em = Math.min(1440, Math.round((e - ds) / 60000));
+        const sm = s <= ds ? 0 : wall(s), em = e >= de ? 1440 : Math.max(wall(e), Math.min(1440, sm + 15));
         (EXI[d] || (EXI[d] = [])).push({ id: 'x' + c.id + s + k, cal: c.id, c: COLORS[c.c] ? c.c : 'sky', cn: c.n, t: String(t || 'Busy'), l: l || '', all: !!all || (sm === 0 && em === 1440 && e - s >= 864e5), s: sm, e: em, sm, d, at: s, end: e });
         d = V.addDays(d, 1); if (de >= e) break;
       }
@@ -6453,6 +6453,8 @@ That file isn't a Dingus backup.|Это не резервная копия Dingu
 =Show|Показать
 Time to wind down|Пора готовиться ко сну
 Time for bed. Tap to set your alarm and say good night.|Пора спать. Нажми, чтобы поставить будильник и пожелать спокойной ночи.
+After a full night|Полная ночь
+After a short night|Короткая ночь
 Last coffee or tea for today|Последний кофе или чай на сегодня
 Not ticked yet today|Сегодня ещё не отмечено
 Focus session running|Идёт сессия фокуса
@@ -10121,14 +10123,23 @@ async function impCodeOK(d) { // false: stay on the sheet, the code was wrong
   const K = await lockTry(fileLock(d.docs), S.impCode); if (!K) { toast(T2('That code doesn’t open this backup', 'Этот код не подходит к копии')); return false; }
   VL.KS[K.kid] = K; await keyKeep(K).catch(() => {}); S.impCode = ''; return true;
 }
+async function vlSift(raw, rawM) { // takes out what a damaged file can't open any more, so it never lands on the good copy here. Gives back how many
+  let bad = 0; const jobs = [];
+  const chk = (o, k, path) => { if (o[k] != null && (typeof o[k] !== 'string' || VL.KS[blobKid(o[k])] || o[k].split('.').length !== 3)) jobs.push(vOpen(VL.KS, path, String(o[k])).then(v => { if (v === undefined) { delete o[k]; bad++; } })); };
+  const e = isObj(raw.e) ? raw.e = clone(raw.e) : {};
+  for (const k in e) if (k === 'bal' || k === 'pay') chk(e, k, k); else for (const id in e[k]) chk(e[k], id, k + '/' + id);
+  for (const m in rawM) if (isObj(rawM[m].e)) { rawM[m] = Object.assign({}, rawM[m], { e: clone(rawM[m].e) }); for (const id in rawM[m].e) chk(rawM[m].e, id, 'tx/' + m + '/' + id); }
+  await Promise.all(jobs); return bad;
+}
 async function vlRestore(D) { // the money parts of a full backup, when either side is encrypted. false: Money was left out
   const F = fileLock(D), rawM = {}; for (const p in D) if (p.startsWith('money/months/')) rawM[p.slice(13)] = D[p];
   if (impNeed({ docs: D })) return false;
   if (F && (!vlOn() || VL.L.kid === F.kid)) { // the same key, or nothing here yet: put it back as it is
+    S.impBad = (S.impBad || 0) + await vlSift(D.money, rawM);
     for (const m in rawM) await mergeNow(LS.months.doc(m), noNull(rawM[m]));
     await mergeNow(LS.money, noNull(vlOn() ? bare(D.money, 'lock') : D.money)); return true;
   }
-  const P = await vlRead(D.money || {}, rawM, VL.KS);
+  const P = await vlRead(D.money || {}, rawM, VL.KS); S.impBad = (S.impBad || 0) + P.bad;
   const part = {}; for (const k of PLAINK) if (P.money[k] && (k === 'bal' || k === 'pay' || Object.keys(P.money[k]).length)) part[k] = P.money[k];
   if (Object.keys(part).length) saveMoney(part);
   for (const m in P.months) if (Object.keys(P.months[m]).length) { S.mtx[m] = Object.assign({}, S.mtx[m], P.months[m]); txPut(m, P.months[m]); }
@@ -10326,20 +10337,22 @@ function csvRows(txt) {
   for (let i = 0; i < txt.length; i++) {
     const c = txt[i];
     if (q) { if (c === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-    else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur.replace(/\r$/, '')); out.push(row); row = []; cur = ''; } else cur += c;
+    else if (c === '"' && !cur.trim()) { q = true; cur = ''; } else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur.replace(/\r$/, '')); out.push(row); row = []; cur = ''; } else cur += c;
   }
+  if (q) throw stErr('file'); // it ends inside quotes: cut off, so some of it is missing
   if (cur || row.length) { row.push(cur); out.push(row); }
   return out.filter(r => r.some(x => x.trim()));
 }
 
 /* ---------- understanding it ---------- */
+const stReal = w => w && V.ymd(V.toDate(w.d)) === w.d && /^([01]\d|2[0-3]):[0-5]\d$/.test(w.t) ? w : null; // a month 13 or a 31 February would be saved where nothing shows it
 function stWhen(v) { // "2026-12-03 18:22:10", an Excel day number, or "03/12/2026 18:22"
   if (typeof v === 'number') { if (v < 36526 || v > 73050) return null; const d = new Date(Math.round(v * 86400) * 1000 - 25569 * 864e5); return { d: d.toISOString().slice(0, 10), t: d.toISOString().slice(11, 16) }; }
-  let m = String(v || '').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/); if (m) return { d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] ? m[4] + ':' + m[5] : '12:00' };
-  m = String(v || '').trim().match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:,? (\d{1,2}):(\d\d))?/); return m && +m[2] < 13 ? { d: m[3] + '-' + V.pad(+m[2]) + '-' + V.pad(+m[1]), t: m[4] ? V.pad(+m[4]) + ':' + m[5] : '12:00' } : null;
+  let m = String(v || '').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/); if (m) return stReal({ d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] ? m[4] + ':' + m[5] : '12:00' });
+  m = String(v || '').trim().match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:,? (\d{1,2}):(\d\d))?/); return m ? stReal({ d: m[3] + '-' + V.pad(+m[2]) + '-' + V.pad(+m[1]), t: m[4] ? V.pad(+m[4]) + ':' + m[5] : '12:00' }) : null;
 }
 function stPence(v) { // −12.5, "1,204.10", "1.204,10"
-  if (typeof v === 'number') return Math.round(v * 100);
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) : null;
   let s = String(v ?? '').replace(/[\s\u00a0£€$]/g, '').replace(/[−–]/g, '-'); if (!s) return null;
   if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
   return /^[-+]?\d+(\.\d+)?$/.test(s) ? Math.round(+s * 100) : null;
@@ -10359,7 +10372,7 @@ function stRead(sheets) { // { rows, skip, bal }
     for (let i = 0; i < Math.min(L.length, 40) && !C; i++) {
       const h = L[i].map(x => String(x).trim().toLowerCase()), c = {}; for (const k in STH) { const j = h.findIndex(x => STH[k].includes(x)); if (j >= 0) c[k] = j; }
       if (['start', 'desc', 'amt'].every(k => k in c)) { C = c; R = L.slice(i + 1); }
-      else if (h.length >= 10 && L[i + 1] && stWhen(L[i + 1][2]) && /^[A-Z]{3}$/.test(String(L[i + 1][7]).trim()) && stPence(L[i + 1][5]) != null) { C = {}; STORD.forEach((k, j) => { C[k] = j; }); R = L.slice(i + 1); other = true; }
+      else if (h.length >= 10 && L[i + 1] && stWhen(L[i + 1][2]) && /^[A-Z]{3}$/.test(String(L[i + 1][7]).trim()) && stPence(L[i + 1][5]) != null) { C = {}; STORD.forEach((k, j) => { C[k] = j; }); R = L.slice(stWhen(L[i][2]) ? i : i + 1); other = true; } // no headings at all: the first line is a payment too
     }
     if (C) break;
   }

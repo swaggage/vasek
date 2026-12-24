@@ -2750,3 +2750,7 @@ html[lang=ru] .stp button{font-size:12.5px}
 .dt-pop .cal-g button:disabled{opacity:.3;pointer-events:none}
 .hrt .dtb{display:inline-grid;width:64px}
 .hrt .dtb input{width:64px;min-width:0}
+/* one long word (a web address as a name) breaks instead of running off its card */
+main,.sheet{overflow-wrap:break-word}
+.cdr>span{min-width:0}
+:lang(ru) :is(.schr,.schx){grid-template-columns:76px minmax(0,1fr) 78px} /* "10 ч 42 мин" */
