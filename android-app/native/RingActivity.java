@@ -3,7 +3,10 @@ package com.vasek.app;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -23,10 +26,15 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The alarm screen. It shows over the lock screen and turns the screen on. The page itself is ring.html, which is built into the app. */
+/**
+ * The alarm screen. It shows over the lock screen and turns the screen on. The page itself is ring.html, which is built into
+ * the app. After a restart, until the phone is first unlocked, Android can't show pages, so PlainRing stands in.
+ */
 public class RingActivity extends Activity {
     private boolean done;
     private WebView web;
+    private JSONObject shown;
+    private BroadcastReceiver onUnlock;
     private static java.lang.ref.WeakReference<RingActivity> live = new java.lang.ref.WeakReference<>(null);
 
     /** The alarm stopped some other way (snoozed or answered from its notification, or nobody answered for 10 minutes):
@@ -39,7 +47,15 @@ public class RingActivity extends Activity {
         });
     }
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    /** Another alarm has taken over from the one on this screen: start the screen again for that one. */
+    static void refresh() {
+        RingActivity a = live.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (AlarmService.current != null && AlarmService.current != a.shown) a.recreate();
+        });
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -56,8 +72,29 @@ public class RingActivity extends Activity {
             return;
         }
         live = new java.lang.ref.WeakReference<>(this);
+        shown = a;
         FrameLayout box = new FrameLayout(this);
         box.setBackgroundColor(0xFF2B111C);
+        if (AlarmStore.unlocked(this)) page(box); else plain(box, a);
+        if (Build.VERSION.SDK_INT >= 30) {
+            box.setOnApplyWindowInsetsListener((v, ins) -> {
+                Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(box);
+        if (web != null) web.loadUrl("file:///android_asset/public/ring.html");
+        if (b == null && getIntent() != null && getIntent().getBooleanExtra("quick", false) && AlarmStore.taps(a)) { // b: not when the screen starts again, maybe for another alarm
+            box.post(this::dismiss); // "Stop" on the notification, for an alarm that stops with a tap
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { /* Back does nothing while the alarm rings */ });
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void page(FrameLayout box) {
         web = new WebView(this);
         web.setBackgroundColor(0xFF2B111C);
         WebSettings s = web.getSettings();
@@ -73,21 +110,20 @@ public class RingActivity extends Activity {
             }
         });
         box.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        if (Build.VERSION.SDK_INT >= 30) {
-            box.setOnApplyWindowInsetsListener((v, ins) -> {
-                Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
-                return WindowInsets.CONSUMED;
-            });
-        }
-        setContentView(box);
-        web.loadUrl("file:///android_asset/public/ring.html");
-        if (getIntent() != null && getIntent().getBooleanExtra("quick", false) && AlarmStore.taps(a)) {
-            box.post(this::dismiss); // "Stop" on the notification, for an alarm that stops with a tap
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { /* Back does nothing while the alarm rings */ });
-        }
+    }
+
+    /** Before the first unlock after a restart. Once it's unlocked, the usual screen takes over if the alarm is still going. */
+    private void plain(FrameLayout box, JSONObject a) {
+        box.addView(new PlainRing(this, a, AlarmStore.canSnooze(a, AlarmService.snoozes), this::dismiss, this::snooze, () -> {
+            AlarmService.quiet(25); // long enough to type a PIN
+            KeyguardManager km = getSystemService(KeyguardManager.class);
+            if (km != null) km.requestDismissKeyguard(this, null);
+        }), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        onUnlock = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) { if (!done && AlarmService.current != null) recreate(); }
+        };
+        registerReceiver(onUnlock, new IntentFilter(Intent.ACTION_USER_UNLOCKED));
     }
 
     @SuppressWarnings("deprecation")
@@ -102,6 +138,7 @@ public class RingActivity extends Activity {
         setIntent(intent);
         JSONObject a = AlarmService.current;
         if (a == null) finish();
+        else if (a != shown) recreate(); // still here from the alarm before, perhaps waiting for your PIN
         else if (intent.getBooleanExtra("quick", false) && AlarmStore.taps(a)) dismiss();
     }
 
@@ -114,6 +151,8 @@ public class RingActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (live.get() == this) live.clear();
+        if (onUnlock != null) unregisterReceiver(onUnlock);
+        onUnlock = null;
         if (web != null) {
             web.removeJavascriptInterface("VasekRing");
             web.destroy();

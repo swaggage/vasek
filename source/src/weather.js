@@ -5,10 +5,11 @@
    - Asked for only while the card or its page is on screen, at most every 45 minutes for each place. With no internet the
      last forecast stays for a day, marked with its time.
    - Starts with the town of the Day Dial. Other places come from the same offline list. "Where I am" is only ever asked for
-     when you tap it, stays on this device, and isn't offered in the phone app, which has no location permission.
+     when you tap it, and the place is kept on this device only. In the phone app (from the build after 26) it's Android's rough
+     location, looked up again when it's 45 minutes old and the weather is on screen. If that fails, it's the Day Dial's town.
    ===================================================================================================== */
 const WXS = { c: {}, fail: {}, code: {}, busy: {}, here: null, pick: '' };
-try { const j = JSON.parse(localStorage.getItem('vasek.wx') || '{}'); WXS.c = isObj(j.c) ? j.c : {}; WXS.pick = typeof j.pick === 'string' ? j.pick : ''; WXS.here = j.here && isFinite(j.here.lat) && isFinite(j.here.lon) ? { lat: +j.here.lat, lon: +j.here.lon } : null; } catch (_) {}
+try { const j = JSON.parse(localStorage.getItem('vasek.wx') || '{}'); WXS.c = isObj(j.c) ? j.c : {}; WXS.pick = typeof j.pick === 'string' ? j.pick : ''; WXS.here = j.here && isFinite(j.here.lat) && isFinite(j.here.lon) ? { lat: +j.here.lat, lon: +j.here.lon, at: num0(j.here.at) } : null; } catch (_) {}
 function wxKeep() { // the newest 6 places
   WXS.c = Object.fromEntries(Object.entries(WXS.c).filter(([, x]) => x && x.w && Array.isArray(x.w.h)).sort((a, b) => b[1].at - a[1].at).slice(0, 6));
   try { localStorage.setItem('vasek.wx', JSON.stringify({ c: WXS.c, pick: WXS.pick, here: WXS.here })); } catch (_) {}
@@ -20,10 +21,46 @@ const wxTowns = () => WXT || (WXT = Object.values(TOWNS).flatMap(s => s.split(';
 const wxSaved = () => (Array.isArray((S.settings.wx || {}).saved) ? S.settings.wx.saved : []).map(n => wxTowns().find(x => x.n === n)).filter(Boolean);
 const wxHome = () => { const t = town() || { n: 'London', ru: 'Лондон', la: 51.51, lo: -.13 }; return { n: t.n, ru: t.ru, lat: t.la, lon: t.lo }; };
 function wxPlace() {
-  if (WXS.pick === '@here' && WXS.here) return Object.assign({ here: true, n: 'Where I am', ru: 'Где я' }, WXS.here);
+  if (WXS.pick === '@here' && WXS.here && wxKnown()) return { here: true, n: 'Where I am', ru: 'Где я', lat: WXS.here.lat, lon: WXS.here.lon };
   return wxSaved().find(x => x.n === WXS.pick) || wxHome();
 }
 const wxName = p => T2(p.n, p.ru);
+
+/* ---------- where you are ---------- */
+const WXN = { FRESH: 45 * 60000, OLD: 3 * 3600000, AGAIN: 10 * 60000 }; // in the phone app: look again, stop trusting it, wait after a failure
+const wxNat = () => { if (!NATIVE) return false; const p = (Capacitor.PluginHeaders || []).find(h => h.name === 'DingusPlace'); return !!p && (p.methods || []).some(x => x.name === 'here'); };
+const wxCan = () => NATIVE ? wxNat() : 'geolocation' in navigator;
+const wxKnown = () => !NATIVE || (wxNat() && !WXS.lost && Date.now() - WXS.here.at < WXN.OLD); // a browser is only asked when you tap, so there it stays until you do
+const wxFind = ask => NATIVE ? Capacitor.nativePromise('DingusPlace', 'here', { ask }) // ask: Android may show its question
+  : new Promise(y => navigator.geolocation.getCurrentPosition(g => y({ state: 'ok', lat: g.coords.latitude, lon: g.coords.longitude }), e => y({ state: e && e.code === 1 ? 'denied' : 'none' }), { enableHighAccuracy: false, timeout: 10000, maximumAge: 1800000 }));
+async function wxHere(ask) { // true once it's known. Rounded before it's kept or sent
+  let r; try { r = await wxFind(ask); } catch (_) {}
+  const good = !!r && r.state === 'ok' && isFinite(r.lat) && isFinite(r.lon); WXS.no = good ? '' : (r && r.state) || 'none';
+  if (good) { WXS.here = { lat: WX.round(r.lat), lon: WX.round(r.lon), at: Date.now() }; WXS.lost = 0; } else if (!ask) WXS.lost = Date.now();
+  return good;
+}
+async function wxFollow() { // the weather is on screen: is the place still right?
+  if (WXS.pick !== '@here' || !wxNat() || WXS.asking || document.hidden) return;
+  if (WXS.lost ? Date.now() - WXS.lost < WXN.AGAIN : WXS.here && Date.now() - WXS.here.at < WXN.FRESH) return;
+  WXS.asking = true; await wxHere(false); WXS.asking = false; if (WXS.pick === '@here') { wxKeep(); wxDraw(); }
+}
+async function wxHereOn() { // you tapped it
+  if (WXS.asking || !wxCan()) return; WXS.asking = true; renderSheet(); const good = await wxHere(true); WXS.asking = false;
+  if (good) { WXS.pick = '@here'; wxKeep(); if (S.view === 'home') render(); }
+  else toast(WXS.no === 'denied' ? T2('Location wasn’t allowed. Pick a town instead.', 'Доступ к месту не разрешён. Выбери город.') : WXS.no === 'off' ? T2('Location is switched off on this phone. Switch it on, then try again.', 'На телефоне выключена геолокация. Включи её и попробуй снова.') : T2('Couldn’t find where you are. Pick a town instead.', 'Не удалось определить место. Выбери город.'));
+  if (S.sheet === 'wx' || S.sheet === 'settings') renderSheet();
+}
+function wxSetHTML() { // Settings, in the phone app
+  if (!wxNat()) return ''; const on = WXS.pick === '@here';
+  return `<label class="tog"><input type="checkbox" id="wx-loc"${on ? ' checked' : ''}${WXS.asking ? ' disabled' : ''}><span class="tg"></span><span class="tl"><b>${T2('Weather where I am', 'Погода там, где я')}</b><small>${T2('Uses the phone’s rough location, only while Dingus is open. Off, or if it can’t find you, it’s the town on your Day Dial.', 'По примерному местоположению телефона и только пока Dingus открыт. Если выключено или место не найдено, берётся город с циферблата дня.')}</small></span></label>` +
+    (WXS.no === 'denied' ? `<div class="ppb"><p class="note-s">${T2('Android won’t ask again after two refusals. To allow it, tap the button, then <b>Permissions</b>, <b>Location</b>, <b>Allow only while using the app</b>.', 'После двух отказов Android больше не спрашивает. Чтобы разрешить, нажми кнопку, затем <b>Разрешения</b>, <b>Местоположение</b>, <b>Разрешить только во время использования</b>.')}</p>${ppInfo()}</div>` : '');
+}
+function weatherChange(t) {
+  if (t.id !== 'wx-loc') return false;
+  if (t.checked) wxHereOn(); else { WXS.pick = ''; WXS.here = null; WXS.lost = 0; WXS.no = ''; wxKeep(); renderSheet(); if (S.view === 'home') render(); }
+  return true;
+}
+const wxLost = () => WXS.pick === '@here' && !wxPlace().here && wxNat() ? `<p class="wxold">${T2(`Couldn’t find where you are, so this is for ${esc(wxName(wxHome()))}. It tries again by itself.`, `Не удалось определить место, поэтому прогноз для города ${esc(wxName(wxHome()))}. Dingus попробует ещё раз сам.`)}</p>` : '';
 
 /* ---------- asking ---------- */
 async function wxLoad(p, force) {
@@ -94,7 +131,7 @@ const clockAt = t => { const d = new Date(t), day = V.ymd(d); return (day === to
 
 /* ---------- the card on Home ---------- */
 function wxCard() {
-  const p = wxPlace(); setTimeout(() => wxLoad(wxPlace()), 0);
+  const p = wxPlace(); setTimeout(() => { wxFollow(); wxLoad(wxPlace()); }, 0);
   const N = wxNow(); if (N.st === 'none' || !N.o) return `<section class="hc wxc"><button class="wxtop" data-act="wx-open"><span class="wxt"><small class="wxpl">${wxName(p)}</small><span class="wxn">${wxNone(p)}</span></span></button></section>`;
   const { o, next, clock } = N, a = next[0];
   return `<section class="hc wxc${o.rain === 2 || o.snow ? ' wet' : ''}"><button class="wxtop" data-act="wx-open" aria-label="${T2('Weather and what to wear', 'Погода и что надеть')}">${wxPet(o)}<span class="wxt"><small class="wxpl"><span translate="no">${esc(wxName(p))}</span><b class="num">${deg(a.c)}</b></small><b class="wxw">${N.day ? T2('Tomorrow: ', 'Завтра: ') + wxWear(o).replace(/^./, c => c.toLowerCase()).replace(/^t-shirt/, 'T-shirt') : wxWear(o)}</b><span class="wxr">${wxRain(N.L, clock, N.day)}</span></span></button>` +
@@ -102,16 +139,15 @@ function wxCard() {
 }
 
 /* ---------- its page ---------- */
-const wxCan = () => !NATIVE && 'geolocation' in navigator;
 function wxWhy(o) {
   const L = [T2(`Feels like ${deg(o.lo)}${Math.round(o.lo) === Math.round(o.hi) ? '' : ' to ' + deg(o.hi)}.`, `Ощущается как ${deg(o.lo)}${Math.round(o.lo) === Math.round(o.hi) ? '' : '…' + deg(o.hi)}.`)];
   if (o.windy) L.push(T2(`Wind up to ${Math.round(o.wind)} mph${o.rain ? ', too strong for an umbrella' : ''}.`, `Ветер до ${Math.round(o.wind)} миль/ч${o.rain ? ', для зонта слишком сильный' : ''}.`)); if (o.ice) L.push(T2('It could be icy.', 'Может быть скользко.')); if (o.storm) L.push(T2('Thunder is possible, so leave the umbrella.', 'Возможна гроза, поэтому без зонта.'));
   return L.join(' ');
 }
 function wxHTML() {
-  const p = wxPlace(); setTimeout(() => wxLoad(wxPlace()), 0);
+  const p = wxPlace(); setTimeout(() => { wxFollow(); wxLoad(wxPlace()); }, 0);
   const N = wxNow(), home = wxHome(), chip = (id, l, on, x = '') => `<span class="wxchip"><button class="chip" data-act="wx-pick" data-v="${esc(id)}" aria-pressed="${on}" translate="no">${esc(l)}</button>${x}</span>`;
-  let h = `<div class="sh-h"><h2 id="shTitle">${T2('Weather and what to wear', 'Погода и что надеть')}</h2>${xBtn}</div>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">${T2('Weather and what to wear', 'Погода и что надеть')}</h2>${xBtn}</div>` + wxLost();
   if (N.st === 'none' || !N.o) h += `<p class="sub">${wxNone(p)}</p>`;
   else {
     const { o, next, clock } = N;
@@ -122,7 +158,7 @@ function wxHTML() {
   h += `<div class="fld wxpls"><span class="lb">${T2('Place', 'Место')}</span><div class="towns">${chip('', wxName(home), !p.here && p.n === home.n)}${wxSaved().filter(x => x.n !== home.n).map(x => chip(x.n, wxName(x), !p.here && p.n === x.n, `<button class="ib" data-act="wx-del" data-v="${esc(x.n)}" aria-label="${T2('Remove ', 'Убрать: ')}${esc(wxName(x))}">${I.x}</button>`)).join('')}` +
     (wxCan() ? `<button class="chip wxhere" data-act="wx-here" aria-pressed="${!!p.here}">${WXS.asking ? T2('Finding you…', 'Ищу тебя…') : T2('Where I am', 'Где я')}</button>` : '') + '</div>' +
     `<label class="lb" for="wx-q">${T2('Add a place', 'Добавить место')}</label><input class="tin tsm" id="wx-q" autocomplete="off" maxlength="40" placeholder="${T2('Type a town', 'Введи город')}" value="${esc(S.wxq || '')}"><div class="towns" id="wx-res">${wxFound()}</div>` +
-    `<p class="note-s">${wxCan() ? T2('“Where I am” asks your browser once, and only when you tap it. The place is rounded to about a kilometre and stays on this device.', '«Где я» спрашивает браузер один раз и только по нажатию. Место округляется примерно до километра и остаётся на этом устройстве.') : T2('The first place is the town on your Day Dial.', 'Первое место в списке выбрано на циферблате дня.')}</p></div>`;
+    `<p class="note-s">${wxNat() ? T2('“Where I am” uses the phone’s rough location. Android asks you first, and only when you tap it. The place is rounded to about a kilometre, stays on this phone, and only the weather service is told it.', '«Где я» берёт примерное местоположение телефона. Android сначала спросит разрешение, и только по нажатию. Место округляется примерно до километра, хранится на этом телефоне, и узнаёт его только служба погоды.') : wxCan() ? T2('“Where I am” asks your browser once, and only when you tap it. The place is rounded to about a kilometre and stays on this device.', '«Где я» спрашивает браузер один раз и только по нажатию. Место округляется примерно до километра и остаётся на этом устройстве.') : T2('The first place is the town on your Day Dial.', 'Первое место в списке выбрано на циферблате дня.')}</p></div>`;
   return h + wxCredit(N.uk);
 }
 function wxFound() {
@@ -140,12 +176,7 @@ function weatherAct(act, b) {
     case 'wx-pick': pick(v); break;
     case 'wx-add': { const L = (S.settings.wx || {}).saved || []; if (!L.includes(v)) wxSave(L.concat(v).slice(-8)); S.wxq = ''; pick(v); break; }
     case 'wx-del': { const L = (S.settings.wx || {}).saved || []; wxSave(L.filter(x => x !== v)); if (WXS.pick === v) WXS.pick = ''; pick(WXS.pick); toast(T2('Place removed', 'Место убрано'), () => { wxSave(L); renderSheet(); }); break; }
-    case 'wx-here': {
-      if (WXS.asking || !wxCan()) break; WXS.asking = true; renderSheet();
-      const done = f => { WXS.asking = false; f(); if (S.sheet === 'wx') renderSheet(); };
-      navigator.geolocation.getCurrentPosition(g => done(() => { WXS.here = { lat: WX.round(g.coords.latitude), lon: WX.round(g.coords.longitude) }; WXS.pick = '@here'; wxKeep(); if (S.view === 'home') render(); }), // rounded before it's kept or sent
-        e => done(() => toast(e && e.code === 1 ? T2('Location wasn’t allowed. Pick a town instead.', 'Доступ к месту не разрешён. Выбери город.') : T2('Couldn’t find where you are. Pick a town instead.', 'Не удалось определить место. Выбери город.'))), { enableHighAccuracy: false, timeout: 10000, maximumAge: 1800000 });
-      break; }
+    case 'wx-here': wxHereOn(); break;
     default: return false;
   }
   return true;

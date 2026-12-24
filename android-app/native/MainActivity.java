@@ -38,6 +38,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VasekAlarmPlugin.class);
         registerPlugin(DraftsPlugin.class);
+        registerPlugin(StepsPlugin.class);
+        registerPlugin(PlacePlugin.class);
         ShareIn.from(getIntent(), savedInstanceState != null); // opened by sharing to it: the page asks for the text once it's ready
         super.onCreate(savedInstanceState);
         live = new java.lang.ref.WeakReference<>(this);

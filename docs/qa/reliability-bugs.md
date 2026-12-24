@@ -1,13 +1,14 @@
 # Reliability bugs
 
 **Part A (the website) was fixed on 24/12/2026**, all 26, each with a check in `source/test/reliable.py` (run it after touching saving,
-listening, reminders or calendars). The descriptions stay as a record of what went wrong. **Part B (the phone app) is not fixed yet.**
+listening, reminders or calendars). The descriptions stay as a record of what went wrong. **Part B (the phone
+app) is fixed too**, and arrives with the first phone build after build 26.
 
 Found on 24/12/2026 by reading the whole repo and trying the worst ones in a test browser. Line numbers are
 for the branch this file arrived on, before the fixes.
 
 - **Tried** means it was made to happen in a throwaway test. **Read** means it follows from the code but was not made to happen.
-- Order: how likely it is, times how much it hurts. Fix part A in one pass; it updates by itself. Part B needs a new phone build.
+- Order: how likely it is, times how much it hurts. Fix part A in one pass; it updates by itself. Part B arrives with a new phone build.
 
 ## Part A: website
 
@@ -115,32 +116,18 @@ A21 was tried; the rest were read.
 | A25 | `source/src/plus.js:253-262` | The morning summary is written when it is planned, so it can be days old |
 | A26 | `source/src/sleep.js:491` | Opening from an alarm before sleep data has loaded can record the time you opened Dingus as the time you woke |
 
-## Part B: phone app (needs a new phone build, so only when you say so)
+## Part B: phone app: fixed, in the next phone build
 
-**B1. After a restart, alarms don't ring until the phone is unlocked.** Read.
-`android-app/AndroidManifest.xml:110`, `android-app/native/AlarmReceiver.java:23-28`, `android-app/native/AlarmStore.java:66`
-The app only hears "restarted" after the first unlock, and its alarms are in storage that is closed until then. A phone that
-restarts by itself overnight may stay silent. *Fix:* keep a copy of the alarms in device-protected storage and listen for `LOCKED_BOOT_COMPLETED`.
+B1 to B5 are fixed in the code and tested with `python3 android-app/test/run.py`. They reach the phone with the first build made after
+that change is merged. None has been tried on a real phone yet: the steps are in `android-app/test/PHONE-GAPS.md`.
 
-**B2. £1250.00 on a bank notification is read as £125.** Tried (the same pattern, outside the app).
-`android-app/native/BankListener.java:38`
-Amounts of £1,000 or more without a comma lose digits. "£1,250.00" is read correctly.
-*Fix:* `(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?`.
-
-**B3. A one-time alarm missed while the phone was off rings a day late.** Read.
-`android-app/native/AlarmStore.java:163-188`, `android-app/native/AlarmStore.java:250-275`
-Nothing says it was missed. A snooze that ran out while the phone was off is dropped too, and a waiting "Are you up?" check
-(`android-app/native/AlarmStore.java:616-617`) isn't set again. *Fix:* save the exact day of a one-time alarm; after a restart, ring
-if it is under an hour late, otherwise show "You missed your 07:00 alarm".
-
-**B4. A second alarm replaces one that is ringing.** Read.
-`android-app/native/AlarmService.java:98-111`
-The first is never recorded as stopped or missed, and the lock that keeps the phone awake isn't renewed for the second.
-*Fix:* record the first, then take a new lock.
-
-**B5. If card payments can't be read once, the next one replaces them all.** Read.
-`android-app/native/BankStore.java:54-56`
-Any error counts as "empty". *Fix:* start again only when the key is really gone; otherwise leave the list alone.
+| | What was wrong | What happens now |
+| --- | --- | --- |
+| **B1** | After a restart, alarms didn't ring until the phone was unlocked | Alarms are kept where Android can read them before the first unlock. They ring then, with a plain Stop and Snooze screen. Task names stay locked away |
+| **B2** | £1250.00 on a bank notification was read as £125 | `PayText.java` reads amounts with or without a comma, to the penny |
+| **B3** | A one-time alarm missed while the phone was off rang a day late | Under an hour late it rings 30 seconds after the phone is on. Later than that it doesn't ring, and a notification says it was missed |
+| **B4** | A second alarm replaced one that was ringing, without a word | The new one rings, and a notification says the first was cut off |
+| **B5** | If saved card payments couldn't be read once, the next one replaced them all | Only a key that is really gone counts as empty. Otherwise nothing is overwritten and the payment is tried again. The draft inbox had the same fault and the same fix |
 
 ## Noticed, not a reliability bug
 

@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, runTransaction, writeBatch, waitForPendingWrites, FieldPath, deleteField, query, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const APP_VERSION = '202612241828';
+const APP_VERSION = '202612242347';
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let fs;
@@ -156,6 +156,7 @@ function start(user) {
     version: APP_VERSION,
     email: user.email || '', syncText: 'Saved to your own Firebase database. Your phone and laptop show the same tasks, and it works offline.',
     signOut: () => signOut(auth).then(() => location.reload()),
+    signin: () => ({ uid: user.uid, refresh: user.refreshToken, key: firebaseConfig.apiKey, project: firebaseConfig.projectId }), // for steps while Dingus is closed (steps.js), only if that's switched on
   };
   const user$ = { id: async () => user.uid, isOwner: async () => true, canEdit: async () => true, can: async () => true };
   window.claude = { use: n => Promise.resolve(n === 'db' ? db : n === 'user' ? user$ : n === 'downloads' ? downloads : null) };

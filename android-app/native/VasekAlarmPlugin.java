@@ -55,6 +55,26 @@ public class VasekAlarmPlugin extends Plugin {
         AlarmStore.channels(getContext());
         AlarmStore.scheduleAll(getContext());
         SpotifyListener.sync(getContext());
+        IconShortcuts.show(getContext());
+    }
+
+    private JSObject shortcuts() {
+        Context c = getContext();
+        return new JSObject().put("picks", new JSONArray(IconShortcuts.picks(c))).put("all", new JSONArray(IconPicks.ALL)).put("most", IconPicks.MOST).put("ru", IconShortcuts.russian(c));
+    }
+
+    /** Long-press the Dingus icon: which shortcuts are there, and which are chosen. */
+    @PluginMethod
+    public void getShortcuts(PluginCall call) { call.resolve(shortcuts()); }
+
+    /** { ru, picks }. Without picks, only the language of their names changes. */
+    @PluginMethod
+    public void setShortcuts(PluginCall call) {
+        JSONArray in = call.getData().optJSONArray("picks");
+        java.util.List<String> picks = in == null ? null : new java.util.ArrayList<>();
+        for (int i = 0; in != null && i < in.length(); i++) picks.add(in.optString(i));
+        IconShortcuts.choose(getContext(), picks, Boolean.TRUE.equals(call.getBoolean("ru", false)));
+        call.resolve(shortcuts());
     }
 
     @PluginMethod
@@ -477,7 +497,7 @@ public class VasekAlarmPlugin extends Plugin {
     @PluginMethod
     public void getCaptures(PluginCall call) {
         JSObject r = new JSObject();
-        try { r.put("items", new JSArray(BankListener.list(getContext()).toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        try { r.put("items", new JSArray(BankStore.look(getContext(), "caps").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
         call.resolve(r);
     }
 
@@ -491,7 +511,7 @@ public class VasekAlarmPlugin extends Plugin {
     @PluginMethod
     public void getBankLog(PluginCall call) {
         JSObject r = new JSObject();
-        try { r.put("items", new JSArray(BankStore.get(getContext(), "log").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
+        try { r.put("items", new JSArray(BankStore.look(getContext(), "log").toString())); } catch (JSONException e) { r.put("items", new JSArray()); }
         call.resolve(r);
     }
 

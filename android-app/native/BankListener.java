@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -12,19 +14,18 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Card payments from bank notifications (switched on by the user in Dingus's Settings).
  * Reads notifications from the banking and wallet apps below and no others. From a card payment ("£4.50 at Tesco") it
- * keeps the amount, the shop and the time, encrypted on the phone (BankStore), and asks "Log £4.50 at Tesco?". Nothing
+ * keeps the amount, the shop and the time (PayText), encrypted on the phone (BankStore), and asks "Log £4.50 at Tesco?". Nothing
  * goes into Dingus until the user taps Log it, which works straight from the notification.
  * It's the app's only notification listener, so it also passes Outlook and Gmail to MailCapture when those are switched on.
  */
@@ -36,16 +37,10 @@ public class BankListener extends NotificationListenerService {
             "com.grppl.android.shell.BOS", "com.rbs.mobile.android.natwest", "com.rbs.mobile.android.rbs", "uk.co.santander.santanderUK",
             "co.uk.Nationwide.Mobile", "com.firstdirect.bankingonthego", "uk.co.tsb.newmobilebank", "uk.co.metrobankonline.mobile.android.production",
             "com.google.android.apps.walletnfcrel", "com.samsung.android.spay", "com.imaginecurve.curve.prd", "com.monese.monese.live", "com.chase.intl"));
-    static final Pattern AMT = Pattern.compile("(?:£|GBP\\s?)\\s?(\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?)");
-    static final Pattern NAME = Pattern.compile("(?i)\\b(payment|purchase|card|transaction|contactless|wallet|revolut|monzo|starling|barclays|hsbc|lloyds|halifax|natwest|santander|nationwide|chase|curve)\\b"); // a title like this isn't a shop
-    static final Pattern IN = Pattern.compile("(?i)\\b(received|refund|refunded|paid you|sent you|deposit|credited|incoming|salary|top ?up|topped up|cashback|interest|declined|failed)\\b");
-    static final Pattern WHO = Pattern.compile("(?i)\\b(?:at|to|with)\\s+([\\p{L}0-9][^.,;!?\\n£]{1,40})");
-
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static boolean on(Context c) { return prefs(c).getBoolean("on", false); }
     static boolean allowed(Context c) { return NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.getPackageName()); }
 
-    static JSONArray list(Context c) { return BankStore.get(c, "caps"); }
     private static JSONArray without(JSONArray a, String id) {
         JSONArray out = new JSONArray();
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) out.put(o); }
@@ -55,7 +50,7 @@ public class BankListener extends NotificationListenerService {
 
     /** "Not this" on the notification, or answered inside Dingus. */
     static void drop(Context c, String id) {
-        synchronized (BankStore.class) { BankStore.put(c, "caps", without(list(c), id)); }
+        synchronized (BankStore.class) { JSONArray a = BankStore.get(c, "caps"); if (a != null) BankStore.put(c, "caps", without(a, id)); }
         NotificationManagerCompat.from(c).cancel(note(id));
     }
 
@@ -63,10 +58,11 @@ public class BankListener extends NotificationListenerService {
     static void logIt(Context c, String id) {
         JSONObject o;
         synchronized (BankStore.class) {
-            JSONArray a = list(c);
+            JSONArray a = BankStore.get(c, "caps"), l = BankStore.get(c, "log");
+            if (a == null || l == null) return; // can't be read right now: the notification stays, to press again
             o = AlarmStore.find(a, id);
             if (o == null) { NotificationManagerCompat.from(c).cancel(note(id)); return; } // answered already
-            if (!BankStore.put(c, "log", without(BankStore.get(c, "log"), id).put(o))) return;
+            if (!BankStore.put(c, "log", without(l, id).put(o))) return;
             BankStore.put(c, "caps", without(a, id));
         }
         boolean ru = AlarmStore.ru(c);
@@ -83,6 +79,7 @@ public class BankListener extends NotificationListenerService {
     static void logged(Context c, JSONArray ids) {
         synchronized (BankStore.class) {
             JSONArray a = BankStore.get(c, "log");
+            if (a == null) return; // Dingus asks again, and knows it already has them
             for (int i = 0; ids != null && i < ids.length(); i++) a = without(a, ids.optString(i));
             BankStore.put(c, "log", a);
         }
@@ -129,31 +126,35 @@ public class BankListener extends NotificationListenerService {
             Bundle ex = sbn.getNotification().extras;
             if (ex == null) return;
             CharSequence t = ex.getCharSequence("android.title"), x = ex.getCharSequence("android.text"), b = ex.getCharSequence("android.bigText");
-            String title = t == null ? "" : t.toString(), body = b != null ? b.toString() : x == null ? "" : x.toString(), all = title + " \n" + body;
-            if (IN.matcher(all).find()) return;
-            Matcher m = AMT.matcher(all);
-            if (!m.find()) return;
-            int p = Math.round(Float.parseFloat(m.group(1).replace(",", "")) * 100);
-            if (p <= 0 || p > 500000) return;
-            String who = "";
-            Matcher w = WHO.matcher(all);
-            if (w.find()) who = w.group(1).trim();
-            else if (!title.isEmpty() && !AMT.matcher(title).find() && !NAME.matcher(title).find()) who = title.trim();
-            who = who.replaceAll("\\s+", " ").replaceAll("(?i)\\s+(on|using|with) .*$", "");
-            who = who.replaceAll("[^\\p{L}\\p{N}&'’.\\- ]", "").trim(); // no emoji
-            if (who.length() > 40) who = who.substring(0, 40);
-            long now = System.currentTimeMillis();
-            String id = Long.toString(now, 36), app = sbn.getPackageName();
-            synchronized (BankStore.class) {
-                JSONArray a = list(c), l = BankStore.get(c, "log");
-                if (twice(a, p, who, app, now) || twice(l, p, who, app, now)) return;
-                JSONArray out = new JSONArray().put(new JSONObject().put("id", id).put("p", p).put("who", who).put("at", now).put("app", app));
-                for (int i = 0; i < a.length() && out.length() < 30; i++) out.put(a.get(i));
-                if (!BankStore.put(c, "caps", out)) return;
-            }
-            ask(c, id, p, who);
+            String title = t == null ? "" : t.toString(), body = b != null ? b.toString() : x == null ? "" : x.toString();
+            PayText pay = PayText.read(title, body);
+            if (pay != null) keep(c, pay, sbn.getPackageName(), System.currentTimeMillis(), 0);
         } catch (Exception ignored) {
         }
+    }
+
+    private static final long[] AGAIN = {2000, 15000, 90000};
+
+    /** Adds it to the ones waiting and asks about it. If the list can't be read just then, it waits and tries again rather than starting a new list. */
+    private static void keep(Context c, PayText pay, String app, long now, int tries) {
+        String id = Long.toString(now, 36);
+        synchronized (BankStore.class) {
+            JSONArray a = BankStore.get(c, "caps"), l = BankStore.get(c, "log");
+            if (a == null || l == null) {
+                if (tries < AGAIN.length) new Handler(Looper.getMainLooper()).postDelayed(() -> keep(c, pay, app, now, tries + 1), AGAIN[tries]);
+                return;
+            }
+            if (twice(a, pay.p, pay.who, app, now) || twice(l, pay.p, pay.who, app, now)) return;
+            JSONArray out = new JSONArray();
+            try {
+                out.put(new JSONObject().put("id", id).put("p", pay.p).put("who", pay.who).put("at", now).put("app", app));
+            } catch (JSONException e) {
+                return;
+            }
+            for (int i = 0; i < a.length() && out.length() < 30; i++) out.put(a.opt(i));
+            if (!on(c) || !BankStore.put(c, "caps", out)) return; // it may have been switched off meanwhile
+        }
+        ask(c, id, pay.p, pay.who);
     }
 
     /** The same payment shown twice within 3 minutes: a bank updating its notification, or the bank and Google Wallet both telling you. */
