@@ -19,8 +19,15 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Phone time: today's screen time and pickups, read from Android's usage records (the person switches on "Usage access") -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <!-- steps: read only, and only the daily count. The second one is for the hourly look while Dingus is closed -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- weather where you are: Android's rough location, asked for only when "Where I am" is tapped (PlacePlugin.java) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <!-- so Phone time can show the names and icons of the apps you used -->
     <queries>
+        <package android:name="com.google.android.apps.healthdata" /> <!-- Health Connect before Android 14 -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -72,9 +79,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-
-            <!-- long-press the icon: Add, Inbox, Weather, New alarm -->
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Quick Settings tile: "Add to Dingus" -->
@@ -156,5 +160,16 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/arc_widget" />
         </receiver>
+        <!-- What Dingus does with your steps. Android 16 takes the permission away from an app without this: the alias is for Android 14 and newer, the action for older ones -->
+        <activity android:name=".StepsPrivacyActivity" android:exported="true" android:label="@string/steps_privacy_title" android:theme="@style/AppTheme.NoActionBar">
+            <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>
+        </activity>
+        <activity-alias android:name="ViewPermissionUsageActivity" android:exported="true" android:targetActivity=".StepsPrivacyActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

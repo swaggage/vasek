@@ -11,6 +11,10 @@
     <string name="sc_inbox_long">Open the draft inbox</string>
     <string name="sc_weather">Weather</string>
     <string name="sc_weather_long">Weather and what to wear</string>
+    <string name="sc_spend">Log spending</string>
+    <string name="sc_spend_long">Log something you spent</string>
+    <string name="sc_focus">Focus</string>
+    <string name="sc_focus_long">Open the focus timer</string>
     <string name="sc_alarm">New alarm</string>
     <string name="sc_alarm_long">Set a new alarm</string>
     <string name="share_label">Dingus inbox</string>

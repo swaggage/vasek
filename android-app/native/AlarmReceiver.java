@@ -31,6 +31,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 if (!AlarmStore.unlocked(c)) break;
                 for (String m : AlarmStore.missedReminders(c)) remind(c, m, true);
                 AlarmStore.scheduleReminders(c);
+                IconShortcuts.show(c); // an update from the time they were fixed starts with none
                 break;
             case Intent.ACTION_TIME_CHANGED:
             case Intent.ACTION_TIMEZONE_CHANGED:

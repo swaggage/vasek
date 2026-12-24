@@ -206,7 +206,7 @@ except Exception as e: log("  this part of the test stopped early:", repr(e)[:30
 
 section('icon, shortcuts, Quick Settings tile, haptics, live focus timer')
 sc = adb('shell', 'dumpsys', 'shortcut', PKG)
-log('app shortcuts:', sorted(set(re.findall(r'id=(add|inbox|weather|alarm)\b', sc))))
+log('app shortcuts:', sorted(set(re.findall(r'id=pick_(\w+)', sc))))
 log('tile service known:', 'AddTile' in adb('shell', 'dumpsys', 'package', PKG))
 log('icon:', re.findall(r'(?:icon|roundIcon)=[^ \n]+', adb('shell', 'dumpsys', 'package', PKG))[:2])
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','haptic',{kind:'celebrate'}).then(() => 'haptic ok')"))
