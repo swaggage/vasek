@@ -232,7 +232,7 @@ function plusSetHTML() {
     calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
-    bankSetHTML() + lockSetHTML();
+    bankSetHTML() + draftsSetHTML() + lockSetHTML();
 }
 
 /* ---------- clicks and typing ---------- */

@@ -179,7 +179,7 @@ function doneFromNote(e) {
   if (k === 'task') { const t = S.tasks.get(id); if (t && !isDone(t, d)) { toggleDone(id, d); S.petHop = Date.now(); } }
   else if (k === 'habit') { const x = S.habits.get(id); if (x && !(x.doneDates || {})[d]) toggleHabit(id, d); }
 }
-window.dingusEvents = () => { nativeEvents(); bankSync(); }; // the phone app calls this when you press Done (or Log it) while Dingus is in the background
+window.dingusEvents = () => { nativeEvents(); bankSync(); draftsPull(); }; // the phone app calls this when you press Done (or Log it) while Dingus is in the background
 function openCheckin(d) {
   d = d || S.chkDue || (lastNight() || {}).d || todayStr();
   const n = S.sleep.nights[d] || {}, t = sleepTimes();
@@ -494,6 +494,8 @@ function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (li
   if (what === 'money') { lifeGo('money'); bankSync(); }
   if (what === 'spend') { lifeGo('money', true); setTimeout(() => openSpend(), 250); }
   if (what === 'gym') lifeGo('gym');
+  if (what === 'inbox') { S.drmsg = ''; openSheet('drafts'); draftsPull(); }
+  if (what === 'weather') openSheet('wx');
   if (what === 'focus') go('focus');
   if (what === 'newalarm') { lifeGo('sleep'); setTimeout(() => openAlarm(null), 250); }
   if (what === 'add') { tabGo('home'); setTimeout(() => { const b = document.querySelector('.tabs [data-act=plus]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 300); }
@@ -503,8 +505,8 @@ function sleepStart() { // called once when Dingus starts
   try {
     Capacitor.addListener('App', 'backButton', () => backButton());
     Capacitor.addListener('App', 'appUrlOpen', e => handleUrl(e && e.url));
-    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); calRefresh(false); if (natHas('restAlert') && !RSIG) nat('restAlert', { at: 0 }).catch(() => {}); render(); });
-    setTimeout(bankSync, 2500); setTimeout(refreshPerm, 600);
+    Capacitor.addListener('App', 'resume', () => { nativeEvents(); alarmSync(); refreshPerm(); bankSync(); draftsPull(); stepsPull(); calRefresh(false); if (natHas('restAlert') && !RSIG) nat('restAlert', { at: 0 }).catch(() => {}); render(); });
+    setTimeout(bankSync, 2500); setTimeout(() => { mailSync(); draftsPull(); stepsPull(); }, 2600); setTimeout(refreshPerm, 600);
     natApp('getLaunchUrl').then(r => r && r.url && setTimeout(() => handleUrl(r.url), 1200)).catch(() => {});
   } catch (e) { console.warn('Dingus app hooks', e); }
 }

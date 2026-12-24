@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the Dingus icon: these four. Each opens a vasek:// link the app already understands. -->
+<!-- Long-press the Dingus icon: these four (launchers show no more). Each opens a vasek:// link the app already understands. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/sc_add"
         android:shortcutShortLabel="@string/sc_add" android:shortcutLongLabel="@string/sc_add_long">
         <intent android:action="android.intent.action.VIEW" android:data="vasek://add"
             android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
     </shortcut>
-    <shortcut android:shortcutId="spend" android:enabled="true" android:icon="@drawable/sc_spend"
-        android:shortcutShortLabel="@string/sc_spend" android:shortcutLongLabel="@string/sc_spend_long">
-        <intent android:action="android.intent.action.VIEW" android:data="vasek://spend"
+    <shortcut android:shortcutId="inbox" android:enabled="true" android:icon="@drawable/sc_inbox"
+        android:shortcutShortLabel="@string/sc_inbox" android:shortcutLongLabel="@string/sc_inbox_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://inbox"
             android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
     </shortcut>
-    <shortcut android:shortcutId="focus" android:enabled="true" android:icon="@drawable/sc_focus"
-        android:shortcutShortLabel="@string/sc_focus" android:shortcutLongLabel="@string/sc_focus_long">
-        <intent android:action="android.intent.action.VIEW" android:data="vasek://focus"
+    <shortcut android:shortcutId="weather" android:enabled="true" android:icon="@drawable/sc_weather"
+        android:shortcutShortLabel="@string/sc_weather" android:shortcutLongLabel="@string/sc_weather_long">
+        <intent android:action="android.intent.action.VIEW" android:data="vasek://weather"
             android:targetPackage="com.vasek.app" android:targetClass="com.vasek.app.MainActivity" />
     </shortcut>
     <shortcut android:shortcutId="alarm" android:enabled="true" android:icon="@drawable/sc_alarm"

@@ -3,7 +3,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, runTransaction, query, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const APP_VERSION = '__VERSION__';
 const fb = initializeApp(firebaseConfig);
@@ -30,6 +30,7 @@ function cref(c) {
   return {
     path: c.path,
     doc: id => dref(id ? doc(c, id) : doc(c)),
+    since: (k, v) => cref(query(c, where(k, '>=', v))), // only the newer ones, to listen to
     onSnapshot: (next, bad) => onSnapshot(c, { includeMetadataChanges: true }, s => next({ docs: s.docs.map(wrapDoc), size: s.size, empty: s.empty, metadata: s.metadata, docChanges: () => [] }), e => bad && bad(err(e))),
   };
 }

@@ -37,6 +37,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VasekAlarmPlugin.class);
+        registerPlugin(DraftsPlugin.class);
+        ShareIn.from(getIntent(), savedInstanceState != null); // opened by sharing to it: the page asks for the text once it's ready
         super.onCreate(savedInstanceState);
         live = new java.lang.ref.WeakReference<>(this);
         recents(this);
@@ -46,6 +48,15 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() { back(); }
         });
+    }
+
+    /** Something was shared to Dingus while it was already running. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        boolean shared = ShareIn.from(intent, false);
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (shared) nudge();
     }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vasek_ui", MODE_PRIVATE); }
