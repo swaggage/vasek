@@ -982,24 +982,25 @@ beat(() => { gymTick(); sleepTick(); nightTick(); keepSync(); }, 1000);
 /* =====================================================================================================
    SHARED FROM ANOTHER APP (Android: Share → Dingus)
    ===================================================================================================== */
-function lifeShared() {
-  if (!SHARED) return;
-  const url = SHARED.url || ((SHARED.text.match(/https?:\/\/\S+/) || [])[0] || ''), text = SHARED.text.replace(url, '').trim();
-  const am = (SHARED.text + ' ' + SHARED.title).match(/£\s*(\d{1,6}(?:\.\d{1,2})?)/), items = splitItems(text);
-  S.lsh = { title: SHARED.title.trim(), text, url, when: 'today', p: am ? pence(am[1]) : null, items };
-  const open = () => { if (store.tasks || Date.now() - t0 > 8000) openSheet('shared'); else setTimeout(open, 300); }, t0 = Date.now();
+function lifeShared() { if (SHARED) sharedIn(SHARED); }
+function sharedIn(q) { // it's other people's text: cleaned and cut short first, and a link inside the text is found (Android leaves the url empty)
+  const { title, text, url } = DR.share(q); if (!title && !text && !url) return;
+  const am = (text + ' ' + title).match(/£\s*(\d{1,6}(?:\.\d{1,2})?)/), items = splitItems(text), bad = DR.secret(title, text);
+  const make = () => ({ title, text, url, when: 'today', p: am ? pence(am[1]) : null, items, bad, dr: bad ? [] : DR.read([title, text].filter((x, i, a) => x && a.indexOf(x) === i).join('\n') || url, new Date(), { title }) });
+  const open = () => { if (store.tasks || Date.now() - t0 > 8000) { S.lsh = make(); openSheet('shared'); } else setTimeout(open, 300); }, t0 = Date.now();
   setTimeout(open, document.getElementById('boot') ? 2400 : 300);
 }
 function sharedHTML() {
   const L = S.lsh, title = sharedTitle();
-  const many = L.items.length >= 2 && !L.url;
-  return `<div class="sh-h"><h2>Save to Dingus</h2>${xBtn}</div>` +
+  const D = L.dr.filter(e => e.d), many = L.items.length >= 2 && !L.url && !D.length;
+  return `<div class="sh-h"><h2>${T2('Save to Dingus', 'Сохранить в Dingus')}</h2>${xBtn}</div>` +
     `<div class="shbox">${L.title ? `<b>${esc(L.title)}</b>` : ''}${L.text ? `<p>${esc(L.text.slice(0, 280))}${L.text.length > 280 ? '…' : ''}</p>` : ''}${L.url ? `<small>${esc(L.url.slice(0, 90))}</small>` : ''}</div>` +
-    `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peri)}">${I.list}</span><span><b>As a task</b><small>“${esc(title)}”${L.url ? ', with the link in its notes' : ''}</small></span></div>` +
-    `<div class="seg sm">${[['today', 'Today'], ['week', 'This week'], ['none', 'No date']].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +
-    `<button class="btn${many || L.p ? '' : ' pri'} wide" data-act="sh-task">Add task</button></div>` +
-    (L.items.length ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peach)}">${lico('cart')}</span><span><b>On the shopping list</b><small>${esc(L.items.slice(0, 6).map(i => i.n).join(', ') + (L.items.length > 6 ? '…' : ''))}</small></span></div><button class="btn${many && !L.p ? ' pri' : ''} wide" data-act="sh-shop">Add ${plural(L.items.length, 'item')}</button></div>` : '') +
-    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>As spending</b><small>${gbpX(L.p)}, today</small></span></div><button class="btn pri wide" data-act="sh-spend">Log ${gbpX(L.p)}</button></div>` : '');
+    (L.bad ? `<p class="note-s">${NBAD()}</p>` : L.dr.length ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peach)}">${hico('tray')}</span><span><b>${T2('In the draft inbox', 'В черновики')}</b><small>${D.length ? D.slice(0, 3).map(e => `<span class="ti">${esc(e.t)}</span>: ${draftWhen(e)}`).join('<br>') + (D.length > 3 ? '…' : '') : T2('To give it a day later', 'Чтобы выбрать день позже')}</small></span></div><button class="btn${D.length ? ' pri' : ''} wide" data-act="sh-draft">${D.length > 1 ? T2(`Keep ${D.length} drafts`, `Сохранить: ${D.length} ${ruD(D.length)}`) : T2('Keep as a draft', 'Сохранить черновик')}</button></div>` : '') +
+    `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peri)}">${I.list}</span><span><b>${T2('As a task', 'Как задачу')}</b><small>“${esc(title)}”${L.url ? T2(', with the link in its notes', ', ссылка будет в заметках') : ''}</small></span></div>` +
+    `<div class="seg sm">${[['today', T2('Today', 'Сегодня')], ['week', T2('This week', 'На неделе')], ['none', T2('No date', 'Без даты')]].map(([k, l]) => `<button data-act="sh-when" data-v="${k}" aria-pressed="${L.when === k}">${l}</button>`).join('')}</div>` +
+    `<button class="btn${many || L.p || D.length ? '' : ' pri'} wide" data-act="sh-task">${T2('Add task', 'Добавить задачу')}</button></div>` +
+    (L.items.length ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.peach)}">${lico('cart')}</span><span><b>${T2('On the shopping list', 'В список покупок')}</b><small>${esc(L.items.slice(0, 6).map(i => i.n).join(', ') + (L.items.length > 6 ? '…' : ''))}</small></span></div><button class="btn${many && !L.p ? ' pri' : ''} wide" data-act="sh-shop">${T2('Add ', 'Добавить ')}${plural(L.items.length, 'item')}</button></div>` : '') +
+    (L.p ? `<div class="shopt"><div class="sho-t"><span class="cap" style="${tone(COLORS.mint)}">${lico('pound')}</span><span><b>${T2('As spending', 'Как трату')}</b><small>${gbpX(L.p)}${T2(', today', ', сегодня')}</small></span></div><button class="btn${D.length ? '' : ' pri'} wide" data-act="sh-spend">${T2('Log ', 'Записать ')}${gbpX(L.p)}</button></div>` : '');
 }
 function sharedTitle() {
   const L = S.lsh, first = (L.text.split('\n').map(x => x.trim()).find(Boolean) || '');
@@ -1111,6 +1112,7 @@ function lifeAct(act, b) {
     case 'br-start': brStart(v); break;
     // shared
     case 'sh-when': L.when = v; renderSheet(); break;
+    case 'sh-draft': { const D = L.dr.some(e => e.d) ? L.dr.filter(e => e.d) : L.dr, r = draftsAdd(D, { s: 'share', u: L.url, x: L.text || L.title }); closeSheet(); S.drmsg = r.full ? T2('The inbox is full. Clear some drafts first.', 'Черновиков слишком много. Сначала убери лишние.') : r.n ? '' : T2('You already have that one.', 'Такой черновик уже есть.'); openSheet('drafts'); break; }
     case 'sh-task': {
       const td = todayStr(), t = newTask({ title: sharedTitle(), notes: [L.title && L.text ? L.text : '', L.url].filter(Boolean).join('\n'), date: L.when === 'today' ? td : null, week: L.when === 'week' ? curWeek() : null, start: null, duration: null, repeat: null, priority: 'medium' });
       putTask(t); closeSheet(); addedToast(t); break;

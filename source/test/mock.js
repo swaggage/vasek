@@ -34,3 +34,16 @@ if (!("__VASEK_START" in window)) window.__VASEK_START = "day"; // older tests s
   const downloads = { save: async ({ filename, data }) => { if (window.__dlFail) { const e = new Error('x'); e.code = window.__dlFail; throw e; } window.__saved = { filename, data: typeof data === 'string' ? data : '[binary]' }; return { status: 'saved' }; } };
   window.claude = { use: (n) => new Promise(r => setTimeout(() => r(n === 'db' ? db : n === 'user' ? user : n === 'downloads' ? downloads : null), 50)) };
 })();
+// Stand-in for Open-Meteo, so no test needs the internet. window.__WX changes the weather: one number for every hour, or a list
+// starting at this hour. window.__wxDown makes it fail. Every address asked for is kept in window.__wxCalls.
+(() => {
+  const real = window.fetch; window.__wxCalls = [];
+  window.fetch = async (u, o) => {
+    if (!/^https:\/\/api\.open-meteo\.com\//.test(String(u))) return real(u, o);
+    window.__wxCalls.push(String(u)); if (window.__wxDown) throw new TypeError('Failed to fetch');
+    const X = Object.assign({ c: 9, f: null, p: 10, mm: 0, w: 3, v: 7, g: 12 }, window.__WX), h0 = new Date(); h0.setHours(0, 0, 0, 0); const n0 = new Date().getHours();
+    const at = (k, i) => { const x = X[k]; return Array.isArray(x) ? x[Math.max(0, Math.min(x.length - 1, i - n0))] : x; }, L = (k, d) => Array.from({ length: 48 }, (_, i) => at(k, i) ?? (d ? at(d, i) : null));
+    const H = { time: Array.from({ length: 48 }, (_, i) => h0.getTime() / 1000 + i * 3600), temperature_2m: L('c'), apparent_temperature: L('f', 'c'), precipitation_probability: L('p'), precipitation: L('mm'), weather_code: L('w'), wind_speed_10m: L('v'), wind_gusts_10m: L('g'), is_day: Array.from({ length: 48 }, (_, i) => +(i % 24 >= 8 && i % 24 < 16)) };
+    return new Response(JSON.stringify({ timezone: new URL(u).searchParams.get('timezone') === 'auto' ? 'Europe/Moscow' : 'Europe/London', hourly: H }), { status: window.__wxStatus || 200, headers: { 'Content-Type': 'application/json' } });
+  };
+})();
