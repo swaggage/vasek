@@ -11,7 +11,7 @@ const PPAPPS = [['tiktok', 'TikTok'], ['reels', 'Reels'], ['shorts', 'Shorts']];
 function ppTake(r) {
   const sig = JSON.stringify(r); if (!r || !r.focus || sig === S.ppSig) return;
   S.pp = r; S.ppSig = sig;
-  if (S.sheet === 'settings') renderSheet();
+  if (S.sheet === 'settings') renderSheet(); if (swOn()) mscDrawn(); // the song on the Music card
 }
 async function ppRead() {
   if (!natHas('extras')) return;

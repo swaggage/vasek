@@ -20,6 +20,7 @@ const FMTDUR = V.fmtDur;
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
 Weather and what to wear|Погода и что надеть
+=Music|Музыка
 =Weather|Погода
 Draft inbox|Черновики
 =Steps|Шаги
