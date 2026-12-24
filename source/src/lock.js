@@ -97,7 +97,7 @@ async function keyKeep(K) { const db = await lkDB(); await cpReq(db, 'k', 'readw
 /* ---------- reading: what's saved → what Dingus works with ---------- */
 async function vlRead(raw, rawM, KS) { // opens everything, then lays readable entries that turned up later on top
   const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {}, buys: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
-  const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : v; };
+  const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : plain(v); };
   const M1 = out.money, jobs = [];
   for (const k of ['bal', 'pay']) jobs.push(get('', k, e[k]).then(v => { M1[k] = v; }));
   for (const k of ['subs', 'goals', 'buys']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
@@ -160,22 +160,28 @@ async function sealReady() { // true: seal it, false: the plain layout. Never gu
   await VL.keys; if (!vlKey()) throw new Error('needs the recovery code');
   return true;
 }
+async function vlSeal(cells, own) { // the same change, encrypted
+  const K = vlKey(), e = {};
+  for (const [path, val] of cells) {
+    const p = path.split('/'), box = p[0], id = p.slice(box === 'tx' ? 2 : 1).join('/');
+    const at = box === 'tx' ? [id] : p.length === 1 ? [box] : [box, box === 'learn' || box === 'subNo' ? await hashName(K, box, id) : id];
+    const blob = val == null ? null : await vSeal(K, box === 'tx' ? path : at.join('/'), box === 'learn' || box === 'subNo' ? [id, val] : val);
+    if (at.length === 1) e[at[0]] = blob; else (e[at[0]] = e[at[0]] || {})[at[1]] = blob;
+    if (own[path]) Object.assign(own[path], { at, blob });
+  }
+  return { e };
+}
 function vlPut(ref, qk, part, cells) { // part: the plain change; cells: the same change as [path, whole entry]
   if (!ref) return;
   if (VL.raw && !vlOn()) return mergeTo(ref, qk, part);
-  const t = Date.now(), own = {}; part = clone(part); cells = clone(cells);
-  if (vlOn()) for (const [path, val] of cells) VL.mine.set(path, own[path] = { val, t });
-  queue(qk, async () => {
-    if (!await sealReady()) return mergeNow(ref, part);
-    const K = vlKey(), e = {};
-    for (const [path, val] of cells) {
-      const p = path.split('/'), box = p[0], id = p.slice(box === 'tx' ? 2 : 1).join('/');
-      const at = box === 'tx' ? [id] : p.length === 1 ? [box] : [box, box === 'learn' || box === 'subNo' ? await hashName(K, box, id) : id];
-      const blob = val == null ? null : await vSeal(K, box === 'tx' ? path : at.join('/'), box === 'learn' || box === 'subNo' ? [id, val] : val);
-      if (at.length === 1) e[at[0]] = blob; else (e[at[0]] = e[at[0]] || {})[at[1]] = blob;
-      if (own[path]) Object.assign(own[path], { at, blob });
-    }
-    await mergeNow(ref, { e });
+  vlPutAll([[ref, qk, part, cells]]);
+}
+function vlPutAll(L) { // several documents at once ([[ref, queue, part, cells], …]): saved together or not at all
+  const t = Date.now(), own = {}; L = L.map(([ref, qk, part, cells]) => [ref, qk, clone(part), clone(cells)]);
+  if (vlOn()) for (const [, , , cells] of L) for (const [path, val] of cells) VL.mine.set(path, own[path] = { val, t });
+  queueAll(L.map(x => x[1]), async () => {
+    const on = await sealReady(), W = []; for (const [ref, , part, cells] of L) W.push([ref, on ? await vlSeal(cells, own) : part]);
+    if (W.length === 1) await mergeNow(...W[0]); else await store.db.batch(W.map(([ref, d]) => [ref.path, 'merge', d]));
   });
 }
 function moneyPut(part) {
@@ -183,7 +189,8 @@ function moneyPut(part) {
   for (const k in part) if (k === 'bal' || k === 'pay') cells.push([k, m[k] || null]); else for (const id in part[k] || {}) cells.push([k + '/' + id, (m[k] || {})[id] ?? null]);
   vlPut(LS.money, 'money', part, cells);
 }
-const txPut = (m, tx) => vlPut(LS.months && LS.months.doc(m), 'mt' + m, { tx }, Object.entries(tx).map(([id, t]) => ['tx/' + m + '/' + id, t]));
+const txCells = (m, tx) => Object.entries(tx).map(([id, t]) => ['tx/' + m + '/' + id, t]);
+const txPut = (m, tx) => vlPut(LS.months && LS.months.doc(m), 'mt' + m, { tx }, txCells(m, tx));
 function vlStop() { // Money can't be saved here until this device has the code
   if (!vlMiss()) return false;
   toast(T2('Money needs your recovery code on this device first', 'Сначала введи код восстановления для «Денег» на этом устройстве'), () => lifeGo('money'), T2('Open', 'Открыть')); return true;
@@ -454,14 +461,23 @@ async function impCodeOK(d) { // false: stay on the sheet, the code was wrong
   const K = await lockTry(fileLock(d.docs), S.impCode); if (!K) { toast(T2('That code doesn’t open this backup', 'Этот код не подходит к копии')); return false; }
   VL.KS[K.kid] = K; await keyKeep(K).catch(() => {}); S.impCode = ''; return true;
 }
+async function vlSift(raw, rawM) { // takes out what a damaged file can't open any more, so it never lands on the good copy here. Gives back how many
+  let bad = 0; const jobs = [];
+  const chk = (o, k, path) => { if (o[k] != null && (typeof o[k] !== 'string' || VL.KS[blobKid(o[k])] || o[k].split('.').length !== 3)) jobs.push(vOpen(VL.KS, path, String(o[k])).then(v => { if (v === undefined) { delete o[k]; bad++; } })); };
+  const e = isObj(raw.e) ? raw.e = clone(raw.e) : {};
+  for (const k in e) if (k === 'bal' || k === 'pay') chk(e, k, k); else for (const id in e[k]) chk(e[k], id, k + '/' + id);
+  for (const m in rawM) if (isObj(rawM[m].e)) { rawM[m] = Object.assign({}, rawM[m], { e: clone(rawM[m].e) }); for (const id in rawM[m].e) chk(rawM[m].e, id, 'tx/' + m + '/' + id); }
+  await Promise.all(jobs); return bad;
+}
 async function vlRestore(D) { // the money parts of a full backup, when either side is encrypted. false: Money was left out
   const F = fileLock(D), rawM = {}; for (const p in D) if (p.startsWith('money/months/')) rawM[p.slice(13)] = D[p];
   if (impNeed({ docs: D })) return false;
   if (F && (!vlOn() || VL.L.kid === F.kid)) { // the same key, or nothing here yet: put it back as it is
+    S.impBad = (S.impBad || 0) + await vlSift(D.money, rawM);
     for (const m in rawM) await mergeNow(LS.months.doc(m), noNull(rawM[m]));
     await mergeNow(LS.money, noNull(vlOn() ? bare(D.money, 'lock') : D.money)); return true;
   }
-  const P = await vlRead(D.money || {}, rawM, VL.KS);
+  const P = await vlRead(D.money || {}, rawM, VL.KS); S.impBad = (S.impBad || 0) + P.bad;
   const part = {}; for (const k of PLAINK) if (P.money[k] && (k === 'bal' || k === 'pay' || Object.keys(P.money[k]).length)) part[k] = P.money[k];
   if (Object.keys(part).length) saveMoney(part);
   for (const m in P.months) if (Object.keys(P.months[m]).length) { S.mtx[m] = Object.assign({}, S.mtx[m], P.months[m]); txPut(m, P.months[m]); }

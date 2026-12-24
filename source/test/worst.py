@@ -15,7 +15,7 @@ RUL = 'Подготовить презентацию по макроэконом
 def nights(L): return {f'2026-12-{24 - i:02d}': {'wake': ms(2026, 12, 24 - i, 7, 30), 'bed': ms(2026, 12, 24 - i, 7, 30) - int(h * 36e5), 'q': 3, 'chk': True, 'lat': 10, 'awn': 1} for i, h in enumerate(L)}
 def worst():
     d = {P: planner(comp={'seen': 5, 'name': 'Sir Bartholomew Fluffington the Third Jr'}, habitsPrompted='2026-12-24', lab={'exp': True, 'tp': True, 'srs': True, 'stops': {'c:u': {'src': 'rail', 'stop': 'RDG', 'to': 'PAD', 'walk': 180, 'ride': 180}}}),
-        U + '/recall/decks/a': {'cards': {k: {'q': q, 'a': q * 5, 'at': i, **({'s': 1, 'd': 5, 'last': '2026-12-01', 'due': '2026-12-02', 'n': 99, 'miss': 98, 'first': '2026-11-01'} if i else {})} for i, (k, q) in enumerate((('a', 'J'), ('b', WEB), ('c', RUL)))}},
+        U + '/recall/decks/a': {'cards': {k: {'title': q, 'notes': q * 5, 'at': i, **({'s': 1, 'd': 5, 'last': '2026-12-01', 'due': '2026-12-02', 'n': 99, 'miss': 98, 'first': '2026-11-01'} if i else {})} for i, (k, q) in enumerate((('a', 'J'), ('b', WEB), ('c', RUL)))}},
         P + '/tasks/a': task(LONG, '2026-12-24', start='14:00', duration=90, priority='high', deadline='2026-12-24', subtasks=[{'id': f's{i}', 'text': f'Step {i} with a fairly long explanation of what to do', 'done': i < 3} for i in range(12)]),
         P + '/tasks/b': task(WEB, '2026-12-24', start='14:00', duration=45), P + '/tasks/c': task('Jo', '2026-12-24', start='14:15', duration=15), P + '/tasks/d': task(RUL, '2026-12-24', start='14:30', duration=30),
         **{f'{P}/tasks/rw{i}': task('Study: Quantitative microeconomics final examination, sports hall B', f'2026-12-{14 + i}', start='09:30', duration=90, rw='a', done=i < 6) for i in range(12)},

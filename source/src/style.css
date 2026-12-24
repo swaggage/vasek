@@ -34,7 +34,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 @media (hover:hover) and (pointer:fine){.ib:hover{background:var(--s2);color:var(--ink)}}
 .pill{height:36px;padding:0 var(--f3);border-radius:18px;background:var(--s2);color:var(--ink);font-size:var(--t1);font-weight:700}
 @media (hover:hover) and (pointer:fine){.pill:hover{background:var(--s3)}}
-.tabs-d{display:none}
 #note{grid-area:note;margin:0 var(--f4);color:var(--mut);font-size:var(--t1)}
 #note:not(:empty){padding:var(--f2) var(--f3);margin-bottom:var(--f2);background:var(--s1);border-radius:var(--f3)}
 main{grid-area:main;min-height:0;overflow:hidden}
@@ -255,9 +254,6 @@ select.sel{height:44px;border-radius:var(--f3);border:0;background:var(--bg);pad
   #app{grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"top" "note" "qa" "main"}
   .top{padding:var(--f4) var(--f5) var(--f3)}
   .tabs{display:none}
-  .tabs-d{display:flex;gap:4px;background:var(--s1);border-radius:25px;padding:4px;margin-right:var(--f2)}
-  .tabs-d button{height:40px;padding:0 var(--f4);border-radius:20px;font-weight:700;color:var(--mut)}
-  .tabs-d button[aria-current=page]{background:var(--acc);color:var(--on)}
   #note{margin:0 var(--f5)}
   .qa{padding:0 var(--f5) var(--f3)}
   .pv{top:calc(100% - 4px);bottom:auto;left:var(--f5);right:auto;width:min(560px,calc(100% - 68px))}
@@ -366,7 +362,7 @@ details.hd summary{min-height:36px;font-size:var(--t1)}
 @media (min-width:900px){ .focusv{padding-top:var(--f3)} }
 
 /* phase 3: calendar buttons, reminders, backup */
-.gcal{display:inline-flex;align-items:center;gap:var(--f2);text-decoration:none;color:var(--on);background:var(--acc);box-shadow:var(--glow)}
+.gcal,.btn.gcal{display:inline-flex;align-items:center;gap:var(--f2);text-decoration:none;color:var(--on);background:var(--acc);box-shadow:var(--glow)}
 .gcal svg.i{width:18px;height:18px}
 .filebtn{display:inline-flex;align-items:center;cursor:pointer}
 details.paste{margin-top:var(--f3)}
@@ -587,9 +583,6 @@ body{background:var(--bg)}
 @media (hover:hover) and (pointer:fine){.ib:hover{background:var(--s1)}}
 @media (min-width:900px){
   .ttl h1{font-size:52px}
-  .tabs-d{background:var(--s1);border-radius:var(--r2);padding:5px;gap:2px}
-  .tabs-d button{height:42px;border-radius:13px;color:var(--mut);font-family:var(--disp);font-size:17px;font-weight:700;}
-  .tabs-d button[aria-current=page]{background:var(--acc);color:var(--on)}
   .logo{width:58px;height:58px}
 }
 .ticon{border-color:var(--dim);opacity:.85}
@@ -719,8 +712,6 @@ body{background:var(--bg)}
 .mc .ct{background:var(--acc);color:var(--on);border-radius:8px}
 .mc .mdue{position:absolute;top:5px;right:6px;color:var(--acc);display:flex}
 .mc .mdue svg.i{width:13px;height:13px}
-.mseg{margin:var(--f2) 0 var(--f3)}
-.mseg button{min-height:38px;font-family:var(--disp);font-size:16px}
 @media (min-width:900px){
   .wday{border-radius:var(--r2);background:var(--s1);padding:var(--f2) var(--f2) var(--f3)}
   .mc{height:96px;border-radius:18px}
@@ -2175,7 +2166,6 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s var(--eo),
 .wp-steps li i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--s3);color:transparent;transition:background .2s}
 .wp-steps li i .i{width:14px;height:14px}
 @keyframes wp-step{to{opacity:1;color:var(--ink)}}
-.wp-steps li{--done:0}
 .wp-steps li i{animation:wp-tick .25s calc(var(--i) * 2.3s / var(--n) + .5s) ease forwards}
 @keyframes wp-tick{to{background:var(--acc);color:var(--on)}}
 .wrs.wr-reveal>div{animation:wr-pop .45s var(--eb) both}
@@ -2672,7 +2662,7 @@ html[lang=ru] .stp button{font-size:12.5px}
 .buy .btn .i{width:16px;height:16px;margin-right:6px}
 .buy-q{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
 .afc .buy+.note-s{margin-top:14px}
-#by-d{margin-top:10px}
+.dtb:has(>#by-d){margin-top:10px}
 .af{margin-top:18px;padding:16px;border-radius:18px;background:color-mix(in srgb,#4FE0A8 10%,var(--s2));min-height:132px}
 .af-a{font:800 19px/1.2 var(--disp);margin:0 0 10px}
 .af-s{margin:8px 0 0;font-size:14px;color:var(--mut)}
@@ -2849,6 +2839,10 @@ p.sub .lnk,.rec-end .lnk{min-height:0;padding:6px 2px}
 .dt-pop .cal-g button:disabled{opacity:.3;pointer-events:none}
 .hrt .dtb{display:inline-grid;width:64px}
 .hrt .dtb input{width:64px;min-width:0}
+/* one long word (a web address as a name) breaks instead of running off its card */
+main,.sheet{overflow-wrap:break-word}
+.cdr>span{min-width:0}
+:lang(ru) :is(.schr,.schx){grid-template-columns:76px minmax(0,1fr) 78px} /* "10 ч 42 мин" */
 
 /* ---------- weather: the companion stands in it, dressed for it ---------- */
 .wxc{--wx:#7fc4ff;padding:14px 18px 12px;position:relative;overflow:hidden}
@@ -2932,3 +2926,22 @@ p.sub .lnk,.rec-end .lnk{min-height:0;padding:6px 2px}
 .stbig{display:flex;align-items:baseline;gap:10px;margin:0;color:var(--mut)}
 .stbig b{font:800 44px/1 var(--disp);color:var(--ink)}
 .sttr{margin:0;font-size:16px}
+
+/* ---------- extras on this phone (phoneplus.js) ---------- */
+.ppx .tog{padding:12px 0 8px}
+.ppb{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 0 12px}
+.ppb .note-s,.ppb .ptstats,.ppb .ptsteps{margin:0}
+.ppb .ptstats{width:100%}
+.ppb .ptrs{width:100%;margin:0}
+.ppb .ptrs .btn{background:var(--s1)}
+.ppnow{width:100%;background:var(--s2);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ppnow b,.ppnow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppnow small,.ppnow span{color:var(--mut);font-size:14px}
+.hfoc{width:100%;max-width:560px;margin:var(--f3) auto 0;background:var(--s1);border-radius:var(--r2);padding:14px 16px;text-align:left}
+.hfoc h2{margin:0;font:700 16px/1.25 var(--game)}
+.hfoc p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.hfoc ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hfoc li{display:flex;justify-content:space-between;gap:12px}
+.hfoc li b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hfoc li span{flex:none;color:var(--mut)}
+body.zen .focusv .hfoc{display:none}

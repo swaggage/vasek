@@ -6,7 +6,7 @@
    The formulas and numbers are from ts-fsrs and the FSRS project, (c) Open Spaced Repetition, MIT licence:
    https://github.com/open-spaced-repetition/ts-fsrs/blob/main/LICENSE
    The exam rules are Dingus's own: nothing is planned after the day before the exam, and a forgotten card comes back the same day.
-   A card: { q, a, at, s, d, last, due, n: answers, miss: times forgotten, first: the day it was first answered }.
+   A card: { title, notes, at, s, d, last, due, n: answers, miss: times forgotten, first: the day it was first answered }.
    ===================================================================================================== */
 const SRS = (() => {
   const W = [.212, 1.2931, 2.3065, 8.2956, 6.4133, .8334, 3.0194, .001, 1.8722, .1666, .796, 1.4835, .0614, .2629, 1.6483, .6014, 1.8729, .5425, .0912, .0658, .1542];
@@ -36,17 +36,17 @@ const SRS = (() => {
     return Object.assign({}, c, { s: +m.s.toFixed(6), d: +m.d.toFixed(6), last: today, due, n: (fresh ? 0 : c.n || 0) + 1, miss: (fresh ? 0 : c.miss || 0) + (g === 1 ? 1 : 0), first: fresh ? today : c.first || c.last });
   }
   function due(cards, today, max = Infinity, exam = null) { // shakiest first, then new ones in the order they were added, then the ones forgotten a moment ago
-    const L = Object.entries(cards || {}).filter(([, c]) => c && c.q).map(([id, c]) => Object.assign({}, c, { id })), old = L.filter(c => { if (isNew(c)) return false; const d = dueOn(c, exam); return !!d && d <= today; });
+    const L = Object.entries(cards || {}).filter(([, c]) => c && c.title).map(([id, c]) => Object.assign({}, c, { id })), old = L.filter(c => { if (isNew(c)) return false; const d = dueOn(c, exam); return !!d && d <= today; });
     const r = c => recall(c.s, Math.max(0, gap(c.last, today))), left = Math.max(0, max - L.filter(c => !isNew(c) && c.first === today).length);
     const by = (a, b) => r(a) - r(b) || a.id.localeCompare(b.id), again = c => c.last === today;
     return old.filter(c => !again(c)).sort(by).concat(L.filter(isNew).sort((a, b) => (a.at || 0) - (b.at || 0) || a.id.localeCompare(b.id)).slice(0, left), old.filter(again).sort((a, b) => a.n - b.n || by(a, b)));
   }
   const pace = (fresh, today, exam) => Math.max(5, Math.ceil(fresh / Math.max(1, Math.floor(gap(today, exam) / 2)))); // everything seen in the first half of the days left
   function forecast(cards, exam) { // the share that should come back on the day if you did nothing more
-    const L = Object.values(cards || {}).filter(c => c && c.q), S = L.filter(c => !isNew(c)); return { n: S.length, fresh: L.length - S.length, p: S.length ? S.reduce((a, c) => a + recall(c.s, Math.max(0, gap(c.last, exam))), 0) / S.length : null };
+    const L = Object.values(cards || {}).filter(c => c && c.title), S = L.filter(c => !isNew(c)); return { n: S.length, fresh: L.length - S.length, p: S.length ? S.reduce((a, c) => a + recall(c.s, Math.max(0, gap(c.last, exam))), 0) / S.length : null };
   }
   function parse(text) { // one a line, "question = answer"; the answer is optional
-    return String(text || '').slice(0, 60000).split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== '=').map(l => { const i = l.search(/\s=\s/), t = l.indexOf('\t'), k = i < 0 ? t : i; return k < 0 ? { q: l.slice(0, 200), a: '' } : { q: l.slice(0, k).trim().slice(0, 200), a: l.slice(k + (i < 0 ? 1 : 3)).trim().slice(0, 600) }; }).filter(x => x.q);
+    return String(text || '').slice(0, 60000).split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== '=').map(l => { const i = l.search(/\s=\s/), t = l.indexOf('\t'), k = i < 0 ? t : i; return k < 0 ? { title: l.slice(0, 200), notes: '' } : { title: l.slice(0, k).trim().slice(0, 200), notes: l.slice(k + (i < 0 ? 1 : 3)).trim().slice(0, 600) }; }).filter(x => x.title);
   }
   return { KEEP, recall, interval, next, isNew, dueOn, answer, due, pace, forecast, parse, gap };
 })();

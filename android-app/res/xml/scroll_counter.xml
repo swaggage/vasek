@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The short-video counter, kept as small as Android allows. canRetrieveWindowContent="false" is the important line: Android then
+     refuses to show it what is on the screen. Don't turn it on, and don't add apps or event types, without asking the owner.
+     isAccessibilityTool stays false because it isn't one (so Android's Advanced Protection blocks it, as it should). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/scroll_desc"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="100"
+    android:packageNames="com.zhiliaoapp.musically,com.ss.android.ugc.trill,com.instagram.android,com.google.android.youtube"
+    tools:targetApi="31" />

@@ -1,7 +1,7 @@
 """The order the app's files are joined in, for both builds (build.py for tests, build_pwa.py for the website).
 core.js comes first and sleep.js, which starts the app, last."""
 import re
-FILES = ['app.js', 'life.js', 'home.js', 'plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js', 'delight.js', 'delight2.js', 'delight3.js', 'sheet.js', 'extra.js', 'datebox.js', 'food.js', 'scan.js',
+FILES = ['app.js', 'life.js', 'home.js', 'plus.js', 'plus2.js', 'cal.js', 'sleep2.js', 'ru.js', 'delight.js', 'delight2.js', 'delight3.js', 'sheet.js', 'extra.js', 'phoneplus.js', 'datebox.js', 'food.js', 'scan.js',
          'backup.js', 'remind.js', 'stop.js', 'dial.js', 'lock.js', 'bills.js', 'statement.js', 'ready.js', 'evening.js', 'runway.js', 'nightsky.js', 'body.js', 'swap.js', 'scarf.js', 'river.js', 'afford.js', 'pricerise.js',
          'vendor/chrono.js', 'drafts-core.js', 'drafts.js', 'outfit.js', 'weather.js', 'steps.js', 'fsrs.js', 'exper-core.js', 'transit-core.js', 'exper.js', 'transit.js', 'recall.js', 'lab.js', 'sleep.js']
 # Files that Node tests load on their own end in an `if (typeof module ...` line, which the app doesn't need

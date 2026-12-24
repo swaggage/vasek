@@ -15,7 +15,8 @@ const tpKeep = () => { try { localStorage.setItem('vasek.tp', JSON.stringify(TPS
 const TPN = { rbus: () => T2('Reading bus', 'Автобус Рединга'), rail: () => T2('Train', 'Поезд'), bods: () => T2('Other buses', 'Другие автобусы') };
 const TPEARLY = 150; // minutes before
 const tpStops = () => { const s = (S.settings.lab || {}).stops; return isObj(s) ? s : {}; };
-const tpFor = f => { const s = tpStops(), c = s[tripKey(f)] || (f.cal ? s['c:' + f.cal] : null); return c && TP.OK[c.src] && TP.OK[c.src](c) ? c : null; };
+const tpFor = f => { const s = tpStops(), c = s[tripKey(f)] || (f.cal ? s['c:' + f.cal] : null); const m = (v, d) => typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(180, Math.round(v))) : d;
+  return isObj(c) && Object.hasOwn(TP.OK, c.src) && TP.OK[c.src](c) ? { src: c.src, stop: txtOr(c.stop, ''), line: txtOr(c.line, ''), to: txtOr(c.to, ''), op: txtOr(c.op, ''), walk: m(c.walk, 5), ride: m(c.ride, 20) } : null; };
 function tpNext() { // the next thing today at a place that's linked
   if (!labOn('tp')) return null; const td = todayStr(), n = nowMin();
   for (const e of extOn(td)) { if (e.all || e.s <= n || e.s - n > TPEARLY) continue; const f = { s: e.s, n: e.t, l: e.l || '', cal: e.own ? '' : e.cal, cn: e.cn }, c = ONLINE.test(f.l + ' ' + f.n) ? null : tpFor(f); if (c) return { f, c }; }

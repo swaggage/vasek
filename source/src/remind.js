@@ -128,6 +128,7 @@ function remLine(t) {
 const remFormHTML = f => f.title || f.id ? `<p class="note-s remline">${BELL}<span>${esc(remLine(Object.assign(formTask(), { week: f.when === 'week' ? f.week : null, date: f.when === 'date' ? f.date : null, start: f.when === 'date' && f.timed ? f.start : null, evening: f.evening, deadline: f.deadline, nq: f.nq, createdAt: Date.now() })))}</span></p>` : '';
 
 /* ---------- the list the phone gets ---------- */
+const REMDAYS = 21, REMMOST = 300; // how far ahead the phone is told about, and the most it's given at once (Android stops at 500)
 function taskRems(now = Date.now()) {
   const out = [], td = todayStr(), loose = {}, far = V.addDays(td, 60);
   const add = (t, d) => {
@@ -137,7 +138,7 @@ function taskRems(now = Date.now()) {
     if (r.start) { x.timed = true; out.push(x); } else if (t.deadline === d) out.push(x); else (loose[r.at] || (loose[r.at] = [])).push(x);
   };
   for (const t of [...S.tasks.values(), ...S.evs.values()]) {
-    if (t.repeat) { for (let i = 0; i < 7; i++) { const d = V.addDays(td, i); if (V.occursOn(t, d) && (t.kind === 'event' || !isDone(t, d))) add(t, d); } continue; }
+    if (t.repeat) { for (let i = 0; i < REMDAYS; i++) { const d = V.addDays(td, i); if (V.occursOn(t, d) && (t.kind === 'event' || !isDone(t, d))) add(t, d); } continue; }
     if (t.done) continue;
     if (t.date && t.date >= td && t.date <= far) add(t, t.date);
     const rd = remDay(), dl = t.deadline;
@@ -154,9 +155,12 @@ function taskRems(now = Date.now()) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
-function remTop(mine, rest) { // the phone keeps 100: your own tasks first, then the soonest of everything else
-  const by = (a, b) => a.at - b.at, A = mine.sort(by).slice(0, 80);
-  return A.concat(rest.sort(by).slice(0, 100 - A.length)).sort(by);
+function remTop(mine, rest) { // your own tasks first, then the soonest of everything else
+  const by = (a, b) => a.at - b.at, A = mine.sort(by).slice(0, REMMOST - 60), L = A.concat(rest.sort(by).slice(0, REMMOST - A.length)).sort(by);
+  // The list runs out if Dingus isn't opened for weeks: the last thing it says is to open it
+  const end = L.length < REMMOST ? atMin(V.addDays(todayStr(), REMDAYS - 1), 18 * 60) : L[L.length - 1].at, on = L.some(x => x.at > end - 7 * 864e5);
+  if (on) L.push({ id: 'kp' + V.ymd(new Date(end)), at: end, title: T2('Open Dingus to keep your reminders coming', 'Открой Dingus, чтобы напоминания продолжались'), text: T2('It hasn’t been opened for a while, so this is the last one it has planned.', 'Приложение давно не открывали, это последнее запланированное напоминание.'), kind: 'task' });
+  return L.sort(by);
 }
 function openTaskKeys() { // what's still to do, so a snoozed reminder for something you've since ticked off is dropped
   const td = todayStr(), tm = V.addDays(td, 1), out = [];
@@ -311,4 +315,4 @@ function remChange(e) {
   if (t.dataset && t.dataset.hfx) { S.hfx = S.hfx || {}; if (t.checked) delete S.hfx[t.dataset.hfx]; else S.hfx[t.dataset.hfx] = 1; renderSheet(); return true; }
   return false;
 }
-const remSheet = k => k === 'hask' ? haskHTML() : k === 'nqask' ? nqHTML() : k === 'hfix' ? hfixHTML() : copySheet(k);
+const remSheet = k => k === 'hask' ? haskHTML() : k === 'nqask' ? nqHTML() : k === 'hfix' ? hfixHTML() : undefined;

@@ -49,20 +49,22 @@ function csvRows(txt) {
   for (let i = 0; i < txt.length; i++) {
     const c = txt[i];
     if (q) { if (c === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-    else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur.replace(/\r$/, '')); out.push(row); row = []; cur = ''; } else cur += c;
+    else if (c === '"' && !cur.trim()) { q = true; cur = ''; } else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n') { row.push(cur.replace(/\r$/, '')); out.push(row); row = []; cur = ''; } else cur += c;
   }
+  if (q) throw stErr('file'); // it ends inside quotes: cut off, so some of it is missing
   if (cur || row.length) { row.push(cur); out.push(row); }
   return out.filter(r => r.some(x => x.trim()));
 }
 
 /* ---------- understanding it ---------- */
+const stReal = w => w && V.ymd(V.toDate(w.d)) === w.d && /^([01]\d|2[0-3]):[0-5]\d$/.test(w.t) ? w : null; // a month 13 or a 31 February would be saved where nothing shows it
 function stWhen(v) { // "2026-12-03 18:22:10", an Excel day number, or "03/12/2026 18:22"
   if (typeof v === 'number') { if (v < 36526 || v > 73050) return null; const d = new Date(Math.round(v * 86400) * 1000 - 25569 * 864e5); return { d: d.toISOString().slice(0, 10), t: d.toISOString().slice(11, 16) }; }
-  let m = String(v || '').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/); if (m) return { d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] ? m[4] + ':' + m[5] : '12:00' };
-  m = String(v || '').trim().match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:,? (\d{1,2}):(\d\d))?/); return m && +m[2] < 13 ? { d: m[3] + '-' + V.pad(+m[2]) + '-' + V.pad(+m[1]), t: m[4] ? V.pad(+m[4]) + ':' + m[5] : '12:00' } : null;
+  let m = String(v || '').trim().match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/); if (m) return stReal({ d: m[1] + '-' + m[2] + '-' + m[3], t: m[4] ? m[4] + ':' + m[5] : '12:00' });
+  m = String(v || '').trim().match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:,? (\d{1,2}):(\d\d))?/); return m ? stReal({ d: m[3] + '-' + V.pad(+m[2]) + '-' + V.pad(+m[1]), t: m[4] ? V.pad(+m[4]) + ':' + m[5] : '12:00' }) : null;
 }
 function stPence(v) { // −12.5, "1,204.10", "1.204,10"
-  if (typeof v === 'number') return Math.round(v * 100);
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) : null;
   let s = String(v ?? '').replace(/[\s\u00a0£€$]/g, '').replace(/[−–]/g, '-'); if (!s) return null;
   if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
   return /^[-+]?\d+(\.\d+)?$/.test(s) ? Math.round(+s * 100) : null;
@@ -82,7 +84,7 @@ function stRead(sheets) { // { rows, skip, bal }
     for (let i = 0; i < Math.min(L.length, 40) && !C; i++) {
       const h = L[i].map(x => String(x).trim().toLowerCase()), c = {}; for (const k in STH) { const j = h.findIndex(x => STH[k].includes(x)); if (j >= 0) c[k] = j; }
       if (['start', 'desc', 'amt'].every(k => k in c)) { C = c; R = L.slice(i + 1); }
-      else if (h.length >= 10 && L[i + 1] && stWhen(L[i + 1][2]) && /^[A-Z]{3}$/.test(String(L[i + 1][7]).trim()) && stPence(L[i + 1][5]) != null) { C = {}; STORD.forEach((k, j) => { C[k] = j; }); R = L.slice(i + 1); other = true; }
+      else if (h.length >= 10 && L[i + 1] && stWhen(L[i + 1][2]) && /^[A-Z]{3}$/.test(String(L[i + 1][7]).trim()) && stPence(L[i + 1][5]) != null) { C = {}; STORD.forEach((k, j) => { C[k] = j; }); R = L.slice(stWhen(L[i][2]) ? i : i + 1); other = true; } // no headings at all: the first line is a payment too
     }
     if (C) break;
   }

@@ -2,12 +2,23 @@
    - The page itself (index.html): always asks GitHub for the newest copy first; the saved copy is only used offline.
    - app.js / shell.js carry a version number in their address, so a new version is a new file and is fetched fresh.
    - Fonts and the Firebase code: the saved copy is shown at once and refreshed in the background. */
-const CACHE = 'vasek-202612241529';
-const SHELL = ['./', 'index.html', 'app.js?v=202612241529', 'shell.js?v=202612241529', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'vasek-202612241828';
+const SHELL = ['./', 'index.html', 'app.js?v=202612241828', 'shell.js?v=202612241828', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+// If any file won't download, the install fails and the working version (with its saved copy) stays; the browser tries again later.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// Before the old copies go, bring the fonts and the Firebase code across: without them the next start would need a connection.
+const keepOthers = async old => {
+  const to = await caches.open(CACHE);
+  for (const k of old) {
+    const from = await caches.open(k);
+    for (const r of await from.keys()) if (new URL(r.url).origin !== self.location.origin && !(await to.match(r))) await to.put(r, await from.match(r));
+  }
+};
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => ks.filter(k => k !== CACHE)).then(old => keepOthers(old).catch(() => {}).then(() => Promise.all(old.map(k => caches.delete(k))))).then(() => self.clients.claim()));
+});
 const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;

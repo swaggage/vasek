@@ -65,13 +65,20 @@ async function bankLogged() {
   if (!natHas('getBankLog') || !LS.months || S.capBusy || !S.mtxLoaded || vlMiss()) return; // kept on the phone, encrypted, until Money can be opened
   S.capBusy = true;
   try {
-    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
-    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t]); }
-    if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
+    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [], seen = capSeen(), ref0 = REFN;
+    for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if (seen.includes(c.id) || (S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t, c.id]); }
+    if (L.length) capSeen(seen.concat(L.map(c => c.id)));
     if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
+    if (L.length) { // the phone lets go of a payment only once it's safely saved online: offline, it's kept until next time
+      await Promise.all(made.map(([, m]) => queues.get('mt' + m)));
+      const a = await store.db.settled(), bad = REFN > ref0;
+      if (a.ok && !bad) await nat('clearBankLog', { ids: L.map(c => c.id) }); else if (bad) capSeen(capSeen().filter(k => !made.some(x => x[3] === k))); // refused: try them again next time
+    }
   } catch (_) {}
   S.capBusy = false;
 }
+// Which payments have already been added on this phone, so one you undid (or that's still on its way) isn't added twice
+function capSeen(L) { try { if (L) localStorage.setItem('vasek.capseen', JSON.stringify([...new Set(L)].slice(-300))); return JSON.parse(localStorage.getItem('vasek.capseen') || '[]'); } catch (_) { return L || []; } }
 function capTx(c) { const n = cap(String(c.who || 'Card payment').slice(0, 60)); return { k: 'out', p: c.p, c: guessCat(n), n, d: V.ymd(new Date(c.at)), at: c.at }; }
 function bankOff() { // what you already said to log is saved first; everything else caught on the phone is deleted
   bankSync(true).then(() => nat('setBank', { on: false })).then(() => { S.caps = []; S.capSig = ''; scheduleRender(); refreshPerm(); }).catch(() => {});
@@ -221,7 +228,7 @@ function widgetSync() {
     const data = { d: td, day: V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td), left: items.filter(o => !o.done).length, done: items.filter(o => o.done).length, rows,
       alarm: nx && nx.at - Date.now() < 24 * 3600e3 ? 'Alarm ' + hhmm(nx.at) : '', lo: areaOn('sleep') ? 'Lights out ' + V.fromMin(sleepTimes().lo) : '', ru: S.settings.lang === 'ru' ? 1 : 0, arc: arcWidgetData() };
     const sig = JSON.stringify(data); if (sig === WGS) return; WGS = sig;
-    nat('setWidget', { json: sig }).catch(() => {});
+    natKeep('setWidget', { json: sig }, () => { WGS = ''; }, widgetSync);
   }, 2500);
 }
 
@@ -232,12 +239,12 @@ function plusSetHTML() {
     calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
-    bankSetHTML() + draftsSetHTML() + lockSetHTML();
+    bankSetHTML() + draftsSetHTML() + ppSetHTML() + lockSetHTML();
 }
 
 /* ---------- clicks and typing ---------- */
 function plusAct2(act, b, v) {
-  if (calAct(act, b, v)) return true;
+  if (calAct(act, b, v) || ppAct(act, v)) return true;
   const L = S.lsh;
   switch (act) {
     case 'lang': setLang(v); break;
@@ -259,7 +266,6 @@ function plusAct2(act, b, v) {
     case 'sp-share': shareList(); break;
     case 'sp-usave': { const u = {}; for (const x of shopItems().filter(x => !x.done)) u[skey(x.n)] = { n: x.n, q: x.q || 1 }; saveShop({ usual: u }); toast('Saved as your usual shop: ' + plural(Object.keys(u).length, 'item')); break; }
     case 'sp-usual': { const n = shopAdd(kept(S.shop.usual).map(([, x]) => ({ n: x.n, q: x.q || 1 }))); toast(n ? plural(n, 'item') + ' added from your usual shop' : 'Everything from your usual shop is already on the list', () => {}, 'OK'); break; }
-    case 'sp-uclear': saveShop({ usual: null }); toast('Usual shop cleared'); break;
     case 'it-st': L.st = L.st === v ? '' : v; renderSheet(); break;
     case 'lc-new': S.plc = { n: '', num: '' }; openSheet('lcard'); break;
     case 'lc-name': S.plc.n = v; renderSheet(); break;
@@ -282,6 +288,7 @@ function plusInput2(e) {
 }
 function plusChange2(e) {
   const t = e.target, id = t.id || '';
+  if (ppChange(t)) return true;
   if (id === 'gl-by' && S.pgl) { S.pgl.by = t.value; return true; }
   if (t.dataset && t.dataset.cal) { const part = { cals: { [t.dataset.cal]: { on: t.checked } } }; S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); render(); return true; }
   if (id === 's-msum') { S.settings.msum = t.checked; saveSettings(); remindSync(); return true; }

@@ -8,7 +8,7 @@
    nights, minutes earlier), me.days[day].ev { al, pay: -1 } for a no, me.days[day].lv { n, s, t } for a reminder to leave.
    ===================================================================================================== */
 const evTonight = () => nowMin() < 240 ? V.addDays(todayStr(), -1) : todayStr(); // after midnight it's still last evening
-const TRIPS = () => Object.assign({ prep: 45, m: {} }, S.settings.trips || {});
+const TRIPS = () => { const x = S.settings.trips || {}; return { prep: +x.prep >= 0 && x.prep != null ? +x.prep : 45, m: isObj(x.m) ? x.m : {} }; };
 const tripName = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
 const ONLINE = /\b(online|zoom|teams|webinar|remote)\b|https?:|онлайн|дистанц/i;
 const tripKey = f => f.l ? 'p:' + tripName(f.l) : 't:' + tripName(f.n);
@@ -46,6 +46,10 @@ function payOffer() {
   const m = mo.debt <= 140 ? 20 : 30, n = Math.max(3, Math.min(10, Math.ceil(mo.debt / m))); return { debt: Math.round(mo.debt / 5) * 5, m, n, back: m * n, nights: mo.n7 };
 }
 
+/* ---------- the night the clocks change ---------- */
+function clockShift() { const d = evTonight(), z = ms => new Date(ms).getTimezoneOffset(); return z(atMin(V.addDays(d, 1), 720)) - z(atMin(d, 1080)); } // -60 when they go forward tonight (a night an hour shorter), 60 when they go back
+const clockNote = need => { const m = clockShift(); return !m ? '' : ' ' + (m < 0 ? T2(`The clocks go forward tonight, so that’s only ${hm(need + m)}. Go to bed an hour earlier if you can.`, `Сегодня ночью часы переводят вперёд, поэтому выйдет только ${hm(need + m)}. По возможности ложись на час раньше.`) : T2(`The clocks go back tonight, so that’s ${hm(need + m)}.`, `Сегодня ночью часы переводят назад, поэтому выйдет ${hm(need + m)}.`)); };
+
 /* ---------- the card ---------- */
 const PAW = '<svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="10.800" rx="3.400" ry="2.800"/><circle cx="3.600" cy="7.200" r="1.500"/><circle cx="6.300" cy="4.300" r="1.600"/><circle cx="9.700" cy="4.300" r="1.600"/><circle cx="12.400" cy="7.200" r="1.500"/></svg>';
 function evStrip(P) { // the morning as a path: alarm, getting ready, the walk in paw prints, the start
@@ -57,7 +61,7 @@ function evStrip(P) { // the morning as a path: alarm, getting ready, the walk i
 function evRows() {
   const P = evPlan(), { d, f } = P, no = (meDay(evTonight()).ev) || {}, out = [], btn = (act, l, v) => `<button class="btn" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${l}</button>`;
   if (f && P.set != null && !no.al) {
-    const t = V.fromMin(P.set), lo = V.fromMin((P.set - SLP().need + 1440) % 1440), pre = Math.min(P.prep, P.leave - P.set);
+    const t = V.fromMin(P.set), lo = V.fromMin((P.set - SLP().need + clockShift() + 1440) % 1440), pre = Math.min(P.prep, P.leave - P.set);
     out.push(hrow(hico('alarm'), P.al ? T2(`Alarm at ${t} instead of ${P.al.t}`, `Будильник на ${t} вместо ${P.al.t}`) : T2(`No alarm yet. Set one for ${t}?`, `Будильника пока нет. Поставить на ${t}?`),
       (P.trip ? T2(`${hm(pre)} to get ready and ${hm(P.trip)} to get there. `, `${hm(pre)} на сборы и ${hm(P.trip)} на дорогу. `) : T2(`${hm(P.leave - P.set)} before it starts. `, `${hm(P.leave - P.set)} до начала. `)) + T2(`Lights out by ${lo} still gives you ${hm(SLP().need)}.`, `Отбой до ${lo}, и выйдет ${hm(SLP().need)} сна.`),
       `<div class="row2">${btn('ev-al', T2('Set ', 'Поставить ') + t)}${btn('ev-no', T2('Leave it', 'Не менять'), 'al')}</div>`));

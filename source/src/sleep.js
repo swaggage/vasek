@@ -25,6 +25,12 @@ const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'fun
 // What this phone build can do. An older build never answers a question it doesn't know, so ask its own list first.
 const natHas = m => { if (!NATIVE) return false; const p = (Capacitor.PluginHeaders || []).find(h => h.name === 'VasekAlarm'); return !p || (p.methods || []).some(x => x.name === m); };
 const nat = (m, o = {}) => !NATIVE ? Promise.reject(new Error('Only in the phone app')) : !natHas(m) ? Promise.reject(new Error('Needs a newer phone app')) : Capacitor.nativePromise('VasekAlarm', m, o);
+// Something the phone has to know (alarms, reminders). If it doesn't arrive, forget it was sent and try again soon, up to 5 times; after that, the next change or coming back to Dingus sends it.
+const NFAIL = {};
+const natKeep = (m, o, forget, again, wait = 30000) => nat(m, o).then(() => { NFAIL[m] = 0; }, e => {
+  console.warn('Dingus phone', m, e); if (!natHas(m)) return; forget();
+  const n = NFAIL[m] = (NFAIL[m] || 0) + 1; if (n <= 5) setTimeout(again, wait * n);
+});
 const natApp = (m, o = {}) => NATIVE ? Capacitor.nativePromise('App', m, o) : Promise.reject(new Error('Only in the phone app'));
 const buzz = (ms = 8) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
 if (NATIVE) document.documentElement.classList.add('native');
@@ -36,7 +42,8 @@ HP.pen = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4';
 /* ---------- connecting ---------- */
 function sleepConnect(db, uid) {
   try { SL.doc = db.doc('data/users/' + uid + '/sleep'); } catch (_) { return; }
-  SL.doc.onSnapshot(s => {
+  listen(SL.doc, s => {
+    if (notHere(s)) return; // offline with nothing kept here: don't tell the phone there are no alarms
     const x = s.data() || {};
     S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null, pay: x.pay || null };
     if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
@@ -44,7 +51,7 @@ function sleepConnect(db, uid) {
     alarmSync(); nativeEvents();
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.sheet === 'slchk' || S.sheet === 'gosleep') renderSheet();
-  }, () => {});
+  });
 }
 function saveSleep(part) { S.sleep = deep(S.sleep, part); mergeTo(SL.doc, 'sleep', part); XPC = null; alarmSync(); scheduleRender(); }
 
@@ -86,7 +93,7 @@ function alarmSync() {
   ALT = setTimeout(() => {
     const alarms = alarmList().map(a => ({ id: a.id, h: +a.t.slice(0, 2), m: +a.t.slice(3), days: a.days || [], on: !!a.on, label: a.label || '', snd: a.snd || '', vib: a.vib !== false,
       ramp: a.ramp !== false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, chk: a.chk || 0, skip: a.skip || '', ru: RUON ? 1 : 0, ...stopForPhone(a) }));
-    nat('setAlarms', { alarms }).catch(e => console.warn('Dingus alarms', e));
+    natKeep('setAlarms', { alarms }, () => {}, alarmSync, 10000);
   }, 250);
 }
 const isNightTime = () => { const n = nowMin(); return n >= 18 * 60 || n < 4 * 60; };
@@ -280,12 +287,6 @@ function alarmBlockers() {
   if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
   return miss;
 }
-function alarmWarnHTML(where) {
-  if (!alarmList().some(a => a.on)) return '';
-  const miss = alarmBlockers(); if (!miss.length) return '';
-  return `<div class="${where === 'home' ? 'hc ' : 'card '}permc"><div class="hc-h"><h2>Your alarm can’t show its Stop screen</h2></div><p class="hc-e">Android plays the sound but shows nothing until you allow ${miss.length === 1 ? 'this' : 'these'}:</p>` +
-    miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('') + '</div>';
-}
 function permCard() {
   const P = S.perm; if (!NATIVE || !P) return '';
   const miss = [];
@@ -319,7 +320,7 @@ function tonightCard() {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
   }
   return `<div class="card slhero${windState() !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}</p>` +
+    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
     `<div class="row2"><button class="btn pri" data-act="gs-open">${I.moon}Going to sleep</button><button class="btn" data-act="sl-set">Change times</button></div>` +
     (morning && !(ln && ln.d === todayStr()) ? '<button class="lnk hlnk" data-act="sl-up">Just woke up? Log it</button>' : '') + '</div>';
 }
@@ -353,12 +354,6 @@ function diaryCard() {
   if (mo && mo.debt >= 120) h += '<p class="note-s">To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.</p>';
   return h + `<div class="row2">${ln && !ln.chk ? `<button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button>` : `<button class="btn" data-act="ck-new">Log a night</button>`}<button class="btn" data-act="sl-diary">Sleep log</button></div></div>`;
 }
-function diaryHTML() {
-  const L = nightList().slice(0, 60);
-  return `<div class="sh-h"><h2 id="shTitle">Sleep diary</h2>${xBtn}</div>` + (L.length ? L.map(n => { const c = nightCalc(n);
-    return `<button class="mrow" data-act="ck-open" data-v="${n.d}" style="${tone(COLORS.lav)}"><span class="cap">${I.moon}</span><span class="rt"><b>${esc(V.fmtDay(n.d))}</b><small>${n.bed ? hhmm(n.bed) + ' – ' : ''}${hhmm(n.wake)}${c ? ' · ' + c.se + '% asleep in bed' : ''}${n.chk ? '' : ' · not logged yet'}</small></span><span class="amt num">${c ? hm(c.tst) : '–'}</span></button>`; }).join('') : '<p class="muted">No nights yet.</p>') +
-    `<div class="sh-f"><button class="btn" data-act="ck-new">Add a night</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
-}
 function toolsCard() {
   return `<div class="card"><h2 class="ch">When you can’t sleep</h2>` +
     `<button class="brrow" data-act="cs-open"><span class="cap" style="${tone(COLORS.lav)}">${I.moon}</span><span class="rt"><b>Can’t sleep</b><small>What to do, and it notes the time you were awake</small></span></button>` +
@@ -373,13 +368,6 @@ function soundsCard() {
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Bedside clock</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
     `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Dingus open and turn your screen off.'}</p></div>`;
-}
-function scheduleCard() {
-  const s = SLP(), t = sleepTimes(), caf = (t.lo - 360 + 1440) % 1440;
-  return `<div class="card"><h2 class="ch">Your sleep times<button class="lnk cn" data-act="sl-set">Change</button></h2>` +
-    `<div class="sday">${[[I.clock, 'Last coffee or tea', V.fromMin(caf)], [lico('wind'), 'Start winding down', V.fromMin(t.wd)], [I.moon, 'Lights out', V.fromMin(t.lo)], [hico('alarm'), 'Get up', s.wake]].map(([ic, l, v]) => `<div>${ic}<span>${l}</span><b class="num">${v}</b></div>`).join('')}</div>` +
-    (NATIVE ? `<label class="tog"><input type="checkbox" id="sl-remw"${s.remWind !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Wind-down reminder</b><small>A notification at ${V.fromMin(t.wd)}</small></span></label>` +
-      `<label class="tog"><input type="checkbox" id="sl-reml"${s.remLights ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Lights-out reminder</b><small>A notification at ${V.fromMin(t.lo)}</small></span></label>` : '') + '</div>';
 }
 function tipsCard() {
   return '<div class="card"><h2 class="ch">What helps</h2><ul class="tips">' +
@@ -420,13 +408,16 @@ function homeSleepRow(mode) { // a line for the morning and evening cards
 let RMT = 0, RMS = '';
 // The buttons on a task or habit reminder: they work straight from the notification, without opening Dingus
 const NOTEACTS = [['done', 'Done'], ['snz:10', 'In 10 min'], ['snz:60', 'In 1 hour']]; // short: phones cut button labels at about 12 letters
+// Everything a reminder can come from has arrived. A part that doesn't answer is waited for 15 seconds, but never your tasks: no answer isn't the same as no tasks.
+const remReady = () => S.loaded && (S.confirmed || S.tasks.size + S.evs.size > 0) && ((S.settingsLoaded && S.habitsLoaded && S.sleepLoaded && S.extLoaded && S.evLoaded && S.meLoaded && (VL.raw || !LS.money)) || Date.now() - (S.conAt || 0) > 15000);
 function remindSync() {
   if (!NATIVE || !S.loaded) return;
   clearTimeout(RMT);
   RMT = setTimeout(() => {
+    if (!remReady()) { if (Date.now() - (S.conAt || 0) < 20000) remindSync(); return; }
     const items = [], now = Date.now(), s = SLP(), t = sleepTimes();
-    for (let i = 0; i < 7; i++) {
-      const d = V.addDays(todayStr(), i), base = atMin(d, 0);
+    for (let i = 0; i < REMDAYS; i++) {
+      const d = V.addDays(todayStr(), i);
       if (areaOn('sleep') && s.remWind !== false && S.settings.sleep) { const at = atMin(d, t.wd); if (at > now) items.push({ id: 'wd' + d, at, title: 'Time to wind down', text: 'Lights out at ' + V.fromMin(t.lo) + '. Dim the lights and put work away.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
@@ -442,10 +433,10 @@ function remindSync() {
     if (S.evWait) { S.evWait = false; nativeEvents(); } // a Done from a notification was waiting for your tasks to load
     const list = remTop(mine, items), sig = JSON.stringify([list, open]);
     if (sig === RMS) return; RMS = sig;
-    nat('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^(ms|gd)/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }).catch(e => console.warn('Dingus reminders', e));
+    natKeep('setReminders', { open, items: list.map(x => Object.assign({}, x, { title: x.kind === 'task' && !/^(ms|b)/.test(x.id) || x.kind === 'habit' ? x.title : trS(x.title), text: /^(ms|gd)/.test(x.id) ? x.text : trS(x.text) }, x.acts ? { acts: x.acts.map(([a, l]) => [a, trS(l)]) } : {})) }, () => { RMS = ''; }, remindSync);
   }, 1500);
 }
-let KEEP = '';
+let KEEP = '', KEEPT = 0;
 function keepSync() { // a quiet notification keeps sleep sounds and the focus timer going with the screen off; for focus it counts down by itself
   if (!NATIVE) return;
   const f = focusLive() ? S.focus : null, st = f && fstate(f); // "Break over" stays for 5 minutes, then Dingus stops running
@@ -458,8 +449,8 @@ function keepSync() { // a quiet notification keeps sleep sounds and the focus t
       : { title: name ? 'Focus · ' + name : 'Focus session running', text: st.flow ? 'Flow mode: no timer, stop when you’re ready' : 'Break at ' + hhmm(end), end, since: st.flow ? f.startedAt : 0, url: 'vasek://focus', promote: true, own: !!name };
   }
   const sig = o ? JSON.stringify(Object.assign({}, o, { end: Math.round((o.end || 0) / 10000) })) : '';
-  if (sig === KEEP) return; KEEP = sig;
-  nat('keepAwake', o ? Object.assign({ on: true }, o, { title: o.own ? (RUON ? o.title.replace(/^Focus · /, 'Фокус · ') : o.title) : trS(o.title), text: trS(o.text) }) : { on: false }).catch(() => {});
+  if (sig === KEEP || (KEEP === '-' && NFAIL.keepAwake && Date.now() < KEEPT)) return; KEEP = sig; KEEPT = Date.now() + 4000 * 2 ** Math.min(6, NFAIL.keepAwake || 0); // this runs every second: after a failure it waits a moment
+  natKeep('keepAwake', o ? Object.assign({ on: true }, o, { title: o.own ? (RUON ? o.title.replace(/^Focus · /, 'Фокус · ') : o.title) : trS(o.title), text: trS(o.text) }) : { on: false }, () => { KEEP = '-'; }, () => {});
 }
 /* ---------- the phone's Back button ----------
    Closes whatever is open first (a sheet, the add box, the night screen), then goes back to the page you came from,
@@ -501,13 +492,14 @@ function dingusBack() { // returns 'exit' when there is nothing left to go back 
 }
 function backButton() { if (dingusBack() === 'exit') natApp('minimizeApp').catch(() => {}); } // phone apps from before build 12
 window.dingusBack = dingusBack; // the phone app (build 12 on) asks this directly, so Back works even while the page is busy
+async function sleepIn() { for (let i = 0; i < 50 && !S.sleepLoaded; i++) await sleep(200); } // last night's record, waited for at most 10 seconds
 let LURL = '', LURLT = 0;
 function handleUrl(url) { // vasek://woke (after an alarm), vasek://sleepnow (lights-out reminder), vasek://alarm or vasek://sleep
   if (!url || !/^vasek:/i.test(url)) return;
   if (url === LURL && Date.now() - LURLT < 5000) return; // the same link can arrive twice when the app starts
   LURL = url; LURLT = Date.now();
   const what = url.replace(/^vasek:\/*/i, '').split(/[/?#]/)[0].toLowerCase();
-  if (what === 'woke') { nativeEvents().then(() => { lifeGo('sleep'); openCheckin(S.chkDue || todayStr()); }); return; }
+  if (what === 'woke') { sleepIn().then(nativeEvents).then(() => { lifeGo('sleep'); openCheckin(S.chkDue || todayStr()); }); return; }
   if (what === 'sleepnow') { lifeGo('sleep'); openGoSleep(); return; }
   if (what === 'alarm' || what === 'sleep') lifeGo('sleep');
   if (what === 'money') { lifeGo('money'); bankSync(); }

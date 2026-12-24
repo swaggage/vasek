@@ -79,7 +79,7 @@ The test set for it: the UK account links in a free trial.
 
 ## 5. Weather and Gmail script fixes
 
-The new edge-case tests found faults in the code from pull request 29. They're fixed here:
+The new edge-case tests found faults in the code from pull request 29, which is live now. They're fixed here:
 
 - Weather with no rain figures said "No rain expected". It now says it doesn't know.
 - A rainy weather code was ignored when the figures were missing.
@@ -91,14 +91,14 @@ The Gmail script also has `tryOut()`, a trial run that saves nothing and prints 
 
 ## Merging
 
-This branch was made on top of pull request 29 (`feat/weather-steps-inbox`), so **merge 29 first**. Merging this one alone would also bring
-29's phone files into `main`, which starts a phone build. Files at the repo root aren't rebuilt here. At merge:
-`python3 build.py && python3 build_pwa.py && cp -a pwa/. ../` from `source/`.
+The weather and Gmail work this was built on (pull request 29) is in `main` now, so this branch holds website files only and can't start
+a phone build. Files at the repo root aren't rebuilt here. At merge, from `source/`:
+`python3 build.py && python3 build_pwa.py && cp -a pwa/. ../`.
 
 ## Tests
 
 ```
 cd source
 for t in fsrs exper transit weather-edge gmail-dry; do node test/$t.test.js; done
-for p in off exp tp srs; do python3 test/lab.py $p; done
+for p in off exp tp srs bad; do python3 test/lab.py $p; done
 ```

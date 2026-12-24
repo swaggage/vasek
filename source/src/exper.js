@@ -11,7 +11,7 @@ const XPK = { // the change, and what to ask in the evening. t: the time it star
   mus: { ic: () => lico('wind'), tag: '', t: () => V.fromMin(sleepTimes().wd), n: () => T2('Music off before bed', 'Без музыки перед сном'), say: t => T2(`No music or podcasts after ${t}. Sleep sounds are fine.`, `Без музыки и подкастов после ${t}. Звуки для сна можно.`), q: t => T2(`No music after ${t}?`, `Без музыки после ${t}?`) },
   scr: { ic: () => hico('phone'), tag: 'scr', t: () => V.fromMin((sleepTimes().lo - 30 + 1440) % 1440), n: () => T2('No screens in bed', 'Без экрана в кровати'), say: t => T2(`Phone and laptop away by ${t}.`, `Телефон и ноутбук убраны к ${t}.`), q: t => T2(`Screens away by ${t}?`, `Экраны убраны к ${t}?`) },
 };
-const expList = () => kept(S.me.exp).filter(([, e]) => XPK[e.k] && /^\d{4}-\d\d-\d\d$/.test(e.from || '')).map(([id, e]) => Object.assign({ len: XP.LEN, t: '14:00', ans: {} }, e, { id })).sort((a, b) => b.from.localeCompare(a.from));
+const expList = () => kept(S.me.exp).filter(([, e]) => isObj(e) && Object.hasOwn(XPK, e.k) && dayOr(e.from)).map(([id, e]) => ({ id, k: e.k, from: e.from, len: XP.LEN, t: timeOr(e.t) || '14:00', ans: isObj(e.ans) ? e.ans : {}, end: dayOr(e.end), at: e.at })).sort((a, b) => b.from.localeCompare(a.from));
 function expNights() { const o = {}; for (const n of nightList()) { const c = nightCalc(n); if (!c) continue; const b = new Date(n.bed); let m = b.getHours() * 60 + b.getMinutes(); if (m < 720) m += 1440; o[n.d] = { tst: c.tst, lat: n.lat ?? null, q: n.q || null, bed: m }; } return o; }
 const expNow = () => labOn('exp') && areaOn('sleep') && S.sleepLoaded ? expList().find(e => !XP.where(e, todayStr()).over) || null : null;
 function expBed() { // half an hour before your usual time
