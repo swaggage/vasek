@@ -1706,7 +1706,7 @@ document.addEventListener('click', e => {
     case 'gcal': if (F) b.href = gcalUrl(formTask()); break; // keep the link up to date, then let it open
     case 'ics': if (F) { const t = formTask(); saveFile(fileName(t.title) + '.ics', icsFor(t), 'Calendar file'); } break;
     case 'export': exportAll(); break;
-    case 'signout': if (window.VASEK_HOST && window.VASEK_HOST.signOut) window.VASEK_HOST.signOut(); break;
+    case 'signout': if (window.VASEK_HOST && window.VASEK_HOST.signOut) stepsForget().then(() => window.VASEK_HOST.signOut()); break;
     case 'imp-paste': { const v = $('#imp-text').value.trim(); if (v) readBackup(v); break; }
     case 'imp-go': importGo(); break;
     case 't-copy': { const ta = $('#t-out'); try { navigator.clipboard.writeText(ta.value).then(() => toast('Copied'), () => { ta.select(); toast('Select all and copy'); }); } catch (_) { ta.select(); } break; }
@@ -1802,7 +1802,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (draftsChange(t) || stepsChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (draftsChange(t) || stepsChange(t) || weatherChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }

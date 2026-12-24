@@ -5,7 +5,7 @@
     <string name="package_name">com.vasek.app</string>
     <string name="custom_url_scheme">vasek</string>
     <string name="widget_desc">Today’s tasks and events, your next alarm, and a quick way to add something</string>
-    <string name="sc_add">Add</string>
+    <string name="sc_add">Quick add</string>
     <string name="sc_add_long">Add a task or anything else</string>
     <string name="sc_inbox">Inbox</string>
     <string name="sc_inbox_long">Open the draft inbox</string>

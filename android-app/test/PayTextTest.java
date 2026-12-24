@@ -16,6 +16,8 @@ final class PayTextTest {
         same("over £5,000 is left alone, not read as something smaller", "nothing", read("Card payment", "£12500.00 at Currys"));
         same("over £5,000 with a comma too", "nothing", read("Card payment", "£12,500.00 at Currys"));
         same("£4.50", "450 Tesco", read("Card payment", "£4.50 at Tesco"));
+        same("£1250.75 keeps its pence", "125075 Currys", read("Card payment", "£1250.75 at Currys"));
+        same("£1,250.75", "125075 Currys", read("Card payment", "£1,250.75 at Currys"));
         same("£0.29, to the penny", "29 Tesco", read("Card payment", "£0.29 at Tesco"));
         same("£999.99", "99999 Tesco", read("Card payment", "£999.99 at Tesco"));
         same("GBP 1250.00", "125000 Currys", read("Card payment", "GBP 1250.00 at Currys"));

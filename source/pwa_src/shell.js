@@ -111,6 +111,7 @@ function start(user) {
     version: APP_VERSION,
     email: user.email || '', syncText: 'Saved to your own Firebase database. Your phone and laptop show the same tasks, and it works offline.',
     signOut: () => signOut(auth).then(() => location.reload()),
+    signin: () => ({ uid: user.uid, refresh: user.refreshToken, key: firebaseConfig.apiKey, project: firebaseConfig.projectId }), // for steps while Dingus is closed (steps.js), only if that's switched on
   };
   const user$ = { id: async () => user.uid, isOwner: async () => true, canEdit: async () => true, can: async () => true };
   window.claude = { use: n => Promise.resolve(n === 'db' ? db : n === 'user' ? user$ : n === 'downloads' ? downloads : null) };
