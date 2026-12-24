@@ -16,7 +16,7 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 | `source/parts.py` | The order the app’s files are joined in, used by both builds. Add a new file here |
 | `source/build.py` | Builds one test page, `source/dist/index.html`, used by the tests |
 | `source/test/` | Browser tests (Python + Playwright) with a fake Firebase in `test/fakefb/`, plus tests that need only Node: `parse.test.js` for the parser, `drafts.test.js`, `outfit.test.js` and `gmail.test.js` |
-| `android-app/` | The Android app (Capacitor 8): Java in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/`, tests that need only Java in `test/` and `tests/`. `health/` is the step counter, which is **not in any build yet**: see its README |
+| `android-app/` | The Android app (Capacitor 8, Android 8 or newer): code in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/`, tests that need only Java in `test/` and `tests/`. The step counter's files are Kotlin (`.kt`), the rest is Java |
 | `docs/gmail-drafts/` | A Google Apps Script the owner can set up by hand, and its guide. Not connected to anything here |
 | `.github/workflows/android.yml` | Builds the phone app on every change to `android-app/`, publishes it as the latest release (vasek.apk), then tests it on an Android emulator and saves the report to the `app-check` branch |
 
@@ -29,7 +29,7 @@ node test/parse.test.js
 TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus phonegaps; do python3 test/$t.py; done
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
@@ -109,7 +109,9 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   (CC BY 4.0). Never more than 10 kinds of number in one request; `ukmo_seamless` inside the UK, their own mix elsewhere, always in the
   place's own time. An answer counts as fresh for 45 minutes and is shown, with its age, for up to a day when offline. Coordinates are
   rounded to about 1 km. UK rain times are given by the hour only: the 15-minute numbers there are worked out from the hourly ones.
-  The place is the Day Dial's town, or one of `settings.wx.saved`. "Where I am" is asked for only on a tap.
+  The place is the Day Dial's town, or one of `settings.wx.saved`. "Where I am" is asked for only on a tap. In the phone app it comes from
+  `PlacePlugin.java`: Android's rough location only, rounded to about a kilometre before the page sees it. While the weather is on screen it's
+  looked up again after 45 minutes, without ever showing Android's question. If that fails, it's the Day Dial's town until it works. It's kept on the device (`vasek.wx`), never synced.
 - The draft inbox (`drafts.js`) is `inbox/items/<key>` = `{ t, x, f, u, s, d, st, du, k, at }`: title, short text, sender, link, source,
   date, start, minutes, kind, when. `<key>` is a hash of the sender and words, so the same thing never comes twice, and `inbox.gone`
   remembers dismissed ones. Rules that must stay:
@@ -119,7 +121,7 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
     `MailRules.java` and another in the Gmail script. Change all three; `test/deny-vectors.json` is what all three are tested with.
   - Drafts are left out of backups on purpose. "Delete all drafts" really deletes them, with a few seconds to undo.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
-  phone app with the step counter writes them.
+  phone app with the step counter writes them. See "Steps" below.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
 - Take `copyKeep('before')` before anything that changes old data in bulk.
 
@@ -140,10 +142,30 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   which must stay free of Android imports so that `android-app/test/run.py` can test them.
   - `ScrollCounter` must never read text or the screen: `canRetrieveWindowContent` stays false. The test checks this.
   - A focus session keeps `began` and `end` (its real start and end) and `gaps` (its pauses), because `startedAt` moves on resume.
+- The shortcuts behind a long press on the icon are chosen in Settings and kept on the phone (`IconShortcuts.java`, `IconPicks.java`). All are
+  dynamic: don't add a `shortcuts.xml` again, because some launchers show only two of each kind when they're mixed.
 - An older phone app loads the new website too, and never answers a call it doesn't know. `natHas('name')` says whether this
   phone app has it; `nat()` checks by itself and fails straight away.
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install
   over the old app and keep its data.
+
+## Steps
+
+- Android counts by itself with its low-power step sensor once an app may read steps (Android 14 with SDK extension 20). Older phones only
+  show steps that another app, such as Samsung Health, saves to Health Connect. Dingus runs no service for it.
+- `Steps.kt` asks Health Connect for daily totals: `aggregate()` with `StepsRecord.COUNT_TOTAL`, never filtered by which app counted, because
+  since June 2026 the phone's own steps carry a made-up app name. The change list is asked first, so an hour without steps costs almost nothing.
+- Two switches, both off to begin with (on the Steps page and in Settings). **Count my steps**: the last 7 days are read when Dingus opens or comes
+  back, and once an hour by `StepsWorker` (WorkManager). **Update while Dingus is closed**: after that hourly look, `StepsCloud.java` also saves changed
+  days to `steps/days/<date>`, the same document the page writes, so sending twice changes nothing.
+- The second one needs a sign-in without the page. The page hands over its Firebase refresh token (`VASEK_HOST.signin()`), and `StepsAccount.java` keeps it
+  sealed with a Keystore key. It's thrown away when the switch goes off, on signing out, and when Google says it no longer works.
+- `StepsPrivacyActivity` says what happens to your steps. Android 16 takes the permission away from an app without it. If what Dingus does with
+  steps changes, change `res/values*/steps.xml` too. `android-app/test/run.py` checks that the manifest entries are there.
+- Libraries, in `patch_android.py`: `connect-client` 1.1.0, `work-runtime` 2.10.5, coroutines 1.10.2 and Kotlin 2.3.0, whose supported
+  range ends at exactly the Android Gradle plugin Capacitor uses (8.13.0). Health Connect needs Android 8, so `minSdk` is 26.
+- Why not `connect-client` 1.2.0-alpha06: it is a test version. What it adds (Android 7, and signature fixes for the separate Health Connect app
+  on Android 13 and older) does nothing on Android 14 and newer, where Health Connect is part of the phone. Look again when 1.2.0 is stable.
 
 ## Staying quiet when unused
 

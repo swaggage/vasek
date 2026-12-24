@@ -390,3 +390,22 @@ errs = [l for l in adb('logcat', '-d').split('\n') if PKG in l and (' E ' in l o
 am = [l for l in adb('logcat', '-d').split('\n') if PKG in l and ('ActivityManager' in l or 'ActivityTaskManager' in l) and any(w in l for w in ('Killing', 'died', 'Force', 'finish', 'START'))]
 log('activity log:', '\n'.join(am[-25:]) or 'none')
 log('app errors:', '\n'.join(errs[:40]) or 'none')
+
+section('an alarm after a restart, before anyone unlocks the phone')  # last, because it restarts the test phone
+def check_restart():
+    log(adb('shell', 'locksettings', 'set-pin', '2468').strip())
+    log('set:', ev('github.io', """(() => { const d = new Date(Date.now() + 240000);
+      return Capacitor.nativePromise('VasekAlarm','setAlarms',{alarms:[{id:'smoke2', h:d.getHours(), m:d.getMinutes(), days:[], on:true, label:'After a restart', snd:'', vib:true, ramp:false, snz:10, snzMax:3, task:'none', lvl:'normal', chk:0, skip:null}]})
+        .then(r => 'next ' + new Date(r.next).toTimeString().slice(0,5) + ' now ' + new Date().toTimeString().slice(0,5)); })()"""))
+    adb('reboot'); time.sleep(20); adb('wait-for-device')
+    for i in range(60):
+        if adb('shell', 'getprop', 'sys.boot_completed').strip() == '1': break
+        time.sleep(3)
+    log('still locked since the restart:', 'RUNNING_LOCKED' in adb('shell', 'dumpsys', 'user'))
+    for i in range(60):
+        if 'AlarmService' in adb('shell', 'dumpsys', 'activity', 'services', PKG): break
+        time.sleep(5)
+    log('rings while locked:', 'AlarmService' in adb('shell', 'dumpsys', 'activity', 'services', PKG)); time.sleep(3); log('on screen:', top()); shot('27_restart.png')
+    log('crash log:', adb('logcat', '-d', '-b', 'crash').strip()[:1500] or 'none')
+try: check_restart()
+except Exception as e: log("  this part of the test stopped early:", repr(e)[:300])

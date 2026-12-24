@@ -29,7 +29,7 @@ There is no server of our own and no framework: plain JavaScript that draws HTML
 | App | `source/src/*.js`, `style.css`, `body.html` | Everything you see. Joined into one block in the order in `source/parts.py` |
 | Shell | `source/pwa_src/shell.js` | Signs in, wraps Firestore as `window.claude.use('db')`, then adds `app.js` to the page |
 | Service worker | `source/pwa_src/sw.js` | Offline copies of the page, code, fonts and Firebase files |
-| Phone app | `android-app/native/*.java` | What a website can't do. Called through `nat('name', …)` in `sleep.js` |
+| Phone app | `android-app/native/` | What a website can't do. Java, and Kotlin for steps. Called through `nat('name', …)` in `sleep.js`; the draft inbox, steps and location have plugins of their own |
 | Alarm screen | `android-app/www/ring.html` | Bundled in the phone app, so it works without a connection |
 | Test page | `source/build.py`, `source/test/` | One page with a stand-in database; browser tests in Python and Playwright |
 | Phone build | `.github/workflows/android.yml` | Builds, signs and releases the APK, then tries it on an emulator |
@@ -76,6 +76,8 @@ The shell reports a write as done straight away and only logs a later refusal, s
 - The website works out alarms and reminders and sends full lists (`setAlarms`, `setReminders`); Java keeps them in
   `AlarmStore` and schedules them with Android, so they ring with Dingus closed. Each list replaces the one before.
 - What happens while Dingus is closed (alarm stopped, reminder ticked off, payment logged) waits on the phone and is collected by `nativeEvents()` and `bankSync()`.
+- Alarms also ring after a restart, before the phone is unlocked. The website can't run then, so `PlainRing.java` draws a simple alarm screen.
+- Steps are the one thing the phone app saves to Firestore by itself, once an hour, if the owner switches it on (`StepsWorker.kt`).
 - An older phone app meets a newer website, so check `natHas('name')` before using a new call.
 
 ## Publishing

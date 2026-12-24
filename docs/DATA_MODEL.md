@@ -25,6 +25,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `ext` | `cals` (names and .ics links), `ev` (events as text, up to 2,500 a calendar) | `calRefresh` (cal.js) | merge |
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
+| `steps/days/<yyyy-mm-dd>` | `date`, `count`, `source`, `updatedAt` | `stepsPull` (steps.js), and the phone app itself (`StepsCloud.java`) if switched on | whole document |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
 
 - In merged documents a deleted entry becomes `null`, because a merge can't remove a key. Read lists through `kept()`.
