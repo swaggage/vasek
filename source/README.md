@@ -26,10 +26,10 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js
+TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus phonegaps reliable; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus phonegaps reliable hobby; do python3 test/$t.py; done
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
@@ -53,7 +53,7 @@ the signed-in owner can read or write `data/users/<uid>/**`, and everything else
 
 `planner` (settings, tasks, habits), `me` (days: energy, tags; weeks: goals; cd: countdowns), `money` (balance, next payment,
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
-workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`.
+workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`, `hobby` (and `hobby/months`).
 
 - `planner/tasks`: `kind: 'event'` is an event (it can't be ticked off or overdue); `nq: 'ring' | 'wake'` is the answer for a reminder
   that falls in your sleep hours. `planner/habits`: `days: [1..7]` for a habit on chosen days.
@@ -69,6 +69,12 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
     off, starting empty, and sealing readable entries that turn up later. It opens and compares what it made before saving.
   - `mHid()` is true while Money is locked or this device has no key. `gbp()` then shows £•••, so use it for anything from Money;
     `gbpX()` is for other prices. Notifications leave amounts out when the lock is on (`mlPriv()`).
+- Try-outs (`lab.js`) are three features that stay off until `settings.lab.exp`, `.tp` or `.srs` is true. While off they must show, ask for and save nothing
+  (`test/lab.py off`). How each works, and what hasn't been tried for real: `docs/experiments-transit-fsrs.md`.
+  - Experiments (`exper.js`) are `me.exp`; the sums are in `exper-core.js`. Don't show a result early, and don't judge more than one number.
+  - Live transit (`transit.js`, rules in `transit-core.js`): linked stops are in `settings.lab.stops`, but **keys stay in `localStorage` (`vasek.tp`)** and must never reach the account, a backup, a message or a log. An address can hold a key, so never show or log one.
+  - Questions for an exam (`recall.js`) are `recall/decks/<countdown id>`, timed by `fsrs.js` (FSRS-6, checked against `ts-fsrs` 5.4.2).
+  - Tests: `for t in fsrs exper transit weather-edge gmail-dry; do node test/$t.test.js; done` and `for p in off exp tp srs bad; do python3 test/lab.py $p; done`
 - A bill is one entry in `money.subs`; the calendar draws it from there (`billsOn(day)`), so nothing has to be kept in step.
   Optional fields: `warn` (days before, -1 off), `cur` and `cp` (price in euros or dollars; `p` is always pence).
   `billLike(text)` decides whether typed text is a bill: 2 asks straight away, 1 only offers it.
@@ -122,6 +128,11 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   - Anything about codes, passwords, sign-in links or PINs is refused before it's saved. The list is `DENY` in `drafts-core.js`, with a copy in
     `MailRules.java` and another in the Gmail script. Change all three; `test/deny-vectors.json` is what all three are tested with.
   - Drafts are left out of backups on purpose. "Delete all drafts" really deletes them, with a few seconds to undo.
+- Music, hobbies and the laptop (`hobby-core.js`, `hobby.js`, `laptop.js`, `spotify.js`; guide: `docs/integrations-wave2.md`) are all off until
+  switched on in `settings.hob` (or, for ActivityWatch and Spotify's web service, in this browser). `hobby` = `{ s: { source: { at, from, to, u } },
+  life }` and `hobby/months/<yyyy-mm>` = one packed text for each source: read and write them with `HB.unpack` and `HB.join`. They're drawn by
+  `hbCard`, `swCard` and `awCard` (Review), `hobbyInsights` (Patterns), `awFocusHTML` (Focus) and `hobbySetHTML` (Settings).
+  Never save or count what `spotify.js` shows: Spotify's rules forbid it.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
   phone app with the step counter writes them. See "Steps" below.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.

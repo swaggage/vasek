@@ -53,7 +53,7 @@ function homeConnect(db, uid) {
   listen(HS.me, s => {
     if (notHere(s)) return;
     const x = s.data() || {}, cd = {}; for (const [id, c] of kept(x.cd)) if (dayOr(c.d)) cd[id] = Object.assign({}, c, { n: txtOr(c.n, 'Countdown'), t: timeOr(c.t) || '' }); // one without a real date can't be counted down to
-    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd }; S.meLoaded = true;
+    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd, exp: x.exp || {} }; S.meLoaded = true;
     if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
   });
 }
@@ -406,7 +406,7 @@ function homeCard(k) {
 const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard();
+  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard() + labHome();
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone', 'steps'].includes(k);
     let run = 0;
@@ -626,7 +626,7 @@ function insights() {
         viz: vizCmp([[mn(ym), sa, gbp(sa, true)], [mn(pm) + ' by now', sb, gbp(sb, true)]], COLORS.mint) });
     }
   }
-  sleepInsights(out); INC = out; INT = Date.now(); return out;
+  sleepInsights(out); hobbyInsights(out); INC = out; INT = Date.now(); return out;
 }
 function insightsHTML() {
   const L = insights();
@@ -709,7 +709,7 @@ function srGo(v) {
   if (isCal(v)) return go(v, todayStr());
   if (v === 'focus') return go('focus');
   if (v === 'wrev') return openWR();
-  if (['habits', 'routines', 'settings', 'hedit', 'drafts', 'wx', 'steps'].includes(v)) return openSheet(v);
+  if (['habits', 'routines', 'settings', 'hedit', 'drafts', 'wx', 'steps', 'hob'].includes(v)) return openSheet(v);
   lifeGo(v);
 }
 

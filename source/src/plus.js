@@ -92,7 +92,7 @@ function tagsCard(d) {
 function reviewPageHTML() {
   const t = S.rvt || 'week';
   let h = `<div class="seg rvseg" role="group" aria-label="Review">${[['week', 'This week'], ['patterns', 'Patterns'], ['year', 'Year']].map(([k, l]) => `<button data-act="rv-t" data-v="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>`;
-  if (t === 'patterns') return h + (areaOn('sleep') ? tagsCard(todayStr()) : '') + insightsHTML();
+  if (t === 'patterns') return h + (areaOn('sleep') ? tagsCard(todayStr()) : '') + expCard() + insightsHTML();
   if (t === 'year') {
     if (!S.year) S.year = +todayStr().slice(0, 4);
     return h + `<div class="rvy"><button class="ib" data-act="rv-y" data-v="-1" aria-label="Previous year">${I.left}</button><b class="num">${S.year}</b><button class="ib" data-act="rv-y" data-v="1" aria-label="Next year"${S.year >= +todayStr().slice(0, 4) ? ' disabled' : ''}>${I.chev}</button></div>` + yearHTML();
@@ -127,7 +127,7 @@ function weekReviewHTML() {
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
-  h += '</div>' + scarfCard();
+  h += '</div>' + scarfCard() + hbCard() + swCard() + awCard();
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');

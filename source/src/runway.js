@@ -88,7 +88,7 @@ function rwRow(c) {
   if (P && P.over >= 15) B.push(`<button class="btn" data-act="cd-edit" data-v="${id}">${T2('Change the plan', 'Изменить план')}</button>`);
   const over = s.done >= c.h;
   return `<div class="rwy">${trailHTML(c, s.T.filter(t => !s.clash.includes(t) || t.done), true)}<p class="rwy-s"><b class="num">${T2(`${hm(s.done)} of ${hm(c.h)} done`, `${hm(s.done)} из ${hm(c.h)}`)}</b>${over ? '. ' + T2('That’s all of it. Rest well before the day.', 'Всё готово. Отдохни перед этим днём.') : nx ? `. ${T2('Next: ', 'Дальше: ')}<button class="lnk" data-act="rw-day" data-v="${nx.date}">${rwAt(nx)}</button>` : ''}</p>` +
-    (say && !over ? `<div class="rwy-w"><p>${say}</p>${B.length ? `<div class="row2">${B.join('')}</div>` : ''}</div>` : '') + '</div>';
+    (say && !over ? `<div class="rwy-w"><p>${say}</p>${B.length ? `<div class="row2">${B.join('')}</div>` : ''}</div>` : '') + recRow(c) + '</div>';
 }
 
 /* ---------- in the countdown's sheet ---------- */

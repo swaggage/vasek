@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dingus: pick a new look</title>
+<meta name="claude:search" content="Three new looks for the Dingus planner app, compared side by side on Home, Sleep and Money, and four features to try: a day dial, a night sky, a lion's den and a money river. Each says how big the job is and what it does to the battery.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS nunito unbounded*/
+/*KIT.CSS*/
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.top .hd{margin:0;flex:1 1 280px}
+section{margin-top:34px}
+.lead{color:var(--mut);max-width:62ch;margin:6px 0 16px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+.cmp button,.cmp div.im{display:block;width:100%;text-align:left;border-radius:14px;overflow:hidden;background:#190911;transition:transform .16s var(--eo)}
+.cmp button:active{transform:scale(.985)}
+.cmp img,.ft img{display:block;width:100%;height:auto}
+.cmp figcaption{font-weight:800;margin-top:8px;line-height:1.25}.cmp figcaption span{display:block;color:var(--mut);font-weight:600;font-size:14px}
+.cmp.wide{grid-template-columns:1fr}
+.looks{display:grid;gap:14px;margin-top:26px}
+.lk{padding:20px;border-radius:22px;background:var(--s1)}
+.lk h3,.ft h3{font:700 19px/1.2 Unbounded,sans-serif;letter-spacing:-.01em}
+.lk p{margin:8px 0 0}
+dl{display:grid;gap:12px;margin:16px 0 18px}
+dt{font-weight:800}dt b{color:var(--acc);font-weight:800}
+dd{color:var(--mut);font-size:15px}
+.fts{display:grid;gap:14px}
+.ft{border-radius:22px;background:var(--s1);overflow:hidden;display:grid;align-content:start}
+.ft>button{display:block;width:100%;background:#190911}
+.ft>div{padding:18px 20px 20px}.ft p{margin-top:8px}
+.view{position:fixed;inset:0;z-index:50;background:#190911;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--s1);min-height:58px;overflow-x:auto}
+.bar .seg{flex-wrap:nowrap;flex:none}.bar .sp{flex:1}.bar .btn{flex:none}
+.stage{position:relative;overflow:hidden;display:grid;place-items:center}
+.stage iframe{border:0;background:#190911;transform-origin:0 0;position:absolute}
+.only-l{display:none}
+@media (min-width:700px){.cmp{grid-template-columns:repeat(4,minmax(0,1fr))}.cmp.wide{grid-template-columns:repeat(2,minmax(0,1fr))}.fts{grid-template-columns:repeat(2,minmax(0,1fr))}.only-l{display:inline-flex}}
+@media (min-width:1000px){.looks{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.lk{padding:24px;display:grid;grid-template-rows:auto auto 1fr auto}.fts{gap:18px}.cmp{gap:18px}.only-p{display:none}}
+</style></head>
+<body class="now"><div class="page" id="page"></div>
+<div class="view" id="view" role="dialog" aria-modal="true" hidden><div class="bar" id="bar"></div><div class="stage" id="stage"><iframe id="fr" title=""></iframe></div></div>
+<script>
+{
+/*KIT.JS*/
+const LOOK = [
+  { k: 'concept-a', l: 'A', n: ['Paper savanna', 'Бумажная саванна'], s: ['Layers you could pick up', 'Слои, которые хочется взять в руки'],
+    d: ['Each screen is a landscape cut from paper, and the landscape is the information. On Home the hill is your energy, the flags are your tasks and the lion stands at the time it is now.', 'Каждый экран это пейзаж из бумаги, и сам пейзаж показывает данные. На Главной холм это твоя энергия, флажки это задачи, а лев стоит там, где сейчас время.'],
+    e: [['Large', 'Большая работа'], ['A scene has to be drawn for every screen, on top of the new colours, letters and panels.', 'Для каждого экрана нужна своя сцена, плюс новые цвета, шрифты и панели.']],
+    b: [['Very low', 'Почти не тратит'], ['The scene rises once when you open a screen, for under a second. After that it is a still picture.', 'Сцена поднимается один раз при открытии, меньше секунды. Дальше это неподвижная картинка.']] },
+  { k: 'concept-b', l: 'B', n: ['The watch', 'Часы'], s: ['A proper instrument', 'Настоящий прибор'],
+    d: ['One big dial on each screen, made like a good watch. The hand is now, the small dials are money and focus, and the cat sleeps in the moon window.', 'На каждом экране один большой циферблат, как у хороших часов. Стрелка это сейчас, малые циферблаты это деньги и фокус, а кот спит в окошке луны.'],
+    e: [['Medium to large', 'Средняя или большая'], ['Your Day Dial is already halfway there. Screens without a natural dial, such as Shopping, would only get the plates and buttons.', 'Твой циферблат дня уже половина дела. Экраны без циферблата, например Покупки, получат только панели и кнопки.']],
+    b: [['Very low', 'Почти не тратит'], ['The hand swings into place once, then moves one step a minute while the screen is open.', 'Стрелка один раз встаёт на место, потом сдвигается раз в минуту, пока экран открыт.']] },
+  { k: 'concept-c', l: 'C', n: ['Highlighter', 'Маркер'], s: ['Dingus just tells you', 'Dingus просто говорит'],
+    d: ['Dark, quiet and mostly words. Each screen says one sentence and runs a marker over the parts that matter. Ticking something off draws the marker across it. The lion and cat are single pen lines.', 'Тёмный, спокойный, почти одни слова. Каждый экран говорит одну фразу и выделяет главное маркером. Отмечаешь дело, и по нему проходит маркер. Лев и кот нарисованы одной линией.'],
+    e: [['Medium', 'Средняя работа'], ['The least to draw. The work is in writing sentences that stay right for every situation, in both languages.', 'Рисовать меньше всего. Главное это фразы, верные в любой ситуации и на двух языках.']],
+    b: [['Lowest of the three', 'Меньше всех'], ['Flat colour and text. The marker draws once and stops.', 'Ровный цвет и текст. Маркер проходит один раз и всё.']] },
+];
+const FEAT = [
+  { k: 'day-dial-v2', n: ['Day Dial v2', 'Циферблат дня 2'], d: ['Drag round the day to see the light, cloud and UV at any hour. The bedside button dims it to a night clock.', 'Крути день по кругу и смотри свет, облака и УФ в любой час. Ночная кнопка превращает его в тусклые часы.'],
+    e: [['Medium', 'Средняя работа'], ['It replaces the dial you have. It needs the weather feature, which is a separate draft.', 'Заменит нынешний циферблат. Нужна погода, она в отдельном черновике.']],
+    b: [['Low', 'Низкий'], ['Only redraws while you drag, and once a minute otherwise. Weather is off until you turn it on.', 'Перерисовывается, только когда крутишь, и раз в минуту. Погода выключена, пока не включишь.']] },
+  { k: 'night-sky-v2', n: ['Night Sky v2', 'Ночное небо 2'], d: ['Four weeks of nights as stars. Higher means earlier to bed and brighter means better rested. Tap one for its card, or show only weekdays or weekends.', 'Четыре недели ночей как звёзды. Выше значит раньше лёг, ярче значит лучше отдохнул. Нажми на звезду, или покажи только будни или выходные.'],
+    e: [['Small', 'Небольшая работа'], ['Uses the sleep you already log, and replaces the sky you have.', 'Берёт сон, который ты уже записываешь, и заменяет нынешнее небо.']],
+    b: [['Very low', 'Почти не тратит'], ['Still until you tap it.', 'Неподвижно, пока не нажмёшь.']] },
+  { k: 'gerald-den', n: ['Saint Gerald and Your den', 'Святой Джеральд и логово'], d: ['Saint Gerald the cat, at home. The room follows what you are doing: resting, asleep, focusing or just back from the gym.', 'Кот Святой Джеральд у себя дома. Комната меняется вместе с тобой: отдых, сон, фокус или после зала.'],
+    e: [['Medium', 'Средняя работа'], ['The room is drawn. The work is linking it to sleep, focus and gym, and finding it a home in the app.', 'Комната нарисована. Осталось связать её со сном, фокусом и залом и найти ей место.']],
+    b: [['Low', 'Низкий'], ['He breathes for about 20 seconds, then everything stops until you touch it. With reduced motion on he never moves.', 'Он дышит около 20 секунд, потом всё замирает до касания. При отключённой анимации не двигается совсем.']] },
+  { k: 'money-river-v2', n: ['Money River v2', 'Река денег 2'], d: ['Follow the money from what came in to what is safe to spend. Tap a stream to light it up, or leave something out and watch the daily amount change.', 'Проследи путь денег от дохода до суммы, которую можно тратить. Нажми на ручей, или убери покупку и смотри, как меняется сумма на день.'],
+    e: [['Medium', 'Средняя работа'], ['It also takes the shopping list off your safe amount, which Dingus does not do today, so that number would drop a little.', 'Ещё вычитает список покупок, чего Dingus сейчас не делает, так что сумма станет чуть меньше.']],
+    b: [['Low', 'Низкий'], ['The water moves briefly when you tap, then stops.', 'Вода движется недолго после касания и замирает.']] },
+];
+const ALL = [...LOOK, ...FEAT], t2 = a => T(a[0], a[1]); let scr = 'home', wide = false, cur = null, size = innerWidth >= 1000 ? 'l' : 'p', back = null;
+const facts = x => `<dl><div><dt>${T('Build effort: ', 'Сложность: ')}<b>${t2(x.e[0]).toLowerCase()}</b></dt><dd>${t2(x.e[1])}</dd></div><div><dt>${T('Battery: ', 'Батарея: ')}<b>${t2(x.b[0]).toLowerCase()}</b></dt><dd>${t2(x.b[1])}</dd></div></dl>`;
+const seg = (id, L, on, lab) => `<div class="seg" role="group" aria-label="${lab}">${L.map(([k, l]) => `<button data-${id}="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
+const SC = () => [['home', T('Home', 'Главная')], ['sleep', T('Sleep', 'Сон')], ['money', T('Money', 'Деньги')]], SZ = () => [['p', T('Phone', 'Телефон')], ['l', T('Laptop', 'Ноутбук')]];
+const shot = (k, s, w) => `<img src="shots/${k}${s ? '-' + s : ''}-${w ? 'laptop' : 'phone'}.webp" width="${w ? 1366 : 390}" height="${w ? 768 : 844}" alt="">`;
+function paint() {
+  $('#page').innerHTML = `<div class="top"><header class="hd"><img src="__LION__" alt=""><div><h1>${T('Pick a new look', 'Выбери новый вид')}</h1><p>${T('Drafts to try. Nothing here has changed Dingus.', 'Черновики для пробы. В Dingus ничего не изменилось.')}</p></div></header>${seg('lang', [['en', 'English'], ['ru', 'Русский']], RU ? 'ru' : 'en', T('Language', 'Язык'))}</div>
+  <section><h2>${T('Three looks, next to today’s', 'Три варианта рядом с нынешним')}</h2><p class="lead">${T('Tap a picture to use it. All the numbers are made up.', 'Нажми на картинку, чтобы попробовать. Все числа выдуманы.')}</p>
+  <div class="tools">${seg('scr', SC(), scr, T('Screen', 'Экран'))}${seg('wide', SZ(), wide ? 'l' : 'p', T('Size', 'Размер'))}</div>
+  <div class="cmp${wide ? ' wide' : ''}"><figure><div class="im">${shot('today', scr, wide)}</div><figcaption>${T('Dingus today', 'Dingus сейчас')}</figcaption></figure>${LOOK.map(x => `<figure><button data-open="${x.k}" aria-label="${T('Try ', 'Попробовать: ')}${x.l}, ${t2(x.n)}">${shot(x.k, scr, wide)}</button><figcaption>${x.l}. ${t2(x.n)}<span>${t2(x.s)}</span></figcaption></figure>`).join('')}</div>
+  <div class="looks">${LOOK.map(x => `<article class="lk"><h3>${x.l}. ${t2(x.n)}</h3><p>${t2(x.d)}</p>${facts(x)}<button class="btn pri" data-open="${x.k}">${T('Try ', 'Попробовать ')}${x.l}</button></article>`).join('')}</div></section>
+  <section><h2>${T('Four features to try', 'Четыре функции для пробы')}</h2><p class="lead">${T('These wear today’s look, and would be redrawn to match whichever one you pick.', 'Они в нынешнем стиле и будут перерисованы под тот вид, который ты выберешь.')}</p>
+  <div class="fts">${FEAT.map(x => `<article class="ft"><button data-open="${x.k}" aria-label="${T('Try ', 'Попробовать: ')}${t2(x.n)}">${shot(x.k, '', true)}</button><div><h3>${t2(x.n)}</h3><p>${t2(x.d)}</p>${facts(x)}<button class="btn pri" data-open="${x.k}">${T('Try it', 'Попробовать')}</button></div></article>`).join('')}</div></section>
+  <section><p class="note">${T('Whatever you pick would reach your phone and laptop by itself. None of it needs a new phone build.', 'Всё, что выберешь, само появится на телефоне и ноутбуке. Новая сборка для телефона не нужна.')}</p></section>`;
+  if (cur) bar();
+}
+function bar() {
+  const L = LOOK.some(x => x.k === cur.k), i = ALL.indexOf(cur); $('#fr').title = t2(cur.n);
+  $('#bar').innerHTML = `<button class="btn" data-close>${T('Back', 'Назад')}</button>${L ? seg('open', LOOK.map(x => [x.k, x.l]), cur.k, T('Look', 'Вид')) : ''}<b class="only-l">${t2(cur.n)}</b><span class="sp"></span>${seg('size', SZ(), size, T('Size', 'Размер'))}<span class="only-l">${seg('lang', [['en', 'EN'], ['ru', 'RU']], RU ? 'ru' : 'en', T('Language', 'Язык'))}</span>`;
+}
+function fit() { // a phone or laptop screen, shrunk only if it does not fit
+  const s = $('#stage'), f = $('#fr'), W = s.clientWidth, H = s.clientHeight, real = innerWidth < 1000; let w, h, z = 1;
+  if (size === 'l') { w = real ? 1366 : Math.max(W, 1000); h = real ? 768 : H; } else { w = real && W < 600 ? W : 390; h = real && W < 600 ? H : 844; }
+  z = Math.min(1, W / w, H / h); const m = z < 1 && size === 'p' ? .97 : 1; z *= m; Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: `scale(${z})`, left: Math.max(0, (W - w * z) / 2) + 'px', top: Math.max(0, (H - h * z) / 2) + 'px', borderRadius: size === 'p' && !(real && W < 600) ? '28px' : 0 });
+}
+function open(k) { const was = cur; cur = ALL.find(x => x.k === k); if (!cur) return; if (!was) back = document.activeElement; $('#view').hidden = false; document.body.style.overflow = 'hidden'; $('#page').inert = true; bar(); fit(); const L = LOOK.includes(cur), lang = RU ? 'ru' : 'en', f = $('#fr').cloneNode(); f.src = `${k}.html#${L ? scr + '-' : ''}${lang}`; $('#fr').replaceWith(f); if (location.hash !== '#' + k) history[was ? 'replaceState' : 'pushState'](null, '', '#' + k); $(was && L ? '[data-open][aria-pressed=true]' : '[data-close]', $('#bar')).focus(); }
+function close() { if (!cur) return; cur = null; $('#view').hidden = true; document.body.style.overflow = ''; $('#page').inert = false; $('#fr').src = 'about:blank'; paint(); if (back) { const b = $(`#page [data-open="${back.dataset.open}"]`); if (b) b.focus(); } }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.scr) { scr = d.scr; paint(); $(`[data-scr=${scr}]`).focus(); }
+  if (d.wide) { wide = d.wide === 'l'; paint(); $(`[data-wide=${d.wide}]`).focus(); }
+  if (d.lang) { const v = !!cur; setLang(d.lang === 'ru'); $('#fr').contentWindow.postMessage({ dingus: 'lang', ru: RU }, '*'); $((v ? '#bar ' : '#page ') + `[data-lang=${d.lang}]`).focus(); }
+  if (d.open) open(d.open); if ('close' in d) { history.pushState(null, '', '#'); close(); }
+  if (d.size) { size = d.size; bar(); fit(); $(`[data-size=${size}]`).focus(); }
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && cur) { history.pushState(null, '', '#'); close(); } });
+addEventListener('popstate', () => { const k = location.hash.slice(1); if (ALL.some(x => x.k === k)) open(k); else close(); });
+addEventListener('message', e => { if (e.data && e.data.dingus === 'at' && ['home', 'sleep', 'money'].includes(e.data.s)) scr = e.data.s; });
+addEventListener('resize', () => { if (cur) fit(); });
+onLang.push(paint); setLang(RU); { const k = location.hash.slice(1); if (ALL.some(x => x.k === k)) open(k); }
+}
+</script></body></html>

@@ -15,7 +15,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `planner/routines/<id>` | One routine and its steps | `putRoutine` (app.js) | whole document |
 | `focus` | The session running now. Not in backups | `app.js` | whole document |
 | `focuslog` | `days` (minutes by session), `tags`, `at` (35 days) | `logFocus` (app.js) | only what changed |
-| `me` | `days`, `weeks`, `cd` (countdowns) | `saveMe` (home.js) | merge |
+| `me` | `days`, `weeks`, `cd` (countdowns), `exp` (two-week experiments) | `saveMe` (home.js) | merge |
 | `money` | `bal`, `pay`, `subs`, `learn`, `goals`, `buys`, `subNo`; or `lock` and `e` when encrypted | `saveMoney` (life.js) | merge |
 | `money/months/<yyyy-mm>` | `tx`; or `e` when encrypted | `putTx`, `dropTx`, `txMove` (life.js) | merge |
 | `shop` | `items`, `hist`, `cat`, `cards`, `usual` | `saveShop` (life.js) | merge |
@@ -27,7 +27,10 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
 | `steps/days/<yyyy-mm-dd>` | `date`, `count`, `source`, `updatedAt` | `stepsPull` (steps.js), and the phone app itself (`StepsCloud.java`) if switched on | whole document |
+| `recall/decks/<countdown id>` | `cards`: `title` (the question), `notes` (the answer) and when it's next due | `recall.js`, only while switched on | merge |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
+| `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |
+| `hobby/months/<yyyy-mm>` | One packed text for each service | `hbPut` (hobby.js) | merge |
 
 - In merged documents a deleted entry becomes `null`, because a merge can't remove a key. Read lists through `kept()`.
 - Money is in whole pence. Dates are `yyyy-mm-dd`, times `HH:MM`, moments in milliseconds.
@@ -95,6 +98,8 @@ The fingerprint or Windows Hello lock is separate. It hides Money on screen on o
 | `dingus-lock` (IndexedDB) | The Money keys | Can't be exported |
 | `dingus-copies` (IndexedDB) | Weekly and "before a big change" copies, last 4 of each | AES-GCM, with a key that can't be exported |
 | Firebase sign-in (IndexedDB) | The Google session | The browser |
+| `localStorage`, `dingus.sp` | Spotify sign-in, only if switched on. Can only read recent songs | Nothing |
+| `localStorage`, `dingus.aw` | ActivityWatch switch and optional key | Nothing |
 | `localStorage`, `vasek.*` | Small choices for this device | Nothing; holds no Money figures |
 | Phone: `AlarmStore` | Alarms, reminders, widget text | The app's private storage |
 | Phone: `BankStore` | Card payments waiting to be logged | AES-256-GCM, key in the Android Keystore |

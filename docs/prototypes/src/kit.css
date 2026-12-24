@@ -1,0 +1,33 @@
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+svg{display:block}
+.num{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+:root{--eo:cubic-bezier(.23,1,.32,1);--eio:cubic-bezier(.77,0,.175,1);--ed:cubic-bezier(.32,.72,0,1)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity,color,background-color,border-color,fill,stroke!important}}
+/* the four feature prototypes keep today's Dingus look, so only the feature itself is new */
+.now{--bg:#2B111C;--s1:#3A1726;--s2:#4B2033;--s3:#5E2B42;--line:rgba(255,214,200,.12);--ink:#FFF1E8;--mut:#E6C2BC;--dim:#C9A19D;--acc:#FFC23D;--on:#2B111C;--mint:#5CE1C0;--lav:#B79BFF;--sky:#5DB9F0;--rose:#FF7D93;
+  background:var(--bg);color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif}
+.now .page{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+.now .hd{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.now .hd img{width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 2px var(--acc)}
+.now h1{font:700 22px/1.12 Unbounded,sans-serif;letter-spacing:-.01em;text-wrap:balance}
+.now .hd p{color:var(--mut);font-size:14px;margin-top:3px}
+.now h2{font:700 16px/1.25 Unbounded,sans-serif;letter-spacing:-.01em}
+.now .big{font:700 34px/1.05 Unbounded,sans-serif;letter-spacing:-.02em}
+.now .btn{min-height:44px;padding:0 18px;border-radius:14px;background:var(--s2);font-weight:800;font-size:15px;transition:background-color .15s,transform .14s var(--eo)}
+.now .btn:active{transform:scale(.97)}
+.now .btn.pri,.now .btn[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.now .seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:16px;background:rgba(20,5,12,.38)}
+.now .seg button{min-height:44px;padding:0 14px;border-radius:12px;font-weight:800;font-size:14px;color:var(--mut);transition:background-color .15s,color .15s}
+.now .seg button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.now .note{color:var(--mut);font-size:13.5px;line-height:1.5;max-width:68ch}
+.now :focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+@media (hover:hover) and (pointer:fine){.now .btn:hover{background:var(--s3)}.now .btn.pri:hover,.now .btn[aria-pressed=true]:hover{background:#FFD068}}
+@media (min-width:900px){.now .page{padding:26px 32px 48px}.now h1{font-size:30px}}

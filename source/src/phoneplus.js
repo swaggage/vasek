@@ -30,6 +30,7 @@ function hfGap(f, now) { if (f.pausedAt && !f.end) (f.gaps = f.gaps || []).push(
 function hfLook() { const f = S.focus, st = fstate(f); if (st && st.phase !== 'work') hfDone(f); } // it ended while Dingus was closed
 async function hfDone(f) { // the focus part of a session is over
   if (!f.end) f.end = f.mode === 'flow' ? Date.now() : Math.min(Date.now(), f.startedAt + f.work * 60000); // kept, because pausing or skipping the break moves startedAt
+  awFocus(f); // which apps were in front on the laptop (laptop.js)
   if (!S.pp || !S.pp.focus.on || (S.hf && S.hf.id === f.id) || Date.now() - f.end > 864e5) return; // Android forgets old records, and "no other apps" would be wrong
   const from = f.began || f.startedAt, to = f.end, pauses = f.gaps || [];
   const mins = Math.round((to - from - pauses.reduce((a, g) => a + g.e - g.s, 0)) / 60000);
