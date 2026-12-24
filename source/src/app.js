@@ -110,7 +110,7 @@ window.__vasekTL = TL; // read by the automated layout tests
 window.__vasekT = { get S() { return S; }, get SND() { return SND; }, sound: (k, v) => soundPlay(k, v), stop: () => soundStop(true), useCtx: x => { ac = x; }, add: () => openAdd(), go: v => v === 'home' ? tabGo('home') : v === 'focus' ? go('focus') : v === 'life' ? lifeGo(null) : go(v, todayStr()) }; // and by the sound and layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
   view: window.__VASEK_START || 'home', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -575,7 +575,6 @@ function fstate(f, now = Date.now()) {
 }
 const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s / 60)) + ':' + V.pad(s % 60); };
 const hm = m => RUON ? (m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '')) : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
-const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
 const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: !NATIVE, /* on the phone the timer runs with the screen off */ focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
 function draft() {
@@ -628,7 +627,6 @@ function loopBuf(c, key, secs, fill) {
   }
   return (SBUF[key] = buf);
 }
-const fillWhite = t => { for (let i = 0; i < t.length; i++) t[i] = Math.random() * 2 - 1; };
 const fillPink = t => { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; for (let i = 0; i < t.length; i++) { const w = Math.random() * 2 - 1;
   b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
   t[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; } };
@@ -1053,15 +1051,6 @@ function monthHTML() {
 }
 
 /* ---------- Year: a heatmap of what got done (TickTick's year view) ---------- */
-function doneByDay() {
-  const out = {}, add = d => { if (d) out[d] = (out[d] || 0) + 1; };
-  for (const t of S.tasks.values()) {
-    if (t.repeat) Object.keys(t.doneDates || {}).forEach(add);
-    else if (t.done) add(t.date || (t.doneAt ? V.ymd(new Date(t.doneAt)) : null));
-  }
-  for (const x of S.habits.values()) Object.keys(x.doneDates || {}).forEach(add);
-  return out;
-}
 function yearHTML() {
   const y = S.year, td = todayStr(), M = yearMetric(S.ymet), D = M.D;
   let total = 0, cnt = 0, best = null;
@@ -1076,7 +1065,6 @@ function yearHTML() {
   }
   return h + '</div><div class="ylegend"><span>Less</span><i class="yd l0"></i><i class="yd l1"></i><i class="yd l2"></i><i class="yd l3"></i><i class="yd l4"></i><span>More</span></div></section>';
 }
-const mseg = v => `<div class="seg mseg" role="group" aria-label="Month or year"><button data-act="mview" data-v="month" aria-pressed="${v === 'month'}">Month</button><button data-act="mview" data-v="year" aria-pressed="${v === 'year'}">Year</button></div>`;
 
 /* ---------- search (TickTick's quick search) ---------- */
 function searchHTML() {
@@ -1707,7 +1695,6 @@ document.addEventListener('click', e => {
     }
     case 'jump': go(S.view, todayStr()); break;
     case 'openday': go('day', b.dataset.d); break;
-    case 'mview': if (v === 'year') go('year', (S.month || todayStr()) + '-01'); else { S.month = S.view === 'year' ? (S.year === +todayStr().slice(0, 4) ? todayStr().slice(0, 7) : S.year + '-01') : S.month; S.view = 'month'; render(); } break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
@@ -1981,7 +1968,7 @@ function tick() {
   // a new minute since the page was drawn: redraw it, so every time and countdown on it is right
   if (TIMEVIEWS.includes(S.view) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000) && calmForRedraw()) render();
   if (typeof arcTick === 'function') arcTick();
-  lifeDaily(); homeTick();
+  lifeDaily();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
@@ -2044,7 +2031,7 @@ boot();
 (function freshen() {
   const want = '__BUILD__'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
-  if (have === want) return;
+  if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
   const sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))) : Promise.resolve();
   const cs = window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve();
