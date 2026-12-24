@@ -9,6 +9,7 @@ OUT = pathlib.Path('app-check'); OUT.mkdir(exist_ok=True)
 REPORT = []
 def log(*a):
     s = ' '.join(str(x) for x in a); print(s, flush=True); REPORT.append(s)
+    (OUT / 'report.txt').write_text('\n'.join(REPORT))  # as it goes, so a run that is cut off still leaves its report
 def adb(*a):
     return subprocess.run(['adb', *a], capture_output=True, text=True, timeout=120).stdout
 def shot(name):
@@ -54,8 +55,17 @@ log(adb('install', '-r', apk).strip())
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
 adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000')
 adb('logcat', '-c')
+for i in range(40):  # a phone that has just started has no internet yet, and Dingus needs it the first time it opens
+    if 'VALIDATED' in ''.join(l for l in adb('shell', 'dumpsys', 'connectivity').split('\n') if 'NetworkAgentInfo{' in l): break
+    time.sleep(3)
+log('internet on the test phone after about', i * 3, 's')
 log(adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity').strip().replace('\n', ' | '))
 time.sleep(25)
+for i in range(8):
+    if not any('offline.html' in p.get('url', '') for p in pages()): break
+    log('Dingus says "No connection": pressing Try again'); ev('offline.html', "(document.querySelector('button').click(), 'pressed')"); time.sleep(15)
+else:
+    log('STOPPED: the test phone never got online, so nothing was tested'); shot('1_open.png'); sys.exit(0)
 shot('1_open.png'); log('on screen:', top())
 log('pages:', [p.get('url') for p in pages()])
 log('native app:', ev('github.io', 'String(window.Capacitor && Capacitor.isNativePlatform())'))
@@ -309,14 +319,16 @@ log(ev('github.io', "closeSheet(), 'closed'"))
 def check_scan():
     log('scan button on the Food page:', ev('github.io', "(lifeGo('food'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.sc-pg') || {}).innerText || 'no button')"))
     adb('logcat', '-c'); ev('github.io', "(foodAct('sc-go'), 'started')")
-    for i in range(40):  # the first time, Google downloads its scanner
+    t0 = time.time()
+    while True:  # the first time, Google downloads its scanner
         time.sleep(5); t = top(); st = '' if PKG not in t else str(ev('github.io', "JSON.stringify((__vasekT.S.fadd || {}).sc || null)"))
         if PKG not in t: break
         if 'fail' in st:
-            log('  after', (i + 1) * 5, 's:', st)
-            if i > 30: break
+            log('  after', round(time.time() - t0), 's:', st)
+            if time.time() - t0 > 240: break
             time.sleep(20); ev('github.io', "(foodAct('sc-go'), 'again')")
-    log('scanner after', (i + 1) * 5, 's, on screen:', t, st); shot('27_scanner.png')
+        elif time.time() - t0 > 330: break
+    log('scanner after', round(time.time() - t0), 's, on screen:', t, st); shot('27_scanner.png')
     log('  Google Play services here:', ' '.join(re.findall(r'versionName=\S+', adb('shell', 'dumpsys', 'package', 'com.google.android.gms'))[:1]))
     log('  what Google logged:', '\n'.join([l for l in adb('logcat', '-d').split('\n') if re.search(r'moduleinstall|ModuleInstall|barcode_ui|CodeScanner|code_scanner|mlkit', l, re.I)][:25])[:3500] or 'nothing')
     if PKG not in t: adb('shell', 'input', 'keyevent', '4'); time.sleep(3); log('after Back:', top())
@@ -378,4 +390,3 @@ errs = [l for l in adb('logcat', '-d').split('\n') if PKG in l and (' E ' in l o
 am = [l for l in adb('logcat', '-d').split('\n') if PKG in l and ('ActivityManager' in l or 'ActivityTaskManager' in l) and any(w in l for w in ('Killing', 'died', 'Force', 'finish', 'START'))]
 log('activity log:', '\n'.join(am[-25:]) or 'none')
 log('app errors:', '\n'.join(errs[:40]) or 'none')
-(OUT / 'report.txt').write_text('\n'.join(REPORT))

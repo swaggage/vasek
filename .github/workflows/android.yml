@@ -99,7 +99,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: python android-app/scripts/smoke.py app-debug.apk || true
       - name: Save the results
         if: always()
