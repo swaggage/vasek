@@ -25,6 +25,7 @@ eq('no exam day: no limit', SRS.answer({ q: 'x', s: 60, d: 3, last: '2027-01-01'
 // what's due
 const Q = { a: { q: 'new', at: 5 }, b: { q: 'late', s: 5, d: 5, last: '2027-01-01', due: '2027-01-03', n: 1, miss: 0 }, c: { q: 'shaky', s: 1, d: 5, last: '2027-01-01', due: '2027-01-04', n: 1, miss: 0 }, d: { q: 'later', s: 9, d: 5, last: T, due: '2027-01-12', n: 1, miss: 0 }, e: { q: 'finished', s: 9, d: 5, last: T, due: null, n: 3, miss: 0 }, f: { q: 'older new', at: 1 } };
 eq('due today: shakiest first, then new ones in the order they were added', SRS.due(Q, T).map(x => x.id), ['c', 'b', 'f', 'a']); eq('at most so many new ones a day', SRS.due(Q, T, 1).map(x => x.id), ['c', 'b', 'f']);
+eq('one forgotten a moment ago waits until the others are done', SRS.due({ ...Q, h: { q: 'h', s: .4, d: 8, last: T, due: T, n: 2, miss: 1, first: '2026-12-01' } }, T).map(x => x.id), ['c', 'b', 'f', 'a', 'h']);
 eq('new ones already started today use up the limit', SRS.due({ ...Q, g: { q: 'x', s: 2, d: 5, last: T, due: '2027-01-06', n: 1, miss: 0, first: T } }, T, 1).map(x => x.id), ['c', 'b']);
 eq('the exam moved: a card with no date left gets one', SRS.due({ e: { ...Q.e, last: '2027-01-01' } }, T, 10, '2027-03-01').map(x => x.id), []); eq('and it comes back when it would be forgotten', SRS.due({ e: { ...Q.e, last: '2027-01-01' } }, '2027-01-20', 10, '2027-03-01').map(x => x.id), ['e']);
 eq('new cards a day so all are seen by the eve', [SRS.pace(100, T, EX), SRS.pace(3, T, EX), SRS.pace(5, '2027-01-17', EX), SRS.pace(0, T, EX)], [15, 5, 5, 5]);

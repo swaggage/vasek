@@ -65,7 +65,7 @@ function evRows() {
   if (f && P.trip == null) out.push(hrow(lico('bus'), T2('How long does it take to get there?', 'Сколько туда добираться?'), T2('Set it once and Dingus works out when to leave.', 'Укажи один раз, и Dingus посчитает, когда выходить.'), `<div class="row2">${btn('ev-trip', T2('Set travel time', 'Указать время в пути'))}</div>`));
   else if (f && P.trip > 0) {
     const on = lvOn(d, f), t = V.fromMin(P.leave);
-    out.push(hrow(on ? CHECK : lico('bus'), T2('Leave by ', 'Выйти до ') + t, on ? T2(`Your phone reminds you 10 minutes before, at ${V.fromMin(P.leave - 10)}.`, `Телефон напомнит за 10 минут, в ${V.fromMin(P.leave - 10)}.`) : T2(`${hm(P.trip)} on the way.`, `${hm(P.trip)} в пути.`),
+    out.push(hrow(on ? CHECK : lico('bus'), T2('Leave by ', 'Выйти до ') + t, on ? T2(`Your phone reminds you 10 minutes before, at ${V.fromMin(P.leave - 10)}.`, `Телефон напомнит за 10 минут, в ${V.fromMin(P.leave - 10)}.`) : T2(`${hm(P.trip)} on the way.`, `${hm(P.trip)} в пути.`) + tpHint(f),
       `<div class="row2">${on ? btn('ev-lvoff', T2('Don’t remind me', 'Не напоминать')) : btn('ev-lv', T2('Remind me to leave', 'Напомнить о выходе'))}${btn('ev-trip', T2('Travel time', 'Время в пути'))}</div>`));
   }
   const pn = payNow(), po = pn ? null : payOffer();
@@ -109,7 +109,7 @@ function tripHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${T2('Travel time', 'Время в пути')}</h2>${xBtn}</div><p class="sub"><span translate="no">${esc(f.l || f.n)}</span></p>` +
     `<div class="fld"><span class="lb">${T2('Getting there, door to door', 'Дорога от двери до двери')}</span>${pick('t', T.t, [10, 20, 30, 45, 60])}</div>` +
     `<div class="fld"><span class="lb">${T2('Getting ready, from the alarm', 'Сборы после будильника')}</span>${pick('prep', T.prep, [20, 30, 45, 60, 90])}</div>` +
-    (f.cal ? `<label class="tog"><input type="checkbox" id="trip-all"${T.all ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${T2('Use it for the whole calendar', 'Для всего календаря')}</b><small><span translate="no">${esc(f.cn)}</span></small></span></label>` : '') +
+    (f.cal ? `<label class="tog"><input type="checkbox" id="trip-all"${T.all ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${T2('Use it for the whole calendar', 'Для всего календаря')}</b><small><span translate="no">${esc(f.cn)}</span></small></span></label>` : '') + tpLinkRow(f) +
     `<p class="tsum">${T2(`Up at ${V.fromMin(Math.max(0, f.s - T.t - T.prep))}, leave by ${V.fromMin(Math.max(0, f.s - T.t))}, start at ${V.fromMin(f.s)}.`, `Подъём в ${V.fromMin(Math.max(0, f.s - T.t - T.prep))}, выход до ${V.fromMin(Math.max(0, f.s - T.t))}, начало в ${V.fromMin(f.s)}.`)}</p>` +
     `<div class="sh-f"><button class="btn" data-act="close">${T2('Cancel', 'Отмена')}</button><span class="sp"></span><button class="btn pri" data-act="trip-save">${T2('Save', 'Сохранить')}</button></div>`;
 }

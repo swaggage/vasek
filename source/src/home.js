@@ -52,7 +52,7 @@ function homeConnect(db, uid) {
   try { HS.me = db.doc('data/users/' + uid + '/me'); } catch (_) { return; }
   HS.me.onSnapshot(s => {
     const x = s.data() || {};
-    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd: x.cd || {} };
+    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd: x.cd || {}, exp: x.exp || {} };
     if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
   }, () => {});
 }
@@ -405,7 +405,7 @@ function homeCard(k) {
 const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard();
+  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard() + labHome();
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone', 'steps'].includes(k);
     let run = 0;

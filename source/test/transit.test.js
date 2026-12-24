@@ -16,7 +16,7 @@ const one = (std, etd, now) => { const x = TP.rail({ crs: 'RDG', trainServices: 
 eq('over midnight', one('23:58', '00:07', '2027-01-14T23:50:00Z'), ['2027-01-14T23:58', '2027-01-15T00:07']); eq('already tomorrow', one('00:20', 'On time', '2027-01-14T23:50:00Z'), ['2027-01-15T00:20', '2027-01-15T00:20']); eq('summer time: the board shows the UK clock', one('09:10', '09:15', '2027-07-01T08:00:00Z'), ['2027-07-01T08:10', '2027-07-01T08:15']); eq('a bad time is left out', one('later', 'On time', '2027-01-14T08:00:00Z'), undefined);
 
 // BODS says where buses are, not when they come
-const V = TP.where(X.bods, NOW, '21'); eq('only fresh ones, on your line, that are somewhere', V.map(v => [v.line, v.lat, v.lon, hm(v.at)]), [['21', 51.4553, -.9781, '08:00']]); eq('how far', Math.round(TP.km(51.4553, -.9781, 51.4418, -.9437) * 10) / 10, 2.8); eq('never offered as a time', 'ex' in V[0], false);
+const V = TP.where(X.bods, NOW, '21'); eq('only fresh ones, on your line, that are somewhere', V.map(v => [v.line, v.lat, v.lon, hm(v.at)]), [['21', 51.4553, -.9781, '08:00']]); eq('never offered as a time', 'ex' in V[0], false);
 
 // which one to get, and when to leave
 const at = s => Date.parse('2027-01-14T' + s + ':00Z'), P = (L, o) => { const r = TP.pick(L, { now: NOW, walk: 5, ride: 20, by: at('09:00'), ...o }); return [r.go && hm(r.go.ex ?? r.go.at), hm(r.leave), r.late, r.off.map(x => hm(x.at))]; };

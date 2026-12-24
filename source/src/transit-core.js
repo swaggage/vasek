@@ -39,7 +39,6 @@ const TP = (() => {
     return L.map(f => ({ line: clip(f('PublishedLineName') || f('LineRef'), 12), to: clip(f('DestinationName'), 60), lat: parseFloat(f('Latitude')), lon: parseFloat(f('Longitude')), at: when(f('RecordedAtTime')) }))
       .filter(v => isFinite(v.lat) && isFinite(v.lon) && Math.abs(v.lat) + Math.abs(v.lon) > .01 && v.at != null && now - v.at < 10 * M && v.at - now < 2 * M && same(v.line, line));
   }
-  function km(a, b, c, d) { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
 
   /* ---------- trains: the board only says "08:16", on the UK's clock ---------- */
   const UK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -70,6 +69,6 @@ const TP = (() => {
   const fault = s => s === 401 || s === 403 ? 'key' : s === 429 ? 'busy' : s === 400 || s === 404 ? 'stop' : 'down';
   const wait = (f, n = 1) => !f ? M : f === 'busy' ? 10 * M : f === 'down' ? Math.min(30, 2 ** n) * M : 60 * M; // how long to leave it before asking again
   const age = (at, now) => now < at - M || now - at > 10 * M ? 'gone' : now - at > 2 * M ? 'old' : 'live';
-  return { bus, where, rail, km, pick, ask, fault, wait, age, OK };
+  return { bus, where, rail, same, pick, ask, fault, wait, age, OK };
 })();
 if (typeof module !== 'undefined') module.exports = TP;

@@ -35,10 +35,11 @@ const SRS = (() => {
     let due = g === 1 ? today : day(num(today) + interval(m.s)); if (g > 1 && eve && due > eve) due = today < eve ? eve : null;
     return Object.assign({}, c, { s: +m.s.toFixed(6), d: +m.d.toFixed(6), last: today, due, n: (fresh ? 0 : c.n || 0) + 1, miss: (fresh ? 0 : c.miss || 0) + (g === 1 ? 1 : 0), first: fresh ? today : c.first || c.last });
   }
-  function due(cards, today, max = Infinity, exam = null) { // shakiest first, then new ones in the order they were added
+  function due(cards, today, max = Infinity, exam = null) { // shakiest first, then new ones in the order they were added, then the ones forgotten a moment ago
     const L = Object.entries(cards || {}).filter(([, c]) => c && c.q).map(([id, c]) => Object.assign({}, c, { id })), old = L.filter(c => { if (isNew(c)) return false; const d = dueOn(c, exam); return !!d && d <= today; });
     const r = c => recall(c.s, Math.max(0, gap(c.last, today))), left = Math.max(0, max - L.filter(c => !isNew(c) && c.first === today).length);
-    return old.sort((a, b) => r(a) - r(b) || a.id.localeCompare(b.id)).concat(L.filter(isNew).sort((a, b) => (a.at || 0) - (b.at || 0) || a.id.localeCompare(b.id)).slice(0, left));
+    const by = (a, b) => r(a) - r(b) || a.id.localeCompare(b.id), again = c => c.last === today;
+    return old.filter(c => !again(c)).sort(by).concat(L.filter(isNew).sort((a, b) => (a.at || 0) - (b.at || 0) || a.id.localeCompare(b.id)).slice(0, left), old.filter(again).sort((a, b) => a.n - b.n || by(a, b)));
   }
   const pace = (fresh, today, exam) => Math.max(5, Math.ceil(fresh / Math.max(1, Math.floor(gap(today, exam) / 2)))); // everything seen in the first half of the days left
   function forecast(cards, exam) { // the share that should come back on the day if you did nothing more
