@@ -617,9 +617,9 @@ const blankSet = () => ({ w: '', r: '', ok: false, pr: false });
 function gStart(pid) {
   if (S.glive) { lifeGo('gym'); return; }
   const P = pid && S.gym && S.gym.plans[pid];
-  const ex = P ? (P.ex || []).map(e => ({ x: e.x, rest: e.rest ?? exDef(e.x).rest, sets: Array.from({ length: Math.max(1, e.sets || 3) }, blankSet) })) : [];
+  const less = P && rdYes('gym') ? 1 : 0, ex = P ? (P.ex || []).map(e => ({ x: e.x, rest: e.rest ?? exDef(e.x).rest, sets: Array.from({ length: Math.max(1, (e.sets || 3) - less) }, blankSet) })) : [];
   S.glive = { id: newId(), n: P ? P.n : 'Workout', plan: P ? pid : null, s: Date.now(), ex, re: null, rt: 0 };
-  saveLive(); lifeGo('gym');
+  saveLive(); lifeGo('gym'); if (less) toast(T2('One set fewer on each exercise today', 'Сегодня в каждом упражнении на подход меньше'));
   if (!ex.length) setTimeout(() => openPick('live'), 150);
 }
 function gymHTML() { return S.glive ? liveHTML() : gymHomeHTML(); }
@@ -629,7 +629,7 @@ function gymHomeHTML() {
   let h = `<div class="card gstart"><button class="btn pri big wide" data-act="g-start">${lico('play')}Start an empty workout</button>` +
     `<div class="gweek">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = V.addDays(mon, i); return `<span class="gd${days.has(d) ? ' on' : ''}${d === td ? ' td' : ''}"><i>${days.has(d) ? I.check : ''}</i>${V.DAY_SHORT[i + 1].slice(0, 1)}</span>`; }).join('')}</div>` +
     `<p class="muted">${g.n ? plural(g.n, 'workout') + ' this week, ' + hm(g.mins) + ' in total.' : 'Nothing yet this week.'}</p></div>`;
-  h += gymPathHTML() + '<div class="gcols"><div><div class="card"><h2 class="ch">Your workouts</h2>';
+  h += rdBox('gym') + gymPathHTML() + '<div class="gcols"><div><div class="card"><h2 class="ch">Your workouts</h2>';
   h += P.length ? P.map(p => {
     const names = (p.ex || []).map(e => exDef(e.x).n), last = W.find(w => w.plan === p.id || w.n === p.n);
     return `<div class="gplan"><button class="gp-b" data-act="g-plan-edit" data-pid="${esc(p.id)}"><b translate="no">${esc(p.n)}</b><small>${esc(names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) : '')) || 'No exercises yet'}</small><small class="muted">${last ? 'Last done ' + shortDay(V.ymd(new Date(last.s))) : 'Not done yet'}</small></button>` +

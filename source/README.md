@@ -7,7 +7,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `ready.js` (morning readiness, the lion’s mane), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
@@ -23,7 +23,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
@@ -57,6 +57,8 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   the same line is never added twice), `im` (which import) and `sp` (the bill date it paid); one that was already there gets `rv` and
   `rm` (the import that matched it). Undo works from `im` and `rm`, so keep these when an entry is rebuilt. A fingerprint is a hash of
   the date, amount and name: it must never be used as an entry's id, because ids stay readable when Money is encrypted.
+- Morning readiness (`ready.js`) is worked out from `sleep.nights` each time and never saved. Only the answers to its offers are:
+  `me.days[day].rd` = `{ gym, focus, task }`, 1 for yes and -1 for no. It never changes anything without a yes.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
 - Take `copyKeep('before')` before anything that changes old data in bulk.
 

@@ -19,6 +19,7 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+Morning readiness|Готовность к дню
 money is locked|деньги закрыты
 Switch it on in the phone app|Включи это в приложении на телефоне
 Phone time comes from the Dingus phone app. Switch it on there and it shows here too.|Время в телефоне приходит из приложения Dingus на телефоне. Включи его там, и оно появится здесь.
