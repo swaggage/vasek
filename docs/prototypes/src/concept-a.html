@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concept A: Paper savanna</title>
+<meta name="claude:search" content="Mock-up of a planner app drawn as a layered paper-cut landscape: Home, Sleep and Money screens for phone and laptop, with a lion and a cat.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS piazzolla golos-text*/
+/*KIT.CSS*/
+/* tokens: see design-system/MASTER.md, concept A */
+:root{--bg:#10231F;--s1:#1C3A34;--s2:#2A5048;--ink:#F8F0DC;--mut:#BFD0C0;--acc:#FFB25E;--on:#2C1606;--sage:#A9D498;--lilac:#C3B1F2;--river:#6CC5DA;--coral:#F58E6C;--disp:Piazzolla,Georgia,serif;--body:"Golos Text",system-ui,sans-serif;--sh:0 10px 16px rgba(4,10,12,.42)}
+[data-s=sleep]{--bg:#0D1330;--s1:#1C2650;--s2:#2C3869;--mut:#BCC4E6;--acc:#FFD98A;--on:#251A05}
+[data-s=money]{--bg:#0E262B;--s1:#1A3F45;--s2:#28565D;--mut:#B5D0D0;--acc:#FFB25E}
+body{background:#10231F;color:var(--ink);font:450 16px/1.45 var(--body)}
+#app{min-height:100vh;background:var(--bg);color:var(--ink);padding-bottom:104px;overflow-x:clip}
+.scene{position:relative;height:404px;overflow:hidden}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.hd{position:absolute;z-index:3;left:18px;right:18px;top:16px;display:flex;gap:12px;align-items:center}
+.hd button{width:46px;height:46px;border-radius:50%;flex:none}
+.hd img{width:46px;height:46px;border-radius:50%;border:3px solid var(--ink);display:block;box-shadow:0 4px 8px rgba(4,8,20,.4)}
+h1{font:850 30px/1 var(--disp);letter-spacing:-.015em}
+.hd p{font-weight:600;font-size:14.5px;margin-top:3px}
+.flag{position:absolute;z-index:2;transform:translate(-3px,-100%);pointer-events:none}
+.flag b{display:block;background:var(--acc);color:var(--on);font:800 16px/1 var(--disp);padding:7px 17px 6px 9px;clip-path:polygon(0 0,100% 8%,86% 50%,100% 94%,0 100%)}
+.flag.dn b{background:var(--sage);padding:3px 14px 3px 7px}.flag.dn svg{width:18px;height:18px;stroke-width:3.4}
+.flag::after{content:"";display:block;width:3px;height:var(--h,30px);background:#F8F0DC}
+.hrs{position:absolute;left:0;right:0;bottom:43px;font-weight:600;font-size:13px;color:#C7D8C8}
+.hrs span{position:absolute;transform:translateX(-50%)}
+.body{position:relative;z-index:4;padding:0 14px;margin-top:-30px;display:grid;gap:15px}
+/* a sheet of paper: the shape is cut slightly off-square, the words stay straight */
+.sh{position:relative;padding:20px 18px;filter:drop-shadow(var(--sh))}
+.sh::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--s1);clip-path:polygon(0 7px,34% 1px,72% 6px,100% 0,calc(100% - 3px) 58%,100% calc(100% - 6px),61% 100%,22% calc(100% - 5px),3px 100%,1px 44%)}
+.sh{isolation:isolate}
+.sh.front::before{background:var(--s2)}
+.sh.b::before{clip-path:polygon(0 1px,48% 6px,100% 2px,100% 47%,calc(100% - 4px) 100%,55% calc(100% - 6px),0 calc(100% - 1px),4px 52%)}
+h2{font:800 20px/1.15 var(--disp)}
+.big{font:850 40px/.98 var(--disp);letter-spacing:-.02em;text-wrap:balance}
+.huge{font:850 66px/.9 var(--disp);letter-spacing:-.035em}
+.sh p{color:var(--mut)}
+.sh p.on{color:var(--ink);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.bt{min-height:48px;padding:0 20px;font-weight:700;font-size:16px;color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent);clip-path:polygon(0 3px,60% 0,100% 2px,calc(100% - 2px) 100%,42% calc(100% - 2px),2px 100%);transition:transform .14s var(--eo)}
+.bt:active{transform:scale(.97)}
+.bt.pri{background:var(--acc);color:var(--on)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;min-height:56px}
+.row time,.row .t{font:800 21px/1 var(--disp);min-width:58px}
+.row b{font-weight:600}
+.chk{width:44px;height:44px;display:grid;place-items:center;margin-right:-8px}
+.chk i,.hab i{width:30px;height:30px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 20%,var(--s1));clip-path:polygon(8% 4%,96% 0,100% 90%,4% 100%);transition:background-color .15s}
+.chk svg,.hab svg{width:20px;height:20px;opacity:0;stroke:var(--on);stroke-width:3.4}
+[aria-pressed=true]>i{background:var(--sage)}
+[aria-pressed=true]>i svg{opacity:1}
+.hab{display:flex;gap:11px;align-items:center;min-height:48px;font-weight:600;text-align:left}
+svg.i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav{position:fixed;z-index:10;left:0;right:0;bottom:0;height:80px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;padding:0 6px 8px;filter:drop-shadow(0 -8px 12px rgba(4,8,10,.42))}
+nav::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--s2);clip-path:polygon(0 15px,22% 9px,47% 14px,76% 7px,100% 13px,100% 100%,0 100%)}
+nav button{height:58px;display:grid;justify-items:center;align-content:center;gap:3px;font-weight:600;font-size:11.5px;color:var(--mut)}
+nav button[aria-current]{color:var(--acc)}
+nav .n-plus{height:58px;width:58px;justify-self:center;background:var(--acc);color:var(--on);clip-path:polygon(50% 0,64% 9%,80% 7%,87% 21%,100% 32%,96% 48%,100% 65%,88% 77%,82% 92%,66% 92%,51% 100%,37% 92%,20% 94%,14% 79%,0 68%,5% 51%,0 35%,13% 24%,18% 8%,35% 9%)}
+nav .n-plus svg{width:28px;height:28px;stroke-width:3}
+.ready{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center}
+.ready svg{width:112px;margin:-8px}
+.strips{display:grid;gap:7px;margin-top:14px}
+.strips div{display:grid;grid-template-columns:var(--w) minmax(0,1fr);align-items:center;gap:10px;min-height:34px}
+.strips i{height:30px;background:var(--c);clip-path:polygon(0 4%,100% 0,calc(100% - 4px) 100%,2px 94%)}
+.strips b{font-weight:700}
+.strips span{font-weight:600;font-size:15px;line-height:1.2}
+#toast{position:fixed;z-index:20;left:50%;bottom:98px;transform:translate(-50%,12px);width:max-content;max-width:88vw;background:#F8F0DC;color:#17302E;font-weight:600;padding:12px 18px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s var(--eo)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.pp{will-change:transform}
+@keyframes rise{from{transform:translateY(var(--y))}}
+.intro .pp{animation:rise .9s var(--eo) backwards}
+@media (min-width:900px){
+  #app{padding:0 0 40px 104px}
+  .scene{height:clamp(430px,calc(100vh - 262px),660px)}.hd{left:34px;top:26px}.hd h1{font-size:44px}.hd p{font-size:17px}.hd img,.hd button{width:58px;height:58px}
+  .body{padding:0 34px;margin-top:-52px;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;max-width:1300px;align-items:stretch}
+  .w5{grid-column:span 5}.w4{grid-column:span 4}.w3{grid-column:span 3}.w7{grid-column:span 7}.two{gap:18px}
+  .sh{padding:24px 26px}.w3{padding-inline:21px}.w3 .row{gap:10px;min-height:52px}.two{align-content:stretch}.two .hab{min-height:44px}.big{font-size:50px}.huge{font-size:88px}
+  nav{top:0;right:auto;width:104px;height:auto;grid-template-columns:1fr;align-content:center;gap:12px;padding:0 10px;filter:drop-shadow(8px 0 12px rgba(4,8,10,.42))}
+  nav::before{clip-path:polygon(0 0,92% 0,86% 24%,93% 51%,85% 77%,90% 100%,0 100%)}
+  nav button{font-size:13px;height:66px;justify-self:start;width:82px}nav .n-plus{order:-1;justify-self:start;margin:0 12px 10px}
+  #toast{bottom:32px}.flag b{font-size:18px}.hrs{font-size:15px;bottom:67px}
+}
+</style></head>
+<body><div id="app"></div><div id="toast" role="status"></div>
+<script>
+{
+/*KIT.JS*/
+/*CON.JS*/
+const wideA = () => innerWidth >= 900, n1 = v => v.toFixed(1);
+let sw = 0, sh = 0;
+/* one sheet of card in the scene: a cut edge, a lighter rim where the light catches it, and a shadow on the sheet behind */
+const lay = (d, c, k, extra = '') => `<g class="pp" style="--y:${26 + k * 26}px;animation-delay:${k * 45}ms" filter="url(#sd)"><path d="${d}L${sw + 20} ${sh + 90}L-20 ${sh + 90}Z" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.600"/>${extra}</g>`;
+function cut(f, step) { let d = ''; for (let x = -20; ; x += step) { const e = Math.min(x, sw + 20); d += (d ? 'L' : 'M') + n1(e) + ' ' + n1(f(e)); if (e === sw + 20) return d; } } // straight snips, like scissors
+const DEFS = `<filter id="sd" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-3" stdDeviation="6" flood-color="#0A0A18" flood-opacity=".42"/></filter>`;
+const grain = () => `<filter id="gr"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 -.22"/></filter>`;
+const tree = (x, y, s, c) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})" fill="${c}"><path d="M-3 4L-2-26-15-44-12-46 0-32 9-48 12-46 4-26 5 4Z"/><path d="M-40-44L-33-53-12-60 14-60 35-54 42-45 20-41-14-40Z"/><path d="M-22-60L-10-68 12-69 24-61Z"/></g>`;
+/* the two of them, cut out of card and walking */
+const lionW = (x, y, s) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})"><path d="M-40-26Q-58-34-56-52" fill="none" stroke="#D98B3C" stroke-width="4.500" stroke-linecap="round"/><path d="M-61-51l4-11 7 7-3 9z" fill="#7B3F1B"/><path d="M-42-34Q-40-46-22-46L12-48 22-22 18-20 19 0H9L6-17-19-16-21 0H-31L-30-17Q-43-22-42-34Z" fill="#E9A650"/><path d="M-6-17L-3 0H-13L-14-16ZM27-16L31 0H21L15-18Z" fill="#CF8A3A"/><path d="M24-82L38-78 48-66 50-51 44-36 31-26 14-26 3-35-1-50 3-66 12-78Z" fill="#8E4A20"/><path d="M27-75L38-68 42-54 38-41 27-34 15-38 9-50 12-65Z" fill="#B4642C"/><path d="M16-60L31-64 42-56 43-46 32-39 20-41 14-49Z" fill="#F0B25C"/><path d="M34-52L47-50 47-44 37-41 30-45Z" fill="#FFE3BC"/><path d="M43-52L49-51 46-47Z" fill="#5A2A1C"/><path d="M39-42l3 7 4-6z" fill="#F28C9A"/><circle cx="33" cy="-56" r="2.300" fill="#3A1E16"/><circle cx="17" cy="-68" r="5" fill="#E9A650"/></g>`;
+const catW = (x, y, s) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})"><path d="M-20-16Q-34-24-27-42" fill="none" stroke="#F59A4C" stroke-width="5" stroke-linecap="round"/><path d="M-23-20Q-20-31-8-30L10-30 16-14 15 0H8L6-12-10-11-12 0H-19L-19-12Q-24-14-23-20Z" fill="#F59A4C"/><path d="M-3-12L-1 0H-8L-8-11ZM20-12L22 0H15L12-13Z" fill="#D77A30"/><path d="M5-30L7-49 15-42 23-43 30-50 31-32 25-23 13-22Z" fill="#F59A4C"/><path d="M-9-30l3 7M-1-30l2 7M16-42l1 5M21-43v5" stroke="#C2611F" stroke-width="2.400" stroke-linecap="round"/><path d="M17-30L29-31 26-25 18-24Z" fill="#FFE4C6"/><circle cx="15" cy="-33" r="1.900" fill="#3A1E16"/><circle cx="25" cy="-34" r="1.900" fill="#3A1E16"/></g>`;
+const en = m => { const x = m - 450, g = (u, s) => Math.exp(-((x - u) ** 2) / (2 * s * s)); return .42 - .3 * Math.exp(-Math.max(0, x) / 40) + .4 * g(240, 95) - .2 * g(480, 60) + .3 * g(660, 80) - .3 / (1 + Math.exp(-(m - 1350) / 30)); };
+
+const SCENE = {
+  home() { // the day from getting up to lights out. The front ridge is the energy forecast; the flags are the tasks; the lion is now
+    const X = m => (wideA() ? 30 : 16) + (m - 450) / 960 * (sw - (wideA() ? 90 : 34)), M = x => 450 + (x - (wideA() ? 30 : 16)) / (sw - (wideA() ? 90 : 34)) * 960, base = sh - (wideA() ? 104 : 74), amp = wideA() ? 116 : 84, ridge = x => base - amp * clamp(en(clamp(M(x), 440, 1420)), .02), S = sunDay(TODAY, 0), sx = X(S.set) + sw * .1, step = wideA() ? 26 : 15;
+    const s = wideA() ? 1.2 : .74, lx = X(NOW) - (wideA() ? 0 : 24), y = ridge(lx) + 4; let h = `<defs>${DEFS}<linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#26385C"/><stop offset=".38" stop-color="#7C5470"/><stop offset=".62" stop-color="#E07F5E"/><stop offset=".8" stop-color="#FFC071"/></linearGradient></defs><rect width="${sw}" height="${sh}" fill="url(#sky)"/>`;
+    h += `<circle cx="${n1(sx)}" cy="${n1(sh * .5)}" r="${wideA() ? 86 : 62}" fill="#FFD98E" opacity=".35"/><circle cx="${n1(sx)}" cy="${n1(sh * .5)}" r="${wideA() ? 62 : 44}" fill="#FFE3A4"/>`;
+    h += lay(cut(x => sh * .53 + 15 * Math.sin(x / 83) + 8 * Math.sin(x / 31), 34), '#A65D5E', 0) + lay(cut(x => sh * .6 + 20 * Math.sin(x / 97 + 2) + 7 * Math.sin(x / 27), 27), '#6B4459', 1, tree(sw * .13, sh * .6 + 20 * Math.sin(sw * .13 / 97 + 2) + 6, wideA() ? .8 : .55, '#6B4459') + tree(sw * .83, sh * .6 + 20 * Math.sin(sw * .83 / 97 + 2) + 6, wideA() ? .7 : .5, '#6B4459')) + lay(cut(x => sh * .69 + 17 * Math.sin(x / 71 + 4) - 6 * Math.sin(x / 23), 23), '#34434E', 2, tree(sw * .94, sh * .69 + 17 * Math.sin(sw * .94 / 71 + 4) + 8, wideA() ? 1.35 : .95, '#34434E'));
+    h += lay(cut(ridge, step), '#1D4038', 3, catW(lx - 74 * s, ridge(lx - 74 * s) + 4, s) + lionW(lx, y, s)) + lay(cut(x => sh - (wideA() ? 92 : 62) - 5 * Math.sin(x / 41), 31), '#142B27', 4);
+    return h;
+  },
+  homeOver() { const X = m => (wideA() ? 30 : 16) + (m - 450) / 960 * (sw - (wideA() ? 90 : 34)), base = sh - (wideA() ? 104 : 74), amp = wideA() ? 116 : 84, y = m => base - amp * clamp(en(m), .02);
+    return SAMPLE.tasks.map(t => `<span class="flag${t.done ? ' dn' : ''}" style="left:${n1(X(t.m))}px;top:${n1(y(t.m) + 5)}px;--h:${t.done ? (wideA() ? 40 : 62) : t.m === 1050 ? (wideA() ? 34 : 58) : 22}px"><b class="num">${t.done ? ic('tick') : fm(t.m)}</b></span>`).join('') + `<div class="hrs num" aria-hidden="true">${[540, 720, 900, 1080, 1260].map(m => `<span style="left:${n1(X(m))}px">${fm(m).slice(0, 2)}</span>`).join('')}</div>`; },
+  sleep() { // the last seven nights hang from strings: longer string, later bedtime; bigger star, more sleep
+    const L = NIGHTS.slice(-7), w = wideA(), x0 = w ? sw * .42 : 30, x1 = sw - (w ? 70 : 30), P = L.map((n, i) => [x0 + (x1 - x0) * i / 6, (w ? 74 : 104) + (n.bed - 1400) / 130 * (w ? 118 : 92), (w ? 9 : 7) + 9 * clamp((n.tst - 300) / 200), n]);
+    const star = (x, y, r, c) => { let d = ''; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .48 : r; d += (i ? 'L' : 'M') + n1(x + q * Math.cos(a)) + ' ' + n1(y + q * Math.sin(a)); } return `<path d="${d}Z" fill="${c}"/><path d="M${n1(x)} ${n1(y - r)}L${n1(x)} ${n1(y)}L${n1(x + r * .95)} ${n1(y - r * .31)}Z" fill="#fff" opacity=".28"/>`; };
+    let h = `<defs>${DEFS}<linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#0A1030"/><stop offset=".6" stop-color="#2C356E"/><stop offset="1" stop-color="#6A5E9E"/></linearGradient></defs><rect width="${sw}" height="${sh}" fill="url(#sky)"/><g filter="url(#sd)"><circle cx="${w ? sw * .26 : sw * .8}" cy="${w ? 178 : 238}" r="${w ? 62 : 40}" fill="#FFF0C4"/>${[[-.34, -.26, .2], [.28, .3, .26], [.36, -.34, .11]].map(([a, b, c]) => { const R = w ? 62 : 40; return `<circle cx="${n1((w ? sw * .26 : sw * .8) + a * R)}" cy="${(w ? 178 : 238) + b * R}" r="${n1(c * R)}" fill="#EBD69C"/>`; }).join('')}</g>`;
+    h += P.map(([x, y]) => `<path d="M${n1(x)} 0V${n1(y - 8)}" stroke="#C9CFF2" stroke-opacity=".55" stroke-width="1.200"/>`).join('') + `<g filter="url(#sd)">${P.map(([x, y, r, n]) => star(x, y, r, BAND[n.band][2])).join('')}</g>`;
+    h += lay(cut(x => sh * .66 + 18 * Math.sin(x / 88 + 1) + 6 * Math.sin(x / 29), 32), '#474A86', 0) + lay(cut(x => sh * .74 + 15 * Math.sin(x / 70 + 3), 27), '#2E3568', 1, tree(sw * (w ? .1 : .12), sh * .74 + 15 * Math.sin(sw * .12 / 70 + 3) + 8, w ? 1.4 : 1, '#2E3568'));
+    const nx = w ? sw * .6 : sw * .36, nw = w ? 230 : 168; h += lay(cut(x => sh * .86 + 9 * Math.sin(x / 90 + 2.6), 25), '#1A2350', 2, `<g transform="translate(${n1(nx)} ${n1(sh * .86 - nw * .57)})">${napSVG().replace('<svg ', `<svg width="${nw}" height="${n1(nw * .64)}" `)}</g>`) + lay(cut(x => sh - (w ? 44 : 22) + 6 * Math.sin(x / 47), 29), '#121A3E', 3); return h;
+  },
+  sleepOver() { const L = NIGHTS.slice(-7), w = wideA(), x0 = w ? sw * .42 : 30, x1 = sw - (w ? 70 : 30); return w ? `<div class="hrs num" style="bottom:auto;top:16px;color:#DDE2FF" aria-hidden="true">${L.map((n, i) => `<span style="left:${n1(x0 + (x1 - x0) * i / 6 + 22)}px">${WDS()[wd(n.d)]}</span>`).join('')}</div>` : ''; },
+  money() { // a canyon with the river running through it. The nearer the signpost, the sooner the payment
+    const w = wideA(), cx = sw * (w ? .6 : .54); let h = `<defs>${DEFS}<linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#1F4A60"/><stop offset=".5" stop-color="#6FA3A0"/><stop offset=".7" stop-color="#F3CF97"/></linearGradient><linearGradient id="riv" x2="0" y2="1"><stop offset="0" stop-color="#CFEDE8"/><stop offset=".35" stop-color="#6CC5DA"/><stop offset="1" stop-color="#2F8DAE"/></linearGradient></defs><rect width="${sw}" height="${sh}" fill="url(#sky)"/><circle cx="${cx}" cy="${sh * .37}" r="${w ? 46 : 32}" fill="#FFE9B8"/>`;
+    h += lay(cut(x => sh * .47 + Math.min(1, Math.abs(x - cx) / 170) * -34 + 10 * Math.sin(x / 37), 29), '#D08E66', 0);
+    const wall = (y, dip, wd, c, k) => lay(cut(x => { const d = clamp((Math.abs(x - cx - (k % 2 ? 14 : -14)) - wd) / (w ? 150 : 84)); return y - dip * Math.min(1, Math.floor(d * 4 + .4) / 4) + 6 * Math.sin(x / 19 + k); }, 21), c, k); // stepped, like rock
+    h += wall(sh * .6, sh * .2, w ? 74 : 44, '#AE6550', 1) + `<path d="M${cx - 6} ${sh * .585}L${cx + 14} ${sh * .585}Q${cx + 62} ${sh * .66} ${cx + 6} ${sh * .73}T${cx + (w ? 210 : 132)} ${sh + 10}H${cx - (w ? 240 : 158)}Q${cx - 96} ${sh * .83} ${cx - 34} ${sh * .73}T${cx - 6} ${sh * .585}Z" fill="url(#riv)"/>`;
+    h += `<path d="M${cx + 4} ${sh * .64}h20M${cx - 22} ${sh * .735}h32M${cx - 62} ${sh * .83}h46M${cx + 30} ${sh * .87}h52" stroke="#fff" stroke-opacity=".6" stroke-width="2.400" stroke-linecap="round"/>`;
+    const bank = (side, c, k) => { const d = side < 0 ? `M-20 ${sh * .56}L${cx * .28} ${sh * .6}L${cx * .5} ${sh * .69}L${cx * .62} ${sh * .78}L${cx * .42} ${sh * .9}L${cx * .3} ${sh + 30}L-20 ${sh + 30}Z` : `M${sw + 20} ${sh * .52}L${cx + (sw - cx) * .72} ${sh * .57}L${cx + (sw - cx) * .5} ${sh * .67}L${cx + (sw - cx) * .44} ${sh * .76}L${cx + (sw - cx) * .72} ${sh * .88}L${cx + (sw - cx) * .84} ${sh + 30}L${sw + 20} ${sh + 30}Z`; return `<g class="pp" style="--y:90px" filter="url(#sd)"><path d="${d}" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.600"/></g>`; };
+    h += bank(-1, '#6C3F45') + bank(1, '#7A4748'); const s = w ? 1.5 : 1.15, bx = cx - (w ? 22 : 14), by = sh * .82;
+    h += `<g filter="url(#sd)" transform="translate(${n1(bx)} ${n1(by)}) scale(${s})">${catSVG().replace('<svg ', '<svg x="-17" y="-43" width="35" height="35" ')}<path d="M-30-14L30-14 18 7H-18Z" fill="#FFF6E6"/><path d="M-30-14L0-14-6 7H-18Z" fill="#E4CFAE"/></g>` + lionW(sw * (w ? .9 : .87), sh * (w ? .57 : .56), w ? .95 : .62).replace('scale(', 'scale(-1 1) scale(') + lay(cut(x => sh - (w ? 48 : 24) + 6 * Math.sin(x / 43), 31), '#12333A', 4); return h;
+  },
+  moneyOver() { const w = wideA(), B = SAMPLE.money.bills, Q = w ? [[.36, .83, 30], [.24, .75, 30], [.13, .67, 28], [.035, .64, 26]] : [[.24, .84, 18], [.04, .74, 18]]; return Q.map(([x, y, h], i) => `<span class="flag" style="left:${n1(sw * x)}px;top:${n1(sh * y)}px;--h:${h}px"><b class="num">${dm(B[i].d)}</b></span>`).join(''); },
+};
+const head = (t, s) => `<header class="hd"><button data-nav="home" aria-label="${T('Home', 'Главная')}"><img src="__LION__" alt=""></button><div><h1>${t}</h1><p class="num">${s}</p></div></header>`;
+const scene = (t, s) => `<div class="scene" id="scene"><svg id="sv" aria-hidden="true"></svg><div id="over"></div>${head(t, s)}</div>`;
+VIEW = {
+  home() { const d = D(); return scene(TITLES().home, d.date + T(', free until ', ', свободно до ') + fm(d.t1.m)) + `<main class="body">
+    <section class="sh front w5"><p class="on">${T('Next, in ', 'Дальше, через ')}${d.inNext}</p><h2 class="big">${nm(d.t1)}</h2><p style="margin-top:8px" class="num">${fm(d.t1.m)}–${fm(d.t1.m + d.t1.d)}</p><div class="btns"><button class="bt pri" data-mock>${T('Start now', 'Начать')}</button><button class="bt" data-mock>${T('Move it', 'Перенести')}</button></div></section>
+    <div class="two w4"><section class="sh b"><p>${T('To spend today', 'На сегодня')}</p><h2 class="big num" style="font-size:34px;color:var(--sage)">${gbp(d.m.perDay)}</h2></section><section class="sh"><p>${T('Lights out', 'Отбой')}</p><h2 class="big num" style="font-size:34px;color:var(--lilac)">${fm(d.s.lo)}</h2></section><section class="sh" style="grid-column:1/-1;padding-block:12px"><div class="two" style="gap:4px">${habit('read')}${habit('creatine')}</div></section></div>
+    <section class="sh b w3"><h2>${T('Later today', 'Позже сегодня')}</h2><div class="row"><time class="num">${fm(d.t2.m)}</time><b>${nm(d.t2)}</b>${chk('pack', nm(d.t2))}</div><div class="row"><span class="t">${T('Any', 'Любое')}</span><b>${T('Reply to landlord', 'Ответить хозяину')}</b>${chk('land', T('Reply to landlord', 'Ответить хозяину'))}</div></section></main>`; },
+  sleep() { const d = D(), n = d.n; return scene(TITLES().sleep, T('The last seven nights', 'Последние семь ночей')) + `<main class="body">
+    <section class="sh front w5"><p class="on">${T('Lights out, in ', 'Отбой, через ')}${d.inBed}</p><h2 class="huge num">${fm(d.s.lo)}</h2><p style="margin-top:8px">${T(`For ${hm(480)} of sleep before ${fm(d.s.w)}. Start winding down at ${fm(d.s.wd)}.`, `Чтобы спать ${hm(480)} до ${fm(d.s.w)}. Готовиться ко сну с ${fm(d.s.wd)}.`)}</p><div class="btns"><button class="bt pri" data-mock>${T('Going to sleep', 'Иду спать')}</button><button class="bt" data-mock>${T('Change times', 'Изменить')}</button></div></section>
+    <section class="sh b w4"><div class="ready">${lionSVG(n)}<div><p>${T('Ready for today', 'Готовность к дню')}</p><h2 class="big num" style="color:var(--acc)">${n.score}<span style="font-size:20px;letter-spacing:0"> ${T('of 100', 'из 100')}</span></h2><p>${T(`${hm(n.tst)} asleep, ${hm(Math.round(n.debt / 15) * 15)} owed this week`, `Сон ${hm(n.tst)}, недосып за неделю ${hm(Math.round(n.debt / 15) * 15)}`)}</p></div></div></section>
+    <section class="sh w3"><h2>${T('Alarm', 'Будильник')}</h2><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span><span class="big num" style="font-size:34px;display:block;margin-bottom:4px">${fm(d.s.w)}</span><span style="color:var(--mut)">${T('in ', 'через ')}${d.inAlarm}</span></span><button class="chk" data-tick="alarm" aria-pressed="true" aria-label="${T('Alarm on', 'Будильник включён')}"><i>${ic('tick')}</i></button></div></section></main>`; },
+  money() { const d = D(), m = d.m, W = p => Math.max(3, p / m.bank * 62) + '%', R = [[m.safe, 'sage', T('safe to spend', 'можно тратить')], [m.bills, 'lilac', T('bills', 'счета')], [m.buys, 'acc', nm(SAMPLE.money.buys[0]).toLowerCase()], [m.shop, 'coral', T('shopping list', 'список покупок')]];
+    return scene(TITLES().money, gbp(m.bank) + T(' in the bank', ' на счёте')) + `<main class="body">
+    <section class="sh front w5"><p class="on">${T('To spend each day', 'На каждый день')}</p><h2 class="huge num">${gbp(m.perDay)}</h2><p style="margin-top:8px">${T(`For ${m.days} days, until money comes in on ${d.pay}.`, `На ${m.days} дня, до поступления ${d.pay}.`)}</p><div class="btns"><button class="bt pri" data-mock>${T('Log spending', 'Записать трату')}</button><button class="bt" data-mock>${T('Money in', 'Поступление')}</button></div></section>
+    <section class="sh b w4"><h2>${T('Where it goes', 'Куда уйдёт')}</h2><div class="strips">${R.map(([p, c, l]) => `<div style="--w:${W(p)};--c:var(--${c})"><i></i><span><b class="num">${gbp(p)}</b> ${l}</span></div>`).join('')}</div></section>
+    <section class="sh w3"><h2>${T('Coming up', 'Скоро')}</h2>${SAMPLE.money.bills.slice(0, 3).map(b => `<div class="row" style="min-height:48px"><span class="t num">${dm(b.d)}</span><b>${nm(b)}</b><span class="num" style="font-weight:600">${gbp(b.p)}</span></div>`).join('')}</section></main>`; },
+};
+let first = true;
+after = () => { const s = $('#scene'), v = $('#sv'); sw = Math.round(s.clientWidth); sh = Math.round(s.clientHeight); v.setAttribute('viewBox', `0 0 ${sw} ${sh}`); v.innerHTML = SCENE[scr](); $('#over').innerHTML = SCENE[scr + 'Over'](); s.classList.add('intro'); setTimeout(() => s.classList.remove('intro'), 1300); };
+onLang.push(paintAll); setLang(RU);
+}
+</script></body></html>

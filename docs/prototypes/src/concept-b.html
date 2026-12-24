@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concept B: The watch</title>
+<meta name="claude:search" content="Mock-up of a planner app built like a mechanical watch: a 24-hour enamel dial with small dials for money and focus and a cat asleep in the moon window. Home, Sleep and Money screens for phone and laptop.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS jost*/
+/*KIT.CSS*/
+/* tokens: see design-system/MASTER.md, concept B */
+:root{--bg:#0B1420;--plate:#142335;--deep:#08101A;--ink:#F4ECD8;--mut:#A9B8C8;--hand:#FF6B3B;--on:#2A0F04;--lume:#B9F3CC;--brass:#E0B96E;--sky:#7FB9E6;--edge:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.5);--sink:inset 0 2px 5px rgba(0,0,0,.75),inset 0 -1px 0 rgba(255,255,255,.1)}
+body{background:var(--bg);color:var(--ink);font:450 17px/1.42 Jost,"Century Gothic",sans-serif}
+#app{min-height:100vh;padding:0 14px 116px;background:radial-gradient(90% 420px at 50% 180px,#18304A,transparent),var(--bg)}
+.hd{display:flex;align-items:center;gap:12px;padding:14px 4px 10px}
+.hd img{width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 2px #0B1420,0 0 0 4px var(--brass);display:block}
+.hd button{border-radius:50%}
+h1{font-size:25px;line-height:1.1;font-weight:600;letter-spacing:-.01em}
+.hd p{color:var(--mut);font-size:15.5px}
+/* the watch: steel, enamel, glass. All of it is still; only the hand moves, once, when the screen opens */
+.watch{position:relative;width:min(100%,378px);aspect-ratio:1;margin:4px auto 20px;border-radius:50%;background:conic-gradient(from 20deg,#F4F6F8,#8D99A8 12%,#DDE3EA 22%,#6E7B8B 36%,#EEF1F4 50%,#8A96A5 63%,#D3DAE2 74%,#6A7787 88%,#F4F6F8);box-shadow:0 22px 40px rgba(0,0,0,.6),0 3px 0 rgba(255,255,255,.12) inset}
+.watch::before{content:"";position:absolute;inset:2.2%;border-radius:50%;background:#0A1018}
+.enamel{position:absolute;inset:12.5%;border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(120,190,240,.34),transparent 52%),repeating-conic-gradient(from 0deg,rgba(255,255,255,.055) 0 1.2deg,transparent 1.2deg 2.6deg,rgba(0,0,0,.07) 2.6deg 3.6deg,transparent 3.6deg 5deg),radial-gradient(circle,#1C5B8F,#113B63 55%,#081E36);box-shadow:inset 0 5px 14px rgba(0,0,0,.75),0 0 0 2px #C8D0DA}
+[data-s=sleep] .enamel{background:radial-gradient(circle at 50% 42%,rgba(140,150,240,.2),transparent 55%),repeating-conic-gradient(from 0deg,rgba(255,255,255,.03) 0 1.2deg,transparent 1.2deg 5deg),radial-gradient(circle,#1B2350,#10163A 60%,#080B20)}
+.watch svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.glass{position:absolute;inset:3%;border-radius:50%;background:linear-gradient(128deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 34%,transparent 44%);pointer-events:none}
+.crown{position:absolute;right:-9px;top:50%;width:15px;height:40px;margin-top:-20px;border-radius:4px;background:repeating-linear-gradient(#EEF1F4 0 2px,#76828F 2px 5px);z-index:-1}
+.hand{transform-origin:200px 200px}
+@keyframes sweep{from{transform:rotate(var(--from))}}
+.intro .hand{animation:sweep 1.1s var(--eo)}
+.sub,.win{position:absolute;text-align:center}
+.sub b{display:block;font-weight:600;font-size:17px;line-height:1}
+.sub span{display:block;font-size:13px;color:#D8E3EC;line-height:1.15;margin-top:2px}
+/* plates and windows */
+.pl{background:linear-gradient(#18293D,#111E2E);border-radius:10px;box-shadow:var(--edge),0 8px 18px rgba(0,0,0,.34);padding:16px}
+.grid{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+h2{font-size:18px;font-weight:600;line-height:1.2}
+.mut{color:var(--mut)}
+.ap{display:inline-block;background:var(--ink);color:#131A22;border-radius:4px;box-shadow:inset 0 3px 5px rgba(60,40,10,.42),0 0 0 2px #0A1018,0 0 0 3px rgba(255,255,255,.2);padding:3px 10px;font-weight:600;font-size:22px;line-height:1.25}
+.nx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+.nx b{font-size:25px;line-height:1.12;font-weight:600}
+.btns{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:16px}
+/* pushers, like the ones on a stopwatch */
+.bt{min-height:50px;padding:0 14px;border-radius:7px;font-weight:600;font-size:17px;background:linear-gradient(#2B4058,#1B2C40);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 0 #060C14,0 6px 10px rgba(0,0,0,.4);transition:transform .1s,box-shadow .1s}
+.bt.pri{background:linear-gradient(#FF8052,#F25A2A);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #7E2A10,0 6px 10px rgba(0,0,0,.4)}
+.bt:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 #060C14}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:52px;border-top:1px solid rgba(0,0,0,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.row:first-of-type{border-top:0;box-shadow:none}
+.row time,.row .t{font-weight:600;font-size:19px;color:var(--brass)}
+.chk{width:44px;height:44px;margin-right:-6px;display:grid;place-items:center}
+.chk i,.hab i{width:30px;height:30px;border-radius:50%;background:var(--deep);box-shadow:var(--sink);display:grid;place-items:center;flex:none}
+.chk svg,.hab svg{width:18px;height:18px;opacity:0;stroke:#0C2A18;stroke-width:3.4}
+[aria-pressed=true]>i{background:var(--lume);box-shadow:0 0 12px rgba(185,243,204,.45)}
+[aria-pressed=true]>i svg{opacity:1}
+.hab{display:flex;gap:11px;align-items:center;min-height:46px;text-align:left;font-weight:500}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.val{font-size:38px;line-height:1.05;font-weight:600;letter-spacing:-.02em}
+.lume{color:var(--lume);text-shadow:0 0 16px rgba(185,243,204,.4)}
+/* number wheels, like a date window */
+.wheels{display:flex;justify-content:center;gap:4px;align-items:center;font-weight:600;font-size:56px;line-height:1}
+.wheels i{font-style:normal;display:grid;place-items:center;width:.92em;height:1.34em;border-radius:6px;color:#131A22;background:linear-gradient(#8E8672,#F4ECD8 30%,#FFF9EA 50%,#F4ECD8 70%,#8E8672);box-shadow:0 0 0 2px #060B12,0 0 0 3px rgba(255,255,255,.16),inset 0 6px 8px rgba(30,20,5,.45),inset 0 -6px 8px rgba(30,20,5,.35)}
+.wheels u{text-decoration:none;color:var(--ink);padding:0 2px}
+.key{display:grid;gap:4px}
+.key li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:38px}
+.key i{width:14px;height:14px;border-radius:3px;background:var(--c)}
+.key b{font-weight:600}
+nav{position:fixed;z-index:10;left:10px;right:10px;bottom:10px;height:76px;border-radius:14px;background:linear-gradient(#22364C,#131F2E);box-shadow:var(--edge),0 12px 26px rgba(0,0,0,.6);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center}
+nav button{height:64px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:500;color:var(--mut)}
+nav button[aria-current]{color:var(--ink)}
+nav button[aria-current] svg{color:var(--hand)}
+nav .n-plus{width:54px;height:54px;justify-self:center;border-radius:50%;color:var(--on);background:radial-gradient(circle at 50% 30%,#FF8A5E,#F0541F);box-shadow:0 0 0 3px #0B1420,0 0 0 5px #9AA6B4,0 5px 10px rgba(0,0,0,.5)}
+nav .n-plus svg{stroke-width:2.8}
+#toast{position:fixed;z-index:20;left:50%;bottom:100px;transform:translate(-50%,12px);width:max-content;max-width:88vw;border-radius:8px;background:var(--ink);color:#131A22;font-weight:500;padding:12px 18px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s var(--eo)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:3px solid var(--hand);outline-offset:3px}
+@media (min-width:900px){
+  #app{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 44px;padding:0 44px 30px 150px;max-width:1420px;background:radial-gradient(700px 620px at 38% 54%,#1A3551,transparent),var(--bg)}
+  .hd{grid-column:1/-1;padding:22px 0 8px}.hd img{width:54px;height:54px}h1{font-size:34px}
+  .face{align-self:center}.watch{width:min(100%,600px,calc(100vh - 150px));margin:0 auto}
+  .side{align-self:center;display:grid;gap:16px}.pl{padding:22px}.nx b{font-size:34px}.val{font-size:46px}.sub b{font-size:26px}.sub span{font-size:16px}
+  nav{left:22px;right:auto;top:22px;bottom:22px;width:92px;height:auto;grid-template-columns:1fr;align-content:center;gap:12px;border-radius:16px}nav button{font-size:14px;width:92px;height:70px}nav .n-plus{order:-1;width:58px;height:58px;margin-bottom:10px}
+  .wheels{font-size:84px}#toast{bottom:30px}.crown{width:22px;height:62px;margin-top:-31px;right:-14px}
+}
+</style></head>
+<body><div id="app"></div><div id="toast" role="status"></div>
+<script>
+{
+/*KIT.JS*/
+/*CON.JS*/
+const C = 200, pt = (m, r) => { const a = (m / 1440 * 360 + 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }, xy = (m, r) => pt(m, r).map(v => v.toFixed(1)).join(' '), arc = (a, b, r) => `M${xy(a, r)}A${r} ${r} 0 ${mod(b - a, 1440) > 720 ? 1 : 0} 1 ${xy(b, r)}`;
+const DEF = '<defs><linearGradient id="st" x2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#E3E8EE"/><stop offset=".5" stop-color="#97A3B1"/><stop offset="1" stop-color="#B9C2CC"/></linearGradient><radialGradient id="cap"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8996A5"/></radialGradient><filter id="sd" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.500" stdDeviation="2" flood-opacity=".6"/></filter><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#B9F3CC" flood-opacity=".75"/></filter></defs>';
+/* the 24-hour ring round the edge: ivory while the sun is up, blue at night. Noon is at the top, as on the Day Dial */
+function bezel() {
+  const S = sunDay(TODAY, 0); let h = `<circle cx="200" cy="200" r="172.500" fill="none" stroke="#16304C" stroke-width="37"/><path d="${arc(S.rise, S.set, 172.5)}" fill="none" stroke="#EFE6CF" stroke-width="37"/>`;
+  for (let i = 0; i < 24; i++) { const m = i * 60, day = m > S.rise + 40 && m < S.set - 40, edge = Math.min(Math.abs(m - S.rise), Math.abs(m - S.set)) < 40, [x, y] = pt(m, 172.5), at = x.toFixed(1) + ' ' + y.toFixed(1), c = day ? '#16304C' : '#EFE6CF'; // a number that sits right on sunrise or sunset gets a dark edge, so it can be read on both
+    h += i % 2 ? `<path d="M${xy(m, 166)}L${xy(m, 179)}" stroke="${c}" stroke-width="2.500"/>` : `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${i * 15 + (i > 6 && i < 18 ? 180 : 0)} ${at})" text-anchor="middle" dominant-baseline="central" font-family="Jost" font-weight="600" font-size="19" fill="${c}"${edge ? ' stroke="#16304C" stroke-width="9" stroke-linejoin="round" paint-order="stroke"' : ''}>${i}</text>`; }
+  return h;
+}
+const batons = () => [...Array(12)].map((_, i) => { const m = i * 120, big = i % 3 === 0; return `<g transform="rotate(${i * 30} 200 200)" filter="url(#sd)"><rect x="${big ? 195 : 197}" y="${big ? 324 : 328}" width="${big ? 10 : 6}" height="${big ? 20 : 15}" rx="1" fill="url(#st)"/></g>`; }).join('') + [...Array(96)].map((_, i) => i % 8 ? `<path d="M${xy(i * 15, i % 4 ? 144 : 142)}L${xy(i * 15, 147.5)}" stroke="#DCE8F2" stroke-opacity=".7" stroke-width="${i % 4 ? .9 : 1.6}"/>` : '').join('');
+const crest = (y, s) => `<g transform="translate(200 ${y}) scale(${s})" filter="url(#sd)"><g transform="translate(-96 -96)">${lionSVG().replace(/<svg[^>]*>|<\/svg>/g, '')}</g></g>`; // the maker's mark
+const gem = (m, done) => `<g transform="rotate(${m / 4} 200 200)" filter="url(#sd)"><path d="M200 340l-8.500-14h17z" fill="${done ? '#B9F3CC' : '#E0B96E'}" stroke="#fff" stroke-opacity=".6"/></g>`;
+const hand = (m, r = 132) => `<g class="hand" style="--from:${m / 4 - 130}deg;transform:rotate(${m / 4}deg)"><g filter="url(#sd)"><path d="M200 168L195.500 196 197 ${200 + r - 26}H203L204.500 196Z" fill="url(#st)"/><path d="M197 ${200 + r - 26}L200 ${200 + r} 203 ${200 + r - 26}Z" fill="#FF6B3B"/><path d="M196.800 ${200 + r - 62}h6.400v32h-6.400z" fill="#FF6B3B"/></g></g><circle cx="200" cy="200" r="11" fill="url(#cap)" filter="url(#sd)"/><circle cx="200" cy="200" r="4" fill="#0B1420"/>`;
+function small(x, y, r, f, col) { // a small sunk dial with its own needle, 270 degrees from bottom left
+  const a = 135 + 270 * clamp(f), p = (d, q) => [x + q * Math.cos(d * Math.PI / 180), y + q * Math.sin(d * Math.PI / 180)].map(v => v.toFixed(1)).join(' '), ar = (d0, d1, q) => `M${p(d0, q)}A${q} ${q} 0 ${d1 - d0 > 180 ? 1 : 0} 1 ${p(d1, q)}`; let t = ''; for (let i = 0; i <= 12; i++) t += `M${p(135 + i * 22.5, r - 4)}L${p(135 + i * 22.5, r - (i % 3 ? 8 : 11))}`;
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="#0A2038"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#C8D0DA" stroke-width="1.500"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="${r * .3}"/><path d="${t}" stroke="#DCE8F2" stroke-width="1.200"/><path d="${ar(135, a, r - 2.5)}" fill="none" stroke="${col}" stroke-width="4"/><path d="M${p(a, r - 12)}L${p(a + 180, 8)}" stroke="#F4ECD8" stroke-width="2.600" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="3.600" fill="#F4ECD8"/>`;
+}
+const sub = (x, y, a, b) => `<div class="sub num" style="left:${x / 4 - 13}%;width:26%;top:${y / 4}%"><b>${a}</b><span>${b}</span></div>`;
+const clouds = '<path d="M-50 20q4-13 18-11 5-13 19-10 9-10 21-2 14-6 21 7 14-2 21 16v20h-100z" fill="#F4ECD8"/><path d="M-50 29q8-9 19-5 9-9 20-2 12-8 23 1 13-6 22 3 9-4 16 3v11h-100z" fill="#CFC6AE"/>';
+const FACE = {
+  home() { const d = D(), S = d.s; return `<svg viewBox="0 0 400 400" aria-hidden="true">${DEF}${bezel()}<path d="${arc(S.lo, S.w, 146)}" fill="none" stroke="#A9B4FF" stroke-width="5"/>${batons()}${crest(106, .42)}${small(124, 196, 39, d.m.perDay / 2500, '#B9F3CC')}${small(276, 196, 39, 50 / 120, '#7FB9E6')}` +
+    `<clipPath id="mw"><path d="M151 291a49 49 0 0 1 98 0q-10 18-49 18t-49-18z"/></clipPath><g clip-path="url(#mw)"><rect x="140" y="230" width="120" height="90" fill="#0B1230"/><g fill="#F4ECD8"><circle cx="166" cy="268" r="1.300"/><circle cx="236" cy="272" r="1.500"/><circle cx="226" cy="254" r="1.100"/><circle cx="174" cy="256" r="1"/></g><circle cx="200" cy="277" r="24" fill="#F6DFA0"/><svg x="165" y="250" width="70" height="52" viewBox="88 22 96 72">${napCat()}</svg><g transform="translate(200 282)">${clouds}</g></g><path d="M151 291a49 49 0 0 1 98 0q-10 18-49 18t-49-18z" fill="none" stroke="#C8D0DA" stroke-width="2.500"/>` +
+    `${SAMPLE.tasks.map(t => gem(t.m + t.d / 2, t.done)).join('')}${hand(NOW)}</svg>${sub(124, 238, gbp(d.m.perDay), T('to spend', 'на день'))}${sub(276, 238, hm(50), T('focus', 'фокус'))}`; },
+  sleep() { const d = D(), S = d.s; return `<svg viewBox="0 0 400 400" aria-hidden="true">${DEF}${bezel()}<g filter="url(#gl)"><path d="${arc(S.lo, S.w, 143)}" fill="none" stroke="#B9F3CC" stroke-width="11"/></g><path d="${arc(S.wd, S.lo, 143)}" fill="none" stroke="#E0B96E" stroke-width="5"/>${[...Array(24)].map((_, i) => within(i * 60, S.lo, S.w) ? '' : `<path d="M${xy(i * 60, 138)}L${xy(i * 60, 147)}" stroke="#DCE8F2" stroke-opacity=".7" stroke-width="2"/>`).join('')}` +
+    `<clipPath id="mw"><path d="M92 262a108 100 0 0 1 216 0q-20 46-108 46t-108-46z"/></clipPath><g clip-path="url(#mw)"><rect x="80" y="150" width="240" height="170" fill="#0A0F2C"/><g fill="#F4ECD8"><circle cx="126" cy="222" r="1.600"/><circle cx="150" cy="192" r="1.300"/><circle cx="272" cy="206" r="1.700"/><circle cx="288" cy="240" r="1.300"/><circle cx="240" cy="180" r="1.200"/></g><circle cx="200" cy="222" r="47" fill="#F6DFA0"/><circle cx="186" cy="204" r="6" fill="#E5C97F"/><circle cx="222" cy="198" r="4" fill="#E5C97F"/>${napSVG().replace('<svg ', '<svg x="126" y="190" width="148" height="95" ')}<g transform="translate(200 268) scale(2.250 1.200)">${clouds}</g></g><path d="M92 262a108 100 0 0 1 216 0q-20 46-108 46t-108-46z" fill="none" stroke="#C8D0DA" stroke-width="3"/>` +
+    `<g class="hand" style="--from:${S.w / 4 - 100}deg;transform:rotate(${S.w / 4}deg)"><path filter="url(#sd)" d="M200 352l-9-17h18z" fill="#FF6B3B"/></g></svg><div class="sub num" style="left:22%;width:56%;top:20.500%"><b class="lume" style="font-size:clamp(38px,11vw,62px);letter-spacing:-.02em">${fm(S.lo)}</b></div>`; },
+  money() { const d = D(), m = d.m, P = [[m.safe, '#B9F3CC'], [m.bills, '#E0B96E'], [m.buys, '#FF6B3B'], [m.shop, '#7FB9E6']]; let a = 300, h = ''; const span = 840, A = p => p / m.bank * span; // from 05:00 round the top to 19:00 on the same circle
+    for (const [p, c] of P) { h += `<path d="${arc(a + 3, a + A(p) - 3, 128)}" fill="none" stroke="${c}" stroke-width="20"/>`; a += A(p); }
+    let t = ''; for (let i = 0; i <= 6; i++) { const v = i * 10000; if (v > m.bank) break; const q = 300 + A(v), R = 162 + 7 * Math.abs(Math.sin(q / 1440 * Math.PI * 2)), [x, y] = pt(q, R); t += `<path d="M${xy(q, 141)}L${xy(q, 152)}" stroke="#DCE8F2" stroke-width="2"/>`; if (i % 2 === 0) t += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="Jost" font-weight="500" font-size="14" fill="#F4ECD8">${i * 100}</text>`; }
+    return `<svg viewBox="0 0 400 400" aria-hidden="true">${DEF}<circle cx="200" cy="200" r="172" fill="none" stroke="#0E1B2A" stroke-width="36"/>${[...Array(120)].map((_, i) => `<path d="M${xy(i * 12, 178)}L${xy(i * 12, 185)}" stroke="#9FB0C2" stroke-opacity=".5" stroke-width="1.400"/>`).join('')}<circle cx="200" cy="200" r="116" fill="#0A2038" opacity=".55"/>${h}${t}${crest(128, .36)}<g class="hand" style="--from:75deg;transform:rotate(${(300 + A(m.safe)) / 4}deg)"><path filter="url(#sd)" d="M200 340l-9-19h18z" fill="#F4ECD8"/></g>${catSVG({ eyes: 'open' }).replace('<svg ', '<svg x="164" y="281" width="72" height="72" ')}</svg>` +
+      `<div class="sub" style="left:18%;width:64%;top:41%"><div class="wheels num" style="font-size:clamp(33px,9.4vw,60px)" role="img" aria-label="${gbp(m.perDay)}">${gbp(m.perDay).split('').map(c => /\d/.test(c) ? `<i>${c}</i>` : `<u>${c}</u>`).join('')}</div><span style="margin-top:11px;font-size:15.500px">${T('to spend each day', 'на каждый день')}</span></div>`; },
+};
+const within = (m, a, b) => mod(m - a, 1440) <= mod(b - a, 1440);
+const head = (t, s) => `<header class="hd"><button data-nav="home" aria-label="${T('Home', 'Главная')}"><img src="__LION__" alt=""></button><div><h1>${t}</h1><p class="num">${s}</p></div></header>`;
+const face = () => `<div class="face"><div class="watch intro"><div class="crown"></div><div class="enamel"></div>${FACE[scr]()}<div class="glass"></div></div></div>`;
+VIEW = {
+  home() { const d = D(); return head(TITLES().home, d.date + ', ' + fm(NOW)) + face() + `<main class="side grid">
+    <section class="pl"><div class="nx"><span class="ap num">${fm(d.t1.m)}</span><div><b>${nm(d.t1)}</b><p class="mut">${T('Next, in ', 'Дальше, через ')}${d.inNext}</p></div></div><div class="btns"><button class="bt pri" data-mock>${T('Start now', 'Начать')}</button><button class="bt" data-mock>${T('Move it', 'Перенести')}</button></div></section>
+    <div class="two"><section class="pl"><p class="mut">${T('Lights out', 'Отбой')}</p><p class="val lume num">${fm(d.s.lo)}</p></section><section class="pl" style="padding-block:10px">${habit('read')}${habit('creatine')}</section></div>
+    <section class="pl"><h2>${T('Later today', 'Позже сегодня')}</h2><div class="row"><time class="num">${fm(d.t2.m)}</time><span>${nm(d.t2)}</span>${chk('pack', nm(d.t2))}</div><div class="row"><span class="t">${T('Any', 'Любое')}</span><span>${T('Reply to landlord', 'Ответить хозяину')}</span>${chk('land', T('Reply to landlord', 'Ответить хозяину'))}</div></section></main>`; },
+  sleep() { const d = D(), n = d.n; return head(TITLES().sleep, T('Lights out in ', 'Отбой через ') + d.inBed) + face() + `<main class="side grid">
+    <section class="pl"><p>${T(`${hm(480)} of sleep before ${fm(d.s.w)}. Start winding down at ${fm(d.s.wd)}.`, `${hm(480)} сна до ${fm(d.s.w)}. Готовиться ко сну с ${fm(d.s.wd)}.`)}</p><div class="btns"><button class="bt pri" data-mock>${T('Going to sleep', 'Иду спать')}</button><button class="bt" data-mock>${T('Change times', 'Изменить')}</button></div></section>
+    <div class="two"><section class="pl"><p class="mut">${T('Alarm', 'Будильник')}</p><p class="val num">${fm(d.s.w)}</p><p class="mut">${T('in ', 'через ')}${d.inAlarm}</p></section><section class="pl"><p class="mut">${T('Ready for today', 'Готовность')}</p><p class="val num">${n.score}</p><p class="mut">${T(BAND[n.band][0], BAND[n.band][1])}</p></section></div>
+    <section class="pl"><h2>${T('Last night', 'Прошлая ночь')}</h2><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>${T('Asleep', 'Сон')}</span><b class="num">${hm(n.tst)}</b></div><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span>${T('Owed this week', 'Недосып за неделю')}</span><b class="num">${hm(Math.round(n.debt / 15) * 15)}</b></div></section></main>`; },
+  money() { const d = D(), m = d.m, R = [[m.safe, '--lume', T('Safe to spend', 'Можно тратить')], [m.bills, '--brass', T('Bills', 'Счета')], [m.buys, '--hand', nm(SAMPLE.money.buys[0])], [m.shop, '--sky', T('Shopping list', 'Список покупок')]]; return head(TITLES().money, gbp(m.bank) + T(' in the bank', ' на счёте')) + face() + `<main class="side grid">
+    <section class="pl"><p>${T(`For ${m.days} days, until money comes in on ${d.pay}.`, `На ${m.days} дня, до поступления ${d.pay}.`)}</p><div class="btns"><button class="bt pri" data-mock>${T('Log spending', 'Записать трату')}</button><button class="bt" data-mock>${T('Money in', 'Поступление')}</button></div></section>
+    <section class="pl"><ul class="key">${R.map(([p, c, l]) => `<li style="--c:var(${c})"><i></i><span>${l}</span><b class="num">${gbp(p)}</b></li>`).join('')}</ul></section>
+    <section class="pl"><h2>${T('Coming up', 'Скоро')}</h2>${SAMPLE.money.bills.slice(0, 3).map(b => `<div class="row" style="min-height:44px"><span class="t num">${dm(b.d)}</span><span>${nm(b)}</span><b class="num" style="font-weight:600">${gbp(b.p)}</b></div>`).join('')}</section></main>`; },
+};
+after = () => setTimeout(() => { const w = $('.watch'); if (w) w.classList.remove('intro'); }, 1200);
+onLang.push(paintAll); setLang(RU);
+}
+</script></body></html>

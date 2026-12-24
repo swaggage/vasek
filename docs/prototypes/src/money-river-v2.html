@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Money River v2</title>
+<meta name="claude:search" content="Prototype money chart drawn as a river: money in, then what was spent, bills, planned buys and the shopping list leave it, and what reaches the lake is safe to spend.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS nunito unbounded*/
+/*KIT.CSS*/
+.lead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:14px}
+.lead b{font:700 clamp(38px,12vw,56px)/1 Unbounded;letter-spacing:-.035em;color:var(--mint)}
+.lead span{font-weight:800;font-size:16px}
+.main{display:grid;gap:14px}
+.fig{position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#3F2230,#2F1A2A)}
+.fig>svg{width:100%;height:100%;display:block}
+.ripl{position:absolute;inset:0;pointer-events:none}
+.dim .rl:not(.on){opacity:.12}
+.dim .fl:not(.on){filter:saturate(.35) brightness(.5)}
+.hit{cursor:pointer}
+.rip{fill:none;stroke:#fff;stroke-opacity:.42;stroke-width:2;stroke-linecap:round;stroke-dasharray:9 38 3 46}
+@keyframes flow{to{stroke-dashoffset:-96}}
+.live .rl.on .rip{animation:flow 2.4s linear 5}
+.lab{position:absolute;text-align:left;border-radius:10px;padding:4px 6px;font-weight:800;font-size:14.5px;line-height:1.2;color:var(--ink);transition:opacity .2s;min-height:44px}
+.lab small{display:block;font-size:14px;font-weight:700;color:var(--mut)}
+.lab.c{text-align:center}
+.dim .lab:not(.on){opacity:.35}
+.lake{position:absolute;pointer-events:none;text-align:center;color:#04241A;font-weight:800;font-size:14.5px;line-height:1.2;transform:translate(-50%,-50%)}
+.dim .lake:not(.on){color:var(--ink)}
+.lake b{display:block;font:700 19px/1.15 Unbounded;letter-spacing:-.02em}
+.boat{position:absolute;left:0;top:0;width:52px;height:52px;margin:-44px 0 0 -26px;pointer-events:none;transition:transform .9s var(--eio)}
+.lion{position:absolute;pointer-events:none}
+.led{background:var(--s1);border-radius:22px;padding:6px 14px 12px}
+.row{border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>button{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;min-height:52px;text-align:left;font-weight:800;font-size:16px}
+.row i.d{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.row b{font-weight:800}
+.row.tot>button{font-size:17px;color:var(--mint)}
+.its{padding:0 0 10px 25px;display:grid;gap:2px}
+.its li,.its label{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:32px;color:var(--mut);font-weight:700;font-size:15px}
+.its label{min-height:44px;cursor:pointer}
+.its input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:13px;background:var(--s3);margin:0;position:relative;cursor:pointer;transition:background-color .15s}
+.its input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .18s var(--eo)}
+.its input:checked{background:var(--acc)}.its input:checked::after{transform:translateX(18px);background:var(--on)}
+.its .out{text-decoration:line-through;opacity:.7}
+@media (hover:hover) and (pointer:fine){.row>button:hover{color:var(--acc)}}
+@media (min-width:900px){.main{grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);align-items:start}.lake b{font-size:21px}}
+</style></head>
+<body class="now"><div class="page">
+<header class="hd"><img src="__LION__" alt=""><div><h1 data-en="Money River v2" data-ru="Река денег 2">Money River v2</h1><p id="sub"></p></div></header>
+<main><p class="lead" aria-live="polite"><b class="num" id="pd"></b><span id="pds"></span></p>
+<div class="main"><section class="fig" id="fig"></section><section class="led" id="led"></section></div>
+<p class="note" id="tips" style="margin-top:14px"></p></main></div>
+<script>
+{
+/*KIT.JS*/
+const G = [['spent', 'Spent so far', 'Уже потрачено', '#8D7A88'], ['bills', 'Bills', 'Счета', '#C98B1B'], ['buys', 'Planned buys', 'Планы', '#A874E8'], ['shop', 'Shopping list', 'Список покупок', '#C9472F']], CO = { in: '#2E93DA', safe: '#1FB094' };
+let pick = null, off = {}, wide = false, F = null;
+const items = k => SAMPLE.money[k].map((x, i) => Object.assign({ id: k + i }, x)).filter(x => !off[x.id]);
+/* The drawing works in "along" (the way the water flows) and "across", then turns itself: down on a phone, to the right on a laptop.
+   Every width is to scale: the same number of pixels for each pound, from the springs to the lake. */
+function geo() {
+  const box = $('#fig'), W = Math.round(box.clientWidth); wide = W > 560; const H = wide ? 510 : 850, m = moneyNow(off), k = (wide ? 190 : 132) / m.inn;
+  box.style.height = H + 'px'; const P = (a, c) => wide ? a.toFixed(1) + ' ' + c.toFixed(1) : c.toFixed(1) + ' ' + a.toFixed(1), XY = (a, c) => wide ? [a, c] : [c, a];
+  const A0 = wide ? 168 : 192, C0 = wide ? 112 : 26, wob = a => 5 * Math.sin(a / 47), end = wide ? W - 150 : H - 150, step = (end - A0 - 20) / G.length, far = wide ? H - 92 : W - 150;
+  const rib = (a, c0, w, R, A1) => { const y = c0 + wob(a), o = a + R + w, i = a + R; return `M${P(a, y)}C${P(a + (o - a) * .62, y)} ${P(o, y + (o - a) * .4)} ${P(o, Math.max(y + (o - a), 0))}L${P(o, A1)}L${P(i, A1)}L${P(i, y + w + R)}C${P(i, y + w + R * .4)} ${P(a + R * .62, y + w)} ${P(a, y + w)}Z`; };
+  const mid = (a, c0, w, R, A1) => { const y = c0 + wob(a) + w / 2, o = a + R + w / 2; return `M${P(a - 60, y)}L${P(a, y)}C${P(a + (o - a) * .62, y)} ${P(o, y + (o - a) * .4)} ${P(o, y + R + w / 2)}L${P(o, A1)}`; };
+  let c = C0, S = []; const n = SAMPLE.money.in, free = wide ? [76, 180, 392] : [66, W * .5, W - 58]; // the springs
+  n.forEach((x, i) => { const w = x.p * k, s = free[i] - w / 2, e = c + wob(A0), z = wide ? 0 : 82; S.push({ x, w, s, d: `M${P(z, s)}C${P(z + (A0 - z) * .55, s)} ${P(A0 - (A0 - z) * .5, e)} ${P(A0 + 1, e)}L${P(A0 + 1, e + w)}C${P(A0 - (A0 - z) * .5, e + w)} ${P(z + (A0 - z) * .55, s + w)} ${P(z, s + w)}Z`, m: `M${P(z, s + w / 2)}C${P(z + (A0 - z) * .55, s + w / 2)} ${P(A0 - (A0 - z) * .5, e + w / 2)} ${P(A0 + 1, e + w / 2)}L${P(end, c + w / 2 > C0 + m.safe * k ? C0 + m.safe * k * (.3 + .3 * i) : c + w / 2)}` }); c += w; });
+  let left = m.inn * k, E = []; // each group takes the outermost slice of what's left
+  G.forEach(([key], i) => { const L = items(key), t = sum(L), w = t * k, a = A0 + 12 + step * i, fr = wide && i % 2 ? far - 78 : far; if (!t) return; let q = C0 + left - w; const g = { key, t, w, a, c: C0 + left - w, R: 26, A1: fr, parts: [] }; for (const x of L.slice().reverse()) { g.parts.push({ x, w: x.p * k, d: '' }); } let u = q; for (const p of g.parts) { const r = g.R + (q + w - u - p.w); p.d = rib(a, u, Math.max(p.w, .6), r, fr); u += p.w; } g.m = mid(a, q, w, g.R, fr - 6); g.o = a + g.R + w / 2; E.push(g); left -= w; });
+  let up = '', dn = ''; const wd = a => { let x = m.inn * k; for (const g of E) if (a > g.a) x -= g.w; return x; };
+  const cuts = [A0, ...E.map(g => g.a), end]; for (let i = 0; i < cuts.length - 1; i++) for (let a = cuts[i]; ; a += 6) { const b = Math.min(a, cuts[i + 1]); up += (up ? 'L' : 'M') + P(b, C0 + wob(b)); dn = 'L' + P(b, C0 + wob(b) + wd(Math.max(b - .01, cuts[i] + .01))) + dn; if (b === cuts[i + 1]) break; }
+  return { W, H, m, k, P, XY, A0, C0, E, S, river: up + dn + 'Z', end, wob, far, safeW: Math.max(0, m.safe * k) };
+}
+function rocks(W, H, no) { // stones and grass, wherever there's no water and no words
+  let h = '', n = 0; const r = rnd(11); for (let i = 0; i < 400 && n < 34; i++) { const x = 8 + r() * (W - 16), y = 16 + r() * (H - 24), s = 2 + r() * 4.5; if (no.some(b => x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 6 && y < b[3] + 16)) continue; n++;
+    h += r() < .45 ? `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${(s * 1.7).toFixed(1)}" ry="${s.toFixed(1)}" fill="#6A4653"/><ellipse cx="${(x - s * .4).toFixed(1)}" cy="${(y - s * .35).toFixed(1)}" rx="${(s * .8).toFixed(1)}" ry="${(s * .35).toFixed(1)}" fill="#85606D"/>` : `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q-3-8-7-11M${x.toFixed(0)} ${y.toFixed(0)}q0-9 1-15M${x.toFixed(0)} ${y.toFixed(0)}q3-7 8-10" stroke="${r() < .5 ? '#7C9A5B' : '#5F8259'}" stroke-width="2.400" fill="none" stroke-linecap="round"/>`; } return h;
+}
+function draw() {
+  F = geo(); const { W, H, m, P, XY, S, E, end, C0, wob, far, safeW } = F, [lx, ly] = XY(end + (wide ? 58 : 62), C0 + safeW / 2 + (wide ? 22 : 62)), lr = wide ? [88, 78] : [112, 66];
+  const no = wide ? [[0, 0, F.A0, H], [F.A0, C0 - 16, end, C0 + 196], [lx - lr[0] - 10, ly - lr[1] - 76, W, ly + lr[1] + 10]] : [[0, 0, W, F.A0 + 10], [0, 0, C0 + 140, H - 170], [0, ly - lr[1] - 12, lx + lr[0] + 34, H]];
+  for (const g of E) { const [x, y] = XY(g.o, g.A1); no.push(wide ? [x - 62, C0, x + 62, y + 62] : [0, y - 34, W, y + 34]); }
+  const sand = [...S.map(s => s.d), F.river, ...E.flatMap(g => g.parts.map(p => p.d))].map(d => `<path d="${d}"/>`).join(''), pools = E.map(g => { const [px, py] = XY(g.o, g.A1), r = Math.max(14, g.w * .62 + 9); return [px, py, wide ? r : 11, wide ? 11 : r]; });
+  let h = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('Money in, what leaves it, and what is safe to spend. The list has every figure.', 'Поступления, траты и безопасный остаток. Все цифры есть в списке.')}"><defs><linearGradient id="wt" gradientUnits="userSpaceOnUse" ${wide ? `x1="${F.A0}" x2="${end + 20}" y1="0" y2="0"` : `x1="0" x2="0" y1="${F.A0}" y2="${end + 20}"`}><stop offset="0" stop-color="${CO.in}"/><stop offset=".6" stop-color="${CO.in}"/><stop offset="1" stop-color="${CO.safe}"/></linearGradient><filter id="wobble" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="17" xChannelSelector="R" yChannelSelector="G"/></filter></defs>${rocks(W, H, no)}<g filter="url(#wobble)">`;
+  // the banks, under all of the water
+  h += `<g fill="#A87F55" stroke="#A87F55" stroke-width="11" stroke-linejoin="round">${sand}${pools.map(p => `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${p[2].toFixed(1)}" ry="${p[3].toFixed(1)}"/>`).join('')}${m.safe > 0 ? `<ellipse cx="${lx}" cy="${ly}" rx="${lr[0]}" ry="${lr[1]}"/>` : ''}</g>`;
+  h += `<g class="fl hit" data-k="in">${S.map(s => `<path d="${s.d}" fill="${CO.in}" stroke="${CO.in}"/>`).join('')}</g><g class="fl" data-k="river"><path d="${F.river}" fill="url(#wt)"/></g>`;
+  if (m.safe > 0) h += `<g class="fl hit" data-k="safe"><ellipse cx="${lx}" cy="${ly}" rx="${lr[0]}" ry="${lr[1]}" fill="${CO.safe}"/><path d="M${lx - 52} ${ly + lr[1] * .6}q16-6 34 0M${lx + 10} ${ly + lr[1] * .7}q14-5 28 0M${lx - 34} ${ly - lr[1] * .62}q20-6 40 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.500" stroke-linecap="round"/></g>`;
+  E.forEach((g, i) => { const col = G.find(x => x[0] === g.key)[3], p = pools[i]; h += `<g class="fl hit" data-k="${g.key}">${g.parts.map((q, j) => `<path d="${q.d}" fill="${col}"/>`).join('')}<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${p[2].toFixed(1)}" ry="${p[3].toFixed(1)}" fill="${col}"/>${g.parts.length > 1 ? g.parts.slice(1).map(q => `<path d="${q.d.split('L')[0]}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.500"/>`).join('') : ''}<path d="${g.m}" fill="none" stroke="transparent" stroke-width="${Math.max(44, g.w)}"/></g>`; });
+  // the light on the water is its own layer, so only it is redrawn while it moves
+  h += `</g></svg><svg class="ripl" viewBox="0 0 ${W} ${H}" aria-hidden="true">` + [['in', S.filter(s => s.w > 14).map(s => s.m.split('L')[0]).join('')], ['river', [.3, .68].map(q => { let d = ''; for (let a = F.A0 + 10; a < end; a += 8) d += (d ? 'L' : 'M') + P(a, C0 + wob(a) + safeW * q); return d; }).join('')], ...E.filter(g => g.w > 9).map(g => [g.key, g.m])].map(([k, d]) => `<g class="rl" data-k="${k}"><path class="rip" d="${d}"/></g>`).join('') + '</svg>';
+  // labels: springs, streams, lake
+  h += S.map((s, i) => { const [x, y] = wide ? [10, s.w > 60 ? s.s + s.w / 2 - 22 : i ? s.s + s.w + 10 : s.s - 48] : [[4, W / 2 - 62, W - 120][i], 10]; return `<button class="lab${wide ? '' : ' c'}" data-k="in" style="left:${x}px;top:${y.toFixed(0)}px;width:${wide ? 150 : 124 - (i === 2 ? 6 : 0)}px${wide && s.w > 60 ? ';color:#06263B' : ''}">${nm(s.x)}<small class="num"${wide && s.w > 60 ? ' style="color:#06263B"' : ''}>${gbp(s.x.p)}</small></button>`; }).join('');
+  h += E.map(g => { const d = G.find(x => x[0] === g.key), [x, y] = XY(g.o, g.A1); return wide ? `<button class="lab c" data-k="${g.key}" style="left:${(x - 64).toFixed(0)}px;top:${(y + 16).toFixed(0)}px;width:128px">${T(d[1], d[2])}<small class="num">−${gbp(g.t)}</small></button>` : `<button class="lab" data-k="${g.key}" style="left:${(x + 20).toFixed(0)}px;top:${(y - 22).toFixed(0)}px;width:${(W - x - 22).toFixed(0)}px">${T(d[1], d[2])}<small class="num">−${gbp(g.t)}</small></button>`; }).join('');
+  if (m.safe > 0) h += `<span class="lake" data-k="safe" style="left:${lx}px;top:${ly}px">${T('Safe to spend', 'Можно тратить')}<b class="num">${gbp(m.safe)}</b></span>`;
+  const li = wide ? [lx - 20, ly - lr[1] - 68, 74] : [lx + 62, ly - lr[1] - 34, 68]; h += `<span class="lion" style="left:${li[0]}px;top:${li[1]}px;width:${li[2]}px">${lionSVG()}</span>`;
+  h += `<span class="boat" id="boat"><svg viewBox="0 0 52 56" aria-hidden="true">${catSVG().replace('<svg ', '<svg x="9" y="0" width="34" height="34" ')}<path d="M2 28H50L41 48H11Z" fill="#FFF6E6"/><path d="M2 28H50l-3 6H5z" fill="#E4CFAE"/></svg></span>`;
+  $('#fig').innerHTML = h; show();
+}
+function show() { // light up one part of the river; the boat goes to where that water leaves
+  const on = k => !pick || k === pick || (pick === 'in' && k === 'in') || (k === 'river' && (pick === 'safe' || pick === 'in')); $('#fig').classList.toggle('dim', !!pick);
+  $$('#fig .fl,#fig .lab,#fig .lake,#fig .rl').forEach(e => e.classList.toggle('on', !!pick && on(e.dataset.k)));
+  const { E, XY, C0, wob, A0, end, safeW, m, k } = F, g = E.find(x => x.key === pick), a = g ? g.a - 4 : pick === 'safe' ? end - 34 : pick === 'in' ? A0 + 4 : A0 + 58, wd = g ? g.c + g.w - C0 : pick === 'safe' ? safeW : m.inn * k, [x, y] = XY(a, C0 + wob(a) + Math.max(10, wd * .5)); $('#boat').style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  $$('#led .row').forEach(r => { const o = r.dataset.k === pick; r.querySelector('button').setAttribute('aria-expanded', o); const u = r.querySelector('.its'); if (u) u.hidden = !o; });
+}
+function ledger() {
+  const m = moneyNow(off), R = [['in', T('Money in', 'Поступления'), m.inn, CO.in, 1], ...G.map(([k, e, r, c]) => [k, T(e, r), m[k], c, -1]), ['safe', T('Safe to spend', 'Можно тратить'), m.safe, CO.safe, 0]];
+  $('#led').innerHTML = R.map(([k, l, p, c, s]) => { const L = SAMPLE.money[k] || [], can = k === 'buys' || k === 'shop'; return `<div class="row${k === 'safe' ? ' tot' : ''}" data-k="${k}" style="--c:${c}"><button data-k="${k}" aria-expanded="false"><i class="d"></i><span>${l}</span><b class="num">${s < 0 ? '−' : ''}${gbp(p)}</b></button>` +
+    `<ul class="its" hidden>${k === 'safe' ? `<li><span>${T(`Shared over ${m.days} days, until money comes in on ${dm(SAMPLE.money.payday)}`, `На ${m.days} дня, до поступления ${dm(SAMPLE.money.payday)}`)}</span></li>` : L.map((x, i) => can ? `<li style="display:block"><label><span class="${off[k + i] ? 'out' : ''}">${nm(x)}${x.d ? ', ' + dm(x.d) : ''}</span><span class="num">${gbp(x.p)}</span><input type="checkbox" role="switch" data-id="${k + i}"${off[k + i] ? '' : ' checked'} aria-label="${T('Include ', 'Учитывать: ') + nm(x)}"></label></li>` : `<li><span>${nm(x)}${x.d ? ', ' + dm(x.d) : ''}</span><span class="num">${gbp(x.p)}</span></li>`).join('')}</ul></div>`; }).join('');
+  $('#pd').textContent = gbp(Math.max(0, m.perDay)); const base = moneyNow().perDay, up = m.perDay - base; $('#pds').textContent = T('a day until ', 'в день до ') + wdm(SAMPLE.money.payday) + (up ? T(`, ${gbp(up)} more than before`, `, на ${gbp(up)} больше`) : '');
+}
+function words() { $('#sub').textContent = T('Tap any stream to follow it. Sample data', 'Нажми на любой поток. Данные для примера'); $('#tips').textContent = T('Every width is to scale. Under Planned buys and Shopping list, switch something off to see what it would do to your daily amount. Nothing is saved.', 'Ширина потоков в масштабе. В планах и списке покупок можно что-то выключить и увидеть, как изменится сумма на день. Ничего не сохраняется.'); }
+const set = (k, tap) => { if (tap && pick === k) k = null; if (k === pick && !tap) return; pick = k; show(); rest(); void document.body.offsetWidth; wake(12000); };
+const key = e => { const b = e.target.closest('[data-k]'); return b && b.dataset.k !== 'river' ? b.dataset.k : null; };
+let held = null; // a tap keeps it; with a mouse, pointing at a stream previews it
+$('#fig').addEventListener('click', e => { const k = key(e); held = k && held !== k ? k : null; pick = null; set(held); if (!held) show(); });
+$('#fig').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const k = key(e); if (k && k !== pick) set(k); }); $('#fig').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pick = held; show(); } });
+$('#led').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; set(b.dataset.k, true); held = pick; });
+$('#led').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; if (e.target.checked) delete off[id]; else off[id] = 1; ledger(); draw(); const x = $(`#led [data-id=${id}]`); if (x) x.focus(); });
+let w0 = 0; const ro = new ResizeObserver(() => { const w = $('#fig').clientWidth; if (w !== w0) { w0 = w; draw(); } }); 
+onLang.push(() => { words(); ledger(); draw(); }); setLang(RU); w0 = $('#fig').clientWidth; ro.observe($('#fig'));
+}
+</script></body></html>
