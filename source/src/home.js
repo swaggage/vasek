@@ -416,7 +416,6 @@ function homeHTML() {
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
-function homeTick() {} // Home now redraws on the minute with the rest (tick in app.js)
 
 /* ---------- Edit Home ---------- */
 function heditHTML() {
@@ -711,7 +710,6 @@ function homeAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined, td = todayStr();
   switch (act) {
     case 'plus': if (S.adding) closeAdd(); else openAdd(); break;
-    case 'add-close': closeAdd(); break;
     case 'qt': qtPick(v); break;
     case 'calv': calGo(v); break;
     case 'gl': glGo(v); break;

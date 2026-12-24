@@ -515,10 +515,6 @@ function shopAdd(list) {
   if (added || back) saveShop({ items: part });
   return added + back;
 }
-function buyAgain() {
-  const on = new Set(shopItems().map(x => skey(x.n)));
-  return kept(S.shop && S.shop.hist).filter(([k]) => !on.has(k)).sort((a, b) => (b[1].k || 0) - (a[1].k || 0) || (b[1].t || 0) - (a[1].t || 0)).slice(0, 10);
-}
 function clearTicked() {
   const done = shopItems().filter(x => x.done), items = {}, hist = {}, H = (S.shop && S.shop.hist) || {};
   for (const x of done) { const k = skey(x.n); items[x.id] = null; hist[k] = { n: x.n, c: x.c, k: ((H[k] && H[k].k) || 0) + 1, t: Date.now(), p: x.p || (H[k] && H[k].p) || null, st: x.st || '', ts: ((H[k] && H[k].ts) || []).slice(-5).concat(Date.now()) }; }
@@ -830,22 +826,6 @@ function sleepTick() {
   if (el) el.textContent = txt; if (nl) nl.textContent = txt;
   const nc = $('#nt-clock'); if (nc) nc.textContent = V.fromMin(nowMin());
 }
-function sleepHTML() {
-  const s = SLP(), t = sleepTimes(), st = windState(), x = S.ssnd;
-  let h = `<div class="slcols"><div><div class="card slhero${st !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${s.wake}</b> for ${V.fmtDur(t.need).replace('h', ' hours').replace(' hours 30m', '½ hours')} of sleep. ${esc(windText())}</p>` +
-    `<div class="row2"><button class="btn" data-act="sl-set">Change times</button><button class="btn" data-act="sl-tomorrow">Plan tomorrow</button></div></div>`;
-  h += `<div class="card"><h2 class="ch">Sleep sounds</h2><div class="seg sm" role="group" aria-label="Sound">${SOUNDS.filter(o => o[0] !== 'off').map(([k, l]) => `<button data-act="sl-sound" data-v="${k}" aria-pressed="${s.sound === k}">${l}</button>`).join('')}</div>` +
-    `<span class="lb lbt">Turn off after</span><div class="seg sm" role="group" aria-label="Timer">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1½ hours'], [0, 'Never']].map(([v, l]) => `<button data-act="sl-timer" data-v="${v}" aria-pressed="${s.timer === v}">${l}</button>`).join('')}</div>` +
-    `<label class="lb lbt" for="sl-vol">Volume</label><input type="range" id="sl-vol" min="0.02" max="1" step="0.02" value="${s.vol}">` +
-    (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Dim screen</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
-      : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
-    '<p class="muted">The sound fades out gently over the last few minutes. Leave Dingus open and turn your screen off.</p></div></div><div>';
-  h += '<div class="card"><h2 class="ch">Breathe</h2>' + Object.entries(BREATH).map(([k, b]) => `<button class="brrow" data-act="br-start" data-v="${k}"><span class="cap" style="${tone(COLORS.lav)}">${lico('wind')}</span><span class="rt"><b>${b.n}</b><small>${b.why}</small></span><span class="num muted">${b.min} min</span></button>`).join('') + '</div>';
-  h += `<div class="card"><h2 class="ch">Wind-down</h2><ul class="tips"><li>Get up at the same time every day, weekends too. It sets your body clock, and makes getting up easier.</li><li>Start winding down an hour before lights out: dim lights, no work, phone away from the bed.</li><li>If worries keep you awake, write tomorrow’s to-dos down first. <button class="lnk" data-act="sl-tomorrow">Plan tomorrow</button></li></ul></div></div></div>`;
-  if (S.night && x) h += `<div class="night" data-act="sl-nightoff"><b class="num" id="nt-clock">${V.fromMin(nowMin())}</b><span id="nt-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</span><button class="btn" data-act="sl-stop">Stop sound</button><small>Tap anywhere to go back</small></div>`;
-  return h;
-}
 function sleepSetHTML() {
   const L = S.lsh;
   return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
@@ -1107,7 +1087,6 @@ function lifeAct(act, b) {
     case 'sl-set': { const s = SLP(); S.lsh = { wake: s.wake, need: s.need, caf: s.caf || '14:00' }; openSheet('sleepset'); break; }
     case 'sl-need': L.need = num(v); renderSheet(); break;
     case 'sl-save': if (/^\d{2}:\d{2}$/.test(L.wake)) { setSleep({ wake: L.wake, need: L.need, caf: /^\d{2}:\d{2}$/.test(L.caf || '') ? L.caf : '14:00' }); closeSheet(); render(); remindSync(); } else toast('Pick a time to get up'); break;
-    case 'sl-tomorrow': go('day', V.addDays(todayStr(), 1)); break;
     case 'br-start': brStart(v); break;
     // shared
     case 'sh-when': L.when = v; renderSheet(); break;

@@ -11,7 +11,6 @@
    are always counted from the tasks.
    ===================================================================================================== */
 const RW = { len: 50, max: 240, air: 10, most: 160 };
-const rwList = () => cdList().filter(c => c.h > 0);
 const rwTasks = id => [...S.tasks.values()].filter(t => t.rw === id && t.date);
 const rwEnd = t => V.toMin(t.start || '00:00') + (t.duration || RW.len);
 function rwClash(t) { // something in your calendar has landed on it since
