@@ -298,7 +298,7 @@ function mornHTML() {
     (first ? 'Next: ' + first.start + ' ' + esc(first.t.title) : open.length ? 'None at a set time' : 'Tap + to add something') + (e ? ' · finish around ' + (e.fin >= 1440 ? 'midnight' : V.fromMin(e.fin)) : ''));
   h += planWarnRow() + energyPlanRow();
   { const ev = extOn(td).filter(x => x.all || x.e > n); if (ev.length) h += hrow(I.cal, plural(ev.length, 'event') + ' today', esc(ev.slice(0, 3).map(x => (x.all ? '' : V.fromMin(x.s) + ' ') + x.t).join(', ') + (ev.length > 3 ? '…' : ''))); }
-  if (areaOn('money')) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
+  if (areaOn('money') && !mHid()) { const s = safe(); if (s && s.pay) h += hrow(lico('pound'), gbp(Math.max(0, s.left), true) + ' to spend today', 'Until ' + shortDay(s.pay) + ', after bills'); }
   if (areaOn('sleep')) { const t = sleepTimes(); h += hrow(I.moon, 'Lights out ' + V.fromMin(t.lo) + ' tonight', 'For ' + hm(t.need) + ' of sleep before ' + V.fromMin(t.w)); }
   return h + `</div><div class="row2 hm-f"><button class="btn" data-act="hm-openday">Open today</button><button class="btn pri" data-act="hm-plan">${CHECK}Plan done</button></div></div>`;
 }
@@ -308,7 +308,7 @@ function eveHTML() {
   if (H.length) st.push([hd + '/' + H.length, 'habits']);
   const fm = focusStats().mins; if (fm) st.push([hm(fm), 'focus']);
   if (areaOn('gym')) { const w = workouts().filter(w => V.ymd(new Date(w.s)) === td).length; if (w) st.push([w === 1 ? 'Done' : w + ' done', 'workout']); }
-  if (areaOn('money')) st.push([gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), 'spent']);
+  if (areaOn('money') && !mHid()) st.push([gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), 'spent']);
   const L = reviewCandidates(), tom = itemsOn(tm).filter(o => !o.done), tf = tom.find(o => o.start);
   let h = `<div class="hc hmode eve" style="${tone(COLORS.lav)}"><div class="hm-h"><span class="cap">${I.moon}</span><div><h2>Close the day</h2><p>${done ? plural(done, 'task') + ' done today' : 'Here’s how today went'}</p></div></div>`;
   h += `<div class="hstats">${st.map(([v, l]) => `<div class="hst"><b class="num">${esc(v)}</b><small>${l}</small></div>`).join('')}</div><div class="hm-l">`;
@@ -320,20 +320,21 @@ function eveHTML() {
 }
 
 /* ---------- at a glance ---------- */
+const mGl = () => ({ v: '£•••', l: 'money is locked', go: 'money', c: COLORS.mint });
 const GLANCE = {
   next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
   habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
-  left: { n: 'Money left today', area: 'money', get() { const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
-  spent: { n: 'Spent today', area: 'money', get() { const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
+  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
+  spent: { n: 'Spent today', area: 'money', get() { if (mHid()) return mGl(); const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
   gym: { n: 'Workouts this week', area: 'gym', get() { const g = gymWeek(); return { v: g.n, l: g.n === 1 ? 'workout this week' : 'workouts this week', go: 'gym', c: COLORS.sky }; } },
   shop: { n: 'Shopping list', area: 'shop', get() { return { v: shopItems().filter(i => !i.done).length, l: 'to buy', go: 'shop', c: COLORS.peach }; } },
   bed: { n: 'Lights out', area: 'sleep', get() { return { v: V.fromMin(sleepTimes().lo), l: 'lights out', go: 'sleep', c: COLORS.lav }; } },
   streak: { n: 'Best habit streak', get() { const td = todayStr(); let b = 0; for (const x of habitList()) b = Math.max(b, streaks(x, td).cur); return b ? { v: days(b), l: 'best habit streak', go: 'habits', c: COLORS.sage } : null; } },
   week: { n: 'Done this week', get() { const X = xpDays(), mon = V.mondayOf(todayStr()); let n = 0; for (let i = 0; i < 7; i++) n += (X[V.addDays(mon, i)] || {}).t || 0; return { v: n, l: 'tasks done this week', go: 'week' }; } },
   energy: { n: 'Companion energy', get() { const p = petInfo(); return { v: Math.min(100, p.today) + '%', l: 'energy today', go: 'pet', c: COLORS.butter }; } },
-  bill: { n: 'Next payment', area: 'money', get() { const s = subList()[0]; if (!s) return null; const n = dayDiff(todayStr(), s.next); return { v: n <= 0 ? 'Today' : n === 1 ? 'Tmrw' : n + ' days', l: s.n + ' · ' + gbp(s.p), go: 'money', c: COLORS.peri }; } },
+  bill: { n: 'Next payment', area: 'money', get() { const s = subList()[0]; if (!s) return null; const n = dayDiff(todayStr(), s.next); return { v: n <= 0 ? 'Today' : n === 1 ? 'Tmrw' : n + ' days', l: s.n + (mHid() ? '' : ' · ' + gbp(s.p)), go: 'money', c: COLORS.peri }; } },
 };
 function glanceHTML() {
   const L = homeCfg().chips.map(k => GLANCE[k]).filter(g => g && (!g.area || areaOn(g.area))).map(g => { try { return g.get(); } catch (_) { return null; } }).filter(Boolean);
@@ -479,7 +480,7 @@ function wrHTML() {
     h += `<div><b class="num">${hm(a.f)}</b><span>of focus</span><small>${a.f === b.f ? 'Same as the week before' : hm(Math.abs(a.f - b.f)) + (a.f > b.f ? ' more' : ' less') + ' than the week before'}</small></div>`;
     if (a.hp != null) h += `<div><b class="num">${a.hp}%</b><span>of habits ticked</span><small>${b.hp == null || a.hp === b.hp ? 'Same as the week before' : Math.abs(a.hp - b.hp) + ' points ' + (a.hp > b.hp ? 'higher' : 'lower') + ' than the week before'}</small></div>`;
     if (areaOn('gym')) h += `<div><b class="num">${a.w}</b><span>${a.w === 1 ? 'workout' : 'workouts'}</span><small>${cmpN(a.w, b.w)}</small></div>`;
-    if (areaOn('money')) h += `<div><b class="num">${gbp(a.m, true)}</b><span>spent</span><small>${a.m === b.m ? 'Same as the week before' : gbp(Math.abs(a.m - b.m), true) + (a.m > b.m ? ' more' : ' less') + ' than the week before'}</small></div>`;
+    if (areaOn('money') && !mHid()) h += `<div><b class="num">${gbp(a.m, true)}</b><span>spent</span><small>${a.m === b.m ? 'Same as the week before' : gbp(Math.abs(a.m - b.m), true) + (a.m > b.m ? ' more' : ' less') + ' than the week before'}</small></div>`;
     h += '</div>';
     const hl = [];
     if (a.best) hl.push(`Best day: ${V.DAY_LONG[V.weekday(a.best)]}, with ${plural(a.bestN, 'thing')} ticked off.`);
@@ -604,7 +605,7 @@ function insights() {
   if (areaOn('gym')) { const by = {}; for (const w of workouts()) { const d = V.ymd(new Date(w.s)); by[d] = (by[d] || 0) + 1; }
     const W = weeks(d => by[d] || 0); if (W.reduce((a, w) => a + w[1], 0) >= 2) { const av = wavg(W);
       out.push({ title: 'Workouts each week', text: `${plural(W[7][1], 'workout')} this week so far.` + (av != null ? ` Before this you averaged ${one(av)} a week.` : ''), viz: vizWeeks(W, COLORS.sky, v => v || '') }); } }
-  if (areaOn('money')) {
+  if (areaOn('money') && !mHid()) {
     const T = allTx().filter(t => t.k === 'out'), first = T.length ? T[T.length - 1].d : null;
     const M = first ? R.filter(r => r.d >= first) : [];
     if (M.length >= 14 && new Set(T.map(t => t.d)).size >= 10) {
@@ -639,7 +640,7 @@ function hubMore() {
 
 /* ---------- year in pixels: everything, or one area ---------- */
 const YMET = [['all', 'Everything', 'var(--acc)'], ['tasks', 'Tasks', 'var(--acc)'], ['habits', 'Habits', COLORS.sage], ['focus', 'Focus', COLORS.rose], ['gym', 'Gym', COLORS.sky, 'gym'], ['money', 'Spending', COLORS.mint, 'money']];
-const ymetList = () => YMET.filter(m => !m[3] || areaOn(m[3]));
+const ymetList = () => YMET.filter(m => !m[3] || (areaOn(m[3]) && !(m[3] === 'money' && mHid())));
 const ymetSeg = k => `<div class="ymet" role="group" aria-label="What the squares show">${ymetList().map(([v, l]) => `<button class="chip" data-act="ymet" data-v="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
 function yearMetric(k0) {
   const k = ymetList().some(m => m[0] === k0) ? k0 : 'all', X = xpDays(), D = {}, col = YMET.find(m => m[0] === k)[2];
@@ -673,7 +674,7 @@ function searchMore(raw) {
   const row = (attrs, col, ic, t, s, amt) => `<button class="mrow" ${attrs} style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${amt ? `<span class="amt num">${amt}</span>` : ''}</button>`;
   grp('Habits and routines', habitList().filter(x => has(x.name)).map(x => { const L = look({ title: x.name, color: x.color, icon: x.icon }), s = streaks(x, todayStr()); return row('data-act="habits"', tone(L.c), ico(L.icon), x.name, 'Daily habit' + (s.cur ? ' · ' + days(s.cur) + ' streak' : '')); })
     .concat(routineList().filter(r => has(r.name) || (r.steps || []).some(st => has(st.text))).map(r => { const L = look({ title: r.name, color: r.color, icon: r.icon }); return row(`data-act="sr-rt" data-rid="${esc(r.id)}"`, tone(L.c), ico(L.icon), r.name, 'Routine · ' + esc(routineMeta(r))); })));
-  if (areaOn('money')) {
+  if (areaOn('money') && !mHid()) {
     const num = q.replace(/[£\s]/g, ''), isNum = /^\d+(\.\d{1,2})?$/.test(num);
     grp('Spending', allTx().filter(t => has(t.n) || has(mcat(t.k === 'in' ? 'in' : t.c).n) || (isNum && (t.p / 100).toFixed(2).startsWith(num))).map(t => { const c = mcat(t.k === 'in' ? 'in' : t.c);
       return row(`data-act="m-edit" data-tid="${esc(t.id)}"`, tone(COLORS[c.c]), lico(c.i), t.n || c.n, V.fmtDay(t.d) + (t.n ? ' · ' + c.n : ''), (t.k === 'in' ? '+' : '') + gbp(t.p)); }));

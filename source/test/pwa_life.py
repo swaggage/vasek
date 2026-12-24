@@ -41,6 +41,12 @@ async def main():
         print('spending saved:', [(t['n'], t['p'], t['c']) for t in tx])
         man = await page.evaluate("fetch('manifest.webmanifest').then(r=>r.json())")
         print('share target:', man.get('share_target')); print('shortcuts:', [s['name'] for s in man['shortcuts']])
+        # Money encrypted with the real store: set up on one device, by tapping
+        await page.evaluate("__vasekT.go('life')"); await page.wait_for_timeout(300); await page.click('main [data-act=life-go][data-v=money]'); await page.wait_for_timeout(300)
+        await page.click('.lkc [data-act=lk-open]'); await page.click('[data-act=lk-make]'); code = (await page.inner_text('.lkcode')).replace('\n', ''); await page.click('[data-act=lk-saved]'); await page.click('[data-act=lk-type][data-v=one]')
+        await page.fill('#lk-in', code); await page.click('[data-act=lk-go]'); await page.wait_for_selector('.lkcode, #lk-in', state='detached', timeout=20000); await page.wait_for_timeout(600)
+        d = await page.evaluate('Object.fromEntries(window.__fsData)'); m = {k: v for k, v in d.items() if '/money' in k}
+        print('encrypted:', all('tx' not in v and v.get('e') for k, v in m.items() if '/months/' in k) and [v['lock']['on'] for v in m.values() if 'lock' in v] == [True], '| nothing readable:', 'offee' not in str(m), '| still shown:', 'Coffee' in await page.inner_text('main'), '| says:', await page.inner_text('#toastMsg'))
         await b.close()
     print('ERRORS:', errors)
 asyncio.run(main())

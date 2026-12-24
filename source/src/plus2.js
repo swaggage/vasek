@@ -22,11 +22,11 @@ function usualSpends() {
   return Object.values(by).filter(o => o.k >= 2).sort((a, b) => b.k - a.k || b.last.localeCompare(a.last)).slice(0, 6);
 }
 function usualChips() {
-  const L = usualSpends(); if (!L.length) return '';
+  const L = mHid() ? [] : usualSpends(); if (!L.length) return '';
   return `<div class="fld"><span class="lb">Your usual <span class="muted">· one tap logs it for today</span></span><div class="chips">${L.map((o, i) => `<button class="chip" data-act="m-usual" data-v="${i}" style="${tone(COLORS[mcat(o.c).c])}">${esc(o.n)} <b class="num">${gbp(o.p)}</b></button>`).join('')}</div></div>`;
 }
 function lastSpendLike(note) {
-  const k = skey(note); if (k.length < 2) return null;
+  const k = skey(note); if (k.length < 2 || mHid()) return null;
   return allTx().find(t => t.k === 'out' && !t.s && skey(t.n) === k) || null;
 }
 const goalList = () => kept(M().goals).map(([id, g]) => Object.assign({ id }, g)).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -62,13 +62,13 @@ async function bankSync(last) {
 }
 // "Log it" pressed on the notification: the phone kept the payment, and here it joins your spending. Its id makes sure of once.
 async function bankLogged() {
-  if (!natHas('getBankLog') || !LS.months || S.capBusy) return;
+  if (!natHas('getBankLog') || !LS.months || S.capBusy || !S.mtxLoaded || vlMiss()) return; // kept on the phone, encrypted, until Money can be opened
   S.capBusy = true;
   try {
     const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [];
     for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if ((S.mtx[m] || {})[id]) continue; putTx(id, t); made.push([id, m, t]); }
     if (L.length) await nat('clearBankLog', { ids: L.map(c => c.id) });
-    if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbp(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
+    if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
   } catch (_) {}
   S.capBusy = false;
 }
@@ -84,9 +84,9 @@ function capsCard() {
     `<button class="btn" data-act="cap-no" data-v="${esc(c.id)}">Skip</button><button class="btn pri" data-act="cap-log" data-v="${esc(c.id)}">Log it</button></div>`).join('') + '</div>';
 }
 function capLog(id) {
-  const c = (S.caps || []).find(x => x.id === id); if (!c) return;
+  const c = (S.caps || []).find(x => x.id === id); if (!c || vlStop()) return;
   const t = capTx(c), tid = 'cp' + c.id;
-  putTx(tid, t); capDrop(id); toast('Logged ' + gbp(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
+  putTx(tid, t); capDrop(id); toast('Logged ' + gbpX(c.p) + ' · ' + mcat(t.c).n, () => dropTx(tid, ymOf(t.d)));
 }
 function capDrop(id) { S.caps = (S.caps || []).filter(x => x.id !== id); S.capSig = ''; nat('dropCapture', { id }).catch(() => {}); scheduleRender(); }
 function bankSetHTML() {
@@ -111,7 +111,7 @@ function shopTop() {
     (cards.length ? cards.map(([id, c]) => `<button class="chip" data-act="lc-show" data-v="${esc(id)}">${lico('ticket')}${esc(c.n)}</button>`).join('') : '') +
     `<button class="chip" data-act="lc-new">${lico('ticket')}${cards.length ? '+' : 'Add a loyalty card'}</button>` +
     (todo.length ? `<button class="chip" data-act="sp-share">${lico('share')}Share list</button>` : '') + '</div>';
-  if (priced) h += `<p class="shsum num">About ${gbp(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
+  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
   return h + '</div>';
 }
 function buyAgain2() { // what's usually bought again around now comes first
@@ -232,7 +232,7 @@ function plusSetHTML() {
     calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
-    bankSetHTML();
+    bankSetHTML() + lockSetHTML();
 }
 
 /* ---------- clicks and typing ---------- */

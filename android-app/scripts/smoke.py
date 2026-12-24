@@ -205,7 +205,7 @@ log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','setWidget',{json: JSO
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:true, title:'Focus · Smoke test', text:'Break at 10:25', end: Date.now() + 25 * 60000, promote: true, url: 'vasek://focus'}).then(() => 'focus timer on')"))
 time.sleep(4)
 notes = adb('shell', 'dumpsys', 'notification', '--noredact')
-blk = notes[notes.find('Focus · Smoke test') - 2500: notes.find('Focus · Smoke test') + 1500] if 'Focus · Smoke test' in notes else ''
+at = notes.find('Focus · Smoke test'); blk = notes[max(0, at - 2500): at + 1500] if 'Focus · Smoke test' in notes else ''
 log('focus notification shown:', bool(blk), '| counts down:', 'android.chronometerCountDown=Boolean (true)' in blk, '| asks for status-bar chip:', 'requestPromotedOngoing' in blk)
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('8_focus_timer.png'); adb('shell', 'cmd', 'statusbar', 'collapse')
 log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','keepAwake',{on:false}).then(() => 'focus timer off')"))
@@ -259,7 +259,7 @@ adb('shell', 'input', 'keyevent', '3')  # Home screen: Dingus in the background
 for _ in range(20):
     time.sleep(2); notes = adb('shell', 'dumpsys', 'notification', '--noredact')
     if 'Smoke task' in notes: break
-blk = notes[notes.find('Smoke task') - 3000: notes.find('Smoke task') + 3000] if 'Smoke task' in notes else ''
+at = notes.find('Smoke task'); blk = notes[max(0, at - 3000): at + 3000] if 'Smoke task' in notes else ''
 log('reminder shown:', bool(blk), '| buttons:', re.findall(r'(Done|In 10 min|In 1 hour)', blk)[:3] or ('actions' in blk))
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('12_reminder_buttons.png')
 log(ui_tap('Done')); time.sleep(4)
@@ -307,6 +307,34 @@ time.sleep(1); shot('16_food_online.png')
 log(ev('github.io', "closeSheet(), 'closed'"))
 log('shop:', ev('github.io', "(lifeGo('pet'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.card.shop') || {innerText: 'no shop'}).innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
 log('swipe to replan offered on Home rows:', ev('github.io', "(tabGo('home'), new Promise(r => setTimeout(r, 1200))).then(() => [...document.querySelectorAll('main .row[data-id]')].map(r => r.innerText.split('\\n')[0] + ': ' + swOpts(r).map(o => o[1]).join(' / ')).join(' | ') || 'no task rows')"))
+
+def check_lock():
+    section('Money: encrypted on this phone, opened with the phone\'s own lock, blank in recent apps')
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+    ask = "Capacitor.nativePromise('VasekAlarm','unlock',{title:'Open Money', text:'Smoke test'}).then(r => JSON.stringify(r))"
+    log('no screen lock on the phone:', ev('github.io', ask))
+    log(adb('shell', 'locksettings', 'set-pin', '2468').strip())
+    fire = lambda: ev('github.io', "(window.__un = 'waiting', " + ask + ".then(r => { window.__un = r; }), 'asked')")
+    log(fire()); time.sleep(4); shot('19_unlock.png'); log('while it asks:', ev('github.io', 'window.__un'))
+    adb('shell', 'input', 'text', '2468'); time.sleep(1); adb('shell', 'input', 'keyevent', '66'); time.sleep(3); log('after the PIN:', ev('github.io', 'window.__un'), '| on screen:', top())
+    log(fire()); time.sleep(4); adb('shell', 'input', 'keyevent', '4'); time.sleep(1); adb('shell', 'input', 'keyevent', '4'); time.sleep(3); log('after Back instead:', ev('github.io', 'window.__un'))
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+    log('set up by tapping, in the phone app:', ev('github.io', """(async () => { try {
+      const q = s => document.querySelector(s), until = async s => { for (let i = 0; i < 100; i++) { const e = q(s); if (e) return e; await new Promise(r => setTimeout(r, 100)); } throw new Error('no ' + s); }, saved = () => JSON.stringify(window.__data.get('data/users/u123/money') || {});
+      saveMoney({ bal: { p: 84217, d: window.__TD, at: Date.now() - 1000 } }); lifeGo('money'); (await until('.lkc [data-act=lk-open]')).click(); (await until('[data-act=lk-make]')).click();
+      const code = (await until('.lkcode')).innerText.replace(/\\s+/g, ''); q('[data-act=lk-saved]').click(); (await until('[data-act=lk-type]')).click();
+      const box = await until('#lk-in'); box.value = code; box.dispatchEvent(new Event('input', { bubbles: true })); const before = saved().includes('84217'), t0 = performance.now(); q('[data-act=lk-go]').click();
+      while (saved().includes('84217') && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
+      const t = Math.round(performance.now() - t0); await new Promise(r => setTimeout(r, 1500));
+      return 'readable before: ' + before + ', readable after: ' + saved().includes('84217') + ', took ' + t + ' ms, still shown: ' + /842/.test(q('main').innerText) + ', says: ' + q('#toastMsg').textContent; } catch (e) { return 'failed: ' + e.message; } })()"""))
+    shot('20_money.png'); log(ev('github.io', "(mlSet('n'), render(), 'fingerprint lock on')")); time.sleep(1)
+    adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('21_recents.png'); adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
+    log('locked:', ev('github.io', "(render(), new Promise(r => setTimeout(r, 600))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 200))")); time.sleep(1); shot('22_locked.png')
+    log(ev('github.io', "(document.querySelector('[data-act=lk-unlock]').click(), 'tapped Open Money')")); time.sleep(4); adb('shell', 'input', 'text', '2468'); time.sleep(1); adb('shell', 'input', 'keyevent', '66'); time.sleep(3)
+    log('opened with the PIN:', ev('github.io', "/842/.test(document.querySelector('main').innerText)")); shot('23_opened.png')
+    log(ev('github.io', "(mlSet(''), 'lock off')"), adb('shell', 'locksettings', 'clear', '--old', '2468').strip())
+try: check_lock()
+except Exception as e: log("  this part of the test stopped early:", repr(e)[:300]); adb('shell', 'locksettings', 'clear', '--old', '2468')
 
 section('crashes')
 crash = adb('logcat', '-d', '-b', 'crash')

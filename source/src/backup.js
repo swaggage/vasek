@@ -43,11 +43,11 @@ function bkAreas(d) { // what a full backup holds, in words
 }
 const noNull = x => { if (!isObj(x)) return x; const o = {}; for (const k in x) if (x[k] !== null && x[k] !== undefined) o[k] = noNull(x[k]); return o; };
 async function bkRestore(d) {
-  const P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])); let n = 0;
+  const own = vlOn() || fileLock(d.docs), D = {}, P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])).filter(p => !own || !(p === 'money' || p.startsWith('money/')) || !(D[p] = d.docs[p])); let n = 0, left = false;
   if (!await copyKeep('before') && !confirmNoCopy()) return;
   toast('Importing…');
   for (const p of P) {
-    const x = d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
@@ -58,8 +58,9 @@ async function bkRestore(d) {
     } catch (e) { console.warn('Dingus restore', p, e); S.impBad = (S.impBad || 0) + 1; }
     if (++n % 40 === 0) toast('Importing… ' + n + ' of ' + P.length);
   }
+  if (hasMoney(D)) try { left = !await vlRestore(D); } catch (e) { console.warn('Dingus restore', 'money', e); S.impBad = (S.impBad || 0) + 1; } // encrypted here or in the file: lock.js knows how
   const bad = S.impBad || 0; S.impBad = 0; S.imp = null; EXI = null; scheduleRender();
-  toast(bad ? T2(bad + ' parts couldn’t be put back. Try the import again.', 'Не удалось вернуть частей: ' + bad + '. Попробуй ещё раз.') : T2('Everything is back: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' and the rest', 'Всё вернулось: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' и остальное'));
+  toast(left && !bad ? T2('Everything except Money is back', 'Вернулось всё, кроме «Денег»') : bad ? T2(bad + ' parts couldn’t be put back. Try the import again.', 'Не удалось вернуть частей: ' + bad + '. Попробуй ещё раз.') : T2('Everything is back: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' and the rest', 'Всё вернулось: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' и остальное'));
 }
 const confirmNoCopy = () => true; // no room for a safety copy on this device: importing only ever adds, so it can go ahead
 

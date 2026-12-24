@@ -2404,7 +2404,37 @@ html[lang=ru] .stp button{font-size:12.5px}
 .stold{color:var(--acc)}
 .note-s+.btn[data-act=cap-off]{margin-top:12px}
 
-:root{--build:"202612240002"}
+/* ---------- Money: encrypted and locked ---------- */
+.mlk{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 18px 22px}
+.mlk .safe{width:min(220px,58vw);margin-bottom:14px}
+.mlk .ch{justify-content:center;margin-bottom:6px}
+.mlk p{margin:0;max-width:34ch;color:var(--mut);font-size:15px}
+.mlk-b{display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;margin-top:18px}
+.mlk-b .btn{width:100%;justify-content:center;gap:8px}
+.mlk-b svg.i{width:22px;height:22px}
+.lkc{display:flex;gap:14px;align-items:flex-start;--tc:#4FE0A8}
+.lkc .cap,.lkst .cap{width:42px;height:42px;flex:none;--tc:#4FE0A8}
+.lkc .rt{flex:1;min-width:0}
+.lkc .ch{margin-bottom:4px}
+.lkc p{margin:0;color:var(--mut);font-size:15px}
+.lkb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.lkl{display:inline-flex;align-items:center;gap:8px;align-self:center;color:var(--mut);margin-top:4px}
+.lkl svg.i{width:18px;height:18px}
+.lks{display:block;color:var(--ink);font-size:15px;margin:0 0 14px}
+.lks li+li{margin-top:8px}
+.lks li::marker{font-weight:800;color:var(--acc)}
+.lkcode{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 10px;margin:14px 0;border-radius:var(--r3);background:var(--bg);user-select:all}
+.lkcode b{font:800 clamp(22px,7vw,30px)/1.1 var(--disp);letter-spacing:.06em;color:#4FE0A8;font-variant-numeric:tabular-nums slashed-zero}
+.lkin{text-transform:uppercase;letter-spacing:.04em}
+.lkin::placeholder{letter-spacing:.02em;opacity:.45}
+.lkerr{margin:10px 0 0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--acc) 16%,var(--s1));font-size:15px;font-weight:700}
+.lkst{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.lkst .rt b,.lkst .rt small{display:block}
+.lkst .rt small{color:var(--mut);font-size:14px;line-height:1.35}
+.lkt{margin-top:14px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
+.sh-f .lnk{padding:0 10px}
+
+:root{--build:"202612240035"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2466,6 +2496,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612240002"></script>
+<script type="module" src="shell.js?v=202612240035"></script>
 </body>
 </html>
