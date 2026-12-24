@@ -38,7 +38,7 @@ function sleepConnect(db, uid) {
   try { SL.doc = db.doc('data/users/' + uid + '/sleep'); } catch (_) { return; }
   SL.doc.onSnapshot(s => {
     const x = s.data() || {};
-    S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null };
+    S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null, pay: x.pay || null };
     if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
     S.sleepLoaded = true; XPC = null;
     alarmSync(); nativeEvents();
@@ -391,7 +391,7 @@ function tipsCard() {
 }
 function sleepHome() {
   if (NATIVE && Date.now() - (S.permAt || 0) > 30000) { S.permAt = Date.now(); refreshPerm(); }
-  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + readyCard('card') + alarmsCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
+  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + eveningCard('card') + readyCard('card') + alarmsCard() + nightSkyCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
   if (S.night) h += nightHTML();
   return h;
 }
@@ -431,7 +431,7 @@ function remindSync() {
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
-    items.push(...morningItems(now), ...billRems(now), ...habitRemItems(now));
+    items.push(...leaveRems(now), ...morningItems(now), ...billRems(now), ...habitRemItems(now));
     const mine = taskRems(now).concat(triageRems(now), S.remTest && S.remTest.at > now ? [S.remTest] : []);
     const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
     for (const d of [V.addDays(todayStr(), -1), todayStr()]) {

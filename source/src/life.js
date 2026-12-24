@@ -789,7 +789,7 @@ function wviewHTML() {
    SLEEP
    ===================================================================================================== */
 const SLP = () => Object.assign({ wake: '07:30', need: 480, sound: 'rain', vol: 0.3, timer: 45, caf: '14:00' }, S.settings.sleep || {});
-function sleepTimes(s = SLP()) { const w = V.toMin(s.wake), lo = (w - s.need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need: s.need }; }
+function sleepTimes(s = SLP()) { const w = V.toMin(s.wake), p = payNow(), need = s.need + (p ? p.m : 0), lo = (w - need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need }; } // a few minutes earlier while paying back sleep (evening.js)
 function windState() {
   const n = nowMin(), { lo, wd } = sleepTimes(), within = (a, b) => a <= b ? n >= a && n < b : n >= a || n < b;
   return within(wd, lo) ? 'wind' : within(lo, (lo + 240) % 1440) ? 'bed' : 'day';
