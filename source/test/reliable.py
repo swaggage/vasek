@@ -1,6 +1,6 @@
 """The bugs from docs/qa/reliability-bugs.md, one check each: nothing lost when two devices, a bad connection, a refused save, a
 damaged record or midnight get in the way. The first half uses the test page, the second half the website with a stand-in database.
-Usage: python3 test/reliable.py [saving focus damaged phone bank cals gym website]"""
+Usage: python3 test/reliable.py [saving focus damaged phone bank cals gym small_ website]"""
 import asyncio, datetime, functools, http.server, json, socketserver, threading
 from kit import *
 import kit
@@ -117,6 +117,21 @@ async def gym(b):
     p = await open_app(b, PHONE, {P: planner(), U + '/gym': {'plans': {}, 'live': live}}, NOW); await tick(p, 5000); await put(p, U + '/gym', {'plans': {}, 'live': {**live, 'n': 'Push day', 'u': 9}}); ok('the newer copy wins', await p.evaluate("S.glive.n") == 'Push day')
     await p.evaluate("() => { S.glive.n = 'Mine'; saveLive(); }"); await tick(p); await put(p, U + '/gym', {'plans': {}, 'live': {**live, 'n': 'Old', 'u': 8}}); ok('an older one doesn’t', await p.evaluate("S.glive.n") == 'Mine'); await p.context.close()
 
+async def small_(b):
+    print('Small things noticed on the way')
+    p = await open_app(b, PHONE, {P: planner(), P + '/tasks/a': task('Read "Dune" <3', '2026-12-24')}, NOW); r = await p.evaluate("() => plain({ title: 'a \"b\" <c>', d: '2026-12-24\"<b>', 'k<': 1, n: 5, L: [['<i>', 2]], hist: { '7\" pan': { n: '7\" pan' } } })")
+    ok('names keep every character, dates and numbers lose brackets and quotes', r == {'title': 'a "b" <c>', 'd': '2026-12-24b', 'n': 5, 'L': [['i', 2]], 'hist': {'7" pan': {'n': '7" pan'}}}, r); ok('and a title still shows as typed', 'Read "Dune" <3' in await p.inner_text('#main'))
+    r = await p.evaluate("t => icsEvents(t, 0, 4e12)[0][2]", 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261201T090000Z\r\nSUMMARY:Watch the 27" screen: part 2\r\nEND:VEVENT\r\nEND:VCALENDAR'); ok('a calendar title with one quote mark is read', r == 'Watch the 27" screen: part 2', r)
+    await p.evaluate("() => openForm(Object.assign(newTask({ title: 'Call', date: '2026-12-24', start: '15:00' })))"); await tick(p); c = await p.evaluate("(() => { const s = getComputedStyle(document.querySelector('a.gcal')); return [s.color, s.backgroundColor]; })()"); print('      calendar button:', c); L = [sum(x * w for x, w in zip([int(v) for v in re.findall(r'\d+', k)[:3]], (.21, .72, .07))) for k in c]; ok('the calendar button can be read', abs(L[0] - L[1]) > 100, c); await p.context.close()
+    p = await open_app(b, PHONE, {P: planner(), P + '/tasks/a': task('One', '2027-03-27')}, datetime.datetime(2027, 3, 27, 20, 0)); ok('one task left', 'task left today' in await p.inner_text('#main') and '1\ntasks' not in await p.inner_text('#main')); await p.evaluate("() => lifeGo('sleep')"); await tick(p)
+    t = await p.inner_text('.slhero'); ok('the night the clocks go forward is an hour shorter', 'only 7h' in t, t); await layout(p, 'sleep, clocks change'); await p.context.close()
+    M = {'bal': {'p': 60000, 'd': '2026-12-01', 'at': 1}, 'pay': {'d': '2027-01-15', 'p': 1}, 'subs': {'s': {'n': 'Spotify', 'p': 1199, 'cyc': 'm', 'next': '2027-01-05', 'day': 5, 'c': 'subs'}}, 'buys': {'b': {'n': 'Pen', 'p': 100, 'd': '2026-12-30', 'at': ms(2026, 12, 20)}}}
+    p = await open_app(b, PHONE, {P: planner(), U + '/money': M, M12: {'tx': {'a': {'k': 'out', 'p': 195, 'c': 'eat', 'n': 'Tea', 'd': '2026-12-23', 'at': ms(2026, 12, 23)}}}, U + '/me': {'cd': {'x': {'n': 'Экзамен', 'd': '2026-12-30'}}}}, NOW, ru=True)
+    ok('a £1.95 payment isn’t taken for a £1 buy', await p.evaluate("buyMatch(buyList()[0])") is None); left = []
+    for go_ in ("tabGo('home')", "lifeGo(null)", "lifeGo('money')"):
+        await p.evaluate('() => ' + go_); await tick(p); left += await p.evaluate("() => [...document.querySelectorAll('#main *')].filter(e => !e.children.length && !e.closest('[translate=no]') && /\\b(days?|a month|until)\\b/.test(e.textContent)).map(e => e.textContent)")
+    ok('nothing with a number in it is left in English', not left, left); await p.context.close()
+
 # ---------- the website itself, with the stand-in database ----------
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -141,7 +156,7 @@ async def website(b):
 async def main():
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        for f in [f for f in (saving, focus, damaged, phone, bank, cals, gym, website) if len(sys.argv) < 2 or f.__name__ in sys.argv]:
+        for f in [f for f in (saving, focus, damaged, phone, bank, cals, gym, small_, website) if len(sys.argv) < 2 or f.__name__ in sys.argv]:
             try: await f(b)
             except Exception as e: ok(f.__name__ + ' ran to the end', False, repr(e))
         await b.close()

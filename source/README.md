@@ -29,7 +29,7 @@ node test/parse.test.js
 TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus reliable; do python3 test/$t.py; done
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
@@ -41,6 +41,8 @@ From the audit after pull request 25 (`docs/qa/post-pr25-audit.md`): `dst.py` (t
 statement files), `risebounds.py` (a penny either side of every price-rise limit), `lockround.py` (Money sealed, saved, damaged and put
 back; no sum on screen while locked) and `newscreens.py` (the eight features of pull requests 18 to 25, with every button pressed).
 A day is 23 or 25 hours long when the clocks change: make a moment with `atMin(day, minutes)`, never by adding 86,400,000.
+`reliable.py` checks every website fix from `docs/qa/reliability-bugs.md`; give it part names to run only some: `saving focus damaged phone bank
+cals gym small_ website`.
 `run`, `views`, `compact`, `audit`, `focus2`, `v3`, `routines`, `p2b`, `life`, `pwa_test`, `pwa_life`, `home`, `handoff`, `russian` and
 `plus` only print what they see: they end well even if something is wrong, so read what they say.
 

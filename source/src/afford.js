@@ -31,7 +31,7 @@ function affordHTML(p, d, skip) { // the answer: a sentence, and the two days si
 
 /* ---------- the card on Money ---------- */
 function buyMatch(b) { // a payment that looks like this buy, already logged by hand, from the bank app or a statement
-  return allTx().find(t => t.k === 'out' && !t.s && !t.pb && t.d >= V.ymd(new Date(b.at || 0)) && t.d <= todayStr() && Math.abs(t.p - b.p) <= Math.max(100, b.p * .03)) || null;
+  return allTx().find(t => t.k === 'out' && !t.s && !t.pb && t.d >= V.ymd(new Date(b.at || 0)) && t.d <= todayStr() && Math.abs(t.p - b.p) <= Math.max(Math.min(100, b.p * .1), b.p * .03)) || null;
 }
 function affordCard() {
   if (!S.money) return '';

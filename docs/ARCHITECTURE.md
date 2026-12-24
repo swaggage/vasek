@@ -40,15 +40,20 @@ Published files (`index.html`, `app.js`, `shell.js`, `sw.js`, the manifest and p
 
 1. `index.html` shows the start screen and loads `shell.js`, which imports Firebase 10.14.1 from `www.gstatic.com`.
 2. Signed in: `start(user)` sets `window.VASEK_HOST` and `window.claude`, then adds `app.js?v=<version>`.
-   Not signed in: a Google button. In the phone app sign-in happens in Chrome and comes back through a `vasek://signin` link.
+   Not signed in: a Google button. In the phone app sign-in happens in Chrome and comes back through a `vasek://signin` link
+   that has to carry back the one-time number the app sent out.
 3. `app.js` runs top to bottom. The last file, `sleep.js`, calls `startApp()`: it draws once, then `connect()` starts the
    database listeners, then the phone hooks and the weekly safety copy.
-4. Each listener fills `S` (the one state object) and calls `scheduleRender()`, which redraws at most once a frame.
+4. Each listener fills `S` (the one state object) and calls `scheduleRender()`, which redraws at most once a frame. They all go
+   through `listen()`: if one is cut off, the page says it isn't up to date and that one tries again after 5 seconds, then less often.
+   `notHere(s)` means "offline and never seen here", which is not the same as empty.
 
 ## Drawing and clicks
 
 - `render()` rebuilds `#main` from `S.view` (`home`, `day`, `week`, `month`, `year`, `focus`, `life`); `renderSheet()` draws the pop-up.
 - Clicks go through one listener that reads `data-act` and hands it to each part's `switch`. No handlers are attached to single buttons.
+- If a page can't be drawn, `render()` shows "This page couldn't be shown" with Reload and Export, and the other pages keep working.
+  The last few mistakes are kept on the device (`vasek.oops`) and go into an export. Records are put right as they are read (`tidyTask`).
 - Anything a person typed goes through `esc()` before it becomes HTML.
 - `ru.js` translates the finished page; newer parts use `T2('English', 'Русский')`.
 - Function declarations are visible to every file and to tests. `const` and `let` are only visible inside the block.
@@ -56,12 +61,13 @@ Published files (`index.html`, `app.js`, `shell.js`, `sw.js`, the manifest and p
 
 ## Saving
 
-`queue(key, fn)` in `app.js` runs writes for one thing in order. Tasks, habits, routines, settings and focus replace the whole
-document; the life areas merge only what changed (`mergeTo` in `life.js`). Firestore puts a write in the device's own copy at
+`queue(key, fn)` in `app.js` runs writes for one thing in order. Only what changed is written, so two devices don't undo each other:
+tasks and habits through `saveDiff`, settings through `saveSettings`, the life areas through `mergeTo` (`life.js`). Only something
+new, a routine or the running focus session is written whole. Changes that belong together (`putTasks`, `txMove`) go in one `db.batch`. Firestore puts a write in the device's own copy at
 once and sends it when there is a connection, so nothing waits. The other device hears about it through its listeners.
 
-The shell reports a write as done straight away and only logs a later refusal, so the app can't tell when the server says no
-(bug A2 in [`qa/reliability-bugs.md`](qa/reliability-bugs.md)).
+The shell reports a write as done straight away. If the server refuses it later, the page gets a `dingus-refused` event and says so.
+`db.settled()` waits for the server's answers, for the few places that must know: importing a backup, and payments logged on the phone.
 
 ## Offline and updates
 
@@ -74,7 +80,8 @@ The shell reports a write as done straight away and only logs a later refusal, s
 
 - It loads the live website, so web changes arrive by themselves. Changes under `android-app/` need a new APK.
 - The website works out alarms and reminders and sends full lists (`setAlarms`, `setReminders`); Java keeps them in
-  `AlarmStore` and schedules them with Android, so they ring with Dingus closed. Each list replaces the one before.
+  `AlarmStore` and schedules them with Android, so they ring with Dingus closed. Each list replaces the one before. Reminders go
+  21 days ahead, at most 300. `natKeep()` sends a list again if the phone didn't take it, and nothing is sent before the data has loaded.
 - What happens while Dingus is closed (alarm stopped, reminder ticked off, payment logged) waits on the phone and is collected by `nativeEvents()` and `bankSync()`.
 - An older phone app meets a newer website, so check `natHas('name')` before using a new call.
 

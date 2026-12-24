@@ -1165,7 +1165,7 @@ function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
-  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {} });
+  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {}, subNo: d.money.subNo || {} });
   if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });

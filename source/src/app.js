@@ -136,6 +136,19 @@ function setStatus(s) {
 }
 /* Listening to what's saved. If the database stops answering for one of them, the page says so and that one tries again by itself
    (after 5 s, then less and less often). A mistake while reading one record never stops the listener. */
+// Everything read from the database or a backup file goes through plain() first. Only names and notes may hold any character (the pages
+// draw those with esc()); every other text, like a date, a time or an id, loses < > and ". The phone's own counts have no names in them.
+const FREETXT = new Set(['title', 'notes', 'text', 'n', 'name', 'label', 'nt']), WORDKEYS = new Set(['hist', 'cat', 'learn', 'subNo', 'recent', 'm']), ODD = /[<>"]/;
+function plain(x, key, strict) {
+  if (key === 'ev' && !strict) return x; // calendar events are kept as JSON text, and extIndex checks each one
+  if (typeof x === 'string') return !ODD.test(x) || (!strict && FREETXT.has(key)) ? x : x.replace(/[<>"]/g, '');
+  if (Array.isArray(x)) return x.map(v => plain(v, null, strict));
+  if (!isObj(x)) return x;
+  const o = {}; for (const k in x) { if (k === '__proto__' || (ODD.test(k) && !WORDKEYS.has(key))) continue; o[k] = plain(x[k], k, strict); }
+  return o;
+}
+const plainSnap = (s, path) => { if (/\/inbox\b/.test(path)) return s; // the draft inbox has checks of its own (DR.check)
+  const strict = /\/(phone|steps|sleep|focuslog)\b/.test(path), one = d => Object.assign({}, d, { data: () => plain(d.data(), null, strict) }); return s.docs ? Object.assign({}, s, { docs: s.docs.map(one) }) : one(s); };
 const LOST = new Set(), RETRY = [5, 15, 60, 300];
 function listen(ref, next) {
   let n = 0; const key = ref.path || newId();
@@ -144,7 +157,7 @@ function listen(ref, next) {
     ref.onSnapshot(s => {
       if (dead) return;
       n = 0; if (LOST.delete(key) && !LOST.size && S.status === 'stale' && S.confirmed) setStatus('ready');
-      try { next(s); } catch (e) { oopsLog(e, 'reading ' + key.split('/').slice(3).join('/')); }
+      try { next(plainSnap(s, key)); } catch (e) { oopsLog(e, 'reading ' + key.split('/').slice(3).join('/')); }
     }, e => {
       if (dead) return; dead = true; console.warn('Dingus listener', key, e && e.code);
       LOST.add(key); if (S.status !== 'nodb') setStatus('stale');
@@ -1636,7 +1649,7 @@ const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(
 function readBackup(text) {
   let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
   if (!d || d.app !== 'vasek' || !(Array.isArray(d.tasks) || isObj(d.docs))) return toast("That file isn't a Dingus backup.");
-  S.imp = d; S.impCode = ''; openSheet('import');
+  S.imp = plain(d); S.impCode = ''; openSheet('import');
 }
 function importHTML() {
   const d = S.imp || {}, when = d.exportedAt ? new Date(d.exportedAt) : null;

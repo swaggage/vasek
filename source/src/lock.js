@@ -97,7 +97,7 @@ async function keyKeep(K) { const db = await lkDB(); await cpReq(db, 'k', 'readw
 /* ---------- reading: what's saved → what Dingus works with ---------- */
 async function vlRead(raw, rawM, KS) { // opens everything, then lays readable entries that turned up later on top
   const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {}, buys: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
-  const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : v; };
+  const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : plain(v); };
   const M1 = out.money, jobs = [];
   for (const k of ['bal', 'pay']) jobs.push(get('', k, e[k]).then(v => { M1[k] = v; }));
   for (const k of ['subs', 'goals', 'buys']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));

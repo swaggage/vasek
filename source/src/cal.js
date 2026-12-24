@@ -81,7 +81,7 @@ function icsParse(txt) {
     if (/^END:VEVENT/i.test(ln)) { if (cur && cur.s) out.push(cur); cur = null; continue; }
     if (!cur) continue;
     if (/^BEGIN:/i.test(ln)) { depth++; continue; } if (/^END:/i.test(ln)) { depth--; continue; } if (depth > 0) continue; // skip alarms inside events
-    const i = ln.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/); if (i < 0) continue;
+    const i = (ln.match(/^(?:[^:"]|"[^"]*")*(?=:)/) || [''])[0].length; if (!i) continue; // the first colon that isn't inside quotes
     const head = ln.slice(0, i), val = ln.slice(i + 1), parts = head.split(';'), name = parts[0].toUpperCase(), P = {};
     for (const p of parts.slice(1)) { const j = p.indexOf('='); if (j > 0) P[p.slice(0, j).toUpperCase()] = p.slice(j + 1).replace(/^"|"$/g, ''); }
     if (name === 'DTSTART') cur.s = icsDate(val, P);

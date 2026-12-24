@@ -9,20 +9,21 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 
 | Path | Holds | Written by | How |
 | --- | --- | --- | --- |
-| `planner` | `schema`, `settings` | `saveSettings` (app.js) | whole document |
-| `planner/tasks/<id>` | One task, event (`kind: 'event'`) or study session (`rw`) | `putTask` (app.js) | whole document |
-| `planner/habits/<id>` | One habit with `doneDates` | `putHabit` (app.js) | whole document |
+| `planner` | `schema`, `settings` | `saveSettings` (app.js) | only what changed |
+| `planner/tasks/<id>` | One task, event (`kind: 'event'`) or study session (`rw`) | `putTask`, `putTasks` (app.js) | only what changed |
+| `planner/habits/<id>` | One habit with `doneDates` | `putHabit` (app.js) | only what changed, day by day |
 | `planner/routines/<id>` | One routine and its steps | `putRoutine` (app.js) | whole document |
 | `focus` | The session running now. Not in backups | `app.js` | whole document |
-| `focuslog` | `days` (minutes by session), `tags`, `at` (35 days) | `logFocus` (app.js) | whole document |
+| `focuslog` | `days` (minutes by session), `tags`, `at` (35 days) | `logFocus` (app.js) | only what changed |
 | `me` | `days`, `weeks`, `cd` (countdowns) | `saveMe` (home.js) | merge |
 | `money` | `bal`, `pay`, `subs`, `learn`, `goals`, `buys`, `subNo`; or `lock` and `e` when encrypted | `saveMoney` (life.js) | merge |
-| `money/months/<yyyy-mm>` | `tx`; or `e` when encrypted | `putTx`, `dropTx` (life.js) | merge |
+| `money/months/<yyyy-mm>` | `tx`; or `e` when encrypted | `putTx`, `dropTx`, `txMove` (life.js) | merge |
 | `shop` | `items`, `hist`, `cat`, `cards`, `usual` | `saveShop` (life.js) | merge |
-| `gym` | `plans`, `custom`, `live` (workout in progress) | `saveGym`, `saveLive` (life.js) | merge |
+| `gym` | `plans`, `custom`, `live` (workout in progress; `u` is when it last changed) | `saveGym`, `saveLive` (life.js) | merge |
 | `gym/months/<yyyy-mm>` | `w`: finished workouts | `gSave` (life.js) | merge |
 | `sleep` | `alarms`, `nights`, `cur`, `pay` | `saveSleep` (sleep.js) | merge |
-| `ext` | `cals` (names and .ics links), `ev` (events as text, up to 2,500 a calendar) | `calRefresh` (cal.js) | merge |
+| `ext` | `cals` (names and .ics links; `at` last success, `err`, `tr`, `fn` last failure). Old copies also have `ev` | `calRefresh` (cal.js) | merge |
+| `ext/ev/<calendar id>` | `ev`: that calendar's events as text, up to 2,500, and `at` | `calRefresh` (cal.js) | whole document |
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
@@ -30,7 +31,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 - In merged documents a deleted entry becomes `null`, because a merge can't remove a key. Read lists through `kept()`.
 - Money is in whole pence. Dates are `yyyy-mm-dd`, times `HH:MM`, moments in milliseconds.
 - A new document or collection must be added to `BK` in `backup.js`, or it is left out of backups.
-- One document can hold at most 1 MiB. `ext` and `focuslog` are the ones that grow.
+- One document can hold at most 1 MiB. `focuslog` is the one that grows; days and labels older than about 3 years are dropped.
 
 ## Rules
 

@@ -408,6 +408,11 @@ Next alarm|Следующий будильник
 Next countdown|Ближайший отсчёт
 Tasks left today|Осталось задач сегодня
 tasks left today|задач осталось сегодня
+task left today|задача осталась сегодня
+a week|в неделю
+a month|в месяц
+a year|в год
+every 3 months|раз в 3 месяца
 all done today|всё сделано сегодня
 habits ticked|привычек отмечено
 Focus today|Фокус сегодня
@@ -1424,6 +1429,7 @@ const RUP = [
   [/^(.+?) in the trolley\. .*$/, (m, a) => a + ' в тележке. Укажи, сколько заплатил, и это попадёт в «Деньги» как продукты, а товары — в «Купить снова».'],
   [/^Free trial ends (.+), then (.+)$/, 'Пробный период закончится $1, потом $2'], [/^Renews (.+)$/, 'Продление $1'], [/^Added automatically from your subscriptions\.?$/, 'Добавлено автоматически из подписок.'],
   [/^(£\S+) a day for (.+), until money comes in on (.+)\.(.*)$/, (m, a, b, c, d) => a + ' в день на ' + b + ', до поступления ' + c + '.' + (d ? ' Сумма на завтра пересчитается.' : '')],
+  [/^(£\S+) a day$/, '$1 в день'], [/^(£\S+) a day until (.+)$/, '$1 в день до $2'], [/^(\d+) days?$/, (m, a) => a + ' ' + ruN(+a, 'день', 'дня', 'дней')],
   [/^(£\S+) in the bank( · (£\S+) of payments before then)?$/, (m, a, b, c) => a + ' на счёте' + (c ? ' · ' + c + ' платежей до этого' : '')],
   [/^(£\S+) a month · (£\S+) a year$/, '$1 в месяц · $2 в год'], [/^(.+) spent$/, '$1 потрачено'],
   [/^(.+) in (\d{4})\. (.*)$/, (m, a, b, c) => ruT(a) + ' в ' + b + ' году. ' + ruT(c)], [/^energy earned in (\d{4}), across (.+)\. Each square mixes tasks, habits, focus, workouts and more\.$/, 'энергии получено в $1 году, за $2. В каждом квадрате — задачи, привычки, фокус, тренировки и не только.'],
