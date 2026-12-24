@@ -1669,7 +1669,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -2141,7 +2141,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2400,7 +2400,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241454'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241457'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2478,7 +2478,7 @@ const LP = { // extra icons (24px grid, stroked)
   ticket: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   pound: 'M15 6.5A3.5 3.5 0 0 0 9 9v9M7 13h6M6 18h11',
-  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  plus: 'M12 5v14M5 12h14', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
@@ -3090,7 +3090,7 @@ function liveHTML() {
     `<button class="pill" data-act="g-rest" data-v="-15">−15s</button><button class="pill" data-act="g-rest" data-v="15">+15s</button><button class="pill" data-act="g-rest" data-v="skip">Skip</button></div>`;
   L.ex.forEach((e, i) => {
     const D = exDef(e.x), pv = prevSets(e.x), bw = D.k === 'b';
-    h += `<div class="card gex"><div class="gx-h"><b>${esc(D.n)}</b><span class="muted">${e.rest ? 'Rest ' + mmss(e.rest * 1000) : 'No rest timer'}</span><button class="ib" data-act="g-exm" data-i="${i}" aria-label="Options for ${esc(D.n)}">${lico('more')}</button></div>` +
+    h += `<div class="card gex"><div class="gx-h"><b>${esc(D.n)}</b><span class="muted">${e.rest ? 'Rest ' + mmss(e.rest * 1000) : 'No rest timer'}</span><button class="ib" data-act="swap" data-i="${i}" aria-label="${T2('Swap ' + esc(D.n), 'Заменить: ' + esc(trS(D.n)))}">${lico('swap')}</button><button class="ib" data-act="g-exm" data-i="${i}" aria-label="Options for ${esc(D.n)}">${lico('more')}</button></div>` +
       gymAimHTML(i) + `<div class="gx-t"><span>Set</span><span>Last time</span><span>${bw ? '+kg' : 'kg'}</span><span>${e.x === 'plank' ? 'Secs' : 'Reps'}</span><span></span></div>`;
     e.sets.forEach((z, j) => {
       const p = pv[j] || pv[pv.length - 1], sg = gSuggest(e.x, j);
@@ -3195,13 +3195,14 @@ function pickList() {
 }
 function pickHTML() {
   const P = S.lpick;
-  return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>Add exercise</h2>${xBtn}</div>` +
+  return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>${P.to === 'swap' ? T2('Swap for', 'Заменить на') : 'Add exercise'}</h2>${xBtn}</div>` +
     `<input id="ex-q" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
     `<div class="seg sm gsel">${['All'].concat(GROUPS).map(g => `<button data-act="ex-g" data-v="${g}" aria-pressed="${(P.g || 'All') === g}">${g}</button>`).join('')}</div>` +
     `<div class="exlist" id="ex-list">${pickList()}</div>`;
 }
 function pickDone(x) {
   const P = S.lpick; if (!P) return;
+  if (P.to === 'swap') { swapTo(x); return; }
   if (P.to === 'live' && S.glive) { S.glive.ex.push({ x, rest: exDef(x).rest, sets: [blankSet(), blankSet(), blankSet()] }); saveLive(); closeSheet(); render(); setTimeout(() => { const c = document.querySelectorAll('.gex'); if (c.length) c[c.length - 1].scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
   else if (S.lplan) { S.lplan.ex.push({ x, sets: 3, rest: exDef(x).rest }); S.lpick = null; openSheet('plan'); }
 }
@@ -3517,7 +3518,7 @@ function lifeAct(act, b) {
     case 'ex-g': S.lpick.g = v === 'All' ? null : v; renderSheet(); break;
     case 'ex-pick': pickDone(b.dataset.x); break;
     case 'ex-new': { const n = cap(S.lpick.q.trim()).slice(0, 40); if (!n) break; const id = 'c' + newId(); saveGym({ custom: { [id]: { n, g: S.lpick.g || 'Other', k: 'w', rest: 120 } } }); pickDone(id); break; }
-    case 'ex-back': if (S.lpick && S.lpick.to === 'plan' && S.lplan) { S.lpick = null; openSheet('plan'); } else closeSheet(); break;
+    case 'ex-back': if (S.lpick && S.lpick.to === 'swap') openSheet('swap'); else if (S.lpick && S.lpick.to === 'plan' && S.lplan) { S.lpick = null; openSheet('plan'); } else closeSheet(); break;
     case 'g-set': gSet(num(b.dataset.i), num(b.dataset.j)); break;
     case 'g-addset': { const e = S.glive.ex[num(b.dataset.i)], last = e.sets[e.sets.length - 1]; e.sets.push(Object.assign(blankSet(), last && last.ok ? { w: last.w, r: last.r } : {})); saveLive(); render(); break; }
     case 'g-rmset': { const e = S.glive.ex[num(b.dataset.i)]; if (e.sets.length > 1) { e.sets.pop(); saveLive(); render(); } break; }
@@ -10810,6 +10811,70 @@ function bodyAct(act, v) {
   const e = { x: v, rest: exDef(v).rest, sets: Array.from({ length: rdYes('gym') && !S.glive ? 2 : 3 }, blankSet) };
   if (S.glive) S.glive.ex.push(e); else S.glive = { id: newId(), n: 'Workout', plan: null, s: Date.now(), ex: [e], re: null, rt: 0 };
   saveLive(); closeSheet(); lifeGo('gym'); return true;
+}
+
+/* =====================================================================================================
+   SWAP THIS EXERCISE: the bench is taken, or a muscle is still tired
+   Similar means it trains the same muscles (EXM in body.js). Among those, the ones whose muscles are freshest on the recovery
+   map come first. "Just today" changes the workout in progress; "from now on" changes your saved workout too. The new one takes
+   the same place and number of sets, and its own weights from last time. Sets already ticked stay with the old exercise.
+   ===================================================================================================== */
+function swapFit(x, B) { // [{ e, sim, f }], best first
+  const [A, H] = exMus(x), L = S.glive ? S.glive.ex.map(e => e.x) : [], out = [];
+  for (const e of allEx()) {
+    if (e.id === x || L.includes(e.id)) continue;
+    const [a, h] = exMus(e.id); if (!a.some(m => A.includes(m))) continue;
+    const sim = a.reduce((s, m) => s + (A.includes(m) ? 3 : H.includes(m) ? 0 : -1.5), 0) - A.filter(m => !a.includes(m)).length * 1.5 + h.filter(m => H.includes(m)).length * .5;
+    const f = Math.max(0, ...a.map(m => B[m].f)) + .5 * Math.max(0, ...h.map(m => B[m].f)); out.push({ e, sim, f });
+  }
+  return out.sort((p, q) => (q.sim - q.f * 4) - (p.sim - p.f * 4) || p.e.n.localeCompare(q.e.n)).slice(0, 6);
+}
+function swapRested(x, B) { // when its muscles are tired: exercises you know, or big ones, for muscles that are ready
+  if (!exMus(x)[0].some(m => B[m].st === 'hot')) return [];
+  const L = S.glive.ex.map(e => e.x), used = new Set(), out = [], ok = m => B[m].f < .2;
+  for (const e of allEx().map(e => ({ e, n: prevSets(e.id).length ? 1 : 0 })).sort((p, q) => q.n - p.n || (q.e.rest || 0) - (p.e.rest || 0)).map(o => o.e)) {
+    const [a, h] = exMus(e.id); if (!a.length || L.includes(e.id) || !a.every(ok) || !h.every(m => B[m].st !== 'hot') || used.has(a[0])) continue;
+    used.add(a[0]); out.push({ e }); if (out.length === 3) break;
+  }
+  return out;
+}
+const swapE = () => S.glive && S.swp ? S.glive.ex[S.swp.i] : null;
+const swapPlan = () => { const L = S.glive, e = swapE(), P = L && L.plan && S.gym && S.gym.plans && S.gym.plans[L.plan]; return P && e && (P.ex || []).some(y => y.x === e.x) ? P : null; };
+function swapHTML() {
+  const e = swapE(); if (!e) return '';
+  const { B } = bodyState(), D = exDef(e.x), done = e.sets.filter(z => z.ok).length, P = swapPlan(), hot = exMus(e.x)[0].filter(m => B[m].st === 'hot');
+  const row = ({ e: y }) => {
+    const [a, h] = exMus(y.id), worst = a.concat(h).reduce((p, m) => B[m].f > (p ? B[p].f : -1) ? m : p, null), st = worst && B[worst].st === 'none' ? 'ok' : worst ? B[worst].st : 'ok', pv = prevSets(y.id), z = pv[pv.length - 1];
+    return `<button class="exrow swr" data-act="swap-to" data-v="${esc(y.id)}"><span class="rt"><b>${esc(trS(y.n))}</b><small>${esc(a.map(musN).join(', '))}${z ? ` · ${T2('last time', 'в прошлый раз')} <span class="num">${esc(trS(fmtSet(y.id, z)))}</span>` : ''}</small></span><span class="swm" style="--rc:${RM[st][0]}"><i></i>${st === 'ok' ? T2('Ready', 'Готово') : esc(musN(worst))}</span></button>`;
+  };
+  const fit = swapFit(e.x, B), rested = swapRested(e.x, B);
+  return `<div class="sh-h"><h2 id="shTitle">${T2('Swap', 'Замена')}</h2>${xBtn}</div><p class="sub"><b>${esc(trS(D.n))}</b>${done ? '. ' + T2(`${plural(done, 'set')} done stay${done === 1 ? 's' : ''} with it; the rest go to the new one.`, `Сделанные подходы (${done}) останутся за ним, остальные перейдут к новому.`) : ''}</p>` +
+    (P ? `<div class="seg sm" role="group" aria-label="${T2('How long for', 'На сколько')}">${[['0', T2('Just today', 'Только сегодня')], ['1', T2('From now on', 'Насовсем')]].map(([v, l]) => `<button data-act="swap-for" data-v="${v}" aria-pressed="${String(+!!S.swp.keep) === v}">${l}</button>`).join('')}</div>` +
+      `<p class="note-s">${S.swp.keep ? T2(`Also changes your saved workout “${esc(P.n)}”.`, `Изменит и сохранённую тренировку «${esc(P.n)}».`) : T2('Your saved workout stays as it is.', 'Сохранённая тренировка не изменится.')}</p>` : '') +
+    (rested.length ? `<h3 class="sh-3">${T2('Rest it and train something fresh', 'Дать отдых и взять свежие мышцы')}</h3><p class="note-s">${esc(hot.map(musN).join(', '))}: ${RM.hot[1]().toLowerCase()}.</p>${rested.map(row).join('')}` : '') +
+    `<h3 class="sh-3">${T2('Works the same muscles', 'Для тех же мышц')}</h3>${fit.map(row).join('') || `<p class="muted">${T2('Nothing close to it in the list.', 'В списке нет ничего похожего.')}</p>`}` +
+    `<div class="sh-f"><button class="btn" data-act="swap-find">${T2('Search all exercises', 'Искать среди всех')}</button></div>`;
+}
+function swapTo(x) {
+  const L = S.glive, i = S.swp ? S.swp.i : -1, e = L && L.ex[i]; if (!e || !x || x === e.x) return;
+  const old = clone(L.ex), P = S.swp.keep ? swapPlan() : null, pid = L.plan, was = P ? clone(P.ex) : null, left = e.sets.filter(z => !z.ok).length, any = left < e.sets.length;
+  const next = { x, rest: exDef(x).rest, sets: Array.from({ length: Math.max(1, left) }, blankSet) };
+  if (any) { e.sets = e.sets.filter(z => z.ok); L.ex.splice(i + 1, 0, next); } else L.ex[i] = next;
+  if (P) { const ex = clone(P.ex), k = ex.findIndex(y => y.x === e.x); ex[k] = { x, sets: ex[k].sets, rest: exDef(x).rest }; saveGym({ plans: { [pid]: { ex } } }); }
+  S.swp = null; S.lpick = null; saveLive(); closeSheet(); render();
+  toast(T2(`${exDef(x).n} it is`, `Теперь: ${trS(exDef(x).n)}`) + (P ? T2(', from now on', ', насовсем') : ''), () => { if (S.glive === L) { L.ex = old; saveLive(); } if (P) saveGym({ plans: { [pid]: { ex: was } } }); render(); });
+}
+const swapSheet = k => k === 'swap' ? swapHTML() : undefined;
+function swapAct(act, b) {
+  const v = b.dataset.v;
+  switch (act) {
+    case 'swap': S.swp = { i: +b.dataset.i, keep: false }; openSheet('swap'); break;
+    case 'swap-for': S.swp.keep = v === '1'; renderSheet(); break;
+    case 'swap-to': swapTo(v); break;
+    case 'swap-find': openPick('swap'); break;
+    default: return false;
+  }
+  return true;
 }
 
 /* =====================================================================================================
