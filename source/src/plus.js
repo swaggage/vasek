@@ -170,7 +170,7 @@ function countCard() {
   const L = cdList();
   if (!L.length) return `<div class="hc hcd"><div class="hc-h"><h2>Countdowns</h2></div><p class="hc-e">Add an exam, a deadline or a trip, and see the days left here.</p><div class="row2"><button class="btn" data-act="cd-new">${lico('plus')}Add a countdown</button></div></div>`;
   return `<div class="hc hcd"><div class="hc-h"><h2>Countdowns</h2><button class="lnk" data-act="cd-new">+ Add</button></div><div class="cdl">` + L.slice(0, 5).map(c => { const n = dayDiff(todayStr(), c.d);
-    return `<button class="cdr" data-act="cd-edit" data-v="${esc(c.id)}"><b class="num">${n === 0 ? 'Today' : n}</b><span><b translate="no">${esc(c.n)}</b><small>${n === 0 ? '' : n === 1 ? 'day left · ' : 'days left · '}${esc(V.DAY_SHORT[V.weekday(c.d)] + ' ' + V.ddmm(c.d))}${c.t ? ' ' + esc(c.t) : ''}</small></span></button>`; }).join('') + '</div></div>';
+    return `<button class="cdr" data-act="cd-edit" data-v="${esc(c.id)}"><b class="num">${n === 0 ? 'Today' : n}</b><span><b translate="no">${esc(c.n)}</b><small>${n === 0 ? '' : n === 1 ? 'day left · ' : 'days left · '}${esc(V.DAY_SHORT[V.weekday(c.d)] + ' ' + V.ddmm(c.d))}${c.t ? ' ' + esc(c.t) : ''}</small></span></button>` + rwRow(c); }).join('') + '</div></div>';
 }
 function cdSuggest() {
   const td = todayStr(), out = [], have = new Set(kept(S.me.cd).map(([, c]) => c.n + c.d));
@@ -178,13 +178,13 @@ function cdSuggest() {
   for (const t of S.tasks.values()) if (t.deadline && t.deadline >= td && !t.done && !have.has(t.title + t.deadline)) out.push({ n: t.title, d: t.deadline, t: '' });
   const seen = new Set(); return out.filter(x => { const k = x.n + x.d; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
 }
-function openCd(id) { const c = id && S.me.cd && S.me.cd[id]; S.pcd = c ? { id, n: c.n, d: c.d, t: c.t || '' } : { n: '', d: '', t: '' }; openSheet('cd'); if (!c) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
+function openCd(id) { const c = id && S.me.cd && S.me.cd[id]; S.pcd = c ? { id, n: c.n, d: c.d, t: c.t || '', h: c.h ? String(Math.round(c.h / 6) / 10) : '', len: c.len, max: c.max, from: c.from } : { n: '', d: '', t: '', h: '' }; openSheet('cd'); if (!c) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
 function cdHTML() {
   const C = S.pcd, sg = C.id ? [] : cdSuggest();
   return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
     (sg.length ? `<div class="fld"><span class="lb">From your calendar and deadlines</span><div class="chips">${sg.map((x, i) => `<button class="chip" data-act="cd-sg" data-v="${i}">${esc(x.n)} · ${esc(V.ddmm(x.d))}</button>`).join('')}</div></div>` : '') +
     `<div class="fld"><label for="cd-n">What</label><input id="cd-n" class="tin tsm" maxlength="60" placeholder="e.g. Statistics exam" value="${esc(C.n)}"></div>` +
-    `<div class="ck-t"><label><span>Date</span><input type="date" id="cd-d" class="tin tsm" min="${todayStr()}" value="${esc(C.d)}"></label><label><span>Time <span class="muted">optional</span></span><input type="time" id="cd-t" class="tin tsm num" value="${esc(C.t)}"></label></div>` +
+    `<div class="ck-t"><label><span>Date</span><input type="date" id="cd-d" class="tin tsm" min="${todayStr()}" value="${esc(C.d)}"></label><label><span>Time <span class="muted">optional</span></span><input type="time" id="cd-t" class="tin tsm num" value="${esc(C.t)}"></label></div>` + rwField() +
     `<div class="sh-f">${C.id ? '<button class="btn del" data-act="cd-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="cd-save">Save</button></div>`;
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
@@ -273,8 +273,8 @@ function plusAct(act, b) {
     case 'cd-edit': openCd(v); break;
     case 'cd-sg': { const x = cdSuggest()[+v]; if (x) { Object.assign(S.pcd, x); renderSheet(); } break; }
     case 'cd-save': { const C = S.pcd; if (!C.n.trim()) { toast('Give it a name'); break; } if (!/^\d{4}-\d\d-\d\d$/.test(C.d)) { toast('Pick a date'); break; }
-      saveMe({ cd: { [C.id || newId()]: { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' } } }); closeSheet(); toast('Countdown saved'); break; }
-    case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id]; saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => saveMe({ cd: { [id]: old } })); break; }
+      closeSheet(); rwSave(C.id || newId(), { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' }); break; }
+    case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id], r = rwSpread(id, { n: old.n, d: old.d, h: 0 }, true); saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => { saveMe({ cd: { [id]: old } }); r.undo(); }); break; }
     case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;
       R.push(n ? V.fromMin(Math.min(21 * 60, V.toMin(R[n - 1]) + 240)) : '09:00'); habitRemSet(id, R);
       setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); try { el.showPicker(); } catch (_) {} } }, 60); break; }

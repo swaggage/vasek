@@ -207,7 +207,7 @@ function body(t) {
     color: okCol(t.color), icon: okIco(t.icon),
     deadline: /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? t.deadline : null, evening: !!(t.evening && !t.start),
     createdAt: t.createdAt || Date.now(), updatedAt: Date.now(),
-    ...(t.kind === 'event' ? { kind: 'event' } : {}), ...(t.nq === 'ring' || t.nq === 'wake' ? { nq: t.nq } : {}), // nq: what a reminder in your sleep hours does
+    ...(t.kind === 'event' ? { kind: 'event' } : {}), ...(t.nq === 'ring' || t.nq === 'wake' ? { nq: t.nq } : {}), ...(t.rw ? { rw: String(t.rw) } : {}), // nq: what a reminder in your sleep hours does
   };
 }
 function putTask(t) {
@@ -1562,7 +1562,7 @@ async function importGo() {
 function afterReview() { return nowMin() >= V.toMin(S.settings.reviewTime || '21:00'); }
 function reviewCandidates() {
   const td = todayStr(), after = afterReview(), mon = V.mondayOf(td), sun = V.weekday(td) === 7;
-  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && (
+  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && !t.rw && ( // study sessions are looked after by their countdown (runway.js)
     (t.date && (t.date < td || (t.date === td && after))) ||
     (!t.date && t.week && (t.week < mon || (t.week === mon && sun && after)))
   )).sort((a, b) => (a.date || a.week || '').localeCompare(b.date || b.week || '') || (a.start || '').localeCompare(b.start || ''));
@@ -1781,7 +1781,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !riseAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1800,7 +1800,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (lockInput(e) || affordInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
+  if (lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -1811,7 +1811,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (lockChange(e) || eveningChange(t) || affordChange(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
