@@ -49,6 +49,13 @@ assert s.count('    buildTypes {') == 1, 'buildTypes block not found'
 s = s.replace('    buildTypes {', sign, 1)
 s = re.sub(r'(release \{\s*\n\s*minifyEnabled false)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
 assert 'signingConfig signingConfigs.release' in s, 'release block not found'
+# Google's code scanner, for food barcodes (free; the scanner itself lives in Google Play services, so the app hardly grows)
+assert s.count('\ndependencies {\n') == 1, 'dependencies block not found'
+s = s.replace('\ndependencies {\n', '''
+dependencies {
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    implementation 'com.google.android.gms:play-services-base:18.11.1'
+''', 1)
 g.write_text(s)
 print('Patched', g)
 

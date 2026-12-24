@@ -305,6 +305,25 @@ for name, url in [('search service, UK only', 'https://search.openfoodfacts.org/
 log('Food online search in the app:', ev('github.io', "(foodAdd('s'), __vasekT.S.fadd.q = 'greek yogurt', foodAct('fa-web'), new Promise(r => setTimeout(r, 9000))).then(() => document.querySelector('#fa-res').innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
 time.sleep(1); shot('16_food_online.png')
 log(ev('github.io', "closeSheet(), 'closed'"))
+# the barcode scanner: it opens (the emulator has no camera, so nothing can be read), Back returns to Food, and real UK products are found
+def check_scan():
+    log('scan button on the Food page:', ev('github.io', "(lifeGo('food'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.sc-pg') || {}).innerText || 'no button')"))
+    ev('github.io', "(foodAct('sc-go'), 'started')")
+    for i in range(16):  # the first time, Google downloads its scanner
+        time.sleep(5); t = top(); st = '' if PKG not in t else str(ev('github.io', "JSON.stringify((__vasekT.S.fadd || {}).sc || null)"))
+        if PKG not in t or 'fail' in st: break
+    log('scanner after', (i + 1) * 5, 's, on screen:', t, st); shot('27_scanner.png')
+    if PKG not in t: adb('shell', 'input', 'keyevent', '4'); time.sleep(3); log('after Back:', top())
+    log('Dingus says:', ev('github.io', "JSON.stringify((__vasekT.S.fadd || {}).sc || null) + ' | ' + document.querySelector('#sheet').innerText.replace(/\\n+/g, ' | ').slice(0, 260)")); shot('28_after_scan.png')
+    log('camera permission asked for by Dingus:', 'android.permission.CAMERA' in adb('shell', 'dumpsys', 'package', PKG))
+    found = 0; codes = ['5000157024855', '5010029013023', '5000157078773', '5000168002422', '5000328514376', '5000169061671', '5000157072900', '5010029207880', '20844752', '5449000000996']
+    for c in codes:
+        r = str(ev('github.io', "(foodAdd('l'), __vasekT.S.fadd.q = '%s', foodAct('fa-web'), new Promise(r => { let n = 0; const t = setInterval(() => { const A = __vasekT.S.fadd; if (A.pick || (A.sc && !A.sc.busy) || ++n > 80) { clearInterval(t); r(); } }, 500); })).then(() => { const A = __vasekT.S.fadd; return A.pick ? 'FOUND ' + A.pick.n + ', ' + A.pick.kcal + ' kcal per 100 ' + (A.pick.ml ? 'ml' : 'g') + ', serving ' + A.pick.sv + ', pack ' + (A.pick.pk || '?') : 'not found: ' + JSON.stringify(A.sc); })" % c)); found += r.startswith('FOUND'); log('  ' + c + ':', r)
+        if c == codes[0]: time.sleep(1); shot('29_product.png')
+        time.sleep(5)  # Open Food Facts allows 15 a minute
+    log('real products found:', found, 'of', len(codes)); log(ev('github.io', "(closeSheet(), 'closed')"))
+try: check_scan()
+except Exception as e: log('  this part of the test stopped early:', repr(e)[:300])
 log('shop:', ev('github.io', "(lifeGo('pet'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.card.shop') || {innerText: 'no shop'}).innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
 log('swipe to replan offered on Home rows:', ev('github.io', "(tabGo('home'), new Promise(r => setTimeout(r, 1200))).then(() => [...document.querySelectorAll('main .row[data-id]')].map(r => r.innerText.split('\\n')[0] + ': ' + swOpts(r).map(o => o[1]).join(' / ')).join(' | ') || 'no task rows')"))
 
