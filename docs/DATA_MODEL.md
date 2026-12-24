@@ -27,6 +27,8 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
+| `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |
+| `hobby/months/<yyyy-mm>` | One packed text for each service | `hbPut` (hobby.js) | merge |
 
 - In merged documents a deleted entry becomes `null`, because a merge can't remove a key. Read lists through `kept()`.
 - Money is in whole pence. Dates are `yyyy-mm-dd`, times `HH:MM`, moments in milliseconds.
@@ -94,6 +96,8 @@ The fingerprint or Windows Hello lock is separate. It hides Money on screen on o
 | `dingus-lock` (IndexedDB) | The Money keys | Can't be exported |
 | `dingus-copies` (IndexedDB) | Weekly and "before a big change" copies, last 4 of each | AES-GCM, with a key that can't be exported |
 | Firebase sign-in (IndexedDB) | The Google session | The browser |
+| `localStorage`, `dingus.sp` | Spotify sign-in, only if switched on. Can only read recent songs | Nothing |
+| `localStorage`, `dingus.aw` | ActivityWatch switch and optional key | Nothing |
 | `localStorage`, `vasek.*` | Small choices for this device | Nothing; holds no Money figures |
 | Phone: `AlarmStore` | Alarms, reminders, widget text | The app's private storage |
 | Phone: `BankStore` | Card payments waiting to be logged | AES-256-GCM, key in the Android Keystore |

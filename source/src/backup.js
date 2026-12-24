@@ -6,7 +6,7 @@
    Copies: once a week, and before anything that changes old data in bulk, a full copy is kept on this device, in a
    browser store called "dingus-copies". It's encrypted with a key that never leaves the device. Settings, Your data.
    ===================================================================================================== */
-const BK = { docs: ['planner', 'focuslog', 'me', 'money', 'shop', 'gym', 'sleep', 'ext', 'food'], cols: ['planner/tasks', 'planner/habits', 'planner/routines', 'money/months', 'gym/months', 'food/months', 'phone/months', 'steps/days', 'ext/ev'] };
+const BK = { docs: ['planner', 'focuslog', 'me', 'money', 'shop', 'gym', 'sleep', 'ext', 'food', 'hobby'], cols: ['planner/tasks', 'planner/habits', 'planner/routines', 'money/months', 'gym/months', 'food/months', 'phone/months', 'steps/days', 'ext/ev', 'hobby/months'] };
 const bkOk = p => BK.docs.includes(p) || BK.cols.some(c => p.startsWith(c + '/') && okId(p.slice(c.length + 1)) === p.slice(c.length + 1));
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const bkRef = p => store.db.doc('data/users/' + store.uid + '/' + p);
@@ -39,7 +39,7 @@ async function exportAll() {
 const bkCount = (d, k) => d.docs ? Object.keys(d.docs).filter(p => p.startsWith('planner/' + k + '/')).length : (d[k] || []).length;
 function bkAreas(d) { // what a full backup holds, in words
   const D = d.docs || {}, any = p => !!D[p] || Object.keys(D).some(k => k.startsWith(p + '/')), out = [];
-  for (const [p, l] of [['focuslog', 'focus'], ['sleep', 'sleep'], ['money', 'money'], ['gym', 'gym'], ['shop', 'shopping'], ['food', 'food'], ['phone', 'phone time'], ['me', 'reviews and countdowns']]) if (any(p)) out.push(trS(l));
+  for (const [p, l] of [['focuslog', 'focus'], ['sleep', 'sleep'], ['money', 'money'], ['gym', 'gym'], ['shop', 'shopping'], ['food', 'food'], ['phone', 'phone time'], ['hobby', 'music and hobbies'], ['me', 'reviews and countdowns']]) if (any(p)) out.push(trS(l));
   return out;
 }
 const noNull = x => { if (!isObj(x)) return x; const o = {}; for (const k in x) if (x[k] !== null && x[k] !== undefined) o[k] = noNull(x[k]); return o; };
@@ -54,7 +54,7 @@ async function bkRestore(d) {
       else {
         const cur = await ref.get(), y = p === 'planner' ? { schema: 1, settings: Object.assign({}, x.settings) } : x;
         if (p === 'planner' && y.settings) delete y.settings.habitsPrompted;
-        if (cur.exists) await (ref.merge ? ref.merge(noNull(y)) : ref.set(deep(cur.data(), noNull(y)))); else await ref.set(y); // something's there already: add to it, never empty it
+        if (cur.exists) await (ref.merge ? ref.merge(noNull(hbMend(p, y, cur.data()))) : ref.set(deep(cur.data(), noNull(hbMend(p, y, cur.data()))))); else await ref.set(y); // something's there already: add to it, never empty it
       }
     } catch (e) { console.warn('Dingus restore', p, e); S.impBad = (S.impBad || 0) + 1; }
     if (++n % 40 === 0) toast('Importing… ' + n + ' of ' + P.length);
