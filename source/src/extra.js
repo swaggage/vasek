@@ -302,12 +302,13 @@ const PH = { months: null };
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
 function phoneConnect(db, uid) {
   try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
-  PH.months.onSnapshot(s => {
+  listen(PH.months, s => {
+    if (notHere(s)) return;
     const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
     S.phist = m; S.phLoaded = true;
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.ptime && S.ptime.allowed) phoneSave(S.ptime);
-  }, () => {});
+  });
 }
 const phoneHasData = () => Object.keys(S.phist).some(d => (S.phist[d] || {}).m > 0);
 async function phoneSync(force) {

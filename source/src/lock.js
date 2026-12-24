@@ -160,22 +160,28 @@ async function sealReady() { // true: seal it, false: the plain layout. Never gu
   await VL.keys; if (!vlKey()) throw new Error('needs the recovery code');
   return true;
 }
+async function vlSeal(cells, own) { // the same change, encrypted
+  const K = vlKey(), e = {};
+  for (const [path, val] of cells) {
+    const p = path.split('/'), box = p[0], id = p.slice(box === 'tx' ? 2 : 1).join('/');
+    const at = box === 'tx' ? [id] : p.length === 1 ? [box] : [box, box === 'learn' || box === 'subNo' ? await hashName(K, box, id) : id];
+    const blob = val == null ? null : await vSeal(K, box === 'tx' ? path : at.join('/'), box === 'learn' || box === 'subNo' ? [id, val] : val);
+    if (at.length === 1) e[at[0]] = blob; else (e[at[0]] = e[at[0]] || {})[at[1]] = blob;
+    if (own[path]) Object.assign(own[path], { at, blob });
+  }
+  return { e };
+}
 function vlPut(ref, qk, part, cells) { // part: the plain change; cells: the same change as [path, whole entry]
   if (!ref) return;
   if (VL.raw && !vlOn()) return mergeTo(ref, qk, part);
-  const t = Date.now(), own = {}; part = clone(part); cells = clone(cells);
-  if (vlOn()) for (const [path, val] of cells) VL.mine.set(path, own[path] = { val, t });
-  queue(qk, async () => {
-    if (!await sealReady()) return mergeNow(ref, part);
-    const K = vlKey(), e = {};
-    for (const [path, val] of cells) {
-      const p = path.split('/'), box = p[0], id = p.slice(box === 'tx' ? 2 : 1).join('/');
-      const at = box === 'tx' ? [id] : p.length === 1 ? [box] : [box, box === 'learn' || box === 'subNo' ? await hashName(K, box, id) : id];
-      const blob = val == null ? null : await vSeal(K, box === 'tx' ? path : at.join('/'), box === 'learn' || box === 'subNo' ? [id, val] : val);
-      if (at.length === 1) e[at[0]] = blob; else (e[at[0]] = e[at[0]] || {})[at[1]] = blob;
-      if (own[path]) Object.assign(own[path], { at, blob });
-    }
-    await mergeNow(ref, { e });
+  vlPutAll([[ref, qk, part, cells]]);
+}
+function vlPutAll(L) { // several documents at once ([[ref, queue, part, cells], …]): saved together or not at all
+  const t = Date.now(), own = {}; L = L.map(([ref, qk, part, cells]) => [ref, qk, clone(part), clone(cells)]);
+  if (vlOn()) for (const [, , , cells] of L) for (const [path, val] of cells) VL.mine.set(path, own[path] = { val, t });
+  queueAll(L.map(x => x[1]), async () => {
+    const on = await sealReady(), W = []; for (const [ref, , part, cells] of L) W.push([ref, on ? await vlSeal(cells, own) : part]);
+    if (W.length === 1) await mergeNow(...W[0]); else await store.db.batch(W.map(([ref, d]) => [ref.path, 'merge', d]));
   });
 }
 function moneyPut(part) {
@@ -183,7 +189,8 @@ function moneyPut(part) {
   for (const k in part) if (k === 'bal' || k === 'pay') cells.push([k, m[k] || null]); else for (const id in part[k] || {}) cells.push([k + '/' + id, (m[k] || {})[id] ?? null]);
   vlPut(LS.money, 'money', part, cells);
 }
-const txPut = (m, tx) => vlPut(LS.months && LS.months.doc(m), 'mt' + m, { tx }, Object.entries(tx).map(([id, t]) => ['tx/' + m + '/' + id, t]));
+const txCells = (m, tx) => Object.entries(tx).map(([id, t]) => ['tx/' + m + '/' + id, t]);
+const txPut = (m, tx) => vlPut(LS.months && LS.months.doc(m), 'mt' + m, { tx }, txCells(m, tx));
 function vlStop() { // Money can't be saved here until this device has the code
   if (!vlMiss()) return false;
   toast(T2('Money needs your recovery code on this device first', 'Сначала введи код восстановления для «Денег» на этом устройстве'), () => lifeGo('money'), T2('Open', 'Открыть')); return true;

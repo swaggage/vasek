@@ -8,7 +8,7 @@
    nights, minutes earlier), me.days[day].ev { al, pay: -1 } for a no, me.days[day].lv { n, s, t } for a reminder to leave.
    ===================================================================================================== */
 const evTonight = () => nowMin() < 240 ? V.addDays(todayStr(), -1) : todayStr(); // after midnight it's still last evening
-const TRIPS = () => Object.assign({ prep: 45, m: {} }, S.settings.trips || {});
+const TRIPS = () => { const x = S.settings.trips || {}; return { prep: +x.prep >= 0 && x.prep != null ? +x.prep : 45, m: isObj(x.m) ? x.m : {} }; };
 const tripName = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
 const ONLINE = /\b(online|zoom|teams|webinar|remote)\b|https?:|онлайн|дистанц/i;
 const tripKey = f => f.l ? 'p:' + tripName(f.l) : 't:' + tripName(f.n);

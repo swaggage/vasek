@@ -253,10 +253,10 @@ function morningText(d) {
 function morningItems(now) {
   const out = [];
   if (S.settings.msum === false) return out;
-  const wake = V.toMin(SLP().wake);
-  for (let i = 0; i < 7; i++) {
+  const wake = V.toMin(SLP().wake), as = T2(' · as of ', ' · по данным на ') + V.ddmm(todayStr());
+  for (let i = 0; i < REMDAYS; i++) {
     const d = V.addDays(todayStr(), i), at = atMin(d, wake + 15);
-    if (at > now) out.push({ id: 'ms' + d, at, title: 'Good morning · ' + V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d), text: morningText(d), kind: 'task' });
+    if (at > now) out.push({ id: 'ms' + d, at, title: 'Good morning · ' + V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d), text: morningText(d) + (i > 1 ? as : ''), kind: 'task' }); // written now, for later: say how old it is
   }
   return out;
 }
@@ -294,7 +294,7 @@ function habitRemHTML(x) {
 function habitRemSet(id, R) { const x0 = S.habits.get(id); if (!x0) return; putHabit(Object.assign(clone(x0), { rem: [...new Set(R)].sort() })); if (S.sheet === 'habits') renderSheet(); }
 function habitRemItems(now) {
   const out = [];
-  for (const x of habitList()) for (const t of hRem(x)) for (let i = 0; i < 7; i++) {
+  for (const x of habitList()) for (const t of hRem(x)) for (let i = 0; i < REMDAYS; i++) {
     const d = V.addDays(todayStr(), i), at = atMin(d, V.toMin(t));
     if (at <= now || hDone(x, d) || !hDue(x, d)) continue;
     const wk = hWk(x);
@@ -319,6 +319,7 @@ function plusSheet(k) {
   return plusSheet2(k);
 }
 function plusConnect(db, uid) {
-  try { PX.ext = db.doc('data/users/' + uid + '/ext'); } catch (_) { return; }
-  PX.ext.onSnapshot(s => { S.ext = s.data() || {}; EXI = null; S.extLoaded = true; scheduleRender(); if (NATIVE) setTimeout(() => calRefresh(false), 1500); }, () => {});
+  try { PX.ext = db.doc('data/users/' + uid + '/ext'); PX.ev = PX.ext.collection('ev'); } catch (_) { return; }
+  listen(PX.ext, s => { if (notHere(s)) return; S.ext = s.data() || {}; EXI = null; S.extLoaded = true; scheduleRender(); if (NATIVE) setTimeout(() => calRefresh(false), 1500); });
+  listen(PX.ev, s => { const m = {}; for (const d of s.docs) { const x = d.data(); if (x) m[d.id] = x.ev; } S.extEv = m; S.evLoaded = true; EXI = null; scheduleRender(); });
 }

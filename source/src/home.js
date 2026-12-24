@@ -50,11 +50,12 @@ const hico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${HP[k] || LP[k] 
 function homeConnect(db, uid) {
   S.uid = uid;
   try { HS.me = db.doc('data/users/' + uid + '/me'); } catch (_) { return; }
-  HS.me.onSnapshot(s => {
-    const x = s.data() || {};
-    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd: x.cd || {} };
+  listen(HS.me, s => {
+    if (notHere(s)) return;
+    const x = s.data() || {}, cd = {}; for (const [id, c] of kept(x.cd)) if (dayOr(c.d)) cd[id] = Object.assign({}, c, { n: txtOr(c.n, 'Countdown'), t: timeOr(c.t) || '' }); // one without a real date can't be counted down to
+    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd }; S.meLoaded = true;
     if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
-  }, () => {});
+  });
 }
 function saveMe(part) { S.me = deep(S.me, part); mergeTo(HS.me, 'me', part); XPC = null; scheduleRender(); }
 const meDay = (d = todayStr()) => (S.me.days || {})[d] || {};
@@ -284,8 +285,8 @@ function modeNow() {
 }
 function moveAll(list, d, msg) {
   const old = list.map(t => clone(t));
-  for (const t0 of list) putTask(Object.assign(clone(t0), { date: d, week: null }));
-  toast(msg, () => old.forEach(t => putTask(t)));
+  putTasks(list.map(t => Object.assign(clone(t), { date: d, week: null })));
+  toast(msg, () => putTasks(old));
 }
 const hrow = (ic, b, small, extra = '') => `<div class="hm-r">${ic}<div><b>${b}</b>${small ? `<small>${small}</small>` : ''}${extra}</div></div>`;
 const names = L => esc(L.slice(0, 3).map(t => t.title).join(', ')) + (L.length > 3 ? '…' : '');
@@ -739,7 +740,7 @@ function homeAct(act, b) {
     case 'wr-next': if (S.wr) { S.wr.step = Math.min(2, S.wr.step + 1); S.rvPick = null; $('#sheet').scrollTop = 0; renderSheet(); } break;
     case 'wr-back': if (S.wr) { S.wr.step = Math.max(0, S.wr.step - 1); S.rvPick = null; renderSheet(); } break;
     case 'wr-finish': wrFinish(); break;
-    case 'wr-allnext': { const L = wrLeft(), W = S.wr, old = L.map(t => clone(t)); for (const t0 of L) putTask(Object.assign(clone(t0), { date: null, start: null, week: W.P })); toast('Moved ' + plural(L.length, 'task'), () => old.forEach(t => putTask(t))); renderSheet(); break; }
+    case 'wr-allnext': { const L = wrLeft(), W = S.wr, old = L.map(t => clone(t)); putTasks(L.map(t => Object.assign(clone(t), { date: null, start: null, week: W.P }))); toast('Moved ' + plural(L.length, 'task'), () => putTasks(old)); renderSheet(); break; }
     case 'wr-mv': { const id = b.closest('[data-id]').dataset.id; if (v === 'pick') { S.rvPick = S.rvPick === id ? null : id; S.rvYm = S.wr.P.slice(0, 7); renderSheet(); } else wrMove(id, v); break; }
     case 'wr-pick': wrMove(b.closest('[data-id]').dataset.id, 'date', b.dataset.d); break;
     case 'wr-done': toggleDone(b.closest('[data-id]').dataset.id, null); renderSheet(); break;

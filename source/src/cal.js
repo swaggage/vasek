@@ -3,7 +3,9 @@
    Both give a private "iCal" (.ics) link. Browsers aren't allowed to read those links from another site, so the
    Dingus phone app downloads them (on start, when you come back to it, and every 3 hours), turns repeats into
    dates for the next 6 months and saves a copy, so the laptop shows the same events.
-   Data: data/users/<uid>/ext { cals:{id:{n,u,c,on,at,err,cnt}}, ev:{id:[[startMs,endMs,title,place,allDay]]} }
+   Data: data/users/<uid>/ext { cals:{id:{n,u,c,on,at,err,tr,fn,cnt}} }: at = last time it worked, err/tr/fn = what went wrong, when, and how many times in a row.
+   The events of each calendar are a document of their own, ext/ev/<id> { at, ev:"[[startMs,endMs,title,place,allDay], …]" }, because one
+   document can't hold more than 1 MB. Until 24/12/2026 they were inside ext as ev:{id:"…"}: still read, and cleared at the next update.
    ===================================================================================================== */
 const CALCOL = ['sky', 'peach', 'sage', 'rose', 'butter', 'mint', 'lav', 'peri'];
 const calList = () => kept(S.ext && S.ext.cals).map(([id, c]) => Object.assign({ id }, c)).sort((a, b) => (a.at0 || 0) - (b.at0 || 0));
@@ -15,8 +17,8 @@ function extIndex() { // events by day, worked out again when the saved copy cha
   const ev = (S.ext && S.ext.ev) || {};
   for (const c of calList()) {
     if (c.on === false) continue;
-    let L = ev[c.id]; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (_) { L = []; } }
-    for (const [s, e0, t, l, all] of (Array.isArray(L) ? L : [])) {
+    let L = (S.extEv || {})[c.id] ?? ev[c.id]; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (_) { L = []; } }
+    for (const [s, e0, t, l, all] of (Array.isArray(L) ? L : []).filter(x => Array.isArray(x) && x[0] > 0 && x[1] > 0)) {
       let d = V.ymd(new Date(s)), k = 0; // a day is 23 or 25 hours long when the clocks change, so whole days are counted as days and times are read off the clock
       const e = all ? atMin(V.addDays(d, Math.max(1, Math.round((e0 - s) / 864e5))), 0) : Math.max(e0, s + 15 * 60000), wall = ms => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
       while (k++ < 40) {
@@ -64,7 +66,7 @@ function icsDate(v, P) {
   const h = +m[4], mi = +m[5], sc = +(m[6] || 0);
   if (m[7]) return { ms: Date.UTC(y, mo, d, h, mi, sc), all: false, w: null };
   let tz = P && P.TZID ? String(P.TZID).replace(/^\/+/, '') : null; tz = tz && (WINTZ[tz] || tz);
-  if (tz && !/^Europe\/London$/i.test(tz)) {
+  if (tz && tz.toLowerCase() !== TZ.toLowerCase()) { // the zone this device is in needs no sums
     try { const g = Date.UTC(y, mo, d, h, mi, sc); let ms = g - tzOffset(g, tz) * 60000; ms = g - tzOffset(ms, tz) * 60000; return { ms, all: false, w: null, tz }; } catch (_) {}
   }
   return { ms: new Date(y, mo, d, h, mi, sc).getTime(), all: false, w: [y, mo, d, h, mi] };
@@ -99,7 +101,8 @@ const ICSDOW = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 };
 function icsStarts(ev, from, to) { // every start time of one event between two moments
   const s0 = ev.s.ms, R = {}; String(ev.rr || '').split(';').forEach(p => { const [k, v] = p.split('='); if (k) R[k.toUpperCase()] = v || ''; });
   if (!ev.rr) return s0 < to ? [s0] : [];
-  const iv = Math.max(1, +R.INTERVAL || 1), cnt = +R.COUNT || 0, until = R.UNTIL ? (icsDate(R.UNTIL, {}) || {}).ms : Infinity, freq = R.FREQ, tz = ev.s.tz;
+  const iv = Math.max(1, +R.INTERVAL || 1), cnt = +R.COUNT || 0, U = R.UNTIL && icsDate(R.UNTIL, {}), until = !U ? Infinity : U.all ? new Date(U.w[0], U.w[1], U.w[2] + 1).getTime() - 1 : U.ms, // "until the 5th" includes the 5th
+    freq = R.FREQ, tz = ev.s.tz;
   // the start's date and time where the event lives: on this phone (most), in UTC, or in another time zone
   const local = !!ev.s.w, off0 = tz ? tzOffset(s0, tz) : 0, b = local ? new Date(s0) : new Date(s0 + off0 * 60000);
   const y0 = local ? b.getFullYear() : b.getUTCFullYear(), m0 = local ? b.getMonth() : b.getUTCMonth(), d0 = local ? b.getDate() : b.getUTCDate();
@@ -132,26 +135,28 @@ function icsStarts(ev, from, to) { // every start time of one event between two 
   return out;
 }
 function icsEvents(txt, from, to) {
-  const E = icsParse(txt), over = {}, out = [];
+  const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s, E = icsParse(txt), over = {}, out = [];
   for (const e of E) if (e.rid != null && e.uid) (over[e.uid] || (over[e.uid] = {}))[Math.round(e.rid / 60000)] = e;
   for (const e of E) {
     if (e.rid != null) continue;
     const len = e.e ? e.e.ms - e.s.ms : e.dur || (e.s.all ? 864e5 : 0), O = (e.uid && over[e.uid]) || {};
     for (const s of icsStarts(e, from, to)) {
       const o = O[Math.round(s / 60000)];
-      if (o) { if (o.st === 'CANCELLED') continue; const ol = o.e ? o.e.ms - o.s.ms : o.dur || len; if (o.s.ms < to && o.s.ms + ol > from) out.push([o.s.ms, o.s.ms + ol, o.t || e.t || 'Busy', o.l || e.l || '', o.s.all ? 1 : 0]); continue; }
+      if (o) { if (o.st === 'CANCELLED') continue; const ol = o.e ? o.e.ms - o.s.ms : o.dur || len; if (o.s.ms < to && o.s.ms + ol > from) out.push([o.s.ms, o.s.ms + ol, cut(o.t || e.t || 'Busy', 160), cut(o.l || e.l || '', 120), o.s.all ? 1 : 0]); continue; }
       if (e.st === 'CANCELLED') continue;
-      if (s + len > from) out.push([s, s + len, e.t || 'Busy', e.l || '', e.s.all ? 1 : 0]);
+      if (s + len > from) out.push([s, s + len, cut(e.t || 'Busy', 160), cut(e.l || '', 120), e.s.all ? 1 : 0]);
     }
   }
   return out.sort((a, b) => a[0] - b[0]).slice(0, 2500);
 }
 
 /* ---------- fetching (phone app only) ---------- */
-let CALBUSY = false;
+let CALBUSY = false, CALT = 0;
+const calWait = c => Math.min(180, 5 * 2 ** Math.min(6, (c.fn || 1) - 1)) * 60000; // after a failure: 5 minutes, then 10, 20, … up to 3 hours
+const calDue = c => c.err ? Date.now() - (c.tr || 0) >= calWait(c) : !c.at || Date.now() - c.at > 3 * 3600e3;
 async function calRefresh(force, only) {
   if (!NATIVE || !PX.ext || CALBUSY) return;
-  const L = calList().filter(c => c.u && (!only || c.id === only) && (force || !c.at || Date.now() - c.at > 3 * 3600e3));
+  const L = calList().filter(c => c.u && (!only || c.id === only) && (force || calDue(c)));
   if (!L.length) return;
   CALBUSY = true;
   for (const c of L) {
@@ -159,10 +164,13 @@ async function calRefresh(force, only) {
       const r = await nat('fetchText', { url: c.u.replace(/^webcal:/i, 'https:') });
       if (!r || !r.text || !/BEGIN:VCALENDAR/i.test(r.text)) throw new Error(r && r.status ? 'The link answered ' + r.status : 'That link isn’t a calendar file');
       const from = Date.now() - 21 * 864e5, to = Date.now() + 200 * 864e5, ev = icsEvents(r.text, from, to);
-      const part = { cals: { [c.id]: { at: Date.now(), err: null, cnt: ev.length } }, ev: { [c.id]: JSON.stringify(ev) } };
-      S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part);
+      if (!((S.ext || {}).cals || {})[c.id]) continue; // removed while it was downloading
+      const at = Date.now(), json = JSON.stringify(ev), part = { cals: { [c.id]: { at, err: null, tr: null, fn: null, cnt: ev.length } }, ...(((S.ext || {}).ev || {})[c.id] != null ? { ev: { [c.id]: null } } : {}) };
+      S.extEv = Object.assign({}, S.extEv, { [c.id]: json }); S.ext = deep(S.ext || {}, part); EXI = null;
+      queue('ext', () => store.db.batch([[PX.ev.path + '/' + c.id, 'set', { at, ev: json }], [PX.ext.path, 'merge', part]]));
     } catch (e) {
-      const part = { cals: { [c.id]: { at: Date.now(), err: String(e && e.message || e).slice(0, 120) } } };
+      const part = { cals: { [c.id]: { tr: Date.now(), fn: (c.fn || 0) + 1, err: String(e && e.message || e).slice(0, 120) } } };
+      clearTimeout(CALT); CALT = setTimeout(() => calRefresh(false), calWait({ fn: (c.fn || 0) + 1 }) + 1000);
       S.ext = deep(S.ext || {}, part); mergeTo(PX.ext, 'ext', part);
     }
   }
@@ -170,7 +178,7 @@ async function calRefresh(force, only) {
 }
 function calSetHTML() {
   const L = calList();
-  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? 'Couldn’t update: ' + esc(c.err) : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Dingus app on your phone'}</small></span>` +
+  return `<div class="fld"><span class="lb">Other calendars</span>` + L.map(c => `<div class="calr" style="${tone(COLORS[c.c] || COLORS.sky)}"><span class="fdot"></span><span class="rt"><b>${esc(c.n)}</b><small>${c.err ? T2('Couldn’t update: ', 'Не удалось обновить: ') + esc(c.err) + (c.at && c.cnt ? T2('. Showing the copy from ', '. Показана копия: ') + esc(RUON ? agoText(c.at).replace('just now', 'только что').replace(/ min ago/, ' мин назад').replace(/h ago/, ' ч назад') : agoText(c.at)) : '') : c.at ? (c.cnt || 0) + ' events · updated ' + esc(agoText(c.at)) : NATIVE ? 'Updating…' : 'Updates when you open the Dingus app on your phone'}</small></span>` +
     `<label class="tog"><input type="checkbox" data-cal="${esc(c.id)}"${c.on !== false ? ' checked' : ''} aria-label="Show ${esc(c.n)}"><span class="tg"></span></label><button class="ib" data-act="cal-del" data-v="${esc(c.id)}" aria-label="Remove ${esc(c.n)}">${I.x}</button></div>`).join('') +
     `<div class="line"><button class="btn" data-act="cal-add">${lico('plus')}Add a calendar</button>${L.length && NATIVE ? '<button class="btn" data-act="cal-now">Update now</button>' : ''}</div>` +
     '<p class="note-s">Shows Google Calendar or your uni timetable on Today, Week and Month, read-only. Uses a private calendar link.</p></div>';
@@ -198,7 +206,7 @@ function calAct(act, b, v) {
       S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); closeSheet(); openSheet('settings');
       toast(NATIVE ? 'Added. Downloading it now…' : 'Added. It downloads next time you open the Dingus app on your phone.'); calRefresh(true, id); break; }
     case 'cal-del': { const id = v, c = S.ext && S.ext.cals && S.ext.cals[id]; if (!c) break; const part = { cals: { [id]: null }, ev: { [id]: null } };
-      S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); renderSheet(); render(); toast('Calendar removed'); break; }
+      S.ext = deep(S.ext || {}, part); if (S.extEv) delete S.extEv[id]; EXI = null; queue('ext', () => store.db.batch([[PX.ev.path + '/' + id, 'delete'], [PX.ext.path, 'merge', part]])); renderSheet(); render(); toast('Calendar removed'); break; }
     case 'cal-now': calRefresh(true); toast('Updating…'); break;
     case 'ext-open': { const own = /^e~/.test(v) && S.evs.get(v.slice(2)); if (own) { openForm(own); break; } S.pxe = v; openSheet('extinfo'); break; }
     case 'ext-task': { const e = extFind(S.pxe); if (!e) break; closeSheet(); openForm({ title: e.t, date: e.d }); break; }

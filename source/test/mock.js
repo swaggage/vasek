@@ -7,10 +7,13 @@ if (!("__VASEK_START" in window)) window.__VASEK_START = "day"; // older tests s
   for (const k in seed) data.set(k, seed[k]);
   const snapDoc = (path) => ({ id: path.split('/').pop(), exists: data.has(path), data: () => data.has(path) ? JSON.parse(JSON.stringify(data.get(path))) : undefined, metadata: { fromCache: false, hasPendingWrites: false } });
   const notify = () => listeners.forEach(f => f());
+  const putAt = (x, L) => { const o = JSON.parse(JSON.stringify(x || {})); for (const [p, v] of L) { let at = o; for (const k of p.slice(0, -1)) at = at[k] && typeof at[k] === 'object' && !Array.isArray(at[k]) ? at[k] : (at[k] = {}); const k = p[p.length - 1]; if (v === undefined) delete at[k]; else at[k] = JSON.parse(JSON.stringify(v)); } return o; };
   const docRef = (path) => ({
     id: path.split('/').pop(), path,
     get: async () => snapDoc(path),
     set: async (b) => { data.set(path, JSON.parse(JSON.stringify(b))); setTimeout(notify, 5); window.__writes = (window.__writes || 0) + 1; },
+    put: async (L) => { data.set(path, putAt(data.get(path), L)); setTimeout(notify, 5); window.__writes = (window.__writes || 0) + 1; },
+    change: async (L) => { if (!data.has(path)) return; data.set(path, putAt(data.get(path), L)); setTimeout(notify, 5); window.__writes = (window.__writes || 0) + 1; }, // like the website's: something deleted elsewhere stays deleted
     update: async (b) => { data.set(path, Object.assign({}, data.get(path), b)); setTimeout(notify, 5); },
     merge: async (b) => { const dm = (x, y) => { const o = Object.assign({}, x); for (const k in y) o[k] = y[k] && typeof y[k] === 'object' && !Array.isArray(y[k]) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? dm(o[k], y[k]) : JSON.parse(JSON.stringify(y[k])); return o; }; data.set(path, dm(data.get(path) || {}, b)); setTimeout(notify, 5); window.__writes = (window.__writes || 0) + 1; },
     delete: async () => { data.delete(path); setTimeout(notify, 5); },
@@ -28,7 +31,8 @@ if (!("__VASEK_START" in window)) window.__VASEK_START = "day"; // older tests s
     },
   });
   const atomic = async fn => { const W = []; const r = await fn({ get: async p => data.has(p) ? JSON.parse(JSON.stringify(data.get(p))) : null, set: (p, d) => { W.push([p, JSON.parse(JSON.stringify(d))]); } }); if (window.__txFail) throw Object.assign(new Error('offline'), { code: 'unavailable' }); W.forEach(([p, d]) => data.set(p, d)); setTimeout(notify, 5); return r; };
-  const db = { doc: docRef, collection: colRef, atomic };
+  const batch = async ops => { window.__batches = (window.__batches || 0) + 1; for (const [p, how, d] of ops) await docRef(p)[how](d); };
+  const db = { doc: docRef, collection: colRef, atomic, batch, settled: async () => ({ ok: !window.__noAnswer, bad: window.__badWrites || 0 }) };
   const user = { id: async () => 'u123', isOwner: async () => true };
   window.__data = data; window.__notify = notify;
   const downloads = { save: async ({ filename, data }) => { if (window.__dlFail) { const e = new Error('x'); e.code = window.__dlFail; throw e; } window.__saved = { filename, data: typeof data === 'string' ? data : '[binary]' }; return { status: 'saved' }; } };
