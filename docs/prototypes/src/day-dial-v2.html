@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day Dial v2</title>
+<meta name="claude:search" content="Prototype of a 24-hour day dial: sunrise, sunset, cloud and UV around one ring, a handle to drag through the day, and a dim bedside clock.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS nunito unbounded*/
+/*KIT.CSS*/
+.wrap{display:grid;gap:14px}
+.sky{position:relative;border-radius:28px;overflow:hidden;padding:14px 14px 18px;background:#1B1D4B;isolation:isolate}
+.sky i.l{position:absolute;inset:0;z-index:-1;transition:opacity .35s}
+.l.night{background:linear-gradient(#0B0E2E,#2A2660 70%,#4A3A78)}
+.l.dawn{background:linear-gradient(#2B2C63,#8A4C7C 45%,#F08D63 88%,#FFC47A)}
+.l.day{background:linear-gradient(#1E5C99,#4E9BD1 60%,#A9D3E8)}
+.l.grey{background:linear-gradient(#3D4F63,#6E8193 60%,#A5B2BC)}
+.l.stars{background-image:radial-gradient(1px 1px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 9%,#fff,transparent),radial-gradient(1px 1px at 44% 5%,#fff,transparent),radial-gradient(1px 1px at 71% 8%,#fff,transparent),radial-gradient(1.6px 1.6px at 88% 21%,#fff,transparent),radial-gradient(1px 1px at 94% 48%,#fff,transparent),radial-gradient(1px 1px at 6% 52%,#fff,transparent),radial-gradient(1.4px 1.4px at 9% 84%,#fff,transparent),radial-gradient(1px 1px at 91% 79%,#fff,transparent)}
+.sky-h{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.sky-h b{font:700 16px/1.2 Unbounded;text-shadow:0 1px 8px rgba(10,8,30,.55)}
+.fig{position:relative;width:min(100%,460px);margin:2px auto 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fig:active{cursor:grabbing}
+.fig svg{width:100%;height:auto;overflow:visible}
+.fig .hs{position:absolute;inset:0}
+.mid{position:absolute;inset:30%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.mid b{font:700 clamp(30px,9.6vw,42px)/1 Unbounded;letter-spacing:-.03em}
+.mid span{font-weight:800;font-size:14px;line-height:1.3;margin-top:7px;max-width:15ch}
+.scr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:8px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:rgba(255,255,255,.3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--ink);box-shadow:0 2px 8px rgba(10,4,20,.5)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:rgba(255,255,255,.3)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--ink)}
+.sky .btn{white-space:nowrap;background:rgba(24,8,24,.62);color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:22px;overflow:hidden}
+.facts div{background:var(--s1);padding:13px 15px}
+.facts dt{font-size:13.5px;color:var(--mut);font-weight:700}
+.facts dd{font-weight:800;font-size:20px;line-height:1.25;margin-top:2px}
+.facts small{display:block;font-size:13.5px;color:var(--mut);font-weight:600;line-height:1.35;margin-top:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.box{background:var(--s1);border-radius:22px;padding:16px}
+.key{display:grid;gap:9px;margin-top:10px}
+.key li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;font-size:14.5px;font-weight:600}
+.key svg{width:34px;height:20px}
+.src{margin-top:12px}
+@media (min-width:900px){.wrap{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:18px}.fig{width:min(100%,540px)}.sky{padding:20px 24px 24px;grid-row:span 3}.mid b{font-size:48px}.mid span{font-size:16px}}
+/* bedside: black, one dim colour, nothing moving */
+.bed{position:fixed;inset:0;z-index:20;background:#000;color:#B4461E;display:grid;place-items:center;padding:20px;width:100%;border-radius:0!important;cursor:pointer}
+.bed .in{display:grid;justify-items:center;gap:14px;opacity:.62;transition:opacity .6s;width:min(100%,520px)}
+.bed.up .in{opacity:1}
+.bed time{font:600 clamp(72px,25vw,150px)/.9 Unbounded;letter-spacing:-.05em}
+.bed p{font-weight:700;font-size:17px;color:#A8431F}
+.bed svg.bar{width:min(100%,380px);height:auto}
+.bed .nap{width:150px;filter:sepia(1) saturate(3.4) hue-rotate(-28deg) brightness(.42)}
+.bed small{color:#8F3A1C;font-size:14px;font-weight:700}
+@media (max-height:500px){.bed .nap{display:none}.bed time{font-size:min(25vw,44vh)}}
+</style></head>
+<body class="now"><div class="page">
+<header class="hd"><img src="__LION__" alt=""><div><h1 data-en="Day Dial v2" data-ru="Циферблат дня 2">Day Dial v2</h1><p id="sub"></p></div></header>
+<main class="wrap">
+  <section class="sky" aria-labelledby="skt"><i class="l night"></i><i class="l stars"></i><i class="l grey"></i><i class="l day"></i><i class="l dawn"></i>
+    <div class="sky-h"><b id="skt"></b><button class="btn" id="nowb" hidden></button></div>
+    <div class="fig" id="fig"><div id="ring"></div><div class="mid"><b class="num" id="clk"></b><span id="say"></span></div></div>
+    <div class="scr"><input type="range" id="t" min="0" max="1435" step="5"><button class="btn" id="play"></button></div>
+  </section>
+  <dl class="facts" id="facts" aria-live="polite"></dl>
+  <section class="box"><div class="ctl"><div class="seg" id="days" role="group"></div><button class="btn" id="bedb"></button></div>
+    <p class="note src" id="src"></p><button class="btn src" id="live" aria-pressed="false"></button></section>
+  <section class="box"><h2 id="kh"></h2><ul class="key" id="key"></ul></section>
+</main></div>
+<button class="bed" id="bed" hidden></button>
+<script>
+{
+/*KIT.JS*/
+/* Two sample days, because in December there is almost no UV to look at. Cloud is a percentage; UV is the index. */
+const W = {
+  win: { d: '2026-12-24', tz: 0, cloud: [88, 90, 84, 76, 70, 62, 54, 48, 40, 34, 28, 30, 38, 46, 55, 64, 72, 78, 82, 88, 92, 94, 90, 86], uv: [0, 0, 0, 0, 0, 0, 0, 0, 0, .1, .3, .5, .6, .5, .3, .1, 0, 0, 0, 0, 0, 0, 0, 0], c: [4, 4, 3, 3, 3, 2, 2, 2, 2, 3, 5, 6, 7, 7, 7, 6, 5, 5, 4, 4, 4, 4, 4, 4] },
+  sum: { d: '2026-06-21', tz: 60, cloud: [20, 18, 15, 15, 22, 30, 28, 20, 12, 8, 10, 18, 30, 42, 48, 38, 26, 18, 12, 10, 14, 20, 24, 22], uv: [0, 0, 0, 0, 0, .1, .5, 1.2, 2.3, 3.7, 5.2, 6.4, 6.9, 6.6, 5.6, 4.3, 3, 1.7, .8, .3, 0, 0, 0, 0], c: [15, 14, 14, 13, 13, 14, 15, 17, 19, 21, 22, 24, 25, 25, 25, 25, 24, 23, 21, 20, 18, 17, 16, 15] },
+};
+let day = 'win', cur = NOW, live = 'off', liveW = null;
+const w = () => day === 'win' && liveW ? liveW : W[day], sun = () => sunDay(w().d, w().tz);
+const at = (a, m) => { const h = mod(m, 1440) / 60, i = Math.floor(h), f = h - i; return a[i] * (1 - f) + a[(i + 1) % 24] * f; }; // between two hours
+const C = 200, pt = (m, r) => { const a = (m / 1440 * 360 + 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }, xy = (m, r) => pt(m, r).map(v => v.toFixed(1)).join(' ');
+const arc = (a, b, r) => `M${xy(a, r)}A${r} ${r} 0 ${mod(b - a, 1440) > 720 ? 1 : 0} 1 ${xy(b, r)}`, cap = (a, b, r, wd) => { const c = wd / 2 / r / Math.PI * 720; return arc(a + c, b - c, r); };
+const UVC = u => u >= 6 ? '#FF7A3D' : u >= 3 ? '#FFC23D' : u >= 1 ? '#A8DC6A' : 'rgba(255,255,255,.28)';
+const energy = m => { const x = m - 450, g = (u, s) => Math.exp(-((x - u) ** 2) / (2 * s * s)); return clamp(.42 - .3 * Math.exp(-Math.max(0, x) / 40) + .4 * g(240, 85) - .2 * g(480, 55) + .3 * g(660, 70) - .4 / (1 + Math.exp(-(m - 1350) / 25)), .04); };
+const R = { SUN: 150, UV: 184, BAND: 122, E: 78 };
+
+function ring() { // the parts that only change with the day
+  const s = sun(), S = SAMPLE.sleep, x = w(); let h = `<svg viewBox="6 6 388 388" aria-hidden="true"><defs><radialGradient id="dg" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="190"><stop offset=".76" stop-color="#FFD978" stop-opacity=".16"/><stop offset="1" stop-color="#FFE9A8" stop-opacity=".9"/></radialGradient><radialGradient id="eg" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="104"><stop offset=".74" stop-color="#5CE1C0" stop-opacity=".05"/><stop offset="1" stop-color="#5CE1C0" stop-opacity=".7"/></radialGradient><filter id="goo" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.4"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 15 -4.600"/></filter><mask id="cm"><rect width="400" height="400" fill="#777"/><path d="M200 200L${xy(s.rise, 260)}A260 260 0 ${s.set - s.rise > 720 ? 1 : 0} 1 ${xy(s.set, 260)}Z" fill="#fff"/><circle cx="200" cy="200" r="${R.BAND + 14}" fill="#000"/></mask></defs>`;
+  h += `<circle cx="200" cy="200" r="${R.BAND + 14}" fill="rgba(20,6,26,.74)"/>`;
+  // the sun's height through the day: a petal that is tall in June and low in December
+  let p = ''; for (let i = 0; i <= 72; i++) { const m = s.rise + (s.set - s.rise) * i / 72; p += (i ? 'L' : 'M') + xy(m, R.SUN - 9 + 36 * clamp(Math.sin(Math.max(0, s.alt(m)) * Math.PI / 180) / .89)); }
+  const back = m => 'L' + xy(m, R.SUN - 9); let q = ''; for (let i = 72; i >= 0; i -= 4) q += back(s.rise + (s.set - s.rise) * i / 72);
+  h += `<path d="${p}${q}Z" fill="url(#dg)"/><path d="${p}" fill="none" stroke="#FFE9A8" stroke-width="2"/>`;
+  // cloud: one soft bank all the way round, thicker when there's more of it, drawn as overlapping puffs in two layers
+  for (const [off, f, o] of [[0, 1, .34], [11, .72, .62]]) { let g = ''; for (let i = 0; i < 60; i++) { const m = i * 24 + off, c = at(x.cloud, m) / 100; if (c < .1) continue; const k = .72 + .28 * Math.sin(i * 2.4 + off), [a, b] = pt(m, R.SUN - 1 + 3 * Math.sin(i * 1.7)); g += `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="${(2.5 + 15 * c * k * f).toFixed(1)}"/>`; } h += `<g fill="#fff" opacity="${o}" mask="url(#cm)"><g filter="url(#goo)">${g}</g></g>`; }
+  // UV: a segment an hour outside it, only while the sun is up
+  for (let i = 0; i < 24; i++) { const u = x.uv[i]; if (u < .05) continue; h += `<path d="${arc(i * 60 - 24, i * 60 + 24, R.UV)}" fill="none" stroke="${UVC(u)}" stroke-width="${(3 + u * .9).toFixed(1)}" stroke-linecap="round"/>`; }
+  // sleep, wind-down and last night
+  h += `<path d="${cap(S.wd, S.lo + 30, R.BAND, 22)}" stroke="#FF7D93" stroke-width="22" fill="none" stroke-linecap="round"/><path d="${cap(S.lo, S.w, R.BAND, 22)}" stroke="#2A0F26" stroke-width="28" fill="none" stroke-linecap="round"/><path d="${cap(S.lo, S.w, R.BAND, 22)}" stroke="#A8AEFF" stroke-width="22" fill="none" stroke-linecap="round"/>`;
+  for (const m of [0, 360, 720, 1080]) { if (SAMPLE.tasks.some(t => m > t.m - 40 && m < t.m + t.d + 40)) continue; const [a, b] = pt(m, R.BAND), on = m === 0 || m === 360; h += `<text x="${a.toFixed(1)}" y="${(b + 5).toFixed(1)}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="14" fill="${on ? '#241042' : '#FFF1E8'}">${pad(m / 60)}</text>`; }
+  let tk = ''; for (let i = 0; i < 24; i++) if (i % 6) tk += `M${xy(i * 60, R.BAND - 14)}L${xy(i * 60, R.BAND - 18)}`; h += `<path d="${tk}" stroke="#FFF1E8" stroke-opacity=".4" stroke-width="1.6"/>`;
+  for (const t of SAMPLE.tasks) h += `<path d="${cap(t.m, t.m + Math.max(40, t.d), R.BAND, 8)}" stroke="${t.done ? 'rgba(255,241,232,.35)' : '#FFC23D'}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  let e = ''; for (let i = 0; i <= 80; i++) { const m = 450 + 960 * i / 80; e += (i ? 'L' : 'M') + xy(m, R.E + 26 * energy(m)); } h += `<path d="${e}L${xy(1410, R.E)}A${R.E} ${R.E} 0 1 0 ${xy(450, R.E)}Z" fill="url(#eg)"/><path d="${e}" fill="none" stroke="#5CE1C0" stroke-width="2.4" stroke-linecap="round"/>`;
+  if (day === 'win') h += `<path d="M${xy(NOW, R.BAND - 13)}L${xy(NOW, R.BAND + 13)}" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
+  h += `</svg><svg class="hs" viewBox="6 6 388 388" aria-hidden="true"><g id="hand"><path d="M200 ${200 + R.E + 2}V${200 + R.SUN - 17}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><g id="orb"></g></g></svg>`;
+  $('#ring').innerHTML = h;
+}
+const ORB = { sun: `<circle cx="200" cy="${200 + R.SUN}" r="24" fill="#FFC23D" opacity=".26"/><circle cx="200" cy="${200 + R.SUN}" r="16.500" fill="#FFD25A" stroke="#fff" stroke-width="2.5"/>`, moon: () => `<circle cx="200" cy="${200 + R.SUN}" r="24" fill="#C9D0FF" opacity=".2"/><circle cx="200" cy="${200 + R.SUN}" r="17.500" fill="#1A1744" stroke="#fff" stroke-width="2.5"/>` + moonSVG(200, 200 + R.SUN, 13.5, moonAge(w().d), '#FFF6DC', '#2F2B63') };
+const uvSay = u => u >= 6 ? T('High. Shade at midday, and sunscreen', 'Высокий. В полдень в тень и крем') : u >= 3 ? T('Moderate. Sunscreen is worth it', 'Средний. Стоит нанести крем') : T('Low. No need to cover up', 'Низкий. Защита не нужна');
+const cloudSay = c => c >= 85 ? T('Overcast', 'Пасмурно') : c >= 55 ? T('Mostly cloudy', 'Облачно') : c >= 25 ? T('Some cloud', 'Переменно') : T('Clear', 'Ясно');
+const isUp = (s, m) => m > s.rise && m < s.set;
+function doing(m) {
+  const S = SAMPLE.sleep; if (m >= S.lo || m < S.w) return T('Asleep', 'Сон'); if (m >= S.wd) return T('Winding down', 'Подготовка ко сну');
+  const t = SAMPLE.tasks.find(x => m >= x.m && m < x.m + x.d); if (t) return nm(t); const n = SAMPLE.tasks.find(x => x.m > m); return n ? T('Free until ', 'Свободно до ') + fm(n.m) : T('Free until ', 'Свободно до ') + fm(S.wd);
+}
+function move() { // everything that follows the handle; no layout, one attribute and a few words
+  const s = sun(), x = w(), a = s.alt(cur), up = isUp(s, cur), cl = at(x.cloud, cur), uv = up ? at(x.uv, cur) : 0;
+  $('#hand').setAttribute('transform', `rotate(${cur / 4} 200 200)`); const k = up ? 'sun' : 'moon', o = $('#orb'); if (o.dataset.k !== k + w().d) { o.dataset.k = k + w().d; o.innerHTML = up ? ORB.sun : ORB.moon(); } if (!up) o.setAttribute('transform', `rotate(${-cur / 4} 200 ${200 + R.SUN})`); else o.removeAttribute('transform');
+  const day_ = clamp((a + 1) / 9), glow = Math.exp(-((a - 1) ** 2) / 60); $('.l.day').style.opacity = day_ * (1 - cl / 135); $('.l.grey').style.opacity = day_; $('.l.dawn').style.opacity = glow * (1 - cl / 330); $('.l.stars').style.opacity = clamp((-a - 6) / 8) * (1 - cl / 115);
+  $('#clk').textContent = fm(cur); $('#say').textContent = doing(cur); const t = $('#t'); if (+t.value !== cur) t.value = cur; t.setAttribute('aria-valuetext', fm(cur) + ', ' + doing(cur));
+  $('#nowb').hidden = cur === NOW && day === 'win';
+  const nx = up ? [T('Sunset ', 'Закат ') + fm(s.set), hm(s.set - cur) + T(' of light left', ' светло')] : [T('Sunrise ', 'Восход ') + fm(s.rise), hm(mod(s.rise - cur, 1440)) + T(' until light', ' до света')];
+  $('#facts').innerHTML = [[up ? T('Sun', 'Солнце') : T('Dark', 'Темно'), nx[0], nx[1]], [T('Cloud', 'Облака'), Math.round(cl / 5) * 5 + '%', cloudSay(cl)], [T('UV index', 'УФ-индекс'), String(Math.round(uv)), up ? uvSay(uv) : T('The sun is down', 'Солнце село')], [T('Temperature', 'Температура'), Math.round(at(x.c, cur)) + '°C', T('Outside', 'На улице')]].map(([l, v, q]) => `<div><dt>${l}</dt><dd class="num">${v}</dd><small>${q}</small></div>`).join('');
+}
+function words() {
+  const x = w(); $('#sub').textContent = T('Drag the sun around the ring', 'Тяни солнце по кольцу'); $('#skt').textContent = WDS()[wd(x.d)] + ' ' + x.d.slice(8) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4) + ', ' + nm(PLACE);
+  $('#nowb').textContent = T('Back to now', 'К текущему'); $('#play').textContent = T('Run the day', 'Пройти день'); $('#t').setAttribute('aria-label', T('Time of day', 'Время дня'));
+  $('#days').innerHTML = [['win', T('Today', 'Сегодня')], ['sum', T('A day in June', 'День в июне')]].map(([k, l]) => `<button data-d="${k}" aria-pressed="${day === k}">${l}</button>`).join(''); $('#days').setAttribute('aria-label', T('Which day', 'Какой день'));
+  $('#bedb').textContent = T('Bedside clock', 'Ночные часы');
+  $('#src').textContent = live === 'on' ? T('Live cloud, UV and temperature from Open-Meteo for London. Sunrise and sunset are worked out on the device.', 'Облака, УФ и температура сейчас: Open-Meteo, Лондон. Восход и закат считаются на устройстве.') : live === 'bad' ? T('Live weather didn’t load, so the sample stays. This is also what you’d see offline.', 'Погода не загрузилась, поэтому остался пример. Так будет и без интернета.') : T('Sample weather. Live weather is off, and nothing is sent anywhere until you turn it on.', 'Погода для примера. Настоящая выключена, и пока её не включить, ничего никуда не отправляется.');
+  $('#live').textContent = live === 'on' ? T('Turn live weather off', 'Выключить погоду') : live === 'busy' ? T('Loading…', 'Загрузка…') : T('Try live weather', 'Включить погоду'); $('#live').setAttribute('aria-pressed', live === 'on');
+  $('#kh').textContent = T('What’s on the ring', 'Что на кольце');
+  const K = [['<path d="M1 18Q17-8 33 18Z" fill="#FFE9A8" opacity=".8"/>', T('Daylight. Taller means the sun is higher', 'Светлое время. Чем выше, тем выше солнце')], ['<g fill="#fff" opacity=".6"><circle cx="8" cy="10" r="4"/><circle cx="18" cy="10" r="8"/><circle cx="28" cy="10" r="5"/></g>', T('Cloud. Bigger puffs mean more of it', 'Облака. Чем крупнее, тем их больше')], ['<path d="M3 10h6" stroke="#A8DC6A" stroke-width="5" stroke-linecap="round"/><path d="M14 10h6" stroke="#FFC23D" stroke-width="7" stroke-linecap="round"/><path d="M26 10h5" stroke="#FF7A3D" stroke-width="9" stroke-linecap="round"/>', T('UV: 1 to 2 green, 3 to 5 yellow, 6 and up orange', 'УФ: 1–2 зелёный, 3–5 жёлтый, от 6 оранжевый')], ['<path d="M8 10h18" stroke="#A8AEFF" stroke-width="14" stroke-linecap="round"/>', T('Sleep, with wind-down in pink before it', 'Сон, перед ним розовым подготовка')], ['<path d="M5 10h24" stroke="#FFC23D" stroke-width="7" stroke-linecap="round"/>', T('Today’s tasks', 'Дела на сегодня')], ['<path d="M2 16Q10-2 17 12T32 8" fill="none" stroke="#5CE1C0" stroke-width="2.600"/>', T('Your energy', 'Твоя энергия')]];
+  $('#key').innerHTML = K.map(([g, l]) => `<li><svg viewBox="0 0 34 20" aria-hidden="true">${g}</svg><span>${l}</span></li>`).join('');
+}
+const all = () => { words(); ring(); move(); if (!$('#bed').hidden) bed(); };
+
+/* dragging: anywhere on the ring. One update per frame at most, and nothing at all while you're not touching it */
+let raf = 0, want = 0; const f = $('#fig'), go = m => { want = mod(Math.round(m / 5) * 5, 1440); if (!raf) raf = requestAnimationFrame(() => { raf = 0; cur = want; move(); }); };
+const ang = e => { const r = f.getBoundingClientRect(); return mod((Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI - 90) * 4, 1440); };
+f.addEventListener('pointerdown', e => { stop(); f.setPointerCapture(e.pointerId); go(ang(e)); }); f.addEventListener('pointermove', e => { if (f.hasPointerCapture(e.pointerId)) go(ang(e)); });
+$('#t').addEventListener('input', e => { stop(); go(+e.target.value); });
+$('#nowb').onclick = () => { stop(); day = 'win'; cur = NOW; all(); $('#t').focus(); };
+$('#days').onclick = e => { const b = e.target.closest('button'); if (!b) return; stop(); day = b.dataset.d; if (day === 'sum' && cur === NOW) cur = 780; all(); $(`#days [data-d=${day}]`).focus(); };
+let run = 0; function stop() { cancelAnimationFrame(run); run = 0; }
+$('#play').onclick = () => { // once round in six seconds, then it stops by itself
+  if (run) return stop(); const from = cur, t0 = performance.now(); if (still()) { cur = mod(cur + 60, 1440); return move(); }
+  const step = t => { const k = clamp((t - t0) / 6000); cur = mod(Math.round((from + 1440 * k) / 5) * 5, 1440); move(); run = k < 1 && !document.hidden ? requestAnimationFrame(step) : 0; }; run = requestAnimationFrame(step);
+};
+/* live weather: off until it's asked for; any failure keeps the sample */
+$('#live').onclick = async () => {
+  if (live === 'busy') return; if (live === 'on') { live = 'off'; liveW = null; return all(); }
+  live = 'busy'; words(); const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${PLACE.la}&longitude=${PLACE.lo}&hourly=cloud_cover,uv_index,temperature_2m&forecast_days=1&timezone=Europe%2FLondon`, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw 0; const j = await r.json(), H = j.hourly, N = k => { const a = (H[k] || []).slice(0, 24).map(Number); if (a.length !== 24 || a.some(v => !isFinite(v))) throw 0; return a; };
+    if (!/^\d{4}-\d\d-\d\d/.test(H.time[0])) throw 0; liveW = { d: H.time[0].slice(0, 10), tz: Math.round(j.utc_offset_seconds / 60) || 0, cloud: N('cloud_cover'), uv: N('uv_index'), c: N('temperature_2m') }; live = 'on'; day = 'win';
+  } catch (_) { live = 'bad'; liveW = null; }
+  clearTimeout(t); all();
+};
+/* the bedside clock: black pixels are off on this kind of screen, so it lights only the digits. A tap brightens it for five seconds */
+let upT = 0; function bed() {
+  const m = cur, S = SAMPLE.sleep, len = mod(S.w - S.lo, 1440), gone = clamp(mod(m - S.lo, 1440) < len ? mod(m - S.lo, 1440) / len : 0), z = mod(m - S.lo, 1440) < len;
+  $('#bed').setAttribute('aria-label', T('Bedside clock. Tap to brighten, tap again to leave', 'Ночные часы. Нажми, чтобы сделать ярче, ещё раз, чтобы выйти'));
+  $('#bed').innerHTML = `<span class="in">${napSVG()}<time class="num">${fm(m)}</time><p>${z ? T('Get up in ', 'Подъём через ') + hm(mod(S.w - m, 1440)) : T('Lights out ', 'Отбой ') + fm(S.lo)}</p><svg class="bar" viewBox="0 0 380 34" aria-hidden="true"><path d="M8 10H372" stroke="#3A160A" stroke-width="8" stroke-linecap="round"/><path d="M${(8 + 364 * gone).toFixed(1)} 10H372" stroke="#B4461E" stroke-width="8" stroke-linecap="round"/><g font-family="Nunito" font-weight="700" font-size="14" fill="#A8431F"><text x="4" y="33">${fm(S.lo)}</text><text x="376" y="33" text-anchor="end">${fm(S.w)}</text></g></svg><small>${T('Tap to brighten, tap again to leave', 'Нажми: ярче, ещё раз: выйти')}</small></span>`;
+}
+$('#bedb').onclick = () => { stop(); if (cur < 1410 && cur > 450) { cur = 200; move(); } bed(); $('#bed').hidden = false; $('#bed').focus(); $('.page').inert = true; };
+const bedOff = () => { clearTimeout(upT); $('#bed').hidden = true; $('#bed').classList.remove('up'); $('.page').inert = false; $('#bedb').focus(); };
+$('#bed').onclick = () => { const b = $('#bed'); if (b.classList.contains('up')) return bedOff(); b.classList.add('up'); clearTimeout(upT); upT = setTimeout(() => b.classList.remove('up'), 5000); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bed').hidden) bedOff(); });
+onLang.push(all); setLang(RU);
+}
+</script></body></html>
