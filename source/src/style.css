@@ -2296,6 +2296,7 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .sc-go .i{width:20px;height:20px}
 .sc-pg{margin:0 0 12px}
 .sc-no{color:var(--ink)}
+.sc-no small{display:block;margin-top:4px;color:var(--mut);overflow-wrap:anywhere}
 .sheet .sc-go.wide{margin:12px 0 4px}
 .sc-tag{position:relative;width:184px;margin:46px auto 16px}
 .sc-cat{position:absolute;left:50%;top:-50px;width:66px;height:auto;translate:-50% 0}

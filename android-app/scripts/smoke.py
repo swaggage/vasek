@@ -308,11 +308,17 @@ log(ev('github.io', "closeSheet(), 'closed'"))
 # the barcode scanner: it opens (the emulator has no camera, so nothing can be read), Back returns to Food, and real UK products are found
 def check_scan():
     log('scan button on the Food page:', ev('github.io', "(lifeGo('food'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.sc-pg') || {}).innerText || 'no button')"))
-    ev('github.io', "(foodAct('sc-go'), 'started')")
-    for i in range(16):  # the first time, Google downloads its scanner
+    adb('logcat', '-c'); ev('github.io', "(foodAct('sc-go'), 'started')")
+    for i in range(40):  # the first time, Google downloads its scanner
         time.sleep(5); t = top(); st = '' if PKG not in t else str(ev('github.io', "JSON.stringify((__vasekT.S.fadd || {}).sc || null)"))
-        if PKG not in t or 'fail' in st: break
+        if PKG not in t: break
+        if 'fail' in st:
+            log('  after', (i + 1) * 5, 's:', st)
+            if i > 30: break
+            time.sleep(20); ev('github.io', "(foodAct('sc-go'), 'again')")
     log('scanner after', (i + 1) * 5, 's, on screen:', t, st); shot('27_scanner.png')
+    log('  Google Play services here:', ' '.join(re.findall(r'versionName=\S+', adb('shell', 'dumpsys', 'package', 'com.google.android.gms'))[:1]))
+    log('  what Google logged:', '\n'.join([l for l in adb('logcat', '-d').split('\n') if re.search(r'moduleinstall|ModuleInstall|barcode_ui|CodeScanner|code_scanner|mlkit', l, re.I)][:25])[:3500] or 'nothing')
     if PKG not in t: adb('shell', 'input', 'keyevent', '4'); time.sleep(3); log('after Back:', top())
     log('Dingus says:', ev('github.io', "JSON.stringify((__vasekT.S.fadd || {}).sc || null) + ' | ' + document.querySelector('#sheet').innerText.replace(/\\n+/g, ' | ').slice(0, 260)")); shot('28_after_scan.png')
     log('camera permission asked for by Dingus:', 'android.permission.CAMERA' in adb('shell', 'dumpsys', 'package', PKG))

@@ -364,7 +364,9 @@ function offNums(p) {
 }
 function offName(p) {
   const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(), brand = String(Array.isArray(p.brands) ? p.brands[0] || '' : p.brands || '').split(',')[0].replace(/^[a-z]{2}:/, '').trim();
-  return name ? (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name : '';
+  if (!name || !brand) return name;
+  const low = brand.toLowerCase(), n = name.split(' - ').filter((x, i) => !i || x.trim().toLowerCase() !== low).join(' - '); // "Rich Tea - McVitie's - McVitie's"
+  return (low.split(/\s+/).some(w => w.length > 3 && n.toLowerCase().includes(w)) || n.toLowerCase().includes(low) ? '' : brand + ' ') + n;
 }
 const offMl = p => { const per = (p.nutrition && p.nutrition.aggregated_set && p.nutrition.aggregated_set.per) || p.nutrition_data_per; return per === '100ml' || (p.serving_quantity_unit ? p.serving_quantity_unit === 'ml' : p.product_quantity_unit ? p.product_quantity_unit === 'ml' : /\d\s*(ml|cl|l)\b/i.test(p.serving_size || p.quantity || '')); };
 function offFood(p) {

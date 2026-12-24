@@ -2384,7 +2384,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241259'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241324'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -8259,7 +8259,9 @@ function offNums(p) {
 }
 function offName(p) {
   const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(), brand = String(Array.isArray(p.brands) ? p.brands[0] || '' : p.brands || '').split(',')[0].replace(/^[a-z]{2}:/, '').trim();
-  return name ? (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name : '';
+  if (!name || !brand) return name;
+  const low = brand.toLowerCase(), n = name.split(' - ').filter((x, i) => !i || x.trim().toLowerCase() !== low).join(' - '); // "Rich Tea - McVitie's - McVitie's"
+  return (low.split(/\s+/).some(w => w.length > 3 && n.toLowerCase().includes(w)) || n.toLowerCase().includes(low) ? '' : brand + ' ') + n;
 }
 const offMl = p => { const per = (p.nutrition && p.nutrition.aggregated_set && p.nutrition.aggregated_set.per) || p.nutrition_data_per; return per === '100ml' || (p.serving_quantity_unit ? p.serving_quantity_unit === 'ml' : p.product_quantity_unit ? p.product_quantity_unit === 'ml' : /\d\s*(ml|cl|l)\b/i.test(p.serving_size || p.quantity || '')); };
 function offFood(p) {
@@ -8465,7 +8467,7 @@ async function scStart() {
   if (!here()) return;
   const code = String((r && r.code) || '').replace(/\D/g, '');
   if (code) { haptic('light'); scLook(code); return; }
-  A.sc = !r || r.why === 'cancel' ? null : { fail: r.why || 'error' }; renderSheet();
+  A.sc = !r || r.why === 'cancel' ? null : { fail: r.why || 'error', note: String(r.note || '').slice(0, 160) }; renderSheet();
 }
 const SCFAIL = {
   setup: () => T2('Google is still getting the scanner ready. That happens once and needs the internet. Try again in a minute, or type the number under the barcode.', 'Google ещё готовит сканер. Это нужно один раз и через интернет. Попробуй через минуту или введи номер под штрихкодом.'),
@@ -8478,7 +8480,7 @@ function scBar(A) { // on the Add food sheet, under the search box
   const c = A.sc || {};
   return `<button class="btn wide sc-go" data-act="sc-go"${c.opening ? ' disabled' : ''}>${c.opening ? LOADER : lico('scan')}${c.opening ? T2('Opening the scanner…', 'Открываю сканер…') : T2('Scan a barcode', 'Сканировать штрихкод')}</button>` +
     (c.opening && c.slow ? `<p class="note-s" role="status">${T2('Getting it ready. The first time can take a minute.', 'Готовлю сканер. В первый раз это может занять минуту.')}</p>` : '') +
-    (c.fail ? `<p class="note-s sc-no" role="alert">${(SCFAIL[c.fail] || SCFAIL.error)()}</p>` : '');
+    (c.fail ? `<p class="note-s sc-no" role="alert">${(SCFAIL[c.fail] || SCFAIL.error)()}${c.note ? ` <small translate="no">${T2('Google’s answer: ', 'Ответ Google: ')}${esc(c.note)}</small>` : ''}</p>` : '');
 }
 const scPageBtn = () => scCan() ? `<button class="btn wide sc-go sc-pg" data-act="sc-go">${lico('scan')}${T2('Scan a barcode', 'Сканировать штрихкод')}</button>` : '';
 
