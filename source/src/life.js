@@ -42,7 +42,7 @@ const LP = { // extra icons (24px grid, stroked)
   ticket: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   pound: 'M15 6.5A3.5 3.5 0 0 0 9 9v9M7 13h6M6 18h11',
-  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  plus: 'M12 5v14M5 12h14', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
@@ -654,7 +654,7 @@ function liveHTML() {
     `<button class="pill" data-act="g-rest" data-v="-15">−15s</button><button class="pill" data-act="g-rest" data-v="15">+15s</button><button class="pill" data-act="g-rest" data-v="skip">Skip</button></div>`;
   L.ex.forEach((e, i) => {
     const D = exDef(e.x), pv = prevSets(e.x), bw = D.k === 'b';
-    h += `<div class="card gex"><div class="gx-h"><b>${esc(D.n)}</b><span class="muted">${e.rest ? 'Rest ' + mmss(e.rest * 1000) : 'No rest timer'}</span><button class="ib" data-act="g-exm" data-i="${i}" aria-label="Options for ${esc(D.n)}">${lico('more')}</button></div>` +
+    h += `<div class="card gex"><div class="gx-h"><b>${esc(D.n)}</b><span class="muted">${e.rest ? 'Rest ' + mmss(e.rest * 1000) : 'No rest timer'}</span><button class="ib" data-act="swap" data-i="${i}" aria-label="${T2('Swap ' + esc(D.n), 'Заменить: ' + esc(trS(D.n)))}">${lico('swap')}</button><button class="ib" data-act="g-exm" data-i="${i}" aria-label="Options for ${esc(D.n)}">${lico('more')}</button></div>` +
       gymAimHTML(i) + `<div class="gx-t"><span>Set</span><span>Last time</span><span>${bw ? '+kg' : 'kg'}</span><span>${e.x === 'plank' ? 'Secs' : 'Reps'}</span><span></span></div>`;
     e.sets.forEach((z, j) => {
       const p = pv[j] || pv[pv.length - 1], sg = gSuggest(e.x, j);
@@ -759,13 +759,14 @@ function pickList() {
 }
 function pickHTML() {
   const P = S.lpick;
-  return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>Add exercise</h2>${xBtn}</div>` +
+  return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>${P.to === 'swap' ? T2('Swap for', 'Заменить на') : 'Add exercise'}</h2>${xBtn}</div>` +
     `<input id="ex-q" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
     `<div class="seg sm gsel">${['All'].concat(GROUPS).map(g => `<button data-act="ex-g" data-v="${g}" aria-pressed="${(P.g || 'All') === g}">${g}</button>`).join('')}</div>` +
     `<div class="exlist" id="ex-list">${pickList()}</div>`;
 }
 function pickDone(x) {
   const P = S.lpick; if (!P) return;
+  if (P.to === 'swap') { swapTo(x); return; }
   if (P.to === 'live' && S.glive) { S.glive.ex.push({ x, rest: exDef(x).rest, sets: [blankSet(), blankSet(), blankSet()] }); saveLive(); closeSheet(); render(); setTimeout(() => { const c = document.querySelectorAll('.gex'); if (c.length) c[c.length - 1].scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
   else if (S.lplan) { S.lplan.ex.push({ x, sets: 3, rest: exDef(x).rest }); S.lpick = null; openSheet('plan'); }
 }
@@ -1081,7 +1082,7 @@ function lifeAct(act, b) {
     case 'ex-g': S.lpick.g = v === 'All' ? null : v; renderSheet(); break;
     case 'ex-pick': pickDone(b.dataset.x); break;
     case 'ex-new': { const n = cap(S.lpick.q.trim()).slice(0, 40); if (!n) break; const id = 'c' + newId(); saveGym({ custom: { [id]: { n, g: S.lpick.g || 'Other', k: 'w', rest: 120 } } }); pickDone(id); break; }
-    case 'ex-back': if (S.lpick && S.lpick.to === 'plan' && S.lplan) { S.lpick = null; openSheet('plan'); } else closeSheet(); break;
+    case 'ex-back': if (S.lpick && S.lpick.to === 'swap') openSheet('swap'); else if (S.lpick && S.lpick.to === 'plan' && S.lplan) { S.lpick = null; openSheet('plan'); } else closeSheet(); break;
     case 'g-set': gSet(num(b.dataset.i), num(b.dataset.j)); break;
     case 'g-addset': { const e = S.glive.ex[num(b.dataset.i)], last = e.sets[e.sets.length - 1]; e.sets.push(Object.assign(blankSet(), last && last.ok ? { w: last.w, r: last.r } : {})); saveLive(); render(); break; }
     case 'g-rmset': { const e = S.glive.ex[num(b.dataset.i)]; if (e.sets.length > 1) { e.sets.pop(); saveLive(); render(); } break; }
