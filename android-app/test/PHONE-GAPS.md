@@ -1,7 +1,7 @@
 # Checklist: alarms after a restart, steps, location and icon shortcuts
 
-For the first phone build made after these are merged (the one after build 26). Nothing here has run on a real phone or been through Gradle
-yet: the code was compiled against the real Android 16, AndroidX and Capacitor classes, and the arithmetic is tested. Written 24/12/2026.
+For the first phone build made after these are merged (the one after build 26). Nothing here has run on a real phone yet. Gradle
+compiles the code, merges the manifest and finds no doubled classes, but no app was packaged. The arithmetic is tested. Written 24/12/2026.
 
 ## Before building (Claude does this)
 
