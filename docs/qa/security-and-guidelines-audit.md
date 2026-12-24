@@ -147,12 +147,10 @@ Making it private also can't take back what was already copied. The repo has no 
 
 ## Should `web-design-guidelines` be kept in `.claude/skills/`?
 
-**Yes.** It is two text files of about 10 KB, with no scripts. It reads its rules from the saved copy, not the internet. Its README says MIT.
+**Yes, and it was added on 24/12/2026.** It is two text files of about 10 KB, with no scripts. It reads its rules from the saved copy, not the internet. Its README says MIT.
 Every U finding above came from one of its rules or from WCAG 2.1 and 2.2.
 
-If it's added: copy both files unchanged, note commit `18e8440` and the SHA-256 in `.claude/skills/README.md`, and say there that Dingus's own
-date, time and wording rules come first. Don't copy its "Updating the Guidelines" steps as something to run without reading the change.
-The repo has no separate licence file, so link to its README.
+The saved copy, its commit and SHA-256 are in `.claude/skills/README.md`. Dingus's own date, time and wording rules come first.
 
 The Trail of Bits skills are not worth keeping here. They suit larger audits, and can be read from their repo when needed.
 
