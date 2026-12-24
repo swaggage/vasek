@@ -2505,7 +2505,28 @@ html[lang=ru] .stp button{font-size:12.5px}
 .rdy-7 u{display:block;border-radius:3px}
 .rdy-7 small{color:var(--mut)}
 
-:root{--build:"202612240115"}
+/* the recovery map */
+.gm-f{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:420px;margin:0 auto}
+.gm-f figure{margin:0;text-align:center;color:var(--mut);font-size:14px}
+.lb{display:block;width:100%;height:auto}
+.lb-m path[data-v]{stroke:var(--s1);stroke-width:2.500;cursor:pointer;transition:filter .15s}
+.lb-m path[data-v]:hover{filter:brightness(1.15)}
+.lb-tail{pointer-events:none}
+.gm-l{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px}
+.gm-l b,.gm-s{display:flex;align-items:center;gap:8px}
+.gm-l i,.gm-s i{flex:none;width:14px;height:14px;border-radius:5px;background:var(--rc)}
+.gm-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gm-c .chip{min-height:44px;padding:0 14px}
+.gm-t .n{margin-left:auto}
+.gm-s{flex-wrap:wrap;margin:0 0 14px}
+.gm-s span{color:var(--mut)}
+.gm-x{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.gm-x .rt{min-width:0}
+.gm-x b,.gm-x small{display:block}
+.gm-x small{color:var(--mut)}
+@media (min-width:900px){.gm-g{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:32px;align-items:center}.gm-l{margin-top:0}}
+
+:root{--build:"202612240120"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2567,6 +2588,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612240115"></script>
+<script type="module" src="shell.js?v=202612240120"></script>
 </body>
 </html>
