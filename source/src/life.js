@@ -42,7 +42,7 @@ const LP = { // extra icons (24px grid, stroked)
   ticket: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   pound: 'M15 6.5A3.5 3.5 0 0 0 9 9v9M7 13h6M6 18h11',
-  plus: 'M12 5v14M5 12h14', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
+  plus: 'M12 5v14M5 12h14', rise: 'M4 17l6-6 4 4 6.500-7.500M15 7h5.500v5.500', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
@@ -286,7 +286,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + riseCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {

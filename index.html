@@ -2702,7 +2702,14 @@ html[lang=ru] .stp button{font-size:12.5px}
 .shfit::before{content:'';display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:7px;background:#4FE0A8}
 .shfit.mid::before{background:#5EC4FF}.shfit.no::before{background:#FFD35C}
 
-:root{--build:"202612241502"}
+/* a bill that went up */
+.rs-p{font:800 19px/1.2 var(--disp);margin:2px 0}
+.rs-p s{font-weight:600;color:var(--mut);margin-right:6px}
+.rise .ssrow b{overflow-wrap:anywhere}
+.rise .ss-b{margin-top:6px;flex-wrap:wrap;justify-content:flex-start}
+.rise .ss-b .btn{padding:0 16px}
+
+:root{--build:"202612241506"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2764,6 +2771,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612241502"></script>
+<script type="module" src="shell.js?v=202612241506"></script>
 </body>
 </html>
