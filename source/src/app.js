@@ -182,7 +182,7 @@ async function connect() {
     S.focus = x && x.startedAt ? Object.assign({}, x) : null;
     const st = fstate(S.focus); S.fphase = st ? st.phase : null;
     if (S.view === 'focus') scheduleRender();
-    fUpdate();
+    fUpdate(); hfLook();
   }, () => {});
   lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid); draftsConnect(db, uid); stepsConnect(db, uid);
 }
@@ -585,11 +585,12 @@ function draft() {
 }
 function newSession(src, round) {
   const o = FSET(), every = Math.max(2, o.focusEvery || 4), long = src.mode !== 'flow' && round % every === 0;
-  return { label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: long ? o.focusLong : src.brk, mode: src.mode === 'flow' ? 'flow' : 'timer', round, long, startedAt: Date.now(), pausedAt: null };
+  return { label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: long ? o.focusLong : src.brk, mode: src.mode === 'flow' ? 'flow' : 'timer', round, long, startedAt: Date.now(), began: Date.now(), pausedAt: null };
 }
 // focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } } — one entry per session, so two devices can't count it twice
 function logFocus(f, mins) {
   if (!f || mins < 1) return;
+  hfDone(f); // which other apps were open (phoneplus.js)
   const td = todayStr(), days = clone((S.flog && S.flog.days) || {}), tags = clone((S.flog && S.flog.tags) || {}), at = clone((S.flog && S.flog.at) || {}), sid = f.id || String(f.startedAt);
   days[td] = Object.assign({}, days[td], { [sid]: Math.round(mins) });
   for (const k of Object.keys(days)) if (k < V.addDays(td, -1100)) delete days[k]; // about 3 years
@@ -861,6 +862,7 @@ function focusViewHTML() {
         (!brk && !st.flow ? '<button class="btn" data-act="fo-plus">+5 min</button>' : '') + `${brk ? doneBtn : ''}<button class="btn del" data-act="fo-stop">Stop</button></div>`;
     }
   }
+  h += hfHTML();
   // ambient sound
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
@@ -962,10 +964,10 @@ function focusAct(a, b) {
     S.fphase = 'work'; saveFocus();
   }
   if (a === 'fo-pause' && f) { f.pausedAt = now; saveFocus(); }
-  if (a === 'fo-resume' && f) { audio(); f.startedAt += now - f.pausedAt; f.pausedAt = null; saveFocus(); }
+  if (a === 'fo-resume' && f) { audio(); hfGap(f, now); f.startedAt += now - f.pausedAt; f.pausedAt = null; saveFocus(); }
   if (a === 'fo-plus' && f) { f.work += 5; saveFocus(); toast('5 more minutes'); }
   if (a === 'fo-skip' && f) {
-    const st = fstate(f);
+    const st = fstate(f); hfGap(f, now);
     if (f.mode === 'flow') { // stopwatch → a break sized to the work (Flowtime)
       const mins = Math.max(1 / 60, st.done / 60000);
       f.mode = 'timer'; f.flowed = true; f.work = Math.round(mins * 100) / 100; f.brk = flowBreak(mins); f.startedAt = now - f.work * 60000; f.pausedAt = null;
@@ -978,7 +980,7 @@ function focusAct(a, b) {
     S.fphase = fstate(f).phase; saveFocus();
   }
   if (a === 'fo-stop' && f) {
-    const st = fstate(f); if (st.phase === 'work') logFocus(f, st.done / 60000);
+    const st = fstate(f); hfGap(f, now); if (st.phase === 'work') logFocus(f, st.done / 60000);
     d.label = f.label; d.taskId = f.taskId; S.focus = null; S.fphase = null; S.zen = false; saveFocus();
   }
   if (a === 'fo-done' && f) { const t = S.tasks.get(f.taskId), td = t && t.repeat ? todayStr() : null; if (t && !isDone(t, td)) toggleDone(t.id, td); toast('Marked done'); }

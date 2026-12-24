@@ -54,6 +54,7 @@ public class VasekAlarmPlugin extends Plugin {
     public void load() {
         AlarmStore.channels(getContext());
         AlarmStore.scheduleAll(getContext());
+        SpotifyListener.sync(getContext());
     }
 
     @PluginMethod
@@ -173,6 +174,10 @@ public class VasekAlarmPlugin extends Plugin {
         } else if ("usage".equals(what)) {
             i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
             if (Build.VERSION.SDK_INT >= 29) i.setData(pk); // straight to Dingus on most phones
+        } else if ("access".equals(what)) {
+            i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        } else if ("spotify".equals(what) && c.getPackageManager().getLaunchIntentForPackage(SpotifyListener.APP) != null) {
+            i = c.getPackageManager().getLaunchIntentForPackage(SpotifyListener.APP);
         } else if ("battery".equals(what)) {
             i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pk);
         } else {
@@ -437,6 +442,36 @@ public class VasekAlarmPlugin extends Plugin {
             r.put("error", String.valueOf(e));
             call.resolve(r);
         }
+    }
+
+    /** Settings, "On this phone": three extras that are off until switched on (see Extras), and what they know so far. */
+    @PluginMethod
+    public void extras(PluginCall call) {
+        call.resolve(Extras.read(getContext()));
+    }
+
+    @PluginMethod
+    public void setExtra(PluginCall call) {
+        if (!Extras.set(getContext(), call.getString("what", ""), Boolean.TRUE.equals(call.getBoolean("on", false)))) { call.reject("No such setting"); return; }
+        call.resolve(Extras.read(getContext()));
+    }
+
+    /** Honest focus: time in each app from one focus session's start to its end. pauses: [{s, e}] when the timer was paused. */
+    @PluginMethod
+    public void focusApps(final PluginCall call) {
+        final Context c = getContext();
+        final long now = System.currentTimeMillis(), from = call.getData().optLong("from", 0L), to = Math.min(now, call.getData().optLong("to", 0L));
+        if (!Extras.on(c, Extras.FOCUS)) { call.reject("Honest focus is off"); return; }
+        if (from <= 0 || to <= from || to - from > 24 * 3600000L) { call.reject("Not one focus session"); return; }
+        final java.util.List<long[]> gaps = new java.util.ArrayList<>();
+        JSONArray p = call.getData().optJSONArray("pauses");
+        for (int i = 0; p != null && i < p.length(); i++) {
+            JSONObject g = p.optJSONObject(i);
+            if (g != null) gaps.add(new long[]{g.optLong("s"), g.optLong("e")});
+        }
+        new Thread(() -> {
+            try { call.resolve(PhoneTime.session(c, from, to, gaps)); } catch (Exception e) { call.reject("Couldn't read app times"); }
+        }).start();
     }
 
     @PluginMethod

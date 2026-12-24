@@ -2827,3 +2827,22 @@ main,.sheet{overflow-wrap:break-word}
 .stbig{display:flex;align-items:baseline;gap:10px;margin:0;color:var(--mut)}
 .stbig b{font:800 44px/1 var(--disp);color:var(--ink)}
 .sttr{margin:0;font-size:16px}
+
+/* ---------- extras on this phone (phoneplus.js) ---------- */
+.ppx .tog{padding:12px 0 8px}
+.ppb{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 0 12px}
+.ppb .note-s,.ppb .ptstats,.ppb .ptsteps{margin:0}
+.ppb .ptstats{width:100%}
+.ppb .ptrs{width:100%;margin:0}
+.ppb .ptrs .btn{background:var(--s1)}
+.ppnow{width:100%;background:var(--s2);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ppnow b,.ppnow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppnow small,.ppnow span{color:var(--mut);font-size:14px}
+.hfoc{width:100%;max-width:560px;margin:var(--f3) auto 0;background:var(--s1);border-radius:var(--r2);padding:14px 16px;text-align:left}
+.hfoc h2{margin:0;font:700 16px/1.25 var(--game)}
+.hfoc p{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.hfoc ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hfoc li{display:flex;justify-content:space-between;gap:12px}
+.hfoc li b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hfoc li span{flex:none;color:var(--mut)}
+body.zen .focusv .hfoc{display:none}

@@ -179,6 +179,47 @@ final class PhoneTime {
         return r;
     }
 
+    /**
+     * Honest focus: which apps were in front between the start and the end of one focus session, and for how long. Only
+     * read when asked, never saved. gaps: when the timer was paused. Dingus itself and the home screen are left out.
+     */
+    static JSObject session(Context c, long start, long end, List<long[]> gaps) {
+        JSObject r = new JSObject();
+        r.put("allowed", allowed(c));
+        UsageStatsManager um = c.getSystemService(UsageStatsManager.class);
+        if (!allowed(c) || um == null) return r;
+        List<FocusUse.Ev> list = new ArrayList<>();
+        UsageEvents ev = um.queryEvents(start - 3 * 3600000L, end); // from earlier too, for an app that was already open
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (ev != null && ev.hasNextEvent()) {
+            ev.getNextEvent(e);
+            int kind;
+            switch (e.getEventType()) {
+                case UsageEvents.Event.MOVE_TO_FOREGROUND: kind = FocusUse.OPEN; break;   // ACTIVITY_RESUMED
+                case UsageEvents.Event.MOVE_TO_BACKGROUND:                                // ACTIVITY_PAUSED
+                case UsageEvents.Event.ACTIVITY_STOPPED: kind = FocusUse.CLOSE; break;
+                case UsageEvents.Event.SCREEN_NON_INTERACTIVE:
+                case UsageEvents.Event.DEVICE_SHUTDOWN:
+                case UsageEvents.Event.DEVICE_STARTUP: kind = FocusUse.ALL_CLOSED; break;
+                default: continue;
+            }
+            list.add(new FocusUse.Ev(e.getTimeStamp(), kind, e.getPackageName(), e.getClassName()));
+        }
+        Set<String> skip = skip(c);
+        skip.add(c.getPackageName());
+        PackageManager pm = c.getPackageManager();
+        JSArray apps = new JSArray();
+        for (Map.Entry<String, Long> a : FocusUse.tally(list, start, end, gaps, skip).entrySet()) {
+            JSObject o = new JSObject();
+            String label = a.getKey();
+            try { label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(a.getKey(), 0))); } catch (Exception ignored) {}
+            o.put("pkg", a.getKey()); o.put("n", label); o.put("ms", a.getValue());
+            apps.put(o);
+        }
+        r.put("apps", apps);
+        return r;
+    }
+
     /** Adds a stretch of app time, split across days and (for today) hours. */
     private static void add(long s, long e, String pkg, long today, long from, long[] dayMs, long[] hourMs, Map<String, Long> appToday) {
         if (e <= s) return;
