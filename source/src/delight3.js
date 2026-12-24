@@ -80,6 +80,7 @@ function colIcoHTML(f) { // the Colour and Icon fields of the task form
 function delight3Act(act, b, v) {
   switch (act) {
     case 'daymode': dayMode(!S.dayList); break;
+    case 'daylist': dayMode(true); break;
     case 'f-colmore': if (F) { F.colMore = !F.colMore; renderSheet(); } break;
     case 'f-emomore': if (F) { F.emoMore = !F.emoMore; renderSheet(); if (F.emoMore) setTimeout(() => { const el = $('#f-emoji'); if (el && !isTouch) el.focus(); }, 60); } break;
     default: return extraAct(act, b, v);
@@ -240,11 +241,20 @@ document.addEventListener('pointercancel', petUp, true);
 document.addEventListener('click', e => { if (Date.now() < (S.petNoClick || 0) && e.target.closest && e.target.closest('.hpet')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- big words in small tiles ("Свободно", "£1,234.56"): shrink to fit instead of being cut off ---------- */
+// Text that must never be cut: big numbers and page titles get a little smaller until they fit
+const FIT = [['main .gl b, main .hst b, main .cdr > b, main .ht-n, main .mh-n, main .fstats b, main .gx-r .gpv, main .ivd em', 10], ['.ttl h1', 13]];
 function fitText() {
-  document.querySelectorAll('main .gl b, main .hst b, main .cdr > b').forEach(el => {
+  for (const [sel, least] of FIT) document.querySelectorAll(sel).forEach(el => {
     if (el.querySelector('.rd')) return; // a number still rolling: fit it next time
-    el.style.fontSize = '';
+    const w = el.clientWidth, k = el.textContent + '|' + w; if (el.dataset.fit === k) return; // nothing changed since last time
+    el.style.fontSize = ''; el.classList.remove('two'); if (!w) return;
     let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
-    while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 10) { fs -= 1; el.style.fontSize = fs + 'px'; }
+    const g = document.createRange(); g.selectNodeContents(el);
+    const over = () => { const a = g.getBoundingClientRect().width, b = el.getBoundingClientRect().width; return a > b + 0.05 ? b / a : 0; }; // to the fraction of a pixel, because that's when … appears
+    for (let r; (r = over()) && fs > least && n++ < 8;) { fs = Math.max(least, Math.min(fs - 0.5, fs * r * 0.99)); el.style.fontSize = fs.toFixed(2) + 'px'; }
+    if (least === 13 && over()) el.classList.add('two'); // a long title on a very small phone takes two lines
+    el.dataset.fit = el.textContent + '|' + el.clientWidth;
   });
 }
+window.addEventListener('resize', () => requestAnimationFrame(fitText));
+try { document.fonts.ready.then(() => { document.querySelectorAll('[data-fit]').forEach(e => { delete e.dataset.fit; }); fitText(); }); } catch (_) {} // the real letters may be wider
