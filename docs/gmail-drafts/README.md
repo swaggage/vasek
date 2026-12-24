@@ -12,8 +12,9 @@ A small script runs inside your own Google account every 30 minutes. It looks at
 4. Click the cog (**Project Settings**) on the left and tick **Show "appsscript.json" manifest file in editor**.
 5. Click **< >** (**Editor**) on the left, click **appsscript.json**, delete what's there, and paste in [`appsscript.json`](appsscript.json).
 6. Press **Ctrl+S** to save.
-7. Click **dingus-gmail.gs** (or **Code.gs**) on the left, choose **turnOn** in the menu at the top, and click **Run**.
-8. Google asks for permission. Choose your account. It says the app isn't verified, because it's your own: click **Advanced**, then **Go to Dingus Gmail (unsafe)**, then **Allow**.
+7. Optional: to see what it would do first, click **dingus-gmail.gs** (or **Code.gs**) on the left, choose **tryOut** in the menu at the top, and click **Run**. It lists how many emails it would keep and their dates, and saves nothing. Google asks for the permission in step 9 at this point instead.
+8. Click **dingus-gmail.gs** (or **Code.gs**) on the left, choose **turnOn** in the menu at the top, and click **Run**.
+9. Google asks for permission. Choose your account. It says the app isn't verified, because it's your own: click **Advanced**, then **Go to Dingus Gmail (unsafe)**, then **Allow**.
 
 You now have a separate Google calendar called **Dingus drafts**. Emails with dates turn up there without reminders. To see it in Dingus, add that calendar's private link in Dingus the same way as your other calendars.
 
@@ -65,4 +66,4 @@ Checked against [Google's list](https://developers.google.com/apps-script/guides
 
 ## For developers
 
-Not connected to any build. `node source/test/gmail.test.js` checks the refusal list, dates, doubles and both ways of saving, with stand-ins for Google's services.
+Not connected to any build. `node source/test/gmail-dry.test.js` checks the trial run and what happens when Google refuses. `node source/test/gmail.test.js` checks the refusal list, dates, doubles and both ways of saving, with stand-ins for Google's services.

@@ -56,31 +56,41 @@ function fresh(list, seen) { const S = {}; seen.forEach(k => { S[k] = 1; }); ret
 function remember(seen, ids) { return seen.concat(ids).slice(-LIMITS.seen); }
 
 /* ---------- the run ---------- */
+function seenBefore(P) { try { const L = JSON.parse(P.getProperty('SEEN') || '[]'); return Array.isArray(L) ? L : []; } catch (_) { return []; } } // spoilt: start again rather than stop for good
+function look(seen) { // new emails, and the drafts they'd make. Reads only.
+  const today = Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd');
+  const threads = GmailApp.search(setting('QUERY', 'newer_than:2d -in:spam -in:trash -category:promotions -category:social'), 0, LIMITS.threads); if (!threads.length) return { todo: [], drafts: [] };
+  const since = Date.now() - 3 * 864e5, all = []; GmailApp.getMessagesForThreads(threads).forEach(t => t.forEach(m => { if (m.getDate().getTime() > since && !m.isDraft()) all.push({ id: m.getId(), m: m }); })); // one batched read
+  const todo = fresh(all, seen).slice(0, LIMITS.messages);
+  return { todo: todo, drafts: todo.map(x => draftOf({ id: x.id, at: x.m.getDate().getTime(), subject: x.m.getSubject(), from: x.m.getFrom(), body: x.m.getPlainBody() }, today)).filter(Boolean) };
+}
 function checkMail() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return; // the last run is still going
   try {
-    const P = PropertiesService.getScriptProperties(), seen = JSON.parse(P.getProperty('SEEN') || '[]'), today = Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd');
-    const threads = GmailApp.search(setting('QUERY', 'newer_than:2d -in:spam -in:trash -category:promotions -category:social'), 0, LIMITS.threads); if (!threads.length) return;
-    const since = Date.now() - 3 * 864e5, all = []; GmailApp.getMessagesForThreads(threads).forEach(t => t.forEach(m => { if (m.getDate().getTime() > since && !m.isDraft()) all.push({ id: m.getId(), m: m }); })); // one batched read
-    const todo = fresh(all, seen).slice(0, LIMITS.messages); if (!todo.length) return;
-    const drafts = todo.map(x => draftOf({ id: x.id, at: x.m.getDate().getTime(), subject: x.m.getSubject(), from: x.m.getFrom(), body: x.m.getPlainBody() }, today)).filter(Boolean);
-    if (drafts.length) (setting('MODE', 'calendar') === 'firestore' ? toDingus : toCalendar)(drafts);
-    P.setProperty('SEEN', JSON.stringify(remember(seen, todo.map(x => x.id)))); // only after they were kept, so a failed run tries again
-    console.log('Looked at ' + todo.length + ' emails, kept ' + drafts.length); // counts only, never what they say
+    const P = PropertiesService.getScriptProperties(), seen = seenBefore(P), L = look(seen), done = [], keep = ids => P.setProperty('SEEN', JSON.stringify(remember(seen, ids))); if (!L.todo.length) return;
+    try { if (L.drafts.length) (setting('MODE', 'calendar') === 'firestore' ? toDingus : toCalendar)(L.drafts, done); }
+    catch (e) { if (done.length) keep(done); throw e; } // the ones already in the calendar aren't added twice
+    keep(L.todo.map(x => x.id)); // only after they were kept, so a failed run tries again
+    console.log('Looked at ' + L.todo.length + ' emails, kept ' + L.drafts.length); // counts only, never what they say
   } finally { lock.releaseLock(); }
 }
-function toCalendar(drafts) {
+function tryOut() { // a trial run: says what would be kept and changes nothing anywhere
+  const L = look(seenBefore(PropertiesService.getScriptProperties())); if (!L.todo.length) return console.log('Trial run: no new emails to look at.');
+  console.log('Trial run, nothing was saved. Looked at ' + L.todo.length + ' emails, would keep ' + L.drafts.length + ':');
+  L.drafts.forEach(x => console.log(x.date.d.split('-').reverse().join('/') + (x.date.t ? ' ' + x.date.t : '')));
+}
+function toCalendar(drafts, done) {
   const name = setting('CALENDAR_NAME', 'Dingus drafts'), cal = CalendarApp.getOwnedCalendarsByName(name)[0] || CalendarApp.createCalendar(name, { timeZone: 'Europe/London' });
   drafts.forEach(x => {
     const o = { description: 'From ' + x.from + '\n' + x.preview }, start = Utilities.parseDate(x.date.d + ' ' + (x.date.t || '12:00'), 'Europe/London', 'yyyy-MM-dd HH:mm');
-    const e = x.date.t ? cal.createEvent(x.title, start, new Date(start.getTime() + 3600000), o) : cal.createAllDayEvent(x.title, start, o); e.removeAllReminders();
+    const e = x.date.t ? cal.createEvent(x.title, start, new Date(start.getTime() + 3600000), o) : cal.createAllDayEvent(x.title, start, o); done.push(x.id); e.removeAllReminders();
   });
 }
 function signIn() { // your own Google sign-in, swapped for a Dingus one that lasts an hour. Nothing is stored.
   const key = setting('FIREBASE_API_KEY'); if (!key || !setting('FIREBASE_PROJECT_ID')) throw new Error('Add FIREBASE_API_KEY and FIREBASE_PROJECT_ID in Script Properties first');
   const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + encodeURIComponent(key), { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ requestUri: 'http://localhost', postBody: 'id_token=' + encodeURIComponent(ScriptApp.getIdentityToken()) + '&providerId=google.com', returnSecureToken: true }) });
-  const j = JSON.parse(r.getContentText() || '{}'); if (r.getResponseCode() !== 200 || !j.idToken || !j.localId) throw new Error('Sign-in failed: ' + ((j.error && j.error.message) || r.getResponseCode()));
+  let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (_) {} if (r.getResponseCode() !== 200 || !j.idToken || !j.localId) throw new Error('Sign-in failed: ' + ((j.error && j.error.message) || r.getResponseCode()));
   return j;
 }
 function toDingus(drafts) { // written as you, so the rules (only your own data) still apply
@@ -95,4 +105,4 @@ function turnOn() { turnOff(); const m = +setting('EVERY_MINUTES', '30') === 15 
 function turnOff() { ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'checkMail') ScriptApp.deleteTrigger(t); }); }
 function startAgain() { PropertiesService.getScriptProperties().deleteProperty('SEEN'); } // forget which emails were already looked at
 function showClientId() { console.log('Paste this in Firebase: ' + JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(ScriptApp.getIdentityToken().split('.')[1])).getDataAsString()).aud); } // only for MODE = firestore
-if (typeof module !== 'undefined') module.exports = { DENY, secret, findDate, draftOf, fresh, remember, checkMail, turnOn, turnOff, LIMITS }; // for the test; Google ignores it
+if (typeof module !== 'undefined') module.exports = { DENY, secret, findDate, draftOf, fresh, remember, checkMail, tryOut, turnOn, turnOff, LIMITS }; // for the test; Google ignores it
