@@ -962,6 +962,7 @@ body.noqa:not(.adding) .qa{display:none}
 .mh-f{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);padding-top:6px;border-top:1px solid var(--line);margin-top:12px}
 .mh-f span{flex:1}
 .mcols,.mcols>div,.gcols,.gcols>div,.slcols,.slcols>div{display:flex;flex-direction:column;gap:var(--f2)}
+@media (max-width:899px){ .slcols>div{display:contents} .slcols .harc{order:-1} .slcols .permc{order:-2} } /* on the phone the dial leads, after anything that stops alarms working */
 .mweek{position:relative}
 .mweek .fw-b{height:118px}
 .mweek .fwd em{font-style:normal;font-size:11px;font-weight:700;color:var(--mut);min-height:14px;white-space:nowrap}
@@ -1117,10 +1118,6 @@ body.noqa:not(.adding) .qa{display:none}
 .brrow .rt small{font-size:13px;color:var(--mut)}
 .tips{margin:0;padding-left:20px;color:var(--mut);display:flex;flex-direction:column;gap:8px;font-size:15px}
 .tips .lnk{min-height:0;padding:0}
-.night{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#6f5f6d}
-.night b{font:800 76px/1 var(--disp);color:#86717f}
-.night .btn{background:#171217;color:#9a8597}
-.night small{color:#4a3e48}
 .brbox{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0 6px}
 .brc{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 50% 42%,#E4D6FF,#B996FF 55%,#7B5BC4);transform:scale(.55);transition:transform 4s ease-in-out;box-shadow:0 0 70px rgba(185,150,255,.45)}
 .brc[data-k=in],.brc[data-k=holdin]{transform:scale(.95)}
@@ -1451,20 +1448,47 @@ button.hc{width:100%}
 .permc{background:color-mix(in srgb,#FFD35C 12%,var(--s1))}
 .permc .mrow>svg.i{color:var(--dim)}
 .slhero .row2 .btn{flex:1 1 120px}
-/* the night screen: dark, with a slow warm sunrise in the last 15 minutes before the alarm */
-.night{--sun:0;position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;color:#6f5f6d;padding:24px;
+/* the bedside clock: black and dim, with a slow warm sunrise in the last 15 minutes before the alarm */
+.night{--sun:0;position:fixed;inset:0;z-index:60;overflow:auto;display:grid;color:#7d6c7b;
+  padding:calc(var(--safe-area-inset-top,0px) + 14px) 22px calc(var(--safe-area-inset-bottom,0px) + 14px);
   background:radial-gradient(120% 70% at 50% 110%,rgba(255,170,90,calc(var(--sun) * .95)) 0%,rgba(255,120,70,calc(var(--sun) * .55)) 45%,transparent 80%),#000}
-.night b{font:800 84px/1 var(--disp);color:#86717f}
-.night>span{font-size:15px}
-.night .nt-b{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.nt-w{margin:auto;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;translate:var(--dx,0) var(--dy,0);transition:translate 3s ease}
+.nt-t{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px}
+.nt-t:has(#nt-left:empty) #nt-left{display:none}
+.night #nt-clock{font:800 84px/1 var(--disp);letter-spacing:-.04em;color:#8f7a88;font-variant-numeric:tabular-nums}
+.nt-d{width:min(78vw,300px)}
+.night .dl-fig{--s1:#000;width:100%;margin:0;opacity:.78}
+.night .dl-day{stroke:#6b5220}.night .dl-svg .dl-twi{stroke:#5b3a2a}
+.night .dl-dark{stroke:#1d181c}.night .dl-track{stroke:#151115}.night .dl-ticks{stroke:#3a323a}
+.night .dl-sleep{stroke:#26284a}.night .dl-left{stroke:#5a5fa0}
+.night .dl-num{fill:#5c505a}.night .dl-num.on{fill:#0b0a1a}
+.night .dl-svg .dl-bell circle{fill:#a8988f}.night .dl-svg .dl-bell2{fill:#7a6d67}
+.night .dl-now{stroke:#a8988f}
+.night .aorb{box-shadow:0 0 0 2.5px #000;background:#a2813a}
+.night .aorb.moon{background:radial-gradient(circle at 24% 38%,#000 52%,#9d9bb8 56%)}
+.night .nap{width:86%;filter:brightness(.52) saturate(.8)}
+.night .nap-z{color:#cbb8c8}
+.night .dl-c{color:#8f7a88;inset:21%}
+.nt-f{display:flex;flex-direction:column;align-items:center;gap:12px}
+.night .nt-b{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .night .btn{background:#171217;color:#9a8597}
-.night small{color:#4a3e48;max-width:280px}
-.nt-x{position:absolute;top:calc(var(--safe-area-inset-top,0px) + 14px);right:14px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#5a4a57}
+.night small{color:#75657a;max-width:300px}
+.night label.tog{margin:0;text-align:left;color:#9a8597}
+.night .tog .tl b{font-size:15px;color:#9a8597}
+.night .tog .tg{opacity:.55}
+.nt-x{position:absolute;z-index:1;top:calc(var(--safe-area-inset-top,0px) + 14px);right:14px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#75657a}
+@media (orientation:landscape) and (min-width:620px){
+  .nt-w{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:clamp(28px,6vw,90px);row-gap:16px;align-items:center}
+  .nt-d{grid-column:1;grid-row:1 / 3;width:min(82vh,42vw,460px)}
+  .nt-t{align-self:end}.nt-f{align-self:start}
+  .night #nt-clock{font-size:clamp(64px,10vw,128px)}
+}
 @media (min-width:900px){ .sstat{grid-template-columns:repeat(4,minmax(0,1fr))} }
 
 .fld>label.tog{display:flex;font-size:inherit;font-weight:inherit;color:inherit;margin:0}
 .al-time::-webkit-calendar-picker-indicator,.ck-t input::-webkit-calendar-picker-indicator{display:none}
 .al-time{width:min(100%,300px);font-size:60px}
+body.nightmode .tabs,body.nightmode .bar{display:none}
 body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 
 /* phone app (Android draws under the status and gesture bars; the app tells the page how much room they take) */
@@ -1611,46 +1635,102 @@ body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 .hrow:has(.hfreq){row-gap:6px;padding-bottom:6px}
 .hrow .hfreq{grid-column:2 / 3;grid-row:2;justify-self:start;font-size:13.5px;min-height:38px;max-width:100%}
 
-/* ---------- Day Arc (December 2026): your energy as a landscape the sun travels over ---------- */
+/* ---------- the card at the top of Home and on Sleep: the Day Dial (December 2026) ---------- */
 .harc{display:block;width:100%;position:relative;overflow:hidden;text-align:left;isolation:isolate;padding:15px 16px 13px;
   background:radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 24%,transparent),transparent 64%),var(--s1)}
-.harc[data-sky=night],.arc-big[data-sky=night]{background:
-  radial-gradient(1.4px 1.4px at 12% 22%,rgba(255,255,255,.8) 70%,transparent),radial-gradient(1px 1px at 31% 12%,rgba(255,255,255,.7) 70%,transparent),
-  radial-gradient(1.4px 1.4px at 58% 18%,rgba(255,255,255,.75) 70%,transparent),radial-gradient(1px 1px at 77% 9%,rgba(255,255,255,.7) 70%,transparent),
-  radial-gradient(1.2px 1.2px at 90% 27%,rgba(255,255,255,.7) 70%,transparent),
+.harc[data-sky=night],.dl-big[data-sky=night]{background:
+  radial-gradient(1.4px 1.4px at 6% 22%,rgba(255,255,255,.8) 70%,transparent),radial-gradient(1px 1px at 13% 43%,rgba(255,255,255,.7) 70%,transparent),
+  radial-gradient(1.4px 1.4px at 88% 25%,rgba(255,255,255,.75) 70%,transparent),radial-gradient(1px 1px at 95% 47%,rgba(255,255,255,.7) 70%,transparent),
+  radial-gradient(1.2px 1.2px at 94% 72%,rgba(255,255,255,.7) 70%,transparent),
   radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 20%,transparent),transparent 64%),var(--s1)}
-.arc-big[data-sky=night]{background-color:var(--s2)}
+.dl-big[data-sky=night]{background-color:var(--s2)}
 .arc-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .arc-ph{font:800 var(--t3)/1.1 var(--disp);letter-spacing:-.01em;color:var(--ink)}
 .arc-u{font-size:var(--t1);font-weight:700;color:color-mix(in srgb,var(--sky) 60%,var(--ink))}
-.arc-fig{display:block;position:relative;margin:4px -6px 0;aspect-ratio:320/140}
-.arc-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.arc-sky{fill:none;stroke:color-mix(in srgb,var(--sky) 60%,transparent);stroke-width:1.5;stroke-dasharray:.5 1.5;stroke-linecap:round}
-.arc-hill{fill:none;stroke:var(--sky);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.arc-base{stroke:color-mix(in srgb,var(--ink) 16%,transparent);stroke-width:1}
-.arc-mk.dn{opacity:.35}
-.arc-now{stroke:color-mix(in srgb,var(--sky) 75%,transparent);stroke-width:1.2;stroke-dasharray:2 3}
-.arc-dot{fill:var(--ink);stroke:var(--s1);stroke-width:2.2}
-.arc-t{font:700 10.5px var(--disp);fill:var(--dim);font-variant-numeric:tabular-nums}
-.arc-t.mid{fill:color-mix(in srgb,var(--dim) 70%,transparent)}
-.arc-lb{font:700 9.5px var(--disp);fill:var(--mut);letter-spacing:.02em}
-.arc-tip{display:block;color:var(--mut);font-size:14px;line-height:1.4;margin-top:4px}
-.aorb{position:absolute;width:20px;height:20px;border-radius:50%;translate:-50% -50%;pointer-events:none;transition:left 1.2s ease,top 1.2s ease;
-  background:radial-gradient(circle at 40% 38%,#FFF6DA,var(--sky) 66%);box-shadow:0 0 18px 5px color-mix(in srgb,var(--sky) 48%,transparent)}
-.aorb.moon{background:none;box-shadow:inset -6px 2px 0 0 #ECEAFF,0 0 16px 2px rgba(150,160,255,.35)}
+.arc-x{display:block}
+.arc-tip{display:block;color:var(--mut);font-size:14px;line-height:1.4}
+.dl-fig{display:block;position:relative;width:min(100%,304px);aspect-ratio:1;margin:12px auto 10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dl-in{position:absolute;inset:0}
+.dl-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dl-svg :is(path,circle){fill:none;stroke-linecap:round}
+.dl-svg path[fill]{fill:revert-layer}
+.dl-dark{stroke:color-mix(in srgb,var(--ink) 13%,transparent);stroke-width:2}
+.dl-day{stroke:#FFC23D;stroke-width:6}
+.dl-svg .dl-twi{stroke:#FF8A5C;stroke-width:3;stroke-linecap:butt;opacity:.65}
+.dl-track{stroke:color-mix(in srgb,var(--ink) 8%,var(--s1))}
+.dl-wind{stroke:#FF6F8E}
+.dl-gap{stroke:var(--s1)}
+.dl-sleep{stroke:#A6AFFF}
+.dl-num{font:800 11.5px/1 var(--disp);fill:var(--dim);font-variant-numeric:tabular-nums}
+.dl-num.on{fill:#20193f}
+.dl-ticks{stroke:color-mix(in srgb,var(--ink) 34%,transparent);stroke-width:1.3}
+.dl-last{stroke:#D9DCFF;stroke-width:3}
+.dl-energy{stroke:#5CE1C0;stroke-width:2.6;stroke-linejoin:round}
+.dl-svg .dl-dot{fill:var(--ink);stroke:var(--s1);stroke-width:2.2}
+.dl-mk{stroke-width:3.4}
+.dl-mk.dn{opacity:.35}
+.dl-svg :is(.dl-caf,.dl-bell,.dl-moon) path{stroke:#2a1010;stroke-width:1.5;stroke-linejoin:round}
+.dl-svg .dl-caf circle{fill:#FF9A4D;stroke:var(--s1);stroke-width:2.5}
+.dl-svg .dl-bell circle{fill:#FFF1E8;stroke:var(--s1);stroke-width:2.5}
+.dl-svg .dl-bell2{fill:#FFF1E8;stroke:var(--s1);stroke-width:2}
+.dl-svg .dl-moon path{fill:#20193f;stroke:none;transform:scale(1.25)}
+.dl-now{stroke:var(--ink);stroke-width:2.4}
+.aorb{position:absolute;width:22px;height:22px;border-radius:50%;translate:-50% -50%;pointer-events:none;transition:left 1.2s ease,top 1.2s ease;
+  background:radial-gradient(circle at 40% 38%,#FFF6DA,#FFC23D 66%);box-shadow:0 0 0 2.5px var(--s1),0 0 18px 5px color-mix(in srgb,#FFC23D 45%,transparent)}
+.aorb.moon{background:radial-gradient(circle at 24% 38%,var(--s1) 52%,#ECEAFF 56%);box-shadow:0 0 0 2.5px var(--s1),0 0 16px 5px rgba(150,160,255,.4)}
 .aorb.land{animation:orb-land .7s cubic-bezier(.3,1.6,.5,1)}
 @keyframes orb-land{from{scale:1.7}}
-.drawin .arc-svg{animation:arc-wipe 1.2s var(--ad,0ms) cubic-bezier(.35,.6,.2,1) both}
+.dl-c{position:absolute;inset:27.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;color:var(--ink)}
+.dl-c b{font:800 27px/1.05 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.dl-c b.sm{font-size:17px;margin-top:3px}
+.dl-c small{color:var(--mut);font-size:12.5px;line-height:1.25;margin-top:4px;font-weight:700;max-width:104px}
+.dl-c .nap+b+small{margin-top:1px;font-size:11.5px}
+.nw{white-space:nowrap}
+.nap{display:block;width:112px;height:auto;overflow:visible;flex:none}
+.nap-l,.nap-c{transform-box:fill-box;transform-origin:50% 100%;animation:nap 4.8s ease-in-out infinite}
+.nap-c{animation-duration:3.6s}
+.nap-z{color:var(--mut);font-family:var(--disp);font-weight:800;animation:zz 3s ease-in-out infinite}
+@keyframes nap{50%{transform:scale(1.012,1.035)}}
+/* the handles: three 46px targets, so the rest of the ring still scrolls the page */
+.dl-h{position:absolute;width:46px;height:46px;translate:-50% -50%;display:grid;place-items:center;touch-action:none;cursor:grab;border-radius:50%}
+.dl-h i{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#FFF1E8;color:#20193f;box-shadow:0 1px 6px rgba(0,0,0,.35);transition:scale .16s ease}
+.dl-h svg.i{width:16px;height:16px;stroke-width:2.2}
+.dl-h.both i{background:#20193f;color:#D9DCFF;box-shadow:none}
+.dl-h:hover i{scale:1.12}
+.dl-h:focus-visible{outline:none}
+.dl-h:focus-visible i{outline:3px solid var(--acc);outline-offset:2px}
+.dl-fig.drag .dl-h{cursor:grabbing}
+.dl-fig.drag .dl-h i{scale:1.16}
+.dl-fig .dl-grab{pointer-events:stroke;cursor:grab}
+.dl-hint{text-align:center;margin:0 0 10px}
+.dl-key{display:grid;gap:0;margin-top:8px}
+.dl-kr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;font-size:14px;color:var(--mut);text-align:left;width:100%}
+.dl-kr b{color:var(--ink);font-weight:800;font-size:14px;text-align:right;line-height:1.3}
+.dl-kr em{font-style:normal;color:var(--dim)}
+button.dl-kr{min-height:44px}
+button.dl-kr em{color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.dk{display:block;width:20px;height:9px;border-radius:5px;justify-self:center}
+.dk.k-sleep{background:#A6AFFF}.dk.k-last{height:3px;background:#D9DCFF}.dk.k-wind{background:#FF6F8E}.dk.k-day{height:5px;background:#FFC23D}
+.dk.k-energy{background:linear-gradient(#5CE1C0,#5CE1C0) top/100% 2.5px no-repeat,rgba(92,225,192,.3);height:13px;border-radius:4px}
+.dk.k-caf,.dk.k-bell{width:13px;height:13px;border-radius:50%;background:#FF9A4D}
+.dk.k-bell{background:#FFF1E8}
+.dk.k-mk{width:4px;height:13px;border-radius:2px;background:var(--mut)}
+.dl-big{border-radius:var(--r2);padding:10px 14px 12px;margin:var(--f2) 0 var(--f3);
+  background:radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 22%,transparent),transparent 64%),var(--s2)}
+.dl-big{--s1:color-mix(in srgb,var(--sky) 6%,var(--s2))}
+.sh-3{font:800 17px/1.2 var(--disp);margin:var(--f3) 0 4px}
+.towns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--f3)}
+.towns .chip{min-height:44px;font-size:15px}
+/* the first time on Home it sweeps open, clockwise from midnight */
+@property --dlp{syntax:'<angle>';inherits:false;initial-value:360deg}
+.drawin .dl-svg{-webkit-mask:conic-gradient(from 180deg,#000 var(--dlp),transparent calc(var(--dlp) + 1deg));mask:conic-gradient(from 180deg,#000 var(--dlp),transparent calc(var(--dlp) + 1deg));animation:dl-open 1.3s var(--ad,0ms) cubic-bezier(.35,.6,.2,1) both}
 .drawin .aorb{animation:orb-in .55s calc(var(--ad,0ms) + 100ms) cubic-bezier(.3,1.6,.5,1) both}
-.drawin .arc-h,.drawin .arc-tip{animation:arc-txt .6s calc(var(--ad,0ms) + 250ms) ease both}
-@keyframes arc-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.drawin :is(.arc-h,.arc-tip,.dl-c){animation:arc-txt .6s calc(var(--ad,0ms) + 250ms) ease both}
+@keyframes dl-open{from{--dlp:0deg}to{--dlp:360deg}}
 @keyframes orb-in{from{scale:0}}
 @keyframes arc-txt{from{opacity:0;transform:translateY(6px)}}
 .flyorb{position:fixed;z-index:101;border-radius:50%;pointer-events:none;will-change:transform}
 .card.harc{display:block;width:100%;text-align:left;color:var(--ink)}
-.arc-big{position:relative;border-radius:var(--r2);padding:12px 10px 8px;margin:var(--f2) 0 var(--f3);
-  background:radial-gradient(130% 95% at 50% 0%,color-mix(in srgb,var(--sky) 22%,transparent),transparent 64%),var(--s2)}
-.arc-big .arc-fig{margin:0}
 .eph{list-style:none;margin:0 0 var(--f3);padding:0;display:grid;gap:2px}
 .eph li{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:12px;padding:9px 10px;border-radius:14px}
 .eph li .num{grid-row:1/3;color:var(--mut);font-size:var(--t1);padding-top:3px}
@@ -1692,7 +1772,6 @@ body.nightmode .toast{background:#1a1418;color:#9a8597;box-shadow:none}
 .tabs:has(.tind) button[aria-current=page] svg.i{background:transparent}
 .tabs:has(.tind) button[aria-current=page] .ticon{box-shadow:none}
 .card.harc .ch{margin-bottom:8px}
-.card.harc .arc-ph{font:700 17px/1.2 var(--disp)}
 .tabs button svg.i{transition:color .25s ease}
 
 /* ---------- tab changes slide (View Transitions) ---------- */
@@ -1727,9 +1806,11 @@ main{view-transition-name:main}
   .harc.hc{display:grid;grid-template-columns:minmax(240px,1fr) auto;grid-template-rows:auto 1fr;column-gap:28px;align-items:start;padding:22px 26px 18px}
   .harc.hc .arc-h{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
   .harc.hc .arc-ph{font-size:30px}
-  .harc.hc .arc-tip{grid-column:1;grid-row:2;font-size:15px;max-width:34ch}
-  .harc.hc .arc-fig{grid-column:2;grid-row:1 / 3;width:min(52vw,500px);margin:0}
-  .card.harc .arc-fig{width:min(100%,460px);margin:4px auto 0}
+  .harc.hc .arc-x{grid-column:1;grid-row:2}
+  .harc.hc .arc-tip{font-size:15px;max-width:44ch;margin-top:8px}
+  .harc.hc .dl-key{max-width:400px;margin-top:14px}
+  .harc.hc .dl-fig{grid-column:2;grid-row:1 / 3;width:clamp(330px,31vw,410px);margin:0 6px 0 0}
+  .card.harc .dl-fig,.dl-big .dl-fig{width:min(100%,340px)}
 }
 
 /* start-up: your companion hops in under the lion and says hello (December 2026) */
@@ -1969,7 +2050,7 @@ main .pet .pw::after{right:24%}
    from the start (Unbounded) or have a full Cyrillic set (Nunito), so Russian isn't left in the phone's own font.
    Unbounded runs about a fifth wider than the old headline face, so its sizes here are a step smaller. */
 .ttl h1,.sh-h h2,.ch,.hc-h h2,.uns h2,.sec h2,.den-h h2,.hab-h h2,.dl-p h3,.hm-h h2,.pt b,.ph-t h2,.arc-ph,
-.gl b,.hst b,.ht-n,.mh-n,.tt span,.night b,.al-time,.alt b,.cdr>b,.wrs b,.ysum b,.fstats b,.sstat b,.rvt b,.cs-t b,.ck-sum b,
+.gl b,.hst b,.ht-n,.mh-n,.tt span,.al-time,.alt b,.cdr>b,.wrs b,.ysum b,.fstats b,.sstat b,.rvt b,.cs-t b,.ck-sum b,
 .gsum b,.grest b,.gel b,.due b,.brl,.wd-h b,#boot .bt1,#boot .bc-name{font-family:var(--game);letter-spacing:-.01em;text-shadow:var(--tsh)}
 .ttl h1{font-weight:800;font-size:clamp(19px,5.7vw,25px);letter-spacing:-.015em;line-height:1.08}
 @media (min-width:900px){ .ttl h1{font-size:40px} }
@@ -1983,7 +2064,6 @@ main .pet .pw::after{right:24%}
 .pt b{font-size:16px}
 .ph-t h2{font-size:23px;line-height:1.15}
 .arc-ph{font-size:18px;font-weight:800}
-.card.harc .arc-ph{font-size:15px}
 @media (min-width:900px){ .harc.hc .arc-ph{font-size:25px} }
 .gl b{font-size:18px}
 @media (min-width:900px){ .gl b{font-size:20px} }
@@ -1993,8 +2073,6 @@ main .pet .pw::after{right:24%}
 .tt span{font-size:42px}
 @media (max-width:899px){ .tt span{font-size:40px} }
 body.zen .tt span{font-size:54px}
-.night b{font-size:64px}
-@media (min-width:900px){ .night b{font-size:70px} }
 .al-time{font-size:52px}
 .alt b{font-size:28px}
 .cdr>b,.rvt b,.sstat b,.grest b,.wd-h b{font-size:20px}
@@ -2007,8 +2085,6 @@ body.zen .tt span{font-size:54px}
 .num{font-feature-settings:"tnum" 1}
 
 /* ---------- the melatonin window on the Day Arc ---------- */
-.arc-mel{fill:#B996FF;opacity:.16}
-.arc-lb.mel{fill:#CDB8FF}
 .arc-melc{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 10px 4px 8px;border-radius:999px;background:color-mix(in srgb,#B996FF 18%,transparent);color:#E3D6FF;font:700 13px/1.2 var(--body)}
 .arc-melc .i{width:15px;height:15px}
 
@@ -2274,7 +2350,7 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .logo-b:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 
 /* nobody is using Dingus (see calmSync in app.js): the endless animations hold still, which saves battery */
-.calm :is(.fdot,.ht-live,.beast,.beast .bd,.beast .ey,.beast .mo,.beast .mc,.zz,.spk,.knit .nd1,.knit .nd2,.knit .ball,#fring,.pbar i,.mc-bar i),.calm .now::before{animation-play-state:paused!important}
+.calm :is(.nap-l,.nap-c,.nap-z,.fdot,.ht-live,.beast,.beast .bd,.beast .ey,.beast .mo,.beast .mc,.zz,.spk,.knit .nd1,.knit .nd2,.knit .ball,#fring,.pbar i,.mc-bar i),.calm .now::before{animation-play-state:paused!important}
 
 /* ---------- tasks, events and habits kept apart; reminders ---------- */
 .pv .pv-rem,.remline{display:flex;align-items:flex-start;gap:7px}
@@ -2328,7 +2404,7 @@ html[lang=ru] .stp button{font-size:12.5px}
 .stold{color:var(--acc)}
 .note-s+.btn[data-act=cap-off]{margin-top:12px}
 
-:root{--build:"202612232344"}
+:root{--build:"202612240002"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2390,6 +2466,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612232344"></script>
+<script type="module" src="shell.js?v=202612240002"></script>
 </body>
 </html>

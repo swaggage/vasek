@@ -781,7 +781,7 @@ function wviewHTML() {
    SLEEP
    ===================================================================================================== */
 const SLP = () => Object.assign({ wake: '07:30', need: 480, sound: 'rain', vol: 0.3, timer: 45, caf: '14:00' }, S.settings.sleep || {});
-function sleepTimes() { const s = SLP(), w = V.toMin(s.wake), lo = (w - s.need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need: s.need }; }
+function sleepTimes(s = SLP()) { const w = V.toMin(s.wake), lo = (w - s.need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need: s.need }; }
 function windState() {
   const n = nowMin(), { lo, wd } = sleepTimes(), within = (a, b) => a <= b ? n >= a && n < b : n >= a || n < b;
   return within(wd, lo) ? 'wind' : within(lo, (lo + 240) % 1440) ? 'bed' : 'day';
@@ -841,7 +841,7 @@ function sleepSetHTML() {
   const L = S.lsh;
   return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
     `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
-    `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
+    `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].concat([420, 450, 480, 510, 540].includes(L.need) ? [] : [[L.need, hm(L.need)]]).map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
     `<div class="fld"><label for="sl-caf">Last coffee or tea by</label><input type="time" id="sl-caf" class="tin tsm" value="${esc(L.caf || '14:00')}"><p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="sl-save">Save</button></div>`;

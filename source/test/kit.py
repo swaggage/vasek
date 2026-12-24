@@ -22,9 +22,9 @@ def task(title, date=None, **k):
     t = {'title': title, 'notes': '', 'date': date, 'week': None, 'start': None, 'duration': None, 'repeat': None, 'priority': 'medium', 'subtasks': [], 'done': False, 'doneAt': None, 'doneDates': {}, 'overrides': {}, 'createdAt': ms(2026, 12, 20), 'updatedAt': ms(2026, 12, 20)}
     t.update(k); return t
 PERM_OK = {'notifications': 'granted', 'exact': True, 'fullScreen': True, 'battery': True, 'bank': True, 'usage': True}
-async def open_app(b, size, seed, now, native=False, perm=None, ru=False, start='home', scale=1, extra=''):
+async def open_app(b, size, seed, now, native=False, perm=None, ru=False, start='home', scale=1, extra='', tz='Europe/London', still=False):
     mobile = size[0] < 900
-    ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, has_touch=mobile, is_mobile=mobile, device_scale_factor=scale, timezone_id='Europe/London')
+    ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, has_touch=mobile, is_mobile=mobile, device_scale_factor=scale, timezone_id=tz, reduced_motion='reduce' if still else 'no-preference')
     page = await ctx.new_page(); page.set_default_timeout(5000)
     page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     await page.clock.install(time=now)
