@@ -7,8 +7,14 @@ import android.content.SharedPreferences;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inspector.WindowInspector;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.activity.OnBackPressedCallback;
 
@@ -44,12 +50,43 @@ public class MainActivity extends BridgeActivity {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vasek_ui", MODE_PRIVATE); }
 
-    /** With the fingerprint lock on Money, the recent-apps view shows Dingus blank. Before Android 13 that also stops screenshots. */
+    /** While Money is open behind its fingerprint lock, no picture of Dingus is kept for the recent-apps view. Before Android 13 that also stops screenshots. */
     static void recents(Activity a) {
         boolean on = prefs(a).getBoolean("private", false);
         if (Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(!on);
         else if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (!on && a instanceof MainActivity) ((MainActivity) a).cover(false);
+    }
+
+    private View cover;
+
+    /** Swiping up to recent apps shows the app itself, still running, so that needs a cover too, not only a missing picture. */
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        cover(!has && prefs(this).getBoolean("private", false) && !ownWindow());
+    }
+
+    private void cover(boolean on) {
+        if (on == (cover != null)) return;
+        ViewGroup root = (ViewGroup) getWindow().getDecorView();
+        if (!on) { root.removeView(cover); cover = null; return; }
+        FrameLayout f = new FrameLayout(this);
+        f.setBackgroundResource(R.color.vasek_bg);
+        ImageView i = new ImageView(this);
+        i.setImageResource(R.mipmap.ic_launcher_round);
+        int d = Math.round(96 * getResources().getDisplayMetrics().density);
+        f.addView(i, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        root.addView(f, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cover = f;
+    }
+
+    /** A date picker or a list of choices that belongs to Dingus takes the focus too, and must not blank the page behind it. */
+    private boolean ownWindow() {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        for (View v : WindowInspector.getGlobalWindowViews()) if (v != getWindow().getDecorView() && v.isShown() && v.getContext() != getApplicationContext()) return true;
+        return false;
     }
 
     private void back() {

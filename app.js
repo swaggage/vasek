@@ -2379,7 +2379,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612240035'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612240050'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -9528,7 +9528,8 @@ const lkFail = e => ({ unavailable: T2('This needs the internet. Nothing was cha
   || T2('That didn’t work, and nothing was changed. Try again.', 'Не получилось, и ничего не изменилось. Попробуй ещё раз.'));
 
 /* ---------- the lock on this device ---------- */
-function mlSet(v) { VL.pref = v; try { if (v) localStorage.setItem('vasek.mlock', v); else localStorage.removeItem('vasek.mlock'); } catch (_) {} if (natHas('setPrivate')) nat('setPrivate', { on: !!v }).catch(() => {}); try { remindSync(); } catch (_) {} }
+const privSync = () => { if (natHas('setPrivate')) nat('setPrivate', { on: VL.pref === 'n' && VL.open }).catch(() => {}); }; // the phone covers Dingus in recent apps while amounts are showing
+function mlSet(v) { VL.pref = v; try { if (v) localStorage.setItem('vasek.mlock', v); else localStorage.removeItem('vasek.mlock'); } catch (_) {} privSync(); try { remindSync(); } catch (_) {} }
 const helloOK = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (_) { return false; } };
 async function helloMake() { // Windows Hello, Touch ID and the like. It stays on this computer
   const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Dingus' }, user: { id: rnd(16), name: 'Dingus Money', displayName: 'Dingus Money' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
@@ -9549,13 +9550,14 @@ async function mUnlock() {
   } catch (e) { r = false; }
   VL.ask = 0; if (r) mOpened(); return r;
 }
-function mOpened() { VL.open = true; homeFresh(); render(); }
+function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
   if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) closeSheet();
-  homeFresh(); render();
+  privSync(); homeFresh(); render();
 }
+setTimeout(privSync, 0);
 document.addEventListener('visibilitychange', () => { if (document.hidden) VL.hid = Date.now(); else if (VL.hid && Date.now() - VL.hid > 60000) mLockNow(); });
 // Things that show an amount ask first; adding new spending doesn't
 const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open']);
