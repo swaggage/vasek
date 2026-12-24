@@ -42,6 +42,7 @@ const HP = {
   up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   go: 'M5 12h14M13 6l6 6-6 6',
+  tray: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1.5 2.500h3L15 13h5', shoe: 'M3 17h18v-2.500c0-1.600-1.200-2.400-3-2.900l-4-1.200L11 6 9 7.500 7 6 3 8zM3 14h7M12 10l-1.500 1.500M14 11.300l-1.500 1.500',
 };
 const hico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${HP[k] || LP[k] || ICONS[k] || LP.dots}"/></svg>`;
 
@@ -49,11 +50,12 @@ const hico = k => `<svg class="i" viewBox="0 0 24 24"><path d="${HP[k] || LP[k] 
 function homeConnect(db, uid) {
   S.uid = uid;
   try { HS.me = db.doc('data/users/' + uid + '/me'); } catch (_) { return; }
-  HS.me.onSnapshot(s => {
-    const x = s.data() || {};
-    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd: x.cd || {} };
+  listen(HS.me, s => {
+    if (notHere(s)) return;
+    const x = s.data() || {}, cd = {}; for (const [id, c] of kept(x.cd)) if (dayOr(c.d)) cd[id] = Object.assign({}, c, { n: txtOr(c.n, 'Countdown'), t: timeOr(c.t) || '' }); // one without a real date can't be counted down to
+    S.me = { days: x.days || {}, weeks: x.weeks || {}, cd }; S.meLoaded = true;
     if (S.view === 'home' || (S.view === 'life' && S.life === 'pet')) scheduleRender();
-  }, () => {});
+  });
 }
 function saveMe(part) { S.me = deep(S.me, part); mergeTo(HS.me, 'me', part); XPC = null; scheduleRender(); }
 const meDay = (d = todayStr()) => (S.me.days || {})[d] || {};
@@ -64,8 +66,8 @@ const AREAS = [['money', 'Money'], ['shop', 'Shopping'], ['gym', 'Gym'], ['sleep
 const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
-const HCARDS = [['arc', 'Day arc and energy'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
-  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['week', 'This week'], ['insight', 'Insight']];
+const HCARDS = [['arc', 'Day arc and energy'], ['wx', 'Weather and what to wear'], ['inbox', 'Draft inbox'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['steps', 'Steps'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
@@ -283,8 +285,8 @@ function modeNow() {
 }
 function moveAll(list, d, msg) {
   const old = list.map(t => clone(t));
-  for (const t0 of list) putTask(Object.assign(clone(t0), { date: d, week: null }));
-  toast(msg, () => old.forEach(t => putTask(t)));
+  putTasks(list.map(t => Object.assign(clone(t), { date: d, week: null })));
+  toast(msg, () => putTasks(old));
 }
 const hrow = (ic, b, small, extra = '') => `<div class="hm-r">${ic}<div><b>${b}</b>${small ? `<small>${small}</small>` : ''}${extra}</div></div>`;
 const names = L => esc(L.slice(0, 3).map(t => t.title).join(', ')) + (L.length > 3 ? '…' : '');
@@ -323,7 +325,7 @@ function eveHTML() {
 const mGl = () => ({ v: '£•••', l: 'money is locked', go: 'money', c: COLORS.mint });
 const GLANCE = {
   next: { n: 'Next up', get() { const n = nowMin(), o = itemsOn(todayStr()).find(o => !o.done && o.start && V.toMin(o.start) + (o.dur || 30) > n); return o ? { v: o.start, l: o.t.title, go: 'day', c: look(o.t).c } : { v: 'Free', l: 'nothing else at a set time', go: 'day' }; } },
-  tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
+  tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k === 1 ? 'task left today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
   habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
   left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
@@ -384,6 +386,9 @@ function insightCard() {
 function homeCard(k) {
   switch (k) {
     case 'arc': return arcCard();
+    case 'wx': return wxCard();
+    case 'inbox': return draftsCard();
+    case 'steps': return stepsTile();
     case 'ready': return readyCard();
     case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() + eveningCard() : ''; }
     case 'glance': return glanceHTML();
@@ -398,12 +403,12 @@ function homeCard(k) {
   }
   return '';
 }
-const EST = { arc: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
+const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard();
   if (!isWide()) {
-    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone'].includes(k);
+    const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone', 'steps'].includes(k);
     let run = 0;
     const out = parts.map(([k, html], i) => { run = half(k) ? run + 1 : 0; const lone = half(k) && run % 2 === 1 && !(parts[i + 1] && half(parts[i + 1][0])); return lone ? html.replace('class="hc half', 'class="hc half solo') : html; });
     h += '<div class="hgrid">' + out.join('') + '</div>';
@@ -416,7 +421,6 @@ function homeHTML() {
   }
   return h + `<div class="hfoot"><button class="btn" data-act="h-edit">${hico('edit')}Edit Home</button></div></div></section>`;
 }
-function homeTick() {} // Home now redraws on the minute with the rest (tick in app.js)
 
 /* ---------- Edit Home ---------- */
 function heditHTML() {
@@ -633,10 +637,12 @@ function insightsHTML() {
 
 /* ---------- Life hub: the extra places ---------- */
 function hubMore() {
-  const P = petInfo(), row = (v, ic, col, t, s) => `<button class="mrow" data-act="${v === 'wrev' ? 'wr-open' : v === 'year' ? 'h-year' : 'life-go'}" data-v="${v}" style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${t}</b><small>${s}</small></span>${I.chev}</button>`;
+  const P = petInfo(), row = (v, ic, col, t, s) => `<button class="mrow" data-act="${v === 'wrev' ? 'wr-open' : v === 'year' ? 'h-year' : v === 'drafts' ? 'dr-open' : v === 'wx' ? 'wx-open' : 'life-go'}" data-v="${v}" style="${col}"><span class="cap">${ic}</span><span class="rt"><b>${t}</b><small>${s}</small></span>${I.chev}</button>`;
   return '<div class="card hubm">' +
     row('review', hico('review'), tone(COLORS.peri), 'Review', reviewDueW() ? 'Your weekly review is ready' : 'Your week, patterns between areas, and the year in squares') +
-    row('pet', hico('paw'), tone(COLORS.butter), esc(petName()), `Your companion · Level ${P.lvl} · ${P.stage}`) + '</div>';
+    row('pet', hico('paw'), tone(COLORS.butter), esc(petName()), `Your companion · Level ${P.lvl} · ${P.stage}`) +
+    row('drafts', hico('tray'), tone(COLORS.peach), T2('Draft inbox', 'Черновики'), draftList().length ? T2(`${plural(draftList().length, 'draft')} waiting for you`, `Ждут тебя: ${draftList().length}`) : T2('Paste an email or a deadline to find its dates', 'Вставь письмо или дедлайн, чтобы найти даты')) +
+    row('wx', hico('sun'), tone(COLORS.sky), T2('Weather and what to wear', 'Погода и что надеть'), T2('The next 24 hours, hour by hour', 'Следующие 24 часа по часам')) + '</div>';
 }
 
 /* ---------- year in pixels: everything, or one area ---------- */
@@ -665,6 +671,7 @@ const NAVS = [['home', 'Home', 'home dashboard start главная', 'home'], [
   ['shop', 'Shopping list', 'shopping shop groceries list покупки продукты список магазин', 'cart', 'shop'], ['gym', 'Gym', 'gym workout exercise lift weights спортзал тренировка зал', 'gym', 'gym'], ['sleep', 'Sleep and alarms', 'sleep alarm alarms wake bed bedtime wind breathing sounds insomnia diary сон будильник будильники', 'rest', 'sleep'],
   ['insights', 'Insights', 'insights patterns stats статистика', 'bulb'], ['wrev', 'Weekly review', 'weekly review goals обзор итоги', 'review'], ['pet', 'Companion', 'companion pet creature energy level питомец', 'paw'],
   ['habits', 'Habits', 'habits habit streak привычки', 'check'], ['routines', 'Routines', 'routines routine распорядок', 'list'], ['settings', 'Settings', 'settings preferences theme colours colors export backup import настройки', 'dots'],
+  ['drafts', 'Draft inbox', 'inbox drafts draft email paste deadline черновики письмо почта', 'tray'], ['wx', 'Weather', 'weather rain outfit wear umbrella погода дождь одежда зонт', 'sun'], ['steps', 'Steps', 'steps walk шаги', 'shoe'],
   ['hedit', 'Edit Home', 'edit home customise customize cards layout areas изменить главную', 'edit']];
 function searchHint() { return '<p class="empty">Search tasks, notes, spending, subscriptions, shopping, workouts, exercises and habits. Type a screen’s name, like Sleep or Settings, to jump there.</p>'; }
 function searchMore(raw) {
@@ -702,7 +709,7 @@ function srGo(v) {
   if (isCal(v)) return go(v, todayStr());
   if (v === 'focus') return go('focus');
   if (v === 'wrev') return openWR();
-  if (['habits', 'routines', 'settings', 'hedit'].includes(v)) return openSheet(v);
+  if (['habits', 'routines', 'settings', 'hedit', 'drafts', 'wx', 'steps'].includes(v)) return openSheet(v);
   lifeGo(v);
 }
 
@@ -711,7 +718,6 @@ function homeAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined, td = todayStr();
   switch (act) {
     case 'plus': if (S.adding) closeAdd(); else openAdd(); break;
-    case 'add-close': closeAdd(); break;
     case 'qt': qtPick(v); break;
     case 'calv': calGo(v); break;
     case 'gl': glGo(v); break;
@@ -734,7 +740,7 @@ function homeAct(act, b) {
     case 'wr-next': if (S.wr) { S.wr.step = Math.min(2, S.wr.step + 1); S.rvPick = null; $('#sheet').scrollTop = 0; renderSheet(); } break;
     case 'wr-back': if (S.wr) { S.wr.step = Math.max(0, S.wr.step - 1); S.rvPick = null; renderSheet(); } break;
     case 'wr-finish': wrFinish(); break;
-    case 'wr-allnext': { const L = wrLeft(), W = S.wr, old = L.map(t => clone(t)); for (const t0 of L) putTask(Object.assign(clone(t0), { date: null, start: null, week: W.P })); toast('Moved ' + plural(L.length, 'task'), () => old.forEach(t => putTask(t))); renderSheet(); break; }
+    case 'wr-allnext': { const L = wrLeft(), W = S.wr, old = L.map(t => clone(t)); putTasks(L.map(t => Object.assign(clone(t), { date: null, start: null, week: W.P }))); toast('Moved ' + plural(L.length, 'task'), () => putTasks(old)); renderSheet(); break; }
     case 'wr-mv': { const id = b.closest('[data-id]').dataset.id; if (v === 'pick') { S.rvPick = S.rvPick === id ? null : id; S.rvYm = S.wr.P.slice(0, 7); renderSheet(); } else wrMove(id, v); break; }
     case 'wr-pick': wrMove(b.closest('[data-id]').dataset.id, 'date', b.dataset.d); break;
     case 'wr-done': toggleDone(b.closest('[data-id]').dataset.id, null); renderSheet(); break;

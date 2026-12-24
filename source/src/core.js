@@ -14,7 +14,7 @@ const V = (() => {
   const ddmm = s => { const [, m, d] = s.split('-'); return d + '/' + m; };
   const fmtDay = s => DAY_SHORT[weekday(s)] + ' ' + ddmm(s);
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-  const fromMin = n => pad(Math.floor(n / 60) % 24) + ':' + pad(n % 60);
+  const fromMin = n => { n = (n % 1440 + 1440) % 1440; return pad(Math.floor(n / 60)) + ':' + pad(n % 60); }; // -30 is 23:30 the evening before
   const fmtDur = n => n < 60 ? n + ' min' : Math.floor(n / 60) + 'h' + (n % 60 ? ' ' + (n % 60) + 'm' : '');
   const ordinal = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 

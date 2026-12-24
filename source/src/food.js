@@ -16,7 +16,6 @@ Object.assign(LP, {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
 });
 const MEALS = [['b', 'Breakfast'], ['l', 'Lunch'], ['d', 'Dinner'], ['s', 'Snacks']];
-const mealName = k => (MEALS.find(m => m[0] === k) || MEALS[3])[1];
 const MEALTO = { b: ['breakfast', 'в завтрак', 'завтрак'], l: ['lunch', 'в обед', 'обед'], d: ['dinner', 'в ужин', 'ужин'], s: ['snacks', 'в перекусы', 'перекус'] };
 const addTo = k => T2('Add to ' + MEALTO[k][0], 'Добавить ' + MEALTO[k][1]);
 const KC = () => T2('kcal', 'ккал'), GR = () => T2('g', 'г');
@@ -143,8 +142,8 @@ const fFromList = x => ({ n: fnm(x), por: fpor(x), kcal: x[4], p: x[5], c: x[6],
 function foodConnect(db, uid) {
   try { FS.food = db.doc('data/users/' + uid + '/food'); FS.months = FS.food.collection('months'); } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'fadd' || S.sheet === 'fgoal') renderSheet(); };
-  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {}, codes: x.codes || {} }; redraw(); }, () => {});
-  FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, () => {});
+  listen(FS.food, s => { if (notHere(s)) return; const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {}, codes: x.codes || {} }; redraw(); });
+  listen(FS.months, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); });
 }
 function saveFood(part) { S.food = deep(S.food || { goal: null, recent: {} }, part); mergeTo(FS.food, 'food', part); scheduleRender(); }
 function saveDay(d, part) {

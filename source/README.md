@@ -3,18 +3,21 @@
 Dingus (called Vasek until December 2026) is a personal all-in-one planner: tasks and calendar, habits, focus timer, money, shopping, gym and sleep with alarms.
 It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an Android app that loads the same website.
 
+New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md` and `docs/THREAT_MODEL.md` in the repo root.
+
 ## Where things are
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `ready.js` (morning readiness, the lion’s mane), `evening.js` (the evening check: tomorrow’s alarm, when to leave, paying back sleep), `nightsky.js` (the night sky on Sleep), `scarf.js` (the cat’s scarf in Review), `datebox.js` (every date and time box), `runway.js` (study time for an exam, and the lion’s trail), `body.js` (the gym recovery map), `swap.js` (swapping an exercise in a workout), `river.js` (the money river), `afford.js` (Can I afford it?: planned buys), `pricerise.js` (bills that went up), `scan.js` (food barcodes), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sheet.js` (panels that slide away and can be pulled down), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `ready.js` (morning readiness, the lion’s mane), `evening.js` (the evening check: tomorrow’s alarm, when to leave, paying back sleep), `nightsky.js` (the night sky on Sleep), `scarf.js` (the cat’s scarf in Review), `datebox.js` (every date and time box), `runway.js` (study time for an exam, and the lion’s trail), `body.js` (the gym recovery map), `swap.js` (swapping an exercise in a workout), `river.js` (the money river), `afford.js` (Can I afford it?: planned buys), `pricerise.js` (bills that went up), `scan.js` (food barcodes), `outfit.js` (weather rules and what to wear, no screen), `weather.js` (the weather card), `drafts-core.js` (what may become a draft: cleaning, refusing codes, finding the date), `drafts.js` (the draft inbox), `steps.js` (steps), `vendor/chrono.js` (the date reader, see `vendor/README.md`), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `phoneplus.js` (extras on the phone: honest focus, the short-video counter, what's playing in Spotify), `sheet.js` (panels that slide away and can be pulled down), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
 | `source/parts.py` | The order the app’s files are joined in, used by both builds. Add a new file here |
 | `source/build.py` | Builds one test page, `source/dist/index.html`, used by the tests |
-| `source/test/` | Browser tests (Python + Playwright) with a fake Firebase in `test/fakefb/`, plus `parse.test.js` for the parser |
-| `android-app/` | The Android app (Capacitor 8): Java in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/` |
+| `source/test/` | Browser tests (Python + Playwright) with a fake Firebase in `test/fakefb/`, plus tests that need only Node: `parse.test.js` for the parser, `drafts.test.js`, `outfit.test.js` and `gmail.test.js` |
+| `android-app/` | The Android app (Capacitor 8): Java in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/`, tests that need only Java in `test/` and `tests/`. `health/` is the step counter, which is **not in any build yet**: see its README |
+| `docs/gmail-drafts/` | A Google Apps Script the owner can set up by hand, and its guide. Not connected to anything here |
 | `.github/workflows/android.yml` | Builds the phone app on every change to `android-app/`, publishes it as the latest release (vasek.apk), then tests it on an Android emulator and saves the report to the `app-check` branch |
 
 ## Build, test, publish
@@ -23,12 +26,25 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox; do python3 test/$t.py; done
+TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js
+for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
+(cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus reliable; do python3 test/$t.py; done
+python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
 The JavaScript files are joined inside one block, in the order in `parts.py`. `test/kit.py` is what the newer tests share.
 Function declarations become global (tests can call them); `const` and `let` do not.
+
+From the audit after pull request 25 (`docs/qa/post-pr25-audit.md`): `dst.py` (the clocks going forward and back), `revolut.py` (awkward
+statement files), `risebounds.py` (a penny either side of every price-rise limit), `lockround.py` (Money sealed, saved, damaged and put
+back; no sum on screen while locked) and `newscreens.py` (the eight features of pull requests 18 to 25, with every button pressed).
+A day is 23 or 25 hours long when the clocks change: make a moment with `atMin(day, minutes)`, never by adding 86,400,000.
+`reliable.py` checks every website fix from `docs/qa/reliability-bugs.md`; give it part names to run only some: `saving focus damaged phone bank
+cals gym small_ website`.
+`run`, `views`, `compact`, `audit`, `focus2`, `v3`, `routines`, `p2b`, `life`, `pwa_test`, `pwa_life`, `home`, `handoff`, `russian` and
+`plus` only print what they see: they end well even if something is wrong, so read what they say.
 
 ## Data (Firestore, under `data/users/<uid>/`)
 
@@ -37,7 +53,7 @@ the signed-in owner can read or write `data/users/<uid>/**`, and everything else
 
 `planner` (settings, tasks, habits), `me` (days: energy, tags; weeks: goals; cd: countdowns), `money` (balance, next payment,
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
-workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`.
+workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`.
 
 - `planner/tasks`: `kind: 'event'` is an event (it can't be ticked off or overdue); `nq: 'ring' | 'wake'` is the answer for a reminder
   that falls in your sleep hours. `planner/habits`: `days: [1..7]` for a habit on chosen days.
@@ -91,6 +107,21 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   keeps every barcode that was used, so it works offline and corrected numbers (`own`) win. A food's `bc` is its barcode, `ml: true`
   means its numbers are per 100 ml. Open Food Facts allows 15 product lookups a minute; version 2 of its API is being retired, so
   `scFetch` asks version 3.6 when 2 has no answer and `offNums` reads both shapes.
+- Weather (`weather.js`, rules in `outfit.js`) comes from Open-Meteo, free for personal use, and its name has to stay on the card
+  (CC BY 4.0). Never more than 10 kinds of number in one request; `ukmo_seamless` inside the UK, their own mix elsewhere, always in the
+  place's own time. An answer counts as fresh for 45 minutes and is shown, with its age, for up to a day when offline. Coordinates are
+  rounded to about 1 km. UK rain times are given by the hour only: the 15-minute numbers there are worked out from the hourly ones.
+  The place is the Day Dial's town, or one of `settings.wx.saved`. "Where I am" is asked for only on a tap.
+- The draft inbox (`drafts.js`) is `inbox/items/<key>` = `{ t, x, f, u, s, d, st, du, k, at }`: title, short text, sender, link, source,
+  date, start, minutes, kind, when. `<key>` is a hash of the sender and words, so the same thing never comes twice, and `inbox.gone`
+  remembers dismissed ones. Rules that must stay:
+  - Everything in it came from outside. It's only ever drawn as text (`esc()`), a link is shown but never opened, and nothing reaches
+    the calendar without a tap on Confirm.
+  - Anything about codes, passwords, sign-in links or PINs is refused before it's saved. The list is `DENY` in `drafts-core.js`, with a copy in
+    `MailRules.java` and another in the Gmail script. Change all three; `test/deny-vectors.json` is what all three are tested with.
+  - Drafts are left out of backups on purpose. "Delete all drafts" really deletes them, with a few seconds to undo.
+- Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
+  phone app with the step counter writes them.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
 - Take `copyKeep('before')` before anything that changes old data in bulk.
 
@@ -102,6 +133,15 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   payments from bank notifications (opt-in, encrypted in `BankStore.java`), the gym rest alert, saving files to Downloads, the
   fingerprint question (`unlock`), a blank recent-apps view (`setPrivate`) and the barcode scanner (`scanCode`, in `FoodScan.java`:
   Google's own scanner, so there's no camera permission and none should be added).
+- `BankListener.java` is the only notification listener, and there must never be a second. It passes Outlook and Gmail to `MailCapture.java`
+  when the owner has switched them on. `MailRules.java` decides (no summaries, ongoing or hidden notifications, no codes) and keeps the
+  sender, the subject, up to 240 letters of preview and a key; `DraftStore.java` holds them encrypted until the page takes them.
+  Plugin `DingusDrafts` also hands over text shared to Dingus (`ShareIn.java`) and offers the "Add to Dingus" tile.
+- Extras on the phone (`Extras.java`, `phoneplus.js`), new in build 26 and all off until switched on. Try them with `android-app/test/BUILD-26.md`.
+  The switches and counts live on the phone, never in the account. The arithmetic is in `FocusUse`, `ShortScroll` and `SpotifyNow`,
+  which must stay free of Android imports so that `android-app/test/run.py` can test them.
+  - `ScrollCounter` must never read text or the screen: `canRetrieveWindowContent` stays false. The test checks this.
+  - A focus session keeps `began` and `end` (its real start and end) and `gaps` (its pauses), because `startedAt` moves on resume.
 - An older phone app loads the new website too, and never answers a call it doesn't know. `natHas('name')` says whether this
   phone app has it; `nat()` checks by itself and fails straight away.
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install
@@ -113,7 +153,7 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   sleep sounds, a focus session or a gym rest timer needs it.
 - Only `wakeSync()` keeps the screen on, with one request at a time. Usage apps count screen-on time, so be sparing.
 - New endless CSS animations go in the `.calm` rule at the end of `style.css`, so they hold still after a minute without a touch.
-- `test/quiet.py` checks all of this.
+- `test/quiet.py` checks all of this, and leaves nine screens alone at 00:00, 06:00, 12:00, 18:00 and 22:00 (`quiet.py hours` for just that).
 
 ## How things move
 

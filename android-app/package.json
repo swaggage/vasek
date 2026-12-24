@@ -2,7 +2,7 @@
   "name": "vasek-android",
   "private": true,
   "version": "1.0.0",
-  "description": "The Vasek phone app: the Vasek website plus real alarms.",
+  "description": "The Dingus phone app: the Dingus website plus real alarms.",
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",

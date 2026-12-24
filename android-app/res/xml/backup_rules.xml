@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Nothing goes to Google's phone backup: everything you save is in your own Dingus account. Moving to a new phone may
-     copy the rest, but never the card payments waiting to be logged (their key can't leave this phone anyway). -->
+     copy the rest, but never the card payments waiting to be logged (their key can't leave this phone anyway) or the
+     switches and counts of the phone extras: on a new phone those start switched off. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
@@ -11,5 +12,6 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="vasek_bank.xml" />
+        <exclude domain="sharedpref" path="dingus_extras.xml" />
     </device-transfer>
 </data-extraction-rules>

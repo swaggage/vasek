@@ -3,13 +3,17 @@
     <string name="widget_desc">Задачи и события на сегодня, следующий будильник и быстрое добавление</string>
     <string name="sc_add">Добавить</string>
     <string name="sc_add_long">Добавить задачу или что-то ещё</string>
-    <string name="sc_spend">Записать трату</string>
-    <string name="sc_spend_long">Записать, сколько потратил</string>
-    <string name="sc_focus">Фокус</string>
-    <string name="sc_focus_long">Открыть таймер фокуса</string>
-    <string name="sc_alarm">Новый будильник</string>
+    <string name="sc_inbox">Черновики</string>
+    <string name="sc_inbox_long">Открыть черновики</string>
+    <string name="sc_weather">Погода</string>
+    <string name="sc_weather_long">Погода и что надеть</string>
+    <string name="sc_alarm">Будильник</string>
     <string name="sc_alarm_long">Поставить новый будильник</string>
+    <string name="share_label">Черновики Dingus</string>
+    <string name="listener_label">Dingus: платежи и даты из писем</string>
     <string name="tile_label">Добавить в Dingus</string>
     <string name="arc_widget_label">Дуга дня Dingus</string>
     <string name="arc_widget_desc">Твоя энергия на сегодня и солнце в текущее время</string>
+    <string name="scroll_label">Счётчик коротких видео Dingus</string>
+    <string name="scroll_desc">Считает, сколько раз ты листаешь к другому видео в TikTok, Instagram Reels и YouTube Shorts. Он не может читать экран, а числа остаются на этом телефоне.</string>
 </resources>

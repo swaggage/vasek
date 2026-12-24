@@ -11,7 +11,6 @@
    are always counted from the tasks.
    ===================================================================================================== */
 const RW = { len: 50, max: 240, air: 10, most: 160 };
-const rwList = () => cdList().filter(c => c.h > 0);
 const rwTasks = id => [...S.tasks.values()].filter(t => t.rw === id && t.date);
 const rwEnd = t => V.toMin(t.start || '00:00') + (t.duration || RW.len);
 function rwClash(t) { // something in your calendar has landed on it since
@@ -50,8 +49,8 @@ function rwSpread(id, c, all) { // moves what's missing (or everything still to 
   const s = rwState(Object.assign({ id }, c)), gone = all ? s.past.concat(s.next) : s.past.concat(s.clash), skip = new Set(gone.map(t => t.id)), old = gone.map(clone), made = [];
   let over = 0; const want = c.h > 0 ? all ? Math.max(0, c.h - s.done) : s.left : 0;
   if (want > 0) { const P = rwPlace(want, c, skip); over = P.over; for (const x of P.L) made.push(newTask(Object.assign({ title: T2('Study: ', 'Подготовка: ') + c.n, icon: 'study', color: 'peri', priority: 'medium', week: null, repeat: null, rw: id }, x))); }
-  gone.forEach(t => removeTask(t.id)); made.forEach(putTask);
-  return { n: made.length, over, undo: () => { made.forEach(t => removeTask(t.id)); old.forEach(putTask); } };
+  putTasks(made, gone.map(t => t.id)); // together, so a lost connection can't leave half a plan
+  return { n: made.length, over, undo: () => putTasks(old, made.map(t => t.id)) };
 }
 
 /* ---------- the lion's trail ---------- */
@@ -122,6 +121,6 @@ function runwayAct(act, b) {
   if (act === 'rw-set') { S.pcd[b.dataset.k] = +v; renderSheet(); return true; }
   if (act !== 'rw-spread' && act !== 'rw-did') return false;
   const c = S.me.cd && S.me.cd[v]; if (!c) return true;
-  if (act === 'rw-did') { const L = rwState(Object.assign({ id: v }, c)).past.map(clone); for (const t of L) putTask(Object.assign(clone(t), { done: true, doneAt: atMin(t.date, Math.min(1439, rwEnd(t))) })); buzz(10); render(); toast(T2(`${hm(L.reduce((a, t) => a + (t.duration || RW.len), 0))} counted`, `Засчитано ${hm(L.reduce((a, t) => a + (t.duration || RW.len), 0))}`), () => { L.forEach(putTask); render(); }); return true; }
+  if (act === 'rw-did') { const L = rwState(Object.assign({ id: v }, c)).past.map(clone); putTasks(L.map(t => Object.assign(clone(t), { done: true, doneAt: atMin(t.date, Math.min(1439, rwEnd(t))) }))); buzz(10); render(); toast(T2(`${hm(L.reduce((a, t) => a + (t.duration || RW.len), 0))} counted`, `Засчитано ${hm(L.reduce((a, t) => a + (t.duration || RW.len), 0))}`), () => { putTasks(L); render(); }); return true; }
   const r = rwSpread(v, c, false); render(); toast(T2(`Spread over ${plural(r.n, 'session')}`, `Распределено, занятий: ${r.n}`), () => { r.undo(); render(); }); return true;
 }

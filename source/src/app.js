@@ -110,7 +110,7 @@ window.__vasekTL = TL; // read by the automated layout tests
 window.__vasekT = { get S() { return S; }, get SND() { return SND; }, sound: (k, v) => soundPlay(k, v), stop: () => soundStop(true), useCtx: x => { ac = x; }, add: () => openAdd(), go: v => v === 'home' ? tabGo('home') : v === 'focus' ? go('focus') : v === 'life' ? lifeGo(null) : go(v, todayStr()) }; // and by the sound and layout tests
 
 const S = {
-  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, hdOpen: false, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
+  tasks: new Map(), habits: new Map(), focus: null, fphase: null, fdraft: null, flog: null, habitsLoaded: false, settingsLoaded: false, settings: { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, unsOpen: false, hAdd: false, hdOpen: false, routines: new Map(), year: new Date().getFullYear(), q: '',
   view: window.__VASEK_START || 'home', day: todayStr(), week: null, month: todayStr().slice(0, 7),
   status: 'loading', loaded: false, confirmed: false, dragging: false, noClick: 0,
   sheet: null, reviewDue: false, wasAfter: null, opened: false, hiddenAt: 0, rvPick: null, rvYm: null, qa: null, ndOpen: false, lastKey: null, lastToday: todayStr(),
@@ -127,12 +127,79 @@ const NOTE = {
   error: 'Lost the connection to your saved tasks. Close and reopen Dingus to reconnect.',
 };
 function setStatus(s) {
+  if (s === 'ready' && LOST.size) s = 'stale';
   S.status = s;
   $('#note').innerHTML = (s === 'loading' || s === 'slow' ? LOADER : '') + esc(NOTE[s] || '');
   const off = s === 'nodb' || s === 'error';
   $('#qain').disabled = off;
   renderPreview();
 }
+/* Listening to what's saved. If the database stops answering for one of them, the page says so and that one tries again by itself
+   (after 5 s, then less and less often). A mistake while reading one record never stops the listener. */
+// Everything read from the database or a backup file goes through plain() first. Only names and notes may hold any character (the pages
+// draw those with esc()); every other text, like a date, a time or an id, loses < > and ". The phone's own counts have no names in them.
+const FREETXT = new Set(['title', 'notes', 'text', 'n', 'name', 'label', 'nt']), WORDKEYS = new Set(['hist', 'cat', 'learn', 'subNo', 'recent', 'm']), ODD = /[<>"]/;
+function plain(x, key, strict) {
+  if (key === 'ev' && !strict) return x; // calendar events are kept as JSON text, and extIndex checks each one
+  if (typeof x === 'string') return !ODD.test(x) || (!strict && FREETXT.has(key)) ? x : x.replace(/[<>"]/g, '');
+  if (Array.isArray(x)) return x.map(v => plain(v, null, strict));
+  if (!isObj(x)) return x;
+  const o = {}; for (const k in x) { if (k === '__proto__' || (ODD.test(k) && !WORDKEYS.has(key))) continue; o[k] = plain(x[k], k, strict); }
+  return o;
+}
+const plainSnap = (s, path) => { if (/\/inbox\b/.test(path)) return s; // the draft inbox has checks of its own (DR.check)
+  const strict = /\/(phone|steps|sleep|focuslog)\b/.test(path), one = d => Object.assign({}, d, { data: () => plain(d.data(), null, strict) }); return s.docs ? Object.assign({}, s, { docs: s.docs.map(one) }) : one(s); };
+const LOST = new Set(), RETRY = [5, 15, 60, 300];
+function listen(ref, next) {
+  let n = 0; const key = ref.path || newId();
+  const go = () => {
+    let dead = false;
+    ref.onSnapshot(s => {
+      if (dead) return;
+      n = 0; if (LOST.delete(key) && !LOST.size && S.status === 'stale' && S.confirmed) setStatus('ready');
+      try { next(plainSnap(s, key)); } catch (e) { oopsLog(e, 'reading ' + key.split('/').slice(3).join('/')); }
+    }, e => {
+      if (dead) return; dead = true; console.warn('Dingus listener', key, e && e.code);
+      LOST.add(key); if (S.status !== 'nodb') setStatus('stale');
+      setTimeout(go, RETRY[Math.min(n++, RETRY.length - 1)] * 1000);
+    });
+  };
+  go();
+}
+const notHere = s => !!(s.metadata && s.metadata.fromCache) && (s.docs ? !s.docs.length : !s.exists); // offline with no copy on this device, which isn't the same as empty
+/* The last few mistakes, kept on this device and put in an export, so a problem can be looked into afterwards */
+function oopsLog(e, where) {
+  console.warn('Dingus problem', where, e);
+  try {
+    const L = JSON.parse(localStorage.getItem('vasek.oops') || '[]').slice(-9);
+    L.push({ at: new Date().toISOString(), where, what: String(e && e.message || e).slice(0, 200), line: String(e && e.stack || '').split('\n').slice(1, 3).map(x => x.trim().replace(/https?:\/\/\S*\//, '')).join(' < ').slice(0, 200) });
+    localStorage.setItem('vasek.oops', JSON.stringify(L));
+  } catch (_) {}
+}
+window.addEventListener('error', e => { if (e.error) oopsLog(e.error, 'page'); });
+window.addEventListener('unhandledrejection', e => oopsLog(e.reason, 'promise'));
+/* The website saves on this device first and online a moment later, so a refusal arrives after the change has shown (shell.js) */
+let REFT = 0, REFN = 0; // when it was last said, and how many so far
+window.addEventListener('dingus-refused', e => {
+  REFN++;
+  if (Date.now() - REFT < 10000) return; REFT = Date.now();
+  const c = e.detail && e.detail.code;
+  toast(c === 'resource_exhausted' ? T2('The free daily limit for saving online is used up. Try again tomorrow.', 'Дневной лимит бесплатного сохранения исчерпан. Попробуй завтра.') : T2('A change wasn’t saved online, so it was undone. Try it again.', 'Изменение не сохранилось в сети и отменено. Попробуй ещё раз.'));
+});
+/* One damaged record (from an old or broken backup) is put right as it's read, so it can't stop a page from drawing */
+const txtOr = (v, or) => typeof v === 'string' && v.trim() ? v : typeof v === 'number' ? String(v) : or;
+const dayOr = v => /^\d{4}-\d\d-\d\d$/.test(v || '') && !isNaN(Date.parse(v)) ? v : null;
+const timeOr = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+function tidyTask(x) {
+  const r = x.repeat, rep = isObj(r) && ['daily', 'weekly', 'weekdays', 'monthly'].includes(r.type) && (r.type !== 'weekdays' || Array.isArray(r.days)) ? r : null;
+  return Object.assign({}, x, { title: txtOr(x.title, 'Untitled'), notes: txtOr(x.notes, ''), date: dayOr(x.date), week: dayOr(x.week), deadline: dayOr(x.deadline), start: timeOr(x.start), duration: +x.duration > 0 ? +x.duration : null,
+    repeat: rep, subtasks: (Array.isArray(x.subtasks) ? x.subtasks : []).filter(isObj).map(s => Object.assign({}, s, { text: txtOr(s.text, '') })), doneDates: isObj(x.doneDates) ? x.doneDates : {}, overrides: isObj(x.overrides) ? x.overrides : {} });
+}
+const tidyHabit = x => Object.assign({}, x, { name: txtOr(x.name, 'Habit'), doneDates: isObj(x.doneDates) ? x.doneDates : {} });
+const tidyRoutine = x => Object.assign({}, x, { name: txtOr(x.name, 'Routine'), steps: (Array.isArray(x.steps) ? x.steps : []).filter(isObj), start: timeOr(x.start) });
+
+const SDEF = { reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' };
+let SWAS = clone(SDEF); // the settings as they were last saved, so only what changed is written
 async function connect() {
   const C = window.claude;
   if (!C || typeof C.use !== 'function') return setStatus('nodb');
@@ -150,41 +217,46 @@ async function connect() {
   catch (_) { return setStatus('nodb'); }
   renderPreview();
   const timer = setTimeout(() => { if (!S.confirmed) setStatus(S.loaded ? 'stale' : 'slow'); }, 10000);
-  store.tasks.onSnapshot(snap => {
+  S.conAt = Date.now(); setTimeout(keepStorage, 6000);
+  listen(store.tasks, snap => {
     const m = new Map();
     const ev = new Map(); // your own events live beside your tasks, but are kept apart here: they are never ticked or overdue
-    for (const d of snap.docs) { const x = d.data(); if (x) (x.kind === 'event' ? ev : m).set(d.id, Object.assign({}, x, { id: d.id })); }
+    for (const d of snap.docs) { const x = d.data(); if (x) (x.kind === 'event' ? ev : m).set(d.id, Object.assign(tidyTask(x), { id: d.id })); }
     S.tasks = m; S.evs = ev; S.loaded = true;
     if (!snap.metadata.fromCache) { S.confirmed = true; clearTimeout(timer); }
     if (S.confirmed || S.status === 'loading') setStatus(S.confirmed ? 'ready' : S.status);
     scheduleRender();
     if (!S.opened) { S.opened = true; S.wasAfter = afterReview(); maybeReview(true); setTimeout(maybeHabits, 400); setTimeout(checkReminders, 1500); } // "the next time I open the app"
-  }, () => { clearTimeout(timer); setStatus('error'); });
-  store.planner.onSnapshot(snap => {
+  });
+  listen(store.planner, snap => {
     const x = snap.data();
-    if (x && x.settings) { S.settings = Object.assign({ reviewTime: '21:00', focusWork: 25, focusBreak: 5, remindLead: 10, remDay: '09:00', dayStart: '07:00', dayEnd: '23:00' }, x.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
+    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); }
     if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
-  }, () => {});
-  store.habits.onSnapshot(snap => {
+  });
+  listen(store.habits, snap => {
     const m = new Map();
-    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
+    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign(tidyHabit(x), { id: d.id })); }
     S.habits = m; S.habitsLoaded = true; scheduleRender();
     if (S.opened) setTimeout(maybeHabits, 400);
-  }, () => {});
-  store.routines.onSnapshot(snap => {
+  });
+  listen(store.routines, snap => {
     const m = new Map();
-    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign({}, x, { id: d.id })); }
+    for (const d of snap.docs) { const x = d.data(); if (x) m.set(d.id, Object.assign(tidyRoutine(x), { id: d.id })); }
     S.routines = m; scheduleRender(); if (S.sheet === 'routines') renderSheet();
-  }, () => {});
-  store.flog.onSnapshot(snap => { const x = snap.data(); S.flog = x && x.days ? { days: x.days, tags: x.tags || {}, at: x.at || {} } : S.flog; if (S.view === 'focus') scheduleRender(); }, () => {});
-  store.focus.onSnapshot(snap => { // a focus session started on one device shows on the other
+  });
+  listen(store.flog, snap => { const x = snap.data(); if (notHere(snap)) return; S.flog = x && x.days ? { days: x.days, tags: x.tags || {}, at: x.at || {} } : S.flog; S.flogIn = true; focusCatch(); if (S.view === 'focus') scheduleRender(); });
+  listen(store.focus, snap => { // a focus session started on one device shows on the other
     const x = snap.data();
     S.focus = x && x.startedAt ? Object.assign({}, x) : null;
     const st = fstate(S.focus); S.fphase = st ? st.phase : null;
     if (S.view === 'focus') scheduleRender();
-    fUpdate();
-  }, () => {});
-  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid);
+    focusCatch(); fUpdate(); hfLook();
+  });
+  lifeConnect(db, uid); homeConnect(db, uid); sleepConnect(db, uid); plusConnect(db, uid); foodConnect(db, uid); phoneConnect(db, uid); draftsConnect(db, uid); stepsConnect(db, uid);
+}
+function keepStorage() { // ask once for storage the browser won't clear by itself, so changes made offline are safe from the first day
+  const s = navigator.storage; if (!s || !s.persist || lsGet('vasek.keepask')) return;
+  s.persisted().then(on => on || s.persist()).then(() => { try { localStorage.setItem('vasek.keepask', '1'); } catch (_) {} }).catch(() => {});
 }
 const queues = new Map();
 function queue(key, fn) {
@@ -210,27 +282,61 @@ function body(t) {
     ...(t.kind === 'event' ? { kind: 'event' } : {}), ...(t.nq === 'ring' || t.nq === 'wake' ? { nq: t.nq } : {}), ...(t.rw ? { rw: String(t.rw) } : {}), // nq: what a reminder in your sleep hours does
   };
 }
+const sameAs = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// What changed between two versions, as [path, value] pairs. In "ticks and moves by day" each day counts by itself, so two devices ticking the same habit on different days both win.
+function changesIn(was, now) {
+  const L = [];
+  for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    if (k === 'id' || sameAs(was[k], now[k])) continue;
+    if ((k === 'doneDates' || k === 'overrides') && isObj(was[k]) && isObj(now[k])) { for (const d of new Set([...Object.keys(was[k]), ...Object.keys(now[k])])) if (d && !sameAs(was[k][d], now[k][d])) L.push([[k, d], now[k][d]]); }
+    else L.push([[k], now[k]]);
+  }
+  return L;
+}
+const saveDiff = (ref, was, b) => was ? ref.change(changesIn(was, b)) : ref.set(b); // something new is written whole, a change writes only itself
 function putTask(t) {
-  const b = body(t), ev = b.kind === 'event';
+  const b = body(t), ev = b.kind === 'event', was = S.tasks.get(t.id) || S.evs.get(t.id);
   (ev ? S.tasks : S.evs).delete(t.id);
   (ev ? S.evs : S.tasks).set(t.id, Object.assign({}, b, { id: t.id }));
   scheduleRender();
-  if (store.tasks) queue(t.id, () => store.tasks.doc(t.id).set(b));
+  if (store.tasks) queue(t.id, () => saveDiff(store.tasks.doc(t.id), was, b));
+}
+function queueAll(keys, fn) { // one save that waits its turn behind everything already on its way for these
+  const before = Promise.all(keys.map(k => queues.get(k))), p = queue('all', async () => { await before; await fn(); });
+  for (const k of keys) queues.set(k, p);
+}
+// Many tasks at once (Move all, study time): on this device straight away, and saved online together or not at all
+function putTasks(list, gone = []) {
+  const ops = [], at = store.tasks && store.tasks.path + '/';
+  for (const id of gone) { S.tasks.delete(id); S.evs.delete(id); ops.push([at + id, 'delete']); }
+  for (const t of list) { const b = body(t), was = S.tasks.get(t.id); S.tasks.set(t.id, Object.assign({}, b, { id: t.id })); ops.push(was ? [at + t.id, 'change', changesIn(was, b)] : [at + t.id, 'set', b]); }
+  scheduleRender(); if (!store.tasks || !ops.length) return;
+  queueAll([...gone, ...list.map(t => t.id)], async () => { for (let i = 0; i < ops.length; i += 400) await store.db.batch(ops.slice(i, i + 400)); }); // the database takes at most 500 in one go
 }
 function removeTask(id) {
   S.tasks.delete(id); S.evs.delete(id);
   scheduleRender();
   if (store.tasks) queue(id, () => store.tasks.doc(id).delete());
 }
+// Every single value that changed, however deep, so one device never puts back what another has changed since
+function leavesIn(was, now, at) {
+  const L = [];
+  for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    const a = was[k], b = now[k]; if (!k || sameAs(a, b)) continue;
+    if (isObj(b) && (isObj(a) || (a === undefined && Object.keys(b).length))) L.push(...leavesIn(a || {}, b, at.concat(k))); else L.push([at.concat(k), b]);
+  }
+  return L;
+}
 function saveSettings() {
-  if (store.planner) queue('planner', () => store.planner.set({ schema: 1, settings: S.settings }));
+  const now = clone(S.settings), L = leavesIn(SWAS, now, ['settings']); if (!L.length || !store.planner) return;
+  SWAS = now; queue('planner', () => store.planner.put([[['schema'], 1], ...L]));
 }
 function putHabit(x) {
-  const b = { name: x.name || 'Habit', color: okCol(x.color), icon: okIco(x.icon), wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null, ...(hDays(x) ? { days: hDays(x) } : {}),
+  const was = S.habits.get(x.id), b = { name: x.name || 'Habit', color: okCol(x.color), icon: okIco(x.icon), wk: hWk(x) || null, rem: hRem(x).length ? hRem(x) : null, ...(hDays(x) ? { days: hDays(x) } : {}),
     order: x.order || Date.now(), doneDates: x.doneDates || {}, createdAt: x.createdAt || Date.now(), updatedAt: Date.now() };
   S.habits.set(x.id, Object.assign({}, b, { id: x.id }));
   scheduleRender();
-  if (store.habits) queue('h' + x.id, () => store.habits.doc(x.id).set(b));
+  if (store.habits) queue('h' + x.id, () => saveDiff(store.habits.doc(x.id), was, b));
 }
 function removeHabit(id) {
   S.habits.delete(id); scheduleRender();
@@ -284,7 +390,7 @@ function whenLabel(date, week) {
    A deadline is when something is due; the planned day is when you'll do it (Things 3 / Todoist idea).
    Countdowns stay calm: a missed deadline just says "Was due Mon", never red. */
 // A clock time on a day, as milliseconds (V.toDate gives noon, which is right for counting days but not for times)
-function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, Math.floor(min / 60), min % 60).getTime(); }
+function atMin(d, min) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd, 0, min).getTime(); } // by the clock on the wall; below 0 is the evening before
 const dayDiff = (a, b) => Math.round((V.toDate(b) - V.toDate(a)) / 864e5);
 const shortDay = d => { const n = dayDiff(todayStr(), d); return n >= 0 && n < 7 ? V.DAY_SHORT[V.weekday(d)] : V.DAY_SHORT[V.weekday(d)] + ' ' + V.ddmm(d); };
 function dueText(dl) {
@@ -506,7 +612,7 @@ function toggleHabit(id, d, el) {
   const x = clone(x0); x.doneDates = x.doneDates || {};
   const ticking = !x.doneDates[d];
   if (ticking) x.doneDates[d] = true; else delete x.doneDates[d];
-  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 200); } // tick, then slide away
+  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => { const y = clone(S.habits.get(id) || null); if (!y) return; y.doneDates = Object.assign({}, y.doneDates, { [d]: true }); putHabit(y); }, 200); } // tick, then slide away; from the newest copy, in case it changed meanwhile
   else putHabit(x);
 }
 function addHabitNamed(v, o = {}) { // o: { days:[1..7], rem:['07:00'] }
@@ -575,7 +681,6 @@ function fstate(f, now = Date.now()) {
 }
 const mmss = ms => { const s = Math.ceil(ms / 1000); return V.pad(Math.floor(s / 60)) + ':' + V.pad(s % 60); };
 const hm = m => RUON ? (m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '')) : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
-const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
 const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: !NATIVE, /* on the phone the timer runs with the screen off */ focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
 function draft() {
@@ -586,19 +691,27 @@ function draft() {
 }
 function newSession(src, round) {
   const o = FSET(), every = Math.max(2, o.focusEvery || 4), long = src.mode !== 'flow' && round % every === 0;
-  return { label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: long ? o.focusLong : src.brk, mode: src.mode === 'flow' ? 'flow' : 'timer', round, long, startedAt: Date.now(), pausedAt: null };
+  return { label: (src.label || '').trim(), taskId: src.taskId || null, work: src.work, brk: long ? o.focusLong : src.brk, mode: src.mode === 'flow' ? 'flow' : 'timer', round, long, startedAt: Date.now(), began: Date.now(), pausedAt: null };
 }
-// focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } } — one entry per session, so two devices can't count it twice
+// focus log: { days: { "YYYY-MM-DD": { sessionId: minutes } } }: one entry per session, on the day it started, so two devices can't count it twice
 function logFocus(f, mins) {
   if (!f || mins < 1) return;
-  const td = todayStr(), days = clone((S.flog && S.flog.days) || {}), tags = clone((S.flog && S.flog.tags) || {}), at = clone((S.flog && S.flog.at) || {}), sid = f.id || String(f.startedAt);
-  days[td] = Object.assign({}, days[td], { [sid]: Math.round(mins) });
-  for (const k of Object.keys(days)) if (k < V.addDays(td, -1100)) delete days[k]; // about 3 years
-  if (f.label) tags[sid] = f.label.slice(0, 60);
-  at[sid] = f.startedAt; // when it started, for the cat's scarf (scarf.js)
-  for (const k in at) if (at[k] < Date.now() - 35 * 864e5) delete at[k];
-  S.flog = { days, tags, at };
-  if (store.flog) queue('flog', () => store.flog.set({ days, tags, at }));
+  hfDone(f); // which other apps were open (phoneplus.js)
+  const old = flogNow(), now = clone(old), sid = focusId(f), day = focusDay(sid) || V.ymd(new Date(f.began || f.startedAt)), far = V.addDays(todayStr(), -1100);
+  now.days[day] = Object.assign({}, now.days[day], { [sid]: Math.round(mins) });
+  if (f.label) now.tags[sid] = f.label.slice(0, 60);
+  now.at[sid] = f.startedAt; // when it started, for the cat's scarf (scarf.js)
+  for (const k in now.days) if (k < far) { for (const id in now.days[k]) delete now.tags[id]; delete now.days[k]; } // about 3 years, and their labels with them
+  for (const k in now.at) if (now.at[k] < Date.now() - 35 * 864e5) delete now.at[k];
+  S.flog = now; const L = leavesIn(old, now, []); // only this session and what was cleared out: the rest may not have loaded yet
+  if (store.flog && L.length) queue('flog', () => store.flog.put(L));
+}
+const flogNow = () => ({ days: (S.flog && S.flog.days) || {}, tags: (S.flog && S.flog.tags) || {}, at: (S.flog && S.flog.at) || {} });
+const focusId = f => f.id || String(f.startedAt);
+const focusDay = sid => { const D = flogNow().days; return Object.keys(D).find(d => D[d] && D[d][sid] != null) || null; };
+function focusCatch() { // the focus part ended while Dingus was closed: log it now, once
+  const f = S.focus, st = fstate(f); if (!S.flogIn || !st || st.phase === 'work' || f.cut || focusDay(focusId(f))) return;
+  logFocus(f, f.work);
 }
 function focusStats() {
   const td = todayStr(), mon = V.mondayOf(td), D = (S.flog && S.flog.days) || {}, T = (S.flog && S.flog.tags) || {};
@@ -628,7 +741,6 @@ function loopBuf(c, key, secs, fill) {
   }
   return (SBUF[key] = buf);
 }
-const fillWhite = t => { for (let i = 0; i < t.length; i++) t[i] = Math.random() * 2 - 1; };
 const fillPink = t => { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; for (let i = 0; i < t.length; i++) { const w = Math.random() * 2 - 1;
   b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
   t[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; } };
@@ -863,6 +975,7 @@ function focusViewHTML() {
         (!brk && !st.flow ? '<button class="btn" data-act="fo-plus">+5 min</button>' : '') + `${brk ? doneBtn : ''}<button class="btn del" data-act="fo-stop">Stop</button></div>`;
     }
   }
+  h += hfHTML();
   // ambient sound
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
@@ -877,6 +990,7 @@ function focusViewHTML() {
   h += focusPathHTML() + `<div class="fopts"><button class="btn" data-act="fo-opts">Timer settings</button></div>`;
   return h + denHTML() + '</div>' + zenBtn + '</section>';
 }
+const NBLOCK = () => T2('Notifications are blocked. To allow them, click the icon just left of the web address, switch Notifications on, then reload.', 'Уведомления заблокированы. Нажми значок слева от адреса сайта, включи «Уведомления» и обнови страницу.');
 function focusOptsHTML() {
   const o = FSET(), sw = (id, on, label, note) => `<label class="tog"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span></label>`;
   const opt = (vals, cur, fmt) => vals.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${fmt(v)}</option>`).join('');
@@ -887,7 +1001,7 @@ function focusOptsHTML() {
     `<div class="fld"><span class="lb">Daily focus goal</span><select class="sel" id="fs-goal" aria-label="Daily focus goal">${opt([0, 30, 60, 90, 120, 180, 240, 300], o.focusGoal, v => v ? hm(v) : 'No goal')}</select></div>` +
     '<div class="fld">' + sw('fs-auto', o.focusAuto, 'Start the next focus automatically', 'When a break ends, the next session begins by itself.') +
     sw('fs-awake', o.focusAwake, 'Keep the screen on', NATIVE ? 'The timer works with the screen off too. If this is on, phone time apps count the whole session as time on Dingus.' : 'While a session runs and Dingus is open.') +
-    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? 'Notifications are blocked for Dingus in your browser settings.' : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Dingus is open but in the background, e.g. on the laptop.') + '</div>' +
+    sw('fs-notify', o.focusNotify && perm === 'granted', 'Notify me when focus or a break ends', perm === 'denied' ? NBLOCK() : perm === 'unsupported' ? 'This browser can’t show notifications.' : 'Shows when Dingus is open but in the background, e.g. on the laptop.') + '</div>' +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
 }
 // how big the creature is: it starts as a sleepy bean and reaches full size when the focus part ends
@@ -964,23 +1078,23 @@ function focusAct(a, b) {
     S.fphase = 'work'; saveFocus();
   }
   if (a === 'fo-pause' && f) { f.pausedAt = now; saveFocus(); }
-  if (a === 'fo-resume' && f) { audio(); f.startedAt += now - f.pausedAt; f.pausedAt = null; saveFocus(); }
+  if (a === 'fo-resume' && f) { audio(); hfGap(f, now); f.startedAt += now - f.pausedAt; f.pausedAt = null; saveFocus(); }
   if (a === 'fo-plus' && f) { f.work += 5; saveFocus(); toast('5 more minutes'); }
   if (a === 'fo-skip' && f) {
-    const st = fstate(f);
+    const st = fstate(f); hfGap(f, now);
     if (f.mode === 'flow') { // stopwatch → a break sized to the work (Flowtime)
       const mins = Math.max(1 / 60, st.done / 60000);
       f.mode = 'timer'; f.flowed = true; f.work = Math.round(mins * 100) / 100; f.brk = flowBreak(mins); f.startedAt = now - f.work * 60000; f.pausedAt = null;
-      logFocus(f, mins); chime('work');
+      f.cut = 1; logFocus(f, mins); chime('work');
       toast((mins >= 10 ? beastOf(f.id).name + ' moved into your den. ' : '') + `You focused ${hm(Math.round(mins))}. Take ${f.brk} minutes.`); goalCheck();
     } else {
-      if (st.phase === 'work') { logFocus(f, st.done / 60000); goalCheck(); }
+      if (st.phase === 'work') { f.cut = 1; logFocus(f, st.done / 60000); goalCheck(); } // cut short: what was done is logged here, so nothing is left to catch up on
       f.startedAt = now - (st.phase === 'work' ? f.work : f.work + f.brk) * 60000; f.pausedAt = null;
     }
     S.fphase = fstate(f).phase; saveFocus();
   }
   if (a === 'fo-stop' && f) {
-    const st = fstate(f); if (st.phase === 'work') logFocus(f, st.done / 60000);
+    const st = fstate(f); hfGap(f, now); if (st.phase === 'work') logFocus(f, st.done / 60000);
     d.label = f.label; d.taskId = f.taskId; S.focus = null; S.fphase = null; S.zen = false; saveFocus();
   }
   if (a === 'fo-done' && f) { const t = S.tasks.get(f.taskId), td = t && t.repeat ? todayStr() : null; if (t && !isDone(t, td)) toggleDone(t.id, td); toast('Marked done'); }
@@ -1053,15 +1167,6 @@ function monthHTML() {
 }
 
 /* ---------- Year: a heatmap of what got done (TickTick's year view) ---------- */
-function doneByDay() {
-  const out = {}, add = d => { if (d) out[d] = (out[d] || 0) + 1; };
-  for (const t of S.tasks.values()) {
-    if (t.repeat) Object.keys(t.doneDates || {}).forEach(add);
-    else if (t.done) add(t.date || (t.doneAt ? V.ymd(new Date(t.doneAt)) : null));
-  }
-  for (const x of S.habits.values()) Object.keys(x.doneDates || {}).forEach(add);
-  return out;
-}
 function yearHTML() {
   const y = S.year, td = todayStr(), M = yearMetric(S.ymet), D = M.D;
   let total = 0, cnt = 0, best = null;
@@ -1076,7 +1181,6 @@ function yearHTML() {
   }
   return h + '</div><div class="ylegend"><span>Less</span><i class="yd l0"></i><i class="yd l1"></i><i class="yd l2"></i><i class="yd l3"></i><i class="yd l4"></i><span>More</span></div></section>';
 }
-const mseg = v => `<div class="seg mseg" role="group" aria-label="Month or year"><button data-act="mview" data-v="month" aria-pressed="${v === 'month'}">Month</button><button data-act="mview" data-v="year" aria-pressed="${v === 'year'}">Year</button></div>`;
 
 /* ---------- search (TickTick's quick search) ---------- */
 function searchHTML() {
@@ -1143,8 +1247,21 @@ function renderHeader() {
   document.body.classList.toggle('noqa', S.view === 'life' && (S.life === 'gym' || S.life === 'sleep'));
   qaSync(); document.body.classList.toggle('nightmode', !!S.night);
 }
+/* If a page can't be drawn, it says so and the rest of Dingus carries on */
+function brokenHTML(sheet) {
+  return `<div class="card brk"><h2 class="ch">${T2('This page couldn’t be shown', 'Не удалось показать эту страницу')}</h2><p>${T2('Something saved here can’t be read. The other pages still work, and nothing has been deleted.', 'Что-то из сохранённого не читается. Остальные страницы работают, ничего не удалено.')}</p>` +
+    `<div class="row2"><button class="btn pri" data-act="brk-load">${T2('Reload', 'Обновить')}</button><button class="btn" data-act="export-all">${T2('Export all', 'Сохранить копию')}</button>${sheet ? `<button class="btn" data-act="close">${T2('Close', 'Закрыть')}</button>` : ''}</div></div>`;
+}
 function render() {
   if (S.dragging) return;
+  try { draw(); S.broken = false; }
+  catch (e) {
+    if (!S.broken) oopsLog(e, 'drawing ' + S.view + (S.life ? '/' + S.life : '')); S.broken = true;
+    $('#main').innerHTML = `<section class="lv"><div class="lx">${brokenHTML()}</div></section>`;
+    try { renderHeader(); } catch (_) { try { navSync(); } catch (_) {} }
+  }
+}
+function draw() {
   homeFresh();
   renderHeader();
   const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'life' ? (S.life || '') : S.view === 'home' ? '' : S.view === 'year' ? S.year + S.ymet : S.month);
@@ -1307,12 +1424,15 @@ function closeSheet() {
 }
 function renderSheet() {
   const sh = $('#sheet'), top = sh.scrollTop;
-  homeFresh();
-  sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
+  try { homeFresh(); sh.innerHTML = sheetHTML(); }
+  catch (e) { oopsLog(e, 'sheet ' + S.sheet); sh.innerHTML = brokenHTML(true); }
+  sh.scrollTop = top;
+}
+function sheetHTML() {
+  return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? affordSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
-  sh.scrollTop = top;
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (draftsSheet(S.sheet) ?? weatherSheet(S.sheet) ?? stepsSheet(S.sheet) ?? lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? affordSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
 function calHTML(ym, sel, act) {
@@ -1423,7 +1543,7 @@ function saveForm() {
     color: f.color || null, icon: f.icon || null,
     deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
   });
-  putTask(t);
+  putTask(t); if (f.draft) draftSaved(f.draft); // it came from the draft inbox
   const wasQA = f.fromQA;
   closeSheet();
   if (wasQA) clearQA();
@@ -1497,9 +1617,10 @@ S.notified = new Set();
 function checkReminders() {
   const td = todayStr(), nm = nowMin(), lead = S.settings.remindLead;
   if (!S.loaded || lead === -1 || lead == null || NATIVE) return; // the phone app sends real notifications instead
-  for (const o of itemsOn(td)) {
+  const tm = V.addDays(td, 1);
+  for (const [d, o] of itemsOn(td).map(o => [td, o]).concat(lead > 0 && nm + lead >= 1440 ? itemsOn(tm).map(o => [tm, o]) : [])) { // near midnight, tomorrow's first things too
     if (!o.start || o.done) continue;
-    const t0 = V.toMin(o.start), k = o.t.id + '|' + td + '|' + o.start;
+    const t0 = V.toMin(o.start) + (d === tm ? 1440 : 0), k = o.t.id + '|' + d + '|' + o.start;
     const pre = lead > 0 && nm >= t0 - lead && nm < t0, go = nm >= t0 && nm < t0 + 5;
     if (pre && !S.notified.has(k + 'p')) { S.notified.add(k + 'p'); remind(o, 'In ' + (t0 - nm) + ' min'); }
     else if (go && !S.notified.has(k + 'g')) { S.notified.add(k + 'g'); S.notified.add(k + 'p'); remind(o, 'Starting now'); }
@@ -1528,7 +1649,7 @@ const okId = id => typeof id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(
 function readBackup(text) {
   let d; try { d = JSON.parse(text); } catch (_) { return toast("That file isn't a Dingus backup."); }
   if (!d || d.app !== 'vasek' || !(Array.isArray(d.tasks) || isObj(d.docs))) return toast("That file isn't a Dingus backup.");
-  S.imp = d; S.impCode = ''; openSheet('import');
+  S.imp = plain(d); S.impCode = ''; openSheet('import');
 }
 function importHTML() {
   const d = S.imp || {}, when = d.exportedAt ? new Date(d.exportedAt) : null;
@@ -1553,7 +1674,7 @@ async function importGo() {
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
   if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
-  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); const at = (S.flog && S.flog.at) || {}; S.flog = { days, tags, at }; if (store.flog) queue('flog', () => store.flog.set({ days, tags, at })); }
+  if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); const at = (S.flog && S.flog.at) || {}; S.flog = { days, tags, at }; if (store.flog) mergeTo(store.flog, 'flog', { days, tags, at }); }
   lifeImport(d.life);
   if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {}, cd: d.me.cd || {} });
   S.imp = null; scheduleRender();
@@ -1707,7 +1828,6 @@ document.addEventListener('click', e => {
     }
     case 'jump': go(S.view, todayStr()); break;
     case 'openday': go('day', b.dataset.d); break;
-    case 'mview': if (v === 'year') go('year', (S.month || todayStr()) + '-01'); else { S.month = S.view === 'year' ? (S.year === +todayStr().slice(0, 4) ? todayStr().slice(0, 7) : S.year + '-01') : S.month; S.view = 'month'; render(); } break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
@@ -1783,7 +1903,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !scarfAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!draftsAct(act, b) && !weatherAct(act, b) && !stepsAct(act) && !lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !runwayAct(act, b) && !riseAct(act, v) && !scarfAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1802,7 +1922,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
+  if (draftsInput(t) || weatherInput(t) || lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -1813,7 +1933,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (draftsChange(t) || stepsChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -1823,7 +1943,7 @@ document.addEventListener('change', e => {
   if (t.id === 'fs-auto' || t.id === 'fs-awake') { S.settings[t.id === 'fs-auto' ? 'focusAuto' : 'focusAwake'] = t.checked; saveSettings(); wakeSync(); return; }
   if (t.id === 'fs-notify') {
     if (t.checked && 'Notification' in window && Notification.permission !== 'granted') {
-      Notification.requestPermission().then(p => { S.settings.focusNotify = p === 'granted'; saveSettings(); renderSheet(); if (p !== 'granted') toast('Notifications weren’t allowed'); });
+      Notification.requestPermission().then(p => { S.settings.focusNotify = p === 'granted'; saveSettings(); renderSheet(); if (p !== 'granted') toast(p === 'denied' ? NBLOCK() : 'Notifications weren’t allowed', p === 'denied' ? () => {} : null, 'OK'); });
     } else { S.settings.focusNotify = t.checked; saveSettings(); }
     return;
   }
@@ -1981,7 +2101,7 @@ function tick() {
   // a new minute since the page was drawn: redraw it, so every time and countdown on it is right
   if (TIMEVIEWS.includes(S.view) && Math.floor(Date.now() / 60000) !== Math.floor((S.drawnAt || 0) / 60000) && calmForRedraw()) render();
   if (typeof arcTick === 'function') arcTick();
-  lifeDaily(); homeTick();
+  lifeDaily();
   const after = afterReview();
   if (after && S.wasAfter === false) S.reviewDue = true; // just passed the review time
   S.wasAfter = after;
@@ -2044,7 +2164,7 @@ boot();
 (function freshen() {
   const want = '__BUILD__'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
-  if (have === want) return;
+  if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
   const sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))) : Promise.resolve();
   const cs = window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve();
@@ -2052,7 +2172,7 @@ boot();
 })();
 
 /* ---------- start ---------- */
-// Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week, ?a=spend, ?a=shop
+// Long-press the app icon on Android for these (manifest "shortcuts"): ?a=add, ?a=focus, ?a=week, ?a=spend, ?a=shop, ?a=inbox, ?a=weather
 // Sharing a link or text to Dingus from another app arrives as ?st=title&sx=text&su=link (manifest "share_target")
 const QS = (() => { try { return new URLSearchParams(location.search); } catch (_) { return new URLSearchParams(); } })();
 const LAUNCH = QS.get('a'), SHARED = (QS.get('st') || QS.get('sx') || QS.get('su')) ? { title: QS.get('st') || '', text: QS.get('sx') || '', url: QS.get('su') || '' } : null;
@@ -2065,13 +2185,15 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if
 document.addEventListener('focusout', e => { if (e.target.id === 'h-inline' && !e.target.value.trim()) setTimeout(() => { if (S.hAdd && !(document.activeElement && document.activeElement.id === 'h-inline')) { S.hAdd = false; render(); } }, 200); });
 function startApp() { // called at the very end, once every part of Dingus is defined
   render();
-  setStatus('loading');
-  connect();
+  try { setStatus('loading'); } catch (e) { oopsLog(e, 'start'); }
+  connect().catch(e => { oopsLog(e, 'connecting'); setStatus('error'); });
   const later = f => setTimeout(f, document.getElementById('boot') ? 2500 : 50);
   if (LAUNCH === 'focus') go('focus');
   else if (LAUNCH === 'week') go('week', todayStr());
   else if (LAUNCH === 'add') later(() => openAdd());
   else if (LAUNCH === 'spend') { lifeGo('money'); later(() => lifeAct('m-new')); }
   else if (LAUNCH === 'shop') { lifeGo('shop'); later(() => { const el = $('#qain'); if (el) el.focus(); }); }
+  else if (LAUNCH === 'inbox') later(() => openSheet('drafts'));
+  else if (LAUNCH === 'weather') later(() => openSheet('wx'));
   lifeShared(); sleepStart(); copyWeekly();
 }
