@@ -3,6 +3,8 @@
 Dingus (called Vasek until December 2026) is a personal all-in-one planner: tasks and calendar, habits, focus timer, money, shopping, gym and sleep with alarms.
 It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an Android app that loads the same website.
 
+New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md` and `docs/THREAT_MODEL.md` in the repo root.
+
 ## Where things are
 
 | Folder | What it is |
@@ -23,7 +25,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
