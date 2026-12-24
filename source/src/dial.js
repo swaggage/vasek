@@ -235,11 +235,18 @@ function arcTick() {
   if (card && card.dataset.ph !== energyNow(D.E).k && !S.sheet && !S.dragging && !S.adding) return render();
   for (const f of L) dialRedraw(f, D);
 }
+// The sun or moon glides to its new place with a transform, so nothing is laid out again on the way
+function orbMove(f, orb, left, top) {
+  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)], w = f.clientWidth, h = f.clientHeight;
+  orb.style.left = left; orb.style.top = top;
+  if (DLG || reduceMo() || !w || (a[0] === b[0] && a[1] === b[1])) return;
+  orb.animate([{ transform: `translate(${(a[0] - b[0]) / 100 * w}px,${(a[1] - b[1]) / 100 * h}px)` }, { transform: 'none' }], { duration: 600, easing: EASE.out });
+}
 function dialRedraw(f, D, plan) {
   const id = f.dataset.dl, o = { id, grab: f.classList.contains('grab'), night: id === 'n', plan }, orb = f.querySelector('.aorb'), tmp = document.createElement('div'); tmp.innerHTML = dialIn(D, o);
   f.dataset.m = D.n; f.querySelector('.dl-svg').replaceWith(tmp.querySelector('.dl-svg'));
   const c = f.querySelector('.dl-c'), c2 = tmp.querySelector('.dl-c'); if (!c.querySelector('.nap') || plan || !c2.querySelector('.nap')) c.replaceWith(c2); else { const b = c.querySelector('b'), s = c.querySelector('small'); if (b) b.textContent = c2.querySelector('b').textContent; if (s) s.innerHTML = c2.querySelector('small').innerHTML; } // the sleepers carry on breathing
-  const o2 = tmp.querySelector('.aorb'); orb.style.left = o2.style.left; orb.style.top = o2.style.top; orb.classList.toggle('moon', o2.classList.contains('moon'));
+  const o2 = tmp.querySelector('.aorb'); orbMove(f, orb, o2.style.left, o2.style.top); orb.classList.toggle('moon', o2.classList.contains('moon'));
   if (o.grab) { const h = document.createElement('div'); h.innerHTML = dialHandles(D); for (const x of h.children) { const y = f.querySelector('.dl-h.' + x.dataset.k); y.style.cssText = x.style.cssText; y.setAttribute('aria-valuenow', x.getAttribute('aria-valuenow')); y.setAttribute('aria-valuetext', x.getAttribute('aria-valuetext')); } }
 }
 

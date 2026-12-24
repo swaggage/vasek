@@ -10,6 +10,7 @@
      start-up sun flies into the Day Dial, the bottom bar's highlight springs between tabs. All of it stops when
      the phone is set to reduce motion.
    ===================================================================================================== */
+const EASE = { out: 'cubic-bezier(.23,1,.32,1)', drawer: 'cubic-bezier(.32,.72,0,1)' }; // the same curves as --eo and --ed in style.css
 const reduceMo = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const gss = (x, mu, s) => Math.exp(-((x - mu) ** 2) / (2 * s * s));
 const SKYC = { dawn: '#FF9A4D', day: '#FFC23D', dusk: '#FF6F8E', night: '#8F9BFF' };
@@ -72,10 +73,11 @@ const HAPT = { purr: [5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5], tick: 12, li
 const vib = k => { try { if (navigator.vibrate) navigator.vibrate(HAPT[k] || 10); } catch (_) {} };
 function haptic(k = 'tick') { if (typeof NATIVE !== 'undefined' && NATIVE) nat('haptic', { kind: k }).catch(() => vib(k)); else vib(k); }
 
+// an everyday tick gets one soft ring; the shower of dots is kept for a held habit, a reached goal and finishing the day
 function burst(x, y, c, big) {
   if (reduceMo()) return;
   const L = document.createElement('div'); L.className = 'burst' + (big ? ' big' : ''); L.style.cssText = `left:${x}px;top:${y}px;--c:${c || 'var(--acc)'}`;
-  const n = big ? 26 : 14; L.innerHTML = '<b></b>' + (big ? '<b class="b2"></b>' : '') + '<i></i>'.repeat(n); document.body.appendChild(L);
+  const n = big ? 26 : 0; L.innerHTML = '<b></b>' + (big ? '<b class="b2"></b>' : '') + '<i></i>'.repeat(n); document.body.appendChild(L);
   [...L.querySelectorAll('i')].forEach((d, i) => {
     const a = i / n * Math.PI * 2 + Math.random() * .35, r = (big ? 40 : 24) + Math.random() * (big ? 46 : 26), s = (big ? .8 : .55) + Math.random() * .8, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
     if (i % 3 === 1) d.className = 'alt';
@@ -149,8 +151,8 @@ function tabInd() {
   ind.style.opacity = '1';
   if (TABI != null && TABI !== x && !reduceMo() && ind.animate) {
     const mid = (TABI + x) / 2;
-    ind.animate([{ transform: `translateX(${TABI}px)` }, { transform: `translateX(${mid}px) scaleX(1.55)`, offset: .45 }, { transform: `translateX(${x}px)` }],
-      { duration: 460, easing: 'linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.061,1.085 24.7%,1.088,1.078 30.4%,1.022 38.1%,.998 43.4%,.991 48%,1)' });
+    ind.animate([{ transform: `translateX(${TABI}px)` }, { transform: `translateX(${mid}px) scaleX(1.18)`, offset: .45 }, { transform: `translateX(${x}px)` }],
+      { duration: 220, easing: EASE.out });
   }
   ind.style.transform = `translateX(${x}px)`; TABI = x;
 }

@@ -59,11 +59,12 @@ const HOLDMS = 650;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.hb[data-act=habit]');
   if (!b || b.classList.contains('on') || b.disabled || (e.button && e.button !== 0)) return;
-  HOLD = { b, x: e.clientX, y: e.clientY, t0: performance.now(), fired: 0, raf: 0 };
+  const c = b.querySelector('.cap') || b;
+  HOLD = { b, c, x: e.clientX, y: e.clientY, t0: performance.now(), fired: 0, raf: 0 };
   b.classList.add('charging'); sfxCharge(true);
   const step = () => {
     if (!HOLD || HOLD.b !== b || HOLD.fired) return;
-    const p = Math.min(1, (performance.now() - HOLD.t0) / HOLDMS); b.style.setProperty('--ch', p.toFixed(3));
+    const p = Math.min(1, (performance.now() - HOLD.t0) / HOLDMS); c.style.setProperty('--ch', p.toFixed(3));
     if (p >= 1) holdFire(); else HOLD.raf = requestAnimationFrame(step);
   };
   HOLD.raf = requestAnimationFrame(step);
@@ -74,7 +75,7 @@ document.addEventListener('pointercancel', () => holdEnd(), true);
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.hb')) e.preventDefault(); }, true);
 function holdEnd() {
   if (!HOLD) return;
-  cancelAnimationFrame(HOLD.raf); HOLD.b.classList.remove('charging'); HOLD.b.style.removeProperty('--ch'); sfxCharge(false);
+  cancelAnimationFrame(HOLD.raf); HOLD.b.classList.remove('charging'); HOLD.c.style.removeProperty('--ch'); sfxCharge(false);
   if (!HOLD.fired) HOLD = null;
 }
 function holdFire() {
@@ -93,7 +94,7 @@ const ROLLV = new Map();
 const ROLLSEL = '.gl>b.num, .ht-n, .mh-n, .cdr>b.num, .hst>b.num';
 const hasDigit = s => /\d/.test(s);
 const numOf = s => { const x = parseFloat(String(s).replace(/[^\d.-]/g, '')); return isNaN(x) ? 0 : x; };
-function rollAnim(el, a, b, dur = 620, ago = 0) {
+function rollAnim(el, a, b, dur = 300, ago = 0) {
   if (reduceMo() || !el.isConnected || !hasDigit(a) || !hasDigit(b)) { el.textContent = b; return; }
   const n = Math.max(a.length, b.length), A = a.padStart(n, ' '), B = b.padStart(n, ' '), up = numOf(b) >= numOf(a);
   let h = '', k = 0;
@@ -101,10 +102,10 @@ function rollAnim(el, a, b, dur = 620, ago = 0) {
     const x = A[i], y = B[i];
     if (x === y) { h += y === ' ' ? '' : esc(y); continue; }
     const top = up ? x : y, bot = up ? y : x;
-    h += `<span class="rd"><span class="rd-w">${y === ' ' ? '' : esc(y)}</span><span class="rd-c${up ? '' : ' dn'}" style="animation-duration:${dur}ms;animation-delay:${(k++) * 40 - ago}ms"><span>${top === ' ' ? '&nbsp;' : esc(top)}</span><span>${bot === ' ' ? '&nbsp;' : esc(bot)}</span></span></span>`;
+    h += `<span class="rd"><span class="rd-w">${y === ' ' ? '' : esc(y)}</span><span class="rd-c${up ? '' : ' dn'}" style="animation-duration:${dur}ms;animation-delay:${(k++) * 20 - ago}ms"><span>${top === ' ' ? '&nbsp;' : esc(top)}</span><span>${bot === ' ' ? '&nbsp;' : esc(bot)}</span></span></span>`;
   }
   el.dataset.rv = b; el.innerHTML = h;
-  setTimeout(() => { if (el.isConnected && el.dataset.rv === b) el.textContent = b; }, Math.max(0, dur + k * 40 + 60 - ago));
+  setTimeout(() => { if (el.isConnected && el.dataset.rv === b) el.textContent = b; }, Math.max(0, dur + k * 20 + 60 - ago));
 }
 function rollTo(el, v, dur) { // for numbers that update in place (the focus timer)
   if (!el) return;
@@ -122,7 +123,7 @@ function rollAfter() { // after a redraw: any number that changed since it was l
     ROLLV.set(key, v);
     if (old != null && old !== v) { ROLLA.set(key, { a: old, b: v, t0: now }); rollAnim(el, old, v); return; }
     const r = ROLLA.get(key);
-    if (r && r.b === v && now - r.t0 < 750) rollAnim(el, r.a, v, 620, now - r.t0); else if (r) ROLLA.delete(key);
+    if (r && r.b === v && now - r.t0 < 420) rollAnim(el, r.a, v, 300, now - r.t0); else if (r) ROLLA.delete(key);
   });
 }
 

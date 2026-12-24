@@ -852,7 +852,7 @@ function toggleHabit(id, d, el) {
   const x = clone(x0); x.doneDates = x.doneDates || {};
   const ticking = !x.doneDates[d];
   if (ticking) x.doneDates[d] = true; else delete x.doneDates[d];
-  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 420); } // tick, then slide away
+  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 200); } // tick, then slide away
   else putHabit(x);
 }
 function addHabitNamed(v, o = {}) { // o: { days:[1..7], rem:['07:00'] }
@@ -1214,7 +1214,7 @@ function focusViewHTML() {
   h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
   h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? 'session' : 'sessions'} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
-  if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="width:${pct}%"></i></div></div>`;
+  if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="transform:scaleX(${pct / 100})"></i></div></div>`;
   const mx = Math.max(30, ...s.days.map(x => x.m)), td = todayStr();
   h += `<div class="fweek"><div class="fw-b">${s.days.map(x => `<div class="fwd${x.d === td ? ' td' : ''}${x.d > td ? ' fut' : ''}" title="${V.fmtDay(x.d)}: ${hm(x.m)}"><i style="height:${Math.round(x.m / mx * 100)}%"></i><span>${V.DAY_SHORT[V.weekday(x.d)][0]}</span></div>`).join('')}</div>` +
     (s.by.length ? `<div class="fw-t">${s.by.map(([k, m]) => `<span><b>${esc(k)}</b> ${hm(m)}</span>`).join('')}</div>` : '') + '</div>';
@@ -1262,7 +1262,7 @@ function fUpdate() {
   }
   if (st && onView && st.phase !== 'done') {
     const tm = $('#ftime'), rg = $('#fring');
-    if (tm) rollTo(tm, mmss(st.flow ? st.done : st.left), 360);
+    if (tm) rollTo(tm, mmss(st.flow ? st.done : st.left), 300);
     if (rg) { rg.setAttribute('stroke-dashoffset', (100 * (1 - (st.flow ? (st.done % LAP) / LAP : st.left / st.total))).toFixed(2)); if (rg.classList.contains('go') === !!f.pausedAt) { rg.classList.toggle('go', !f.pausedAt); rg.setAttribute('d', wavePath(0, f.pausedAt ? 0 : WAVE.amp)); } }
     const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.style.setProperty('--k', knitK(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
@@ -1636,13 +1636,14 @@ function newTask(fields) {
 
 /* ---------- sheets ---------- */
 function openSheet(kind) {
-  S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
+  sheetHi(); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
   if (kind === 'form' && F && !F.title) setTimeout(() => { const el = $('#f-title'); if (el) el.focus(); }, 60);
+  if (kind === 'form') SHF0 = JSON.stringify(F);
 }
 function closeSheet() {
   const was = S.sheet;
   S.sheet = null; F = null; R = null; S.rvPick = null; lifeClose(was);
-  $('#scrim').hidden = true; $('#sheet').innerHTML = '';
+  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = '';
   fUpdate();
   if (was !== 'review') setTimeout(maybeReview, 300);
   setTimeout(maybeHabits, 350);
@@ -2384,7 +2385,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241324'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241430'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3070,7 +3071,7 @@ function gymHomeHTML() {
 function liveHTML() {
   const L = S.glive, now = Date.now();
   let h = `<div class="glh"><input id="g-name" class="gname" value="${esc(L.n)}" maxlength="40" aria-label="Workout name"><span class="gel num" id="g-el">${mmss(now - L.s)}</span><button class="btn pri" data-act="g-finish">Finish</button></div>`;
-  h += `<div class="grest${L.re && L.re > now ? '' : ' off'}" id="g-restbar"><span class="gr-l">Rest</span><b class="num" id="g-rest">${L.re ? mmss(Math.max(0, L.re - now)) : ''}</b><span class="sp"></span><i class="gr-bar"><i id="g-restp" style="width:${L.re ? Math.max(0, Math.min(100, (L.re - now) / 10 / Math.max(1, L.rt))) : 0}%"></i></i>` +
+  h += `<div class="grest${L.re && L.re > now ? '' : ' off'}" id="g-restbar"><span class="gr-l">Rest</span><b class="num" id="g-rest">${L.re ? mmss(Math.max(0, L.re - now)) : ''}</b><span class="sp"></span><i class="gr-bar"><i id="g-restp" style="transform:scaleX(${L.re ? Math.max(0, Math.min(1, (L.re - now) / 1000 / Math.max(1, L.rt))) : 0})"></i></i>` +
     `<button class="pill" data-act="g-rest" data-v="-15">−15s</button><button class="pill" data-act="g-rest" data-v="15">+15s</button><button class="pill" data-act="g-rest" data-v="skip">Skip</button></div>`;
   L.ex.forEach((e, i) => {
     const D = exDef(e.x), pv = prevSets(e.x), bw = D.k === 'b';
@@ -3112,7 +3113,7 @@ function gymTick() {
   if (L.re) {
     const left = L.re - now, r = $('#g-rest'), pb = $('#g-restp'), bar = $('#g-restbar');
     if (r) r.textContent = mmss(Math.max(0, left));
-    if (pb) pb.style.width = Math.max(0, Math.min(100, left / 10 / Math.max(1, L.rt))) + '%';
+    if (pb) pb.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 1000 / Math.max(1, L.rt)))})`;
     if (bar) bar.classList.toggle('off', left <= 0);
     if (left <= 0) {
       L.re = null; saveLive(true);
@@ -6824,6 +6825,7 @@ try { if (localStorage.getItem('vasek.lang') === 'ru') ruApply(true); } catch (_
      start-up sun flies into the Day Dial, the bottom bar's highlight springs between tabs. All of it stops when
      the phone is set to reduce motion.
    ===================================================================================================== */
+const EASE = { out: 'cubic-bezier(.23,1,.32,1)', drawer: 'cubic-bezier(.32,.72,0,1)' }; // the same curves as --eo and --ed in style.css
 const reduceMo = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const gss = (x, mu, s) => Math.exp(-((x - mu) ** 2) / (2 * s * s));
 const SKYC = { dawn: '#FF9A4D', day: '#FFC23D', dusk: '#FF6F8E', night: '#8F9BFF' };
@@ -6886,10 +6888,11 @@ const HAPT = { purr: [5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5, 35, 5], tick: 12, li
 const vib = k => { try { if (navigator.vibrate) navigator.vibrate(HAPT[k] || 10); } catch (_) {} };
 function haptic(k = 'tick') { if (typeof NATIVE !== 'undefined' && NATIVE) nat('haptic', { kind: k }).catch(() => vib(k)); else vib(k); }
 
+// an everyday tick gets one soft ring; the shower of dots is kept for a held habit, a reached goal and finishing the day
 function burst(x, y, c, big) {
   if (reduceMo()) return;
   const L = document.createElement('div'); L.className = 'burst' + (big ? ' big' : ''); L.style.cssText = `left:${x}px;top:${y}px;--c:${c || 'var(--acc)'}`;
-  const n = big ? 26 : 14; L.innerHTML = '<b></b>' + (big ? '<b class="b2"></b>' : '') + '<i></i>'.repeat(n); document.body.appendChild(L);
+  const n = big ? 26 : 0; L.innerHTML = '<b></b>' + (big ? '<b class="b2"></b>' : '') + '<i></i>'.repeat(n); document.body.appendChild(L);
   [...L.querySelectorAll('i')].forEach((d, i) => {
     const a = i / n * Math.PI * 2 + Math.random() * .35, r = (big ? 40 : 24) + Math.random() * (big ? 46 : 26), s = (big ? .8 : .55) + Math.random() * .8, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
     if (i % 3 === 1) d.className = 'alt';
@@ -6963,8 +6966,8 @@ function tabInd() {
   ind.style.opacity = '1';
   if (TABI != null && TABI !== x && !reduceMo() && ind.animate) {
     const mid = (TABI + x) / 2;
-    ind.animate([{ transform: `translateX(${TABI}px)` }, { transform: `translateX(${mid}px) scaleX(1.55)`, offset: .45 }, { transform: `translateX(${x}px)` }],
-      { duration: 460, easing: 'linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.061,1.085 24.7%,1.088,1.078 30.4%,1.022 38.1%,.998 43.4%,.991 48%,1)' });
+    ind.animate([{ transform: `translateX(${TABI}px)` }, { transform: `translateX(${mid}px) scaleX(1.18)`, offset: .45 }, { transform: `translateX(${x}px)` }],
+      { duration: 220, easing: EASE.out });
   }
   ind.style.transform = `translateX(${x}px)`; TABI = x;
 }
@@ -7043,11 +7046,12 @@ const HOLDMS = 650;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.hb[data-act=habit]');
   if (!b || b.classList.contains('on') || b.disabled || (e.button && e.button !== 0)) return;
-  HOLD = { b, x: e.clientX, y: e.clientY, t0: performance.now(), fired: 0, raf: 0 };
+  const c = b.querySelector('.cap') || b;
+  HOLD = { b, c, x: e.clientX, y: e.clientY, t0: performance.now(), fired: 0, raf: 0 };
   b.classList.add('charging'); sfxCharge(true);
   const step = () => {
     if (!HOLD || HOLD.b !== b || HOLD.fired) return;
-    const p = Math.min(1, (performance.now() - HOLD.t0) / HOLDMS); b.style.setProperty('--ch', p.toFixed(3));
+    const p = Math.min(1, (performance.now() - HOLD.t0) / HOLDMS); c.style.setProperty('--ch', p.toFixed(3));
     if (p >= 1) holdFire(); else HOLD.raf = requestAnimationFrame(step);
   };
   HOLD.raf = requestAnimationFrame(step);
@@ -7058,7 +7062,7 @@ document.addEventListener('pointercancel', () => holdEnd(), true);
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.hb')) e.preventDefault(); }, true);
 function holdEnd() {
   if (!HOLD) return;
-  cancelAnimationFrame(HOLD.raf); HOLD.b.classList.remove('charging'); HOLD.b.style.removeProperty('--ch'); sfxCharge(false);
+  cancelAnimationFrame(HOLD.raf); HOLD.b.classList.remove('charging'); HOLD.c.style.removeProperty('--ch'); sfxCharge(false);
   if (!HOLD.fired) HOLD = null;
 }
 function holdFire() {
@@ -7077,7 +7081,7 @@ const ROLLV = new Map();
 const ROLLSEL = '.gl>b.num, .ht-n, .mh-n, .cdr>b.num, .hst>b.num';
 const hasDigit = s => /\d/.test(s);
 const numOf = s => { const x = parseFloat(String(s).replace(/[^\d.-]/g, '')); return isNaN(x) ? 0 : x; };
-function rollAnim(el, a, b, dur = 620, ago = 0) {
+function rollAnim(el, a, b, dur = 300, ago = 0) {
   if (reduceMo() || !el.isConnected || !hasDigit(a) || !hasDigit(b)) { el.textContent = b; return; }
   const n = Math.max(a.length, b.length), A = a.padStart(n, ' '), B = b.padStart(n, ' '), up = numOf(b) >= numOf(a);
   let h = '', k = 0;
@@ -7085,10 +7089,10 @@ function rollAnim(el, a, b, dur = 620, ago = 0) {
     const x = A[i], y = B[i];
     if (x === y) { h += y === ' ' ? '' : esc(y); continue; }
     const top = up ? x : y, bot = up ? y : x;
-    h += `<span class="rd"><span class="rd-w">${y === ' ' ? '' : esc(y)}</span><span class="rd-c${up ? '' : ' dn'}" style="animation-duration:${dur}ms;animation-delay:${(k++) * 40 - ago}ms"><span>${top === ' ' ? '&nbsp;' : esc(top)}</span><span>${bot === ' ' ? '&nbsp;' : esc(bot)}</span></span></span>`;
+    h += `<span class="rd"><span class="rd-w">${y === ' ' ? '' : esc(y)}</span><span class="rd-c${up ? '' : ' dn'}" style="animation-duration:${dur}ms;animation-delay:${(k++) * 20 - ago}ms"><span>${top === ' ' ? '&nbsp;' : esc(top)}</span><span>${bot === ' ' ? '&nbsp;' : esc(bot)}</span></span></span>`;
   }
   el.dataset.rv = b; el.innerHTML = h;
-  setTimeout(() => { if (el.isConnected && el.dataset.rv === b) el.textContent = b; }, Math.max(0, dur + k * 40 + 60 - ago));
+  setTimeout(() => { if (el.isConnected && el.dataset.rv === b) el.textContent = b; }, Math.max(0, dur + k * 20 + 60 - ago));
 }
 function rollTo(el, v, dur) { // for numbers that update in place (the focus timer)
   if (!el) return;
@@ -7106,7 +7110,7 @@ function rollAfter() { // after a redraw: any number that changed since it was l
     ROLLV.set(key, v);
     if (old != null && old !== v) { ROLLA.set(key, { a: old, b: v, t0: now }); rollAnim(el, old, v); return; }
     const r = ROLLA.get(key);
-    if (r && r.b === v && now - r.t0 < 750) rollAnim(el, r.a, v, 620, now - r.t0); else if (r) ROLLA.delete(key);
+    if (r && r.b === v && now - r.t0 < 420) rollAnim(el, r.a, v, 300, now - r.t0); else if (r) ROLLA.delete(key);
   });
 }
 
@@ -7441,6 +7445,76 @@ function fitText() {
 }
 
 /* =====================================================================================================
+   Sheets (the panels that come up from the bottom): they slide away when closed, and can be pulled down.
+   The real sheet empties at once, as before, so nothing waits for the animation: what slides away is a copy that
+   can't be touched. Opening another sheet in the middle of it just works.
+   ===================================================================================================== */
+let SHDRAG = null;
+function sheetGone() { document.querySelectorAll('.scrim.bye').forEach(e => e.remove()); } // for anything private: no copy left on the way out
+function sheetHi() { sheetGone(); shReset(); }
+function shReset() { SHDRAG = null; const s = $('#sheet'), c = $('#scrim'); s.style.transform = s.style.animation = c.style.background = c.style.animation = ''; }
+function sheetBye() { // called just before the sheet is hidden and emptied
+  const c = $('#scrim'), s = $('#sheet'); if (c.hidden || !s.firstChild || !c.animate) return shReset();
+  const at = getComputedStyle(s), from = at.transform === 'none' ? 'translateY(0)' : at.transform, op = at.opacity, top = s.scrollTop, bg = getComputedStyle(c).backgroundColor;
+  sheetGone();
+  const c2 = c.cloneNode(false), s2 = s.cloneNode(false);
+  s2.append(...s.childNodes); s2.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  for (const e of [c2, s2]) for (const a of ['id', 'role', 'aria-modal', 'aria-labelledby']) e.removeAttribute(a);
+  c2.className = 'scrim bye'; c2.setAttribute('aria-hidden', 'true'); c2.inert = true; c2.style.background = bg; s2.style.transform = s2.style.animation = '';
+  c2.append(s2); c.after(c2); s2.scrollTop = top; shReset();
+  const o = { duration: 200, easing: EASE.out, fill: 'forwards' };
+  if (reduceMo() || isWide()) s2.animate([{ opacity: op, transform: reduceMo() ? 'none' : from }, { opacity: 0, transform: reduceMo() ? 'none' : 'scale(.97)' }], Object.assign(o, { duration: 140 }));
+  else s2.animate([{ transform: from }, { transform: 'translateY(100%)' }], o);
+  const end = c2.animate([{ backgroundColor: bg }, { backgroundColor: 'transparent' }], o);
+  end.finished.then(() => c2.remove(), () => c2.remove());
+}
+/* ---------- pull a sheet down to close it (phone) ----------
+   Only from the top of the sheet, so scrolling inside it still scrolls. A quick flick or a long pull closes it, and
+   anything less springs back. A task you're changing isn't thrown away: the message offers it back. */
+const SHKEEP = 'input,select,textarea,[contenteditable],.dl-fig.grab,[data-drag],.rz';
+function shDown(e) {
+  if (!S.sheet || isWide() || e.touches.length > 1) { if (SHDRAG && SHDRAG.on) shLet(true); SHDRAG = null; return; }
+  const t = e.touches[0], box = e.target.closest && e.target.closest('#sheet'); if (!box || e.target.closest(SHKEEP)) return;
+  for (let p = e.target; p && p !== box; p = p.parentElement) if (p.scrollTop > 0) return; // a list inside it is scrolled
+  SHDRAG = { x: t.clientX, y: t.clientY, on: false, dy: 0, tr: [] };
+}
+function shMove(e) {
+  const G = SHDRAG; if (!G) return;
+  const t = e.touches[0], s = $('#sheet'), dx = t.clientX - G.x, dy = t.clientY - G.y;
+  if (!G.on) {
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) || dy < -4 || s.scrollTop > 0) { SHDRAG = null; return; }
+    if (dy < 6) return;
+    if (!e.cancelable) { SHDRAG = null; return; }
+    G.on = true; G.y = t.clientY; G.h = s.offsetHeight; s.style.animation = 'none'; $('#scrim').style.animation = 'none';
+    if (document.activeElement && s.contains(document.activeElement)) document.activeElement.blur();
+  }
+  e.preventDefault();
+  const d = t.clientY - G.y; G.dy = d < 0 ? d * 0.12 : d; // pushing up only gives a little
+  G.tr.push([e.timeStamp, t.clientY]); while (G.tr.length > 2 && e.timeStamp - G.tr[0][0] > 90) G.tr.shift();
+  s.style.transform = `translateY(${G.dy}px)`;
+  $('#scrim').style.background = `rgba(10,3,6,${(0.62 * (1 - Math.max(0, Math.min(1, G.dy / G.h)))).toFixed(3)})`;
+}
+function shLet(cancel, at) {
+  const G = SHDRAG; SHDRAG = null; if (!G || !G.on) return;
+  S.noClick = Date.now() + 350;
+  const a = G.tr[0], z = G.tr[G.tr.length - 1], v = a && z && z[0] > a[0] && !(at - z[0] > 100) ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // px per ms over the last moment; a finger that stopped first wasn't flicking
+  if (!cancel && ((v > 0.11 && G.dy > 24) || (G.dy > G.h * 0.35 && v > -0.05))) return shClose();
+  const s = $('#sheet'), c = $('#scrim'), from = s.style.transform, bg = c.style.background;
+  s.style.transform = c.style.background = ''; if (reduceMo() || !s.animate) return;
+  s.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE.drawer }); c.animate([{ background: bg }, {}], { duration: 200 });
+}
+function shClose() {
+  haptic('light');
+  if (S.sheet !== 'form' || !F) return closeSheet();
+  const keep = F, was = JSON.stringify(F); closeSheet();
+  if (SHF0 !== was) toast(T2('Closed without saving', 'Закрыто без сохранения'), () => { F = keep; openSheet('form'); SHF0 = null; }, T2('Go back', 'Вернуться'));
+}
+let SHF0 = null; // the task form as it was when it opened, to know if anything was changed
+document.addEventListener('touchstart', shDown, { passive: true });
+document.addEventListener('touchmove', shMove, { passive: false });
+document.addEventListener('touchend', e => shLet(false, e.timeStamp)); document.addEventListener('touchcancel', () => shLet(true));
+
+/* =====================================================================================================
    Round 13: swipe a task to replan it, the companion's coins and shop, the cat as the loading screen,
    subscriptions spotted from card payments, and phone time.
    ===================================================================================================== */
@@ -7471,12 +7545,13 @@ function swTray(r) {
 }
 function swSet(r, rv, anim) {
   r.classList.toggle('swa', !!anim);
-  r.style.setProperty('--rv', rv + 'px');
+  r.dataset.rv = rv;
+  for (const c of r.children) if (c.classList.contains('swx')) c.style.clipPath = `inset(0 0 0 calc(100% - ${rv}px) round 14px)`; else c.style.transform = rv || anim ? `translateX(${-rv}px)` : '';
 }
 function swClose(r) {
   r = r || document.querySelector('main .row.sw'); if (!r) return;
   swSet(r, 0, true);
-  setTimeout(() => { if (r.style.getPropertyValue('--rv') === '0px') { r.classList.remove('sw', 'swa'); const x = r.querySelector('.swx'); if (x) x.remove(); } }, 240);
+  setTimeout(() => { if (r.dataset.rv === '0') { delete r.dataset.rv; r.classList.remove('sw', 'swa'); for (const c of r.children) c.style.transform = ''; const x = r.querySelector('.swx'); if (x) x.remove(); } }, 240);
 }
 document.addEventListener('pointerdown', e => {
   const open = document.querySelector('main .row.sw');
@@ -7490,7 +7565,7 @@ document.addEventListener('pointerdown', e => {
 function swLive(G) {
   if (G.r.isConnected) return true;
   const n = document.querySelector(`main .row[data-id="${CSS.escape(G.rid)}"]`); if (!n) return false;
-  if (G.on) { n.classList.add('sw'); swTray(n); n.style.setProperty('--rv', G.r.style.getPropertyValue('--rv')); }
+  if (G.on) { n.classList.add('sw'); swTray(n); swSet(n, +G.r.dataset.rv || 0, false); }
   G.r = n; return true;
 }
 document.addEventListener('pointermove', e => {
@@ -7510,7 +7585,7 @@ function swEnd(e, cancel) {
   const G = SWG; if (!G || (e && e.pointerId !== G.id)) return; SWG = null;
   if (!G.on || !swLive(G)) return;
   S.noClick = Date.now() + 350; TOUCHT = Date.now();
-  const rv = parseFloat(G.r.style.getPropertyValue('--rv')) || 0;
+  const rv = +G.r.dataset.rv || 0;
   if (!cancel && rv >= G.w * 0.45) swSet(G.r, G.w, true); else swClose(G.r);
 }
 document.addEventListener('pointerup', e => swEnd(e, false), true);
@@ -9331,11 +9406,18 @@ function arcTick() {
   if (card && card.dataset.ph !== energyNow(D.E).k && !S.sheet && !S.dragging && !S.adding) return render();
   for (const f of L) dialRedraw(f, D);
 }
+// The sun or moon glides to its new place with a transform, so nothing is laid out again on the way
+function orbMove(f, orb, left, top) {
+  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)], w = f.clientWidth, h = f.clientHeight;
+  orb.style.left = left; orb.style.top = top;
+  if (DLG || reduceMo() || !w || (a[0] === b[0] && a[1] === b[1])) return;
+  orb.animate([{ transform: `translate(${(a[0] - b[0]) / 100 * w}px,${(a[1] - b[1]) / 100 * h}px)` }, { transform: 'none' }], { duration: 600, easing: EASE.out });
+}
 function dialRedraw(f, D, plan) {
   const id = f.dataset.dl, o = { id, grab: f.classList.contains('grab'), night: id === 'n', plan }, orb = f.querySelector('.aorb'), tmp = document.createElement('div'); tmp.innerHTML = dialIn(D, o);
   f.dataset.m = D.n; f.querySelector('.dl-svg').replaceWith(tmp.querySelector('.dl-svg'));
   const c = f.querySelector('.dl-c'), c2 = tmp.querySelector('.dl-c'); if (!c.querySelector('.nap') || plan || !c2.querySelector('.nap')) c.replaceWith(c2); else { const b = c.querySelector('b'), s = c.querySelector('small'); if (b) b.textContent = c2.querySelector('b').textContent; if (s) s.innerHTML = c2.querySelector('small').innerHTML; } // the sleepers carry on breathing
-  const o2 = tmp.querySelector('.aorb'); orb.style.left = o2.style.left; orb.style.top = o2.style.top; orb.classList.toggle('moon', o2.classList.contains('moon'));
+  const o2 = tmp.querySelector('.aorb'); orbMove(f, orb, o2.style.left, o2.style.top); orb.classList.toggle('moon', o2.classList.contains('moon'));
   if (o.grab) { const h = document.createElement('div'); h.innerHTML = dialHandles(D); for (const x of h.children) { const y = f.querySelector('.dl-h.' + x.dataset.k); y.style.cssText = x.style.cssText; y.setAttribute('aria-valuenow', x.getAttribute('aria-valuenow')); y.setAttribute('aria-valuetext', x.getAttribute('aria-valuetext')); } }
 }
 
@@ -9727,7 +9809,7 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) closeSheet();
+  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);

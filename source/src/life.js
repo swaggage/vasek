@@ -650,7 +650,7 @@ function gymHomeHTML() {
 function liveHTML() {
   const L = S.glive, now = Date.now();
   let h = `<div class="glh"><input id="g-name" class="gname" value="${esc(L.n)}" maxlength="40" aria-label="Workout name"><span class="gel num" id="g-el">${mmss(now - L.s)}</span><button class="btn pri" data-act="g-finish">Finish</button></div>`;
-  h += `<div class="grest${L.re && L.re > now ? '' : ' off'}" id="g-restbar"><span class="gr-l">Rest</span><b class="num" id="g-rest">${L.re ? mmss(Math.max(0, L.re - now)) : ''}</b><span class="sp"></span><i class="gr-bar"><i id="g-restp" style="width:${L.re ? Math.max(0, Math.min(100, (L.re - now) / 10 / Math.max(1, L.rt))) : 0}%"></i></i>` +
+  h += `<div class="grest${L.re && L.re > now ? '' : ' off'}" id="g-restbar"><span class="gr-l">Rest</span><b class="num" id="g-rest">${L.re ? mmss(Math.max(0, L.re - now)) : ''}</b><span class="sp"></span><i class="gr-bar"><i id="g-restp" style="transform:scaleX(${L.re ? Math.max(0, Math.min(1, (L.re - now) / 1000 / Math.max(1, L.rt))) : 0})"></i></i>` +
     `<button class="pill" data-act="g-rest" data-v="-15">−15s</button><button class="pill" data-act="g-rest" data-v="15">+15s</button><button class="pill" data-act="g-rest" data-v="skip">Skip</button></div>`;
   L.ex.forEach((e, i) => {
     const D = exDef(e.x), pv = prevSets(e.x), bw = D.k === 'b';
@@ -692,7 +692,7 @@ function gymTick() {
   if (L.re) {
     const left = L.re - now, r = $('#g-rest'), pb = $('#g-restp'), bar = $('#g-restbar');
     if (r) r.textContent = mmss(Math.max(0, left));
-    if (pb) pb.style.width = Math.max(0, Math.min(100, left / 10 / Math.max(1, L.rt))) + '%';
+    if (pb) pb.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 1000 / Math.max(1, L.rt)))})`;
     if (bar) bar.classList.toggle('off', left <= 0);
     if (left <= 0) {
       L.re = null; saveLive(true);

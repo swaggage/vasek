@@ -492,7 +492,7 @@ function toggleHabit(id, d, el) {
   const x = clone(x0); x.doneDates = x.doneDates || {};
   const ticking = !x.doneDates[d];
   if (ticking) x.doneDates[d] = true; else delete x.doneDates[d];
-  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 420); } // tick, then slide away
+  if (ticking && el) { el.classList.add('done', 'pop', 'leave'); setTimeout(() => putHabit(x), 200); } // tick, then slide away
   else putHabit(x);
 }
 function addHabitNamed(v, o = {}) { // o: { days:[1..7], rem:['07:00'] }
@@ -854,7 +854,7 @@ function focusViewHTML() {
   h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
   h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? 'session' : 'sessions'} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
-  if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="width:${pct}%"></i></div></div>`;
+  if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="transform:scaleX(${pct / 100})"></i></div></div>`;
   const mx = Math.max(30, ...s.days.map(x => x.m)), td = todayStr();
   h += `<div class="fweek"><div class="fw-b">${s.days.map(x => `<div class="fwd${x.d === td ? ' td' : ''}${x.d > td ? ' fut' : ''}" title="${V.fmtDay(x.d)}: ${hm(x.m)}"><i style="height:${Math.round(x.m / mx * 100)}%"></i><span>${V.DAY_SHORT[V.weekday(x.d)][0]}</span></div>`).join('')}</div>` +
     (s.by.length ? `<div class="fw-t">${s.by.map(([k, m]) => `<span><b>${esc(k)}</b> ${hm(m)}</span>`).join('')}</div>` : '') + '</div>';
@@ -902,7 +902,7 @@ function fUpdate() {
   }
   if (st && onView && st.phase !== 'done') {
     const tm = $('#ftime'), rg = $('#fring');
-    if (tm) rollTo(tm, mmss(st.flow ? st.done : st.left), 360);
+    if (tm) rollTo(tm, mmss(st.flow ? st.done : st.left), 300);
     if (rg) { rg.setAttribute('stroke-dashoffset', (100 * (1 - (st.flow ? (st.done % LAP) / LAP : st.left / st.total))).toFixed(2)); if (rg.classList.contains('go') === !!f.pausedAt) { rg.classList.toggle('go', !f.pausedAt); rg.setAttribute('d', wavePath(0, f.pausedAt ? 0 : WAVE.amp)); } }
     const bw = $('#bw'); if (bw) { bw.style.setProperty('--g', bgrow(st).toFixed(3)); bw.style.setProperty('--k', knitK(st).toFixed(3)); bw.className = 'bw' + bstate(st); }
   }
@@ -1276,13 +1276,14 @@ function newTask(fields) {
 
 /* ---------- sheets ---------- */
 function openSheet(kind) {
-  S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
+  sheetHi(); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
   if (kind === 'form' && F && !F.title) setTimeout(() => { const el = $('#f-title'); if (el) el.focus(); }, 60);
+  if (kind === 'form') SHF0 = JSON.stringify(F);
 }
 function closeSheet() {
   const was = S.sheet;
   S.sheet = null; F = null; R = null; S.rvPick = null; lifeClose(was);
-  $('#scrim').hidden = true; $('#sheet').innerHTML = '';
+  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = '';
   fUpdate();
   if (was !== 'review') setTimeout(maybeReview, 300);
   setTimeout(maybeHabits, 350);

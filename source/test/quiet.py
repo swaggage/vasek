@@ -19,10 +19,10 @@ errors, bad = [], []
 def check(name, got, want):
     print('ok  ' if got == want else 'FAIL', name, '' if got == want else f'got {got}, wanted {want}')
     if got != want: bad.append(name)
-async def open_app(b, native, w, h):
+async def open_app(b, native, w, h, at=(15, 0)):
     ctx = await b.new_context(viewport={'width': w, 'height': h}, has_touch=native, is_mobile=native); page = await ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
-    await page.clock.install(time=datetime.datetime(2026, 12, 9, 15, 0))
+    await page.clock.install(time=datetime.datetime(2026, 12, 9, *at))
     await page.add_init_script('window.__VASEK_START="home";window.__SEED={};' + SPY + (NATIVE if native else '') + MOCK)
     await page.goto(URL); await page.clock.run_for(8000)
     return page
@@ -71,10 +71,22 @@ async def run(b, native, w, h):
     await go(70000); check(who + 'after a minute untouched: still playing', await ev(n), 0)
     await page.mouse.move(80, 330); check(who + 'and they start again', await ev(n) > 0, True)
     await page.context.close()
+async def sky(b, native, w, h):
+    """The sky colour changes all evening. Fading it made the browser restyle the whole page about 60 times a second (fixed 24/12/2026)."""
+    who = 'phone app: ' if native else 'laptop: '; page = await open_app(b, native, w, h, (18, 0)); ev = page.evaluate
+    await page.clock.run_for(130000)  # nobody has touched it for two minutes
+    a = await ev("skyNow()"); await page.clock.run_for(180000); check(who + 'evening: the sky colour is moving', await ev("skyNow()") != a, True)
+    check(who + 'evening: nothing fades on the page itself', await ev("document.documentElement.getAnimations().length"), 0)
+    cdp = await page.context.new_cdp_session(page); await cdp.send('Performance.enable')
+    n = lambda m: next(x['value'] for x in m['metrics'] if x['name'] == 'RecalcStyleCount')
+    x = n(await cdp.send('Performance.getMetrics')); await page.wait_for_timeout(1000); y = n(await cdp.send('Performance.getMetrics'))
+    check(f'{who}evening, idle: the page is left alone (restyled {y - x:.0f} times in a second)', y - x < 10, True)
+    await page.context.close()
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         await asyncio.gather(run(b, True, 390, 844), run(b, False, 1440, 900))
+        for native, w, h in ((True, 390, 844), (False, 1440, 900)): await sky(b, native, w, h)
         await b.close()
     print('errors:', errors or 'none', '| failed:', bad or 'none')
     raise SystemExit(1 if errors or bad else 0)

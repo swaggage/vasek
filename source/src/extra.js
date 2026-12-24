@@ -29,12 +29,13 @@ function swTray(r) {
 }
 function swSet(r, rv, anim) {
   r.classList.toggle('swa', !!anim);
-  r.style.setProperty('--rv', rv + 'px');
+  r.dataset.rv = rv;
+  for (const c of r.children) if (c.classList.contains('swx')) c.style.clipPath = `inset(0 0 0 calc(100% - ${rv}px) round 14px)`; else c.style.transform = rv || anim ? `translateX(${-rv}px)` : '';
 }
 function swClose(r) {
   r = r || document.querySelector('main .row.sw'); if (!r) return;
   swSet(r, 0, true);
-  setTimeout(() => { if (r.style.getPropertyValue('--rv') === '0px') { r.classList.remove('sw', 'swa'); const x = r.querySelector('.swx'); if (x) x.remove(); } }, 240);
+  setTimeout(() => { if (r.dataset.rv === '0') { delete r.dataset.rv; r.classList.remove('sw', 'swa'); for (const c of r.children) c.style.transform = ''; const x = r.querySelector('.swx'); if (x) x.remove(); } }, 240);
 }
 document.addEventListener('pointerdown', e => {
   const open = document.querySelector('main .row.sw');
@@ -48,7 +49,7 @@ document.addEventListener('pointerdown', e => {
 function swLive(G) {
   if (G.r.isConnected) return true;
   const n = document.querySelector(`main .row[data-id="${CSS.escape(G.rid)}"]`); if (!n) return false;
-  if (G.on) { n.classList.add('sw'); swTray(n); n.style.setProperty('--rv', G.r.style.getPropertyValue('--rv')); }
+  if (G.on) { n.classList.add('sw'); swTray(n); swSet(n, +G.r.dataset.rv || 0, false); }
   G.r = n; return true;
 }
 document.addEventListener('pointermove', e => {
@@ -68,7 +69,7 @@ function swEnd(e, cancel) {
   const G = SWG; if (!G || (e && e.pointerId !== G.id)) return; SWG = null;
   if (!G.on || !swLive(G)) return;
   S.noClick = Date.now() + 350; TOUCHT = Date.now();
-  const rv = parseFloat(G.r.style.getPropertyValue('--rv')) || 0;
+  const rv = +G.r.dataset.rv || 0;
   if (!cancel && rv >= G.w * 0.45) swSet(G.r, G.w, true); else swClose(G.r);
 }
 document.addEventListener('pointerup', e => swEnd(e, false), true);
