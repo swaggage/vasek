@@ -111,7 +111,7 @@ function shopTop() {
     (cards.length ? cards.map(([id, c]) => `<button class="chip" data-act="lc-show" data-v="${esc(id)}">${lico('ticket')}${esc(c.n)}</button>`).join('') : '') +
     `<button class="chip" data-act="lc-new">${lico('ticket')}${cards.length ? '+' : 'Add a loyalty card'}</button>` +
     (todo.length ? `<button class="chip" data-act="sp-share">${lico('share')}Share list</button>` : '') + '</div>';
-  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
+  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>${shopFits(sum(todo))}`;
   return h + '</div>';
 }
 function buyAgain2() { // what's usually bought again around now comes first
