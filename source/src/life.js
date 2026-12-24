@@ -61,7 +61,7 @@ function mergeTo(ref, key, part) { // write just the changed part; works offline
   queue(key, () => ref.merge ? ref.merge(p) : ref.get().then(s => ref.set(deep(s.exists ? s.data() : {}, p))));
 }
 const ymOf = d => d.slice(0, 7);
-const LIFE_SHEETS = new Set(['spend', 'msetup', 'sub', 'item', 'shopdone', 'plan', 'expick', 'exm', 'gdone', 'wview', 'sleepset', 'breathe', 'shared']);
+const LIFE_SHEETS = new Set(['spend', 'msetup', 'sub', 'item', 'shopdone', 'plan', 'expick', 'exm', 'gdone', 'wview', 'sleepset', 'breathe', 'shared', 'stmt']);
 
 /* ---------- connecting ---------- */
 function lifeConnect(db, uid) {
@@ -319,14 +319,14 @@ function txRow(t) {
 }
 function recentCard() {
   const all = allTx(), td = todayStr(), L = all.slice(0, S.mshow);
-  if (!all.length) return '<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> in the box at the bottom, or tap Log spending.</p></div>';
+  if (!all.length) return '<div class="card"><h2 class="ch">Recent</h2><p class="muted">Nothing logged yet. Type something like <b>£4.50 meal deal</b> in the box at the bottom, or tap Log spending.</p>' + stBtn(' wide') + '</div>';
   let h = '<div class="card"><h2 class="ch">Recent</h2>', last = '';
   for (const t of L) {
     if (t.d !== last) { last = t.d; const dd = t.d === td ? 'Today' : t.d === V.addDays(td, -1) ? 'Yesterday' : V.fmtDay(t.d); const sum = all.filter(x => x.d === t.d && x.k === 'out').reduce((a, x) => a + x.p, 0); h += `<h3 class="mday">${dd}<span class="num">${sum ? gbp(sum) : ''}</span></h3>`; }
     h += txRow(t);
   }
   if (all.length > L.length) h += '<button class="btn wide" data-act="m-more">Show more</button>';
-  return h + '</div>';
+  return h + stBtn(' wide') + '</div>';
 }
 function subRow(s) {
   const n = dayDiff(todayStr(), s.next);
@@ -375,6 +375,7 @@ function spendSave() {
   const old = L.id && S.mtx[L.m] && S.mtx[L.m][L.id];
   const t = { k: L.k, p, c, n: cap(L.note.trim()).slice(0, 80), d: L.d, at: old ? old.at : Date.now() };
   if (L.s) t.s = L.s;
+  if (old) for (const k of ['rv', 'im', 'rm', 'sp']) if (old[k]) t[k] = old[k]; // still the same line of the statement
   if (old && L.m !== ymOf(L.d)) dropTx(L.id, L.m);
   putTx(id, t);
   const w = noteWords(L.note)[0];
@@ -402,7 +403,7 @@ function msetupSave() {
   if (p == null) { toast('Type your balance, like 1234.56'); return; }
   if (L.payd && L.payd <= td) { toast('Pick a date after today for the next payment'); return; }
   const pp = pence(L.payp);
-  saveMoney({ bal: { p, d: td, at: Date.now() }, pay: L.payd ? { d: L.payd, p: pp && pp > 0 ? pp : null } : null });
+  saveMoney({ bal: { p, d: td, at: Date.now(), im: null, was: null }, pay: L.payd ? { d: L.payd, p: pp && pp > 0 ? pp : null } : null });
   closeSheet(); toast('Saved');
 }
 const SUBQ = ['Spotify', 'Netflix', 'Amazon Prime', 'Disney+', 'Apple', 'YouTube Premium', 'Phone contract', 'Gym'];
@@ -1009,6 +1010,7 @@ function sharedTitle() {
    ===================================================================================================== */
 function lifeSheet(k) {
   if (!LIFE_SHEETS.has(k)) return '';
+  if (k === 'stmt') return stmtHTML();
   if (k === 'expick') return S.lpick ? pickHTML() : '';
   if (k === 'plan') return S.lplan ? planHTML() : '';
   if (k === 'breathe') return S.br ? breatheHTML() : '';
@@ -1021,6 +1023,7 @@ function lifeClose(was) {
   if (was === 'mlock') S.lk = null; // a code on screen is forgotten here
   if (was === 'breathe' && S.br) { clearTimeout(S.br.t); S.br = null; }
   if (LIFE_SHEETS.has(was)) { S.lsh = null; S.lpick = null; S.lplan = null; }
+  if (was === 'stmt') S.stm = null; // the statement is let go of here
 }
 function lifeAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined, L = S.lsh, num = x => +x;
