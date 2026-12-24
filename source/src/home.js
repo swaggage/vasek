@@ -271,7 +271,7 @@ function petHTML() {
 /* ---------- morning and evening ---------- */
 function leftovers() {
   const td = todayStr(), mon = V.mondayOf(td);
-  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && ((t.date && t.date < td) || (!t.date && t.week && t.week < mon)))
+  return [...S.tasks.values()].filter(t => !t.repeat && !t.done && !t.rw && ((t.date && t.date < td) || (!t.date && t.week && t.week < mon)))
     .sort((a, b) => (a.date || a.week || '').localeCompare(b.date || b.week || ''));
 }
 function modeNow() {

@@ -2694,3 +2694,21 @@ html[lang=ru] .stp button{font-size:12.5px}
 .rise .ssrow b{overflow-wrap:anywhere}
 .rise .ss-b{margin-top:6px;flex-wrap:wrap;justify-content:flex-start}
 .rise .ss-b .btn{padding:0 16px}
+
+/* the runway and the lion's trail */
+.rwy{margin:2px 0 10px}
+.trl{position:relative}
+.trl svg{display:block;width:100%;height:auto}
+.trl-x{display:flex;justify-content:space-between;margin:4px 0 0;font-size:13px;color:var(--mut)}
+.tr-ok{fill:#4FE0A8}.tr-go{fill:#8FA3FF}.tr-past{fill:var(--s3)}
+.tr-miss{fill:#FFD35C;fill-opacity:.4}
+.trl [data-act]{cursor:pointer}
+.rwy-s{margin:8px 0 0;font-size:15px}
+.rwy-s .lnk{min-height:0;padding:4px 2px}
+.rwy-w{margin-top:10px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#FFD35C 12%,var(--s2))}
+.rwy-w p{margin:0 0 10px;font-size:15px}
+.rwy-w p:last-child{margin:0}
+.rwy-w .btn{min-height:40px;flex:0 1 auto;padding:0 14px;font-size:14px}
+.rwp{background:color-mix(in srgb,#8FA3FF 14%,var(--s2));min-height:0}
+#rw-more[hidden]{display:none}
+@media (min-width:900px){.hcd .rwy .trl{max-width:640px}}

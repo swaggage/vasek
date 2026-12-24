@@ -180,7 +180,7 @@ function nqHTML() {
 }
 
 /* ---------- what's left from before ---------- */
-const leftAt = d => { const td = todayStr(); return d < td || d > V.addDays(td, 1) ? [] : [...S.tasks.values()].filter(t => !t.repeat && !t.done && t.date && t.date < d); };
+const leftAt = d => { const td = todayStr(); return d < td || d > V.addDays(td, 1) ? [] : [...S.tasks.values()].filter(t => !t.repeat && !t.done && !t.rw && t.date && t.date < d); };
 function triageRems(now) { // the next morning, on the phone: "Did you finish this yesterday?"
   if (S.settings.msum === false) return [];
   const out = [], td = todayStr(), wake = V.toMin(SLP().wake);

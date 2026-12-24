@@ -464,6 +464,7 @@ Breathing or a sleep sound|Дыхание или звук для сна
 Do a weekly review and set goals|Сделать обзор недели и поставить цели
 Finish a focus session of 10 minutes or more and its creature moves in here.|Закончи сеанс фокуса от 10 минут, и его зверёк поселится здесь.
 Countdowns|Обратный отсчёт
+=Countdown|Обратный отсчёт
 Add a countdown|Добавить отсчёт
 Add an exam, a deadline or a trip, and see the days left here.|Добавь экзамен, дедлайн или поездку и смотри, сколько осталось дней.
 From your calendar and deadlines|Из календаря и сроков
