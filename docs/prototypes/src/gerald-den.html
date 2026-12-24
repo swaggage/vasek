@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saint Gerald and Your den</title>
+<meta name="claude:search" content="Prototype of a companion cat living in a cosy room: he relaxes, reads, shows off after the gym and sleeps, with small creatures from focus sessions on the shelves.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS nunito unbounded*/
+/*KIT.CSS*/
+.room{position:relative;border-radius:28px;overflow:hidden;background:#4A2133;height:520px;isolation:isolate;touch-action:pan-y}
+.room>svg.bg{position:absolute;left:50%;top:0;height:100%;width:auto;transform:translateX(-50%)}
+.lay{transition:opacity .7s ease}
+.st-idle .s-idle,.st-focus .s-focus,.st-gym .s-gym,.st-sleep .s-sleep{opacity:1}
+.s-idle,.s-focus,.s-gym,.s-sleep{opacity:0}
+.st-focus .s-lamp,.st-idle .s-lamp{opacity:1}.st-idle .s-lamp{opacity:.62}.s-lamp{opacity:0}
+.dark{position:absolute;inset:0;background:radial-gradient(60% 46% at 50% 84%,rgba(20,18,66,.2),rgba(14,11,48,.7));opacity:0;transition:opacity .7s;pointer-events:none}
+.st-sleep .dark{opacity:1}
+.st-focus .dark{opacity:.42;background:radial-gradient(44% 44% at 50% 72%,transparent 30%,rgba(16,8,34,.95))}
+/* Gerald: one box, so only this small part is ever redrawn */
+.ger{position:absolute;left:50%;bottom:44px;width:210px;height:210px;margin-left:-105px;will-change:transform;z-index:2;touch-action:none;cursor:grab;border-radius:50%}
+.ger svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sit,.curl{position:absolute;inset:0;transition:opacity .35s ease,transform .45s var(--eo);transform-origin:50% 95%}
+.curl{opacity:0;transform:scale(.86)}
+.st-sleep .sit{opacity:0;transform:scale(.8,.6)}
+.st-sleep .curl{opacity:1;transform:none}
+.curl svg.cz{inset:auto;left:-12px;bottom:-20px;width:235px;height:150px}
+.prop{opacity:0;transform:translateY(16px);transition:opacity .3s ease,transform .45s var(--eo)}
+.st-focus .p-focus,.st-gym .p-gym{opacity:1;transform:none}
+.c-es{opacity:0}.c-eo{transform-origin:60px 66px}
+.purr .c-es,.st-gym .c-es{opacity:1}.purr .c-eo,.st-gym .c-eo{opacity:0}
+.c-bd,.c-hd,.c-pw{transform-box:view-box;transform-origin:60px 118px}.c-tail{transform-box:view-box;transform-origin:97px 101px}.c-e1{transform-box:view-box;transform-origin:36px 56px}.c-e2{transform-box:view-box;transform-origin:84px 56px}
+/* everything that repeats stops by itself: each count ends at 21.6 seconds, in the resting pose */
+@keyframes br{50%{transform:scale(1.012,1.035)}}
+@keyframes hd{50%{transform:translateY(-2.2px)}}
+@keyframes tl{0%,100%{transform:none}25%{transform:rotate(-9deg)}70%{transform:rotate(8deg)}}
+@keyframes bl{0%,91%,100%{transform:none}95%{transform:scaleY(.08)}}
+@keyframes ea{0%,84%,92%,100%{transform:none}87%{transform:rotate(-10deg)}90%{transform:rotate(5deg)}}
+@keyframes deep{50%{transform:scale(1.018,1.05)}}
+@keyframes zz{0%{opacity:0;transform:none}25%{opacity:1}100%{opacity:0;transform:translate(26px,-54px) scale(1.5)}}
+@keyframes pg{0%,70%,100%{transform:none}85%{transform:scaleX(-1)}}
+@keyframes hop{0%,100%{transform:none}18%{transform:scale(1.06,.92)}48%{transform:translateY(-34px) scale(.97,1.05)}78%{transform:scale(1.04,.95)}}
+@keyframes lift{0%,100%{transform:none}50%{transform:translateY(-9px)}}
+@keyframes fire{50%{opacity:.84}}
+.live .c-bd{animation:br 3.6s var(--eio) 6}.live .c-hd{animation:hd 3.6s var(--eio) 6}
+.live .c-tail{animation:tl 5.4s ease-in-out 4}.live .c-eo{animation:bl 5.4s linear 4}.live .c-e2{animation:ea 7.2s ease-in-out 3}
+.live .cz .nap-c{animation:deep 5.4s var(--eio) 4;transform-box:fill-box;transform-origin:50% 100%}
+.zz text{opacity:0;font:800 20px Unbounded;fill:#CFC9FF}
+.live.st-sleep .zz text{animation:zz 3.6s ease-out 6}.live .zz text:nth-child(2){animation-delay:1.8s!important;animation-iteration-count:5!important}
+.p-focus .page-t{transform-box:view-box;transform-origin:60px 100px}
+.live.st-focus .page-t{animation:pg 5.4s var(--eio) 4}
+.live.st-gym .bell-w{animation:lift 1.8s var(--eio) 12}
+.ger.hop{animation:hop .62s var(--eo)}
+.live.st-focus .s-lamp{animation:fire 5.4s ease-in-out 4}
+/* the den on the shelves */
+.shelf{position:absolute;left:0;right:0;top:0;height:0;z-index:1}
+.cr{position:absolute;width:44px;height:50px;margin-left:-22px;display:grid;place-items:end center;border-radius:12px}
+.cr svg{width:38px;height:38px;overflow:visible;transition:transform .2s var(--eo)}
+.cr[aria-pressed=true] svg{transform:translateY(-6px) scale(1.12)}
+.wideonly{display:none}
+@media (hover:hover) and (pointer:fine){.cr:hover svg{transform:translateY(-4px)}}
+.st-sleep .cr svg{filter:brightness(.55) saturate(.8)}
+.heart{position:fixed;width:20px;height:20px;pointer-events:none;z-index:9;animation:hrt 1.1s var(--eo) forwards}
+@keyframes hrt{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:translate(var(--dx),-74px) scale(1.15)}}
+.cap{display:grid;gap:3px;padding:16px 2px 4px}
+.cap b{font:700 19px/1.25 Unbounded}
+.cap span{color:var(--mut);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:center;justify-content:space-between}
+.seg{width:100%}.seg button{flex:1 1 auto}
+.fur{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--mut);font-size:14.5px;flex-wrap:wrap}
+.fur button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.fur i{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 -9px 0 var(--b)}
+.fur button[aria-pressed=true] i{outline:3px solid var(--acc);outline-offset:3px}
+.pow{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14.5px}
+.pow i{width:12px;height:12px;border-radius:50%;background:var(--mint)}
+.pow.on i{background:var(--acc)}
+@media (min-width:900px){.room{height:560px}.wideonly{display:grid}.seg{width:auto}.ger{width:240px;height:240px;margin-left:-120px;bottom:50px}.curl svg.cz{width:270px;height:172px;bottom:-22px;left:-14px}.cr{width:52px;height:58px;margin-left:-26px}.cr svg{width:46px;height:46px}}
+</style></head>
+<body class="now st-idle"><div class="page">
+<header class="hd"><img src="__LION__" alt=""><div><h1 data-en="Your den" data-ru="Твоё логово">Your den</h1><p id="sub"></p></div></header>
+<main>
+  <section class="room" id="room">
+    <svg class="bg" id="bg" viewBox="-560 0 1120 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="shelf" id="shelf"></div>
+    <button class="ger" id="ger"><span class="sit" id="sit"></span><span class="curl" id="curl"></span></button>
+    <div class="dark"></div>
+  </section>
+  <div class="cap" aria-live="polite"><b id="c1"></b><span id="c2"></span></div>
+  <div class="ctl"><div class="seg" id="seg" role="group"></div><div class="fur" id="fur" role="group"></div><p class="pow" id="pow"><i></i><span></span></p></div>
+  <p class="note" id="tips" style="margin-top:14px"></p>
+</main></div>
+<script>
+{
+/*KIT.JS*/
+let st = 'idle', fur = 'ginger', seen = -1;
+/* the creatures that moved in after focus sessions; the last six only fit on the laptop */
+const DEN = [['smoke', 'Professor Noodle', 'Профессор Нудл', 50, '23/12'], ['cream', 'Captain Crumpet', 'Капитан Крампет', 25, '22/12'], ['cosmic', 'Baron Waffle', 'Барон Вафля', 90, '20/12'], ['slime', 'Auntie Bean', 'Тётушка Бин', 25, '19/12'], ['midnight', 'Lord Gremlin', 'Лорд Гремлин', 50, '17/12'], ['ginger', 'Little Nugget', 'Малыш Наггет', 15, '16/12'],
+  ['cream', 'Doctor Loaf', 'Доктор Батон', 50, '15/12'], ['cosmic', 'Sir Dumpling', 'Сэр Пельмень', 25, '14/12'], ['smoke', 'Mega Mochi', 'Мега Моти', 90, '12/12'], ['slime', 'Duchess Pudding', 'Герцогиня Пудинг', 25, '11/12'], ['midnight', 'Big Kevin', 'Большой Кевин', 50, '10/12'], ['ginger', 'Baron Biscuit', 'Барон Бисквит', 25, '09/12']];
+const SPOT = [[-28, 122], [30, 122], [88, 122], [146, 122], [262, 96], [324, 96], [386, 96], [262, 190], [324, 190], [386, 190], [262, 284], [386, 284]]; // where each sits, from the middle of the room, at the height of its shelf
+function room() {
+  const wall = [...Array(24)].map((_, i) => `<path d="M${-560 + i * 48} 0v372" stroke="#5A2A3E" stroke-width="20"/>`).join(''), board = [...Array(15)].map((_, i) => { const x = -560 + i * 80; return `<path d="M${x * .62} 372L${x * 1.3} 560" stroke="#3A1A20" stroke-width="2.500"/>`; }).join('');
+  const books = (x, y, L) => L.map(([w, h, c]) => { const r = `<rect x="${x}" y="${y - h}" width="${w - 2}" height="${h}" rx="2" fill="${c}"/><path d="M${x + 3} ${y - h + 8}h${w - 8}" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`; x += w; return r; }).join('');
+  const sky = (k, a, b, x) => `<g class="lay s-${k}"><rect x="-190" y="44" width="116" height="150" fill="url(#w-${k})"/>${x}</g>`, g = (k, ...c) => `<linearGradient id="w-${k}" x2="0" y2="1">${c.map((v, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${v}"/>`).join('')}</linearGradient>`;
+  return `<defs>${g('idle', '#4A3F86', '#C4688A', '#FFB67A')}${g('focus', '#15183F', '#3B3576', '#7C5590')}${g('gym', '#3D8AC4', '#A7D6EC')}${g('sleep', '#070A26', '#1D1F56')}<radialGradient id="lamp"><stop offset="0" stop-color="#FFE3A1" stop-opacity=".78"/><stop offset=".45" stop-color="#FFB860" stop-opacity=".22"/><stop offset="1" stop-color="#FFB860" stop-opacity="0"/></radialGradient><radialGradient id="rug"><stop offset="0" stop-color="#E2678F"/><stop offset="1" stop-color="#B94A76"/></radialGradient><clipPath id="wc"><path d="M-190 194V92a58 48 0 0 1 116 0v102z"/></clipPath></defs>` +
+    `<rect x="-560" width="1120" height="372" fill="#4F2437"/>${wall}<rect x="-560" y="352" width="1120" height="20" fill="#7A3E46"/><rect x="-560" y="372" width="1120" height="188" fill="#54262A"/>${board}` +
+    // the window, with the weather of each state behind it
+    `<g clip-path="url(#wc)">${sky('idle', 0, 0, '<circle cx="-112" cy="164" r="17" fill="#FFE0A0"/>')}${sky('focus', 0, 0, '<g fill="#fff"><circle cx="-160" cy="84" r="1.500"/><circle cx="-120" cy="72" r="1.200"/><circle cx="-98" cy="108" r="1.600"/></g>')}${sky('gym', 0, 0, '<g fill="#fff" opacity=".9"><circle cx="-160" cy="112" r="11"/><circle cx="-146" cy="106" r="15"/><circle cx="-130" cy="113" r="11"/></g>')}${sky('sleep', 0, 0, moonSVG(-118, 96, 19, moonAge(TODAY)) + '<g fill="#fff"><circle cx="-168" cy="88" r="1.600"/><circle cx="-160" cy="136" r="1.200"/><circle cx="-92" cy="146" r="1.500"/></g>')}<path d="M-190 194v-22q30-18 58-6t58-8v36z" fill="#241533"/></g><path d="M-190 194V92a58 48 0 0 1 116 0v102zM-132 45v149M-190 122h116" fill="none" stroke="#F2D9BE" stroke-width="7"/><path d="M-204 198h144" stroke="#F2D9BE" stroke-width="11" stroke-linecap="round"/>` +
+    // the light from the window on the floor
+    `<path class="lay s-gym" d="M-150 392L-10 392 60 560-150 560z" fill="#CFEFFF" fill-opacity=".1"/>` +
+    // the shelf above the rug, and the big one on the right for the laptop
+    `<path d="M-60 176H190" stroke="#8A4C3B" stroke-width="12" stroke-linecap="round"/><path d="M-36 182v14M166 182v14" stroke="#6B382E" stroke-width="7" stroke-linecap="round"/>` +
+    `<g><rect x="222" y="40" width="204" height="334" rx="10" fill="#6B382E"/><rect x="234" y="52" width="180" height="98" fill="#3A1A20"/><rect x="234" y="162" width="180" height="82" fill="#3A1A20"/><rect x="234" y="256" width="180" height="82" fill="#3A1A20"/>${books(302, 338, [[14, 52, '#5DB9F0'], [11, 60, '#FFC23D'], [16, 47, '#B79BFF']])}</g>` +
+    // the lion, framed, over the desk; the plant; the radiator with a scarf on it
+    `<g transform="translate(-372 118) rotate(-3)"><rect x="-62" y="-62" width="124" height="124" rx="6" fill="#FFC23D"/><rect x="-54" y="-54" width="108" height="108" fill="#fff"/><image href="__LION__" x="-49" y="-49" width="98" height="98" preserveAspectRatio="xMidYMid slice"/></g>` +
+    `<g><path d="M-486 300h232v14h-232z" fill="#8A4C3B"/><path d="M-470 314v94M-270 314v94" stroke="#6B382E" stroke-width="12"/>${books(-476, 300, [[15, 48, '#FF7D93'], [12, 56, '#5CE1C0'], [18, 42, '#F2D9BE']])}<path d="M-330 300h34l-5-30h-24z" fill="#5CE1C0"/><path d="M-313 270c-2-26-24-30-34-26 3 16 16 26 34 26zM-313 270c0-34 20-40 34-34-2 18-14 32-34 34zM-313 268c-10-26 0-44 8-50 8 14 6 34-8 50z" fill="#6FAE5C"/></g>` +
+    // the floor lamp, and its light
+    `<g><path d="M176 380V232" stroke="#D8A04A" stroke-width="6"/><path d="M150 384h52" stroke="#D8A04A" stroke-width="9" stroke-linecap="round"/><path d="M140 234L158 186H194L212 234Z" fill="#FFD98C"/></g><ellipse class="lay s-lamp" cx="176" cy="238" rx="270" ry="270" fill="url(#lamp)"/>` +
+    `<ellipse cx="0" cy="474" rx="212" ry="48" fill="url(#rug)"/><ellipse cx="0" cy="474" rx="186" ry="40" fill="none" stroke="#FFC7DA" stroke-width="3" stroke-dasharray="3 10" stroke-linecap="round"/>` +
+    `<g class="lay s-gym"><path d="M-172 470h44" stroke="#C9CDD8" stroke-width="6"/><rect x="-182" y="454" width="13" height="32" rx="4" fill="#5DB9F0"/><rect x="-131" y="454" width="13" height="32" rx="4" fill="#5DB9F0"/></g>`;
+}
+const SPECS = '<g class="prop p-focus" fill="none" stroke="#3A2A20" stroke-width="2.300"><circle cx="47" cy="66" r="8.500"/><circle cx="73" cy="66" r="8.500"/><path d="M55.500 65q4.500-3 9 0M38.500 64l-6-2M81.500 64l6-2"/></g>', BANDG = '<g class="prop p-gym"><path d="M29 57q31-13 62 0l-1 8q-30-12-60 0z" fill="#fff"/><path d="M29.500 59.500q30-12 61 0" fill="none" stroke="#5DB9F0" stroke-width="2.500"/></g>';
+const BOOK = '<g class="prop p-focus"><path d="M60 98c-10-5-21-6-31-3v22c10-3 21-2 31 3 10-5 21-6 31-3V95c-10-3-21-2-31 3z" fill="#5B6CF0"/><path d="M60 96c-9-5-19-6-28-3v19c9-3 19-2 28 3z" fill="#FFF6E6"/><path d="M60 96c9-5 19-6 28-3v19c-9-3-19-2-28 3z" fill="#F4E6CC"/><path d="M37 98q9-2 18 2M37 103q9-2 18 2M65 100q9-4 18-2M65 105q9-4 18-2" stroke="#B9A47E" stroke-width="1.200" fill="none"/><path class="page-t" d="M60 96c8-6 17-7 25-4v19c-8-3-17-2-25 4z" fill="#FFFDF6" stroke="#D9C7A2" stroke-width=".7"/><ellipse cx="33" cy="106" rx="6.500" ry="5" fill="PAW"/><ellipse cx="87" cy="106" rx="6.500" ry="5" fill="PAW"/></g>';
+const BELL = '<g class="prop p-gym"><g class="bell-w"><path d="M22 100C12 84 10 60 16 36M98 100c10-16 12-40 6-64" fill="none" stroke="COAT" stroke-width="10" stroke-linecap="round"/><path d="M4 27H116" stroke="#DDE1EA" stroke-width="5" stroke-linecap="round"/><g fill="#5DB9F0"><rect x="-6" y="8" width="11" height="38" rx="4"/><rect x="115" y="8" width="11" height="38" rx="4"/></g><g fill="#3A7FB4"><rect x="6" y="14" width="7" height="26" rx="3"/><rect x="107" y="14" width="7" height="26" rx="3"/></g><circle cx="17" cy="29" r="7.500" fill="PAW"/><circle cx="103" cy="29" r="7.500" fill="PAW"/></g><g fill="#8FD6FF"><path d="M20 62q-5 7 0 9 5-2 0-9zM102 68q-5 7 0 9 5-2 0-9z"/></g></g>';
+function cat() {
+  const [c, , b] = FURS[fur], dye = s => s.replace(/PAW/g, b).replace(/COAT/g, c);
+  $('#sit').innerHTML = `<svg viewBox="0 0 124 124" aria-hidden="true"><ellipse cx="60" cy="118" rx="50" ry="7" fill="#5C1530" opacity=".45"/></svg>` + catSVG({ fur, eyes: 'both', hat: SPECS + BANDG, extra: dye(BOOK) + dye(BELL) });
+  $('#curl').innerHTML = `<svg class="cz" viewBox="84 -6 104 100" aria-hidden="true"><path d="M86 74h100l-9 22H95z" fill="#C98A4B"/><path d="M90 78q46 12 92 0" fill="none" stroke="#E8E1FF" stroke-width="9" stroke-linecap="round"/>${napCat(fur)}<path d="M86 80q50 12 100 0l-9 17H95z" fill="#B57A3E"/><path d="M98 86l4 10M112 88l3 9M126 89v8M140 89v8M154 88l-3 9M168 86l-4 10" stroke="#8C5A2B" stroke-width="2"/><g class="zz"><text x="128" y="26" style="font-size:11px">z</text><text x="134" y="22" style="font-size:8px">z</text></g></svg>`;
+}
+function den() {
+  const h = $('#room').clientHeight, k = h / 560; $('#shelf').innerHTML = DEN.map((d, i) => `<button class="cr${i > 3 ? ' wideonly' : ''}" data-i="${i}" aria-pressed="${i === seen}" aria-label="${T(d[1], d[2])}" style="left:calc(50% + ${(SPOT[i][0] * k).toFixed(1)}px);top:${((SPOT[i][1] + (i < 4 ? 48 : 54)) * k - (i < 4 && innerWidth < 900 ? 50 : 58)).toFixed(1)}px">${catSVG({ fur: d[0], eyes: i % 3 === 1 ? 'shut' : 'open' })}</button>`).join('');
+}
+const G = () => T('Saint Gerald', 'Святой Джеральд');
+const SAY = { idle: () => [G() + T(' is relaxing', ' отдыхает'), T('When nothing else is going on.', 'Когда ничего не происходит.')], focus: () => [G() + T(' is reading with you', ' читает вместе с тобой'), T('While a focus session is running.', 'Пока идёт фокус-сессия.')], gym: () => [G() + T(' did the last set too', ' тоже сделал последний подход'), T('For an hour after you finish a workout.', 'Час после тренировки.')], sleep: () => [G() + T(' is asleep', ' спит'), T('From lights out until your alarm.', 'От отбоя до будильника.')] };
+function words() {
+  const d = seen >= 0 ? DEN[seen] : null, [a, b] = d ? [T(d[1], d[2]), T(`Moved in on ${d[4]} after ${d[3]} minutes of focus.`, `Поселился ${d[4]} после ${d[3]} минут фокуса.`)] : SAY[st]();
+  $('#c1').textContent = a; $('#c2').textContent = b; $('#sub').textContent = T('Tap a creature, or stroke Saint Gerald', 'Нажми на зверька или погладь Святого Джеральда');
+  $('#seg').innerHTML = [['idle', T('Relaxing', 'Отдых')], ['focus', T('Focus', 'Фокус')], ['gym', T('Gym done', 'После зала')], ['sleep', T('Asleep', 'Сон')]].map(([k, l]) => `<button data-s="${k}" aria-pressed="${k === st}">${l}</button>`).join(''); $('#seg').setAttribute('aria-label', T('What he’s doing', 'Чем он занят'));
+  const FN = { ginger: ['Ginger', 'Рыжий'], cream: ['Cream', 'Кремовый'], smoke: ['Smoke', 'Дымчатый'], cosmic: ['Cosmic', 'Космический'], midnight: ['Midnight', 'Полночный'], slime: ['Slime', 'Слизневый'] };
+  $('#fur').innerHTML = `<span>${T('Coat', 'Шерсть')}</span>` + Object.keys(FURS).map(k => `<button data-c="${k}" aria-pressed="${k === fur}" aria-label="${T(...FN[k])}" style="--c:${FURS[k][0]};--b:${FURS[k][2]}"><i></i></button>`).join(''); $('#fur').setAttribute('aria-label', T('Coat', 'Шерсть'));
+  $('#ger').setAttribute('aria-label', T('Stroke Saint Gerald', 'Погладить Святого Джеральда')); $('#tips').textContent = T('In Dingus he would keep his own coat and anything you bought him. He moves for about 20 seconds after you touch the page, then holds still, so an open den costs no battery.', 'В Dingus у него останется своя шерсть и всё, что ты ему купил. Он двигается около 20 секунд после касания, потом замирает, поэтому открытое логово не тратит батарею.'); pow();
+}
+const pow = () => { const on = document.body.classList.contains('live'); $('#pow').classList.toggle('on', on); $('#pow span').textContent = on ? T('Moving', 'Двигается') : T('Holding still, nothing is running', 'Замер, ничего не работает'); };
+onCalm.push(pow);
+const go = () => { if (still()) return; rest(); void document.body.offsetWidth; wake(21700); };
+function to(k) { document.body.classList.remove('st-' + st); st = k; document.body.classList.add('st-' + st); seen = -1; $$('.cr').forEach(b => b.setAttribute('aria-pressed', false)); words(); go(); if (k === 'gym') hop(); }
+function hop() { const g = $('#ger'); if (still()) return; g.classList.remove('hop'); void g.offsetWidth; g.classList.add('hop'); setTimeout(() => g.classList.remove('hop'), 700); }
+$('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { to(b.dataset.s); $(`#seg [data-s=${st}]`).focus({ preventScroll: true }); } };
+$('#fur').onclick = e => { const b = e.target.closest('button'); if (b) { fur = b.dataset.c; cat(); words(); go(); $(`#fur [data-c=${fur}]`).focus({ preventScroll: true }); } };
+$('#shelf').onclick = e => { const b = e.target.closest('.cr'); if (!b) return; seen = +b.dataset.i === seen ? -1 : +b.dataset.i; $$('.cr').forEach(x => x.setAttribute('aria-pressed', +x.dataset.i === seen)); words(); };
+/* stroking: hearts where your finger is, eyes shut, for as long as you keep going */
+let pt = 0, hx = 0, hy = 0; function purr(x, y) {
+  const g = $('#ger'); g.classList.add('purr'); clearTimeout(pt); pt = setTimeout(() => g.classList.remove('purr'), 1400); if (!document.body.classList.contains('live')) go(); if (still() || Math.hypot(x - hx, y - hy) < 26) return; hx = x; hy = y;
+  const h = document.createElement('i'); h.className = 'heart'; h.style.cssText = `left:${x - 10}px;top:${y - 18}px;--dx:${((x * 7) % 40 - 20).toFixed(0)}px`; h.innerHTML = '<svg viewBox="0 0 24 22"><path fill="#FF7D93" d="M12 21.500C5.600 16.300 1 12.200 1 7.200 1 3.800 3.600 1 7 1c2.100 0 3.900 1.100 5 2.800C13.100 2.100 14.900 1 17 1c3.400 0 6 2.800 6 6.200 0 5-4.600 9.100-11 14.300z"/></svg>'; document.body.append(h); setTimeout(() => h.remove(), 1150);
+}
+const g = $('#ger'); g.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' ? e.buttons : 1) purr(e.clientX, e.clientY); }); g.addEventListener('click', e => { const r = g.getBoundingClientRect(); hx = -99; purr(e.clientX || r.left + r.width / 2, e.clientY || r.top + 60); if (st !== 'sleep') hop(); });
+$('#bg').innerHTML = room(); cat(); addEventListener('resize', den); onLang.push(() => { words(); den(); }); setLang(RU); go();
+}
+</script></body></html>

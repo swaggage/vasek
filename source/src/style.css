@@ -2945,3 +2945,52 @@ main,.sheet{overflow-wrap:break-word}
 .hfoc li b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hfoc li span{flex:none;color:var(--mut)}
 body.zen .focusv .hfoc{display:none}
+
+/* ---------- music, hobbies and the laptop (hobby.js, spotify.js, laptop.js) ---------- */
+.hob{position:relative}
+.hob-cat{position:absolute;right:12px;top:-34px;width:64px;height:66px;pointer-events:none}
+.hob-cat svg{width:100%;height:100%;display:block}
+.hob:has(.hob-cat) .ch{padding-right:72px}
+.hobg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:600px){ .hobg{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.hobt{background:var(--s2);border-radius:14px;padding:12px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.hobt h3{margin:0 0 4px;font-size:14px;font-weight:600;line-height:1.25;color:var(--mut)}
+.hobt p{margin:0;line-height:1.2}
+.hobt p b{font:800 24px/1.05 var(--disp)}
+.hobt p span{font-size:14px}
+@media (max-width:360px){ .hobt p b{font-size:20px} }
+.hobt .stb{margin:10px 0 6px}
+.hobt small{font-size:13px;line-height:1.3;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hoblife{margin-top:var(--f3)}
+.hoblife p{overflow-wrap:anywhere}
+.hoby{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.hoby>div{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;font-size:14px}
+.hoby i{display:block;height:12px}
+.hoby u{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--tc)}
+.hobf{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.hobf li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hobu{display:flex;gap:8px;width:100%}
+.hobu .tin{flex:1;min-width:0}
+.hobu .btn{flex:none}
+.hobs .tog{padding:12px 0 8px}
+.hobs .ppb{width:100%}
+.hobs .ppb .lnk{margin-left:-8px}
+.hobs .ppb>.tin{width:100%}
+.hobs a,.hobdrop~p a,#sheet .ptsteps a{color:var(--acc);text-underline-offset:3px}
+.hobs code{font-size:.9em;background:var(--s2);border-radius:6px;padding:2px 6px;overflow-wrap:anywhere;user-select:all;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hobdrop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px dashed var(--line);border-radius:var(--r2);padding:24px 16px;margin:var(--f3) 0;cursor:pointer}
+.hobdrop small{color:var(--mut);font-size:14px}
+.hobdrop.over{border-color:var(--acc);background:var(--s2)}
+.awb{height:44px}
+.awl ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.awl li{display:flex;justify-content:space-between;gap:12px}
+.awl b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.awl span{flex:none;color:var(--mut)}
+.swl{list-style:none;margin:0;padding:0}
+.swl li{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
+.swl li:first-child{border-top:0}
+.swl a,.swl li>span:first-child{flex:1;min-width:0;padding:9px 0;min-height:44px;color:inherit;text-decoration:none;display:flex;flex-direction:column}
+.swl b,.swl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.swl small,.swl .num{color:var(--mut);font-size:14px}
+.swl .num{flex:none}
+@media (hover:hover) and (pointer:fine){ .hobdrop:hover{border-color:var(--acc)} .swl a:hover b{text-decoration:underline} }

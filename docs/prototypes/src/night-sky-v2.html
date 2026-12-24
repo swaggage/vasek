@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Sky v2</title>
+<meta name="claude:search" content="Prototype sleep chart drawn as a night sky: four weeks of nights as stars, a glow for how ready you were next morning, and a card for each night.">
+<link rel="icon" href="data:,">
+<style>
+/*FONTS nunito unbounded*/
+/*KIT.CSS*/
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.say{font-weight:700;font-size:16px;max-width:52ch}
+.sky{position:relative;border-radius:28px;overflow:hidden;background:#0B0D2C;isolation:isolate}
+.plot{position:relative;height:440px;touch-action:pan-y}
+.plot canvas,.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.star{transition:opacity .25s;cursor:pointer}
+.star.off{opacity:.13}
+.wkl{transition:opacity .25s}
+.wkl.off{opacity:.15}
+.pick{fill:none;stroke:#fff;stroke-width:1.6}
+.hr{position:absolute;left:10px;transform:translateY(-50%);font-size:13px;font-weight:700;color:#C9CDF2;pointer-events:none}
+.wk{position:absolute;bottom:10px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#C9CDF2;pointer-events:none;white-space:nowrap}
+.usual{position:absolute;right:16px;top:14px;font-size:13.5px;font-weight:800;color:#FFE9A8;pointer-events:none}
+.usual::before{content:"";display:inline-block;width:26px;border-top:2px dotted #FFE9A8;margin-right:8px;vertical-align:middle}
+.card{padding:16px;background:rgba(18,16,54,.96);display:grid;gap:12px}
+.c-h{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;gap:8px}
+.c-h button{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.09);display:grid;place-items:center}
+.c-h button:disabled{opacity:.3;cursor:default}
+.c-h svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.c-h b{font:700 17px/1.2 Unbounded}
+.c-h small{display:block;color:#C9CDF2;font-size:14px;font-weight:700;margin-top:3px}
+.c-m{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center}
+.c-m svg{width:104px;height:104px}
+.c-m b{font:700 38px/1 Unbounded;letter-spacing:-.03em}
+.c-m b small{font:700 15px/1 Nunito;letter-spacing:0;color:#C9CDF2;margin-left:6px}
+.c-m p{font-weight:800;margin-top:6px}
+.bar{position:relative;height:34px;border-radius:12px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;border-radius:12px;background:linear-gradient(90deg,#7D74E8,#B7B2FF)}
+.bar u{position:absolute;top:0;bottom:0;border:0 dashed #FFE9A8;border-left-width:2px}
+.axis{display:flex;justify-content:space-between;color:#C9CDF2;font-size:13px;font-weight:700;margin-top:5px}
+.why{display:grid;gap:6px;font-size:14.5px;font-weight:600}
+.why li{display:flex;justify-content:space-between;gap:12px}
+.why span:first-child::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:9px}
+.why b{white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:14.5px;font-weight:700}
+.key li{display:flex;gap:8px;align-items:center}
+.key svg{width:22px;height:22px;border-radius:7px;background:#14143F}
+.tips{margin-top:10px}
+/* arriving: the stars come out once, left to right, over a second */
+@keyframes out{from{opacity:0;transform:scale(.3)}}
+.first .star>g{animation:out .5s var(--eo) backwards;animation-delay:calc(var(--i)*26ms);transform-box:fill-box;transform-origin:center}
+@keyframes ping{from{opacity:.9;transform:scale(.5)}to{opacity:0;transform:scale(2.1)}}
+.ping{transform-box:fill-box;transform-origin:center;animation:ping .7s var(--eo) forwards;fill:none;stroke:#fff;stroke-width:1.5}
+@media (min-width:900px){.sky{display:grid;grid-template-columns:minmax(0,1fr) 340px}.plot{height:560px}.card{align-content:center;padding:24px}.say{font-size:18px}}
+</style></head>
+<body class="now"><div class="page">
+<header class="hd"><img src="__LION__" alt=""><div><h1 data-en="Night Sky v2" data-ru="Ночное небо 2">Night Sky v2</h1><p id="sub"></p></div></header>
+<main>
+  <div class="top"><p class="say" id="say" aria-live="polite"></p><div class="seg" id="seg" role="group"></div></div>
+  <section class="sky"><div class="plot first" id="plot"><canvas id="cv" aria-hidden="true"></canvas><svg id="sv" role="img"></svg><div id="lab"></div></div><div class="card" id="card" aria-live="polite"></div></section>
+  <ul class="key" id="key"></ul><p class="note tips" id="tips"></p>
+</main></div>
+<script>
+{
+/*KIT.JS*/
+let f = 'all', sel = NIGHTS.length - 1, P = [];
+const inF = n => f === 'all' || (f === 'we') === n.we, C = b => BAND[b][2];
+const LO = 1310, HI = 1590; // 21:50 to 02:30
+function star(x, y, r, c, id) { // a glow as strong as the score, then a four-pointed star as big as the night was long
+  return `<circle cx="${x}" cy="${y}" r="${(r * 4.4).toFixed(1)}" fill="url(#g${id})"/><path d="M${x} ${y - r * 1.5}Q${x} ${y} ${x + r * 1.5} ${y}Q${x} ${y} ${x} ${y + r * 1.5}Q${x} ${y} ${x - r * 1.5} ${y}Q${x} ${y} ${x} ${y - r * 1.5}Z" fill="${c}"/><circle cx="${x}" cy="${y}" r="${(r * .52).toFixed(1)}" fill="#fff"/>`;
+}
+function hill(w, h) { // the lion and the cat from behind, looking up. The cat sits closer to the lion than last time
+  const x = w > 700 ? w * .74 : w * .66, y = h - 46, s = w > 700 ? 1.5 : 1.15, k = '#070822';
+  return `<path d="M0 ${h}V${h - 34}Q${w * .22} ${h - 62} ${w * .48} ${h - 40}T${w} ${h - 58}V${h}Z" fill="${k}"/><g transform="translate(${x} ${y}) scale(${s})"><g fill="${k}"><path d="M-22 8Q-24-26 0-26T22 8Z"/><circle cy="-34" r="16"/><circle cx="-12" cy="-47" r="5"/><circle cx="12" cy="-47" r="5"/><path d="M-20 4q-20 2-20-14" fill="none" stroke="${k}" stroke-width="4" stroke-linecap="round"/><circle cx="-40" cy="-12" r="5.500"/><path d="M24 8q-2-24 14-24t14 24z"/><circle cx="38" cy="-22" r="10"/><path d="M29-26l1-13 8 6zM47-26l-1-13-8 6z"/><path d="M50 4q18 0 14-18" fill="none" stroke="${k}" stroke-width="4" stroke-linecap="round"/></g><g fill="none" stroke-linecap="round" stroke-width="1.4"><path d="M-14-42a16 16 0 0 1 26-2" stroke="#F6B252" opacity=".8"/><path d="M30-27a10 10 0 0 1 14-3" stroke="#C9B4FF" opacity=".8"/></g></g>`;
+}
+function paint(w, h) { // the sky itself, painted once and again only if the size changes
+  const cv = $('#cv'), q = Math.min(2, devicePixelRatio || 1), g = cv.getContext('2d'); cv.width = w * q; cv.height = h * q; g.scale(q, q);
+  const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#080A26'); b.addColorStop(.55, '#1D1C54'); b.addColorStop(.86, '#4A3A82'); b.addColorStop(1, '#7A5596'); g.fillStyle = b; g.fillRect(0, 0, w, h);
+  const r = rnd(7), cloud = (n, a, sz) => { for (let i = 0; i < n; i++) { const t = r(), x = t * w * 1.2 - w * .1, y = h * (.62 - t * .5) + (r() + r() + r() - 1.5) * h * .2, s = sz * (.4 + r()), k = g.createRadialGradient(x, y, 0, x, y, s); const c = r() < .5 ? '150,140,235' : r() < .5 ? '235,170,220' : '120,190,240'; k.addColorStop(0, `rgba(${c},${a})`); k.addColorStop(1, `rgba(${c},0)`); g.fillStyle = k; g.fillRect(x - s, y - s, 2 * s, 2 * s); } };
+  cloud(90, .035, h * .22); cloud(60, .03, h * .1);
+  for (let i = 0; i < w * h / 520; i++) { const t = r(), band = r() < .6, x = r() * w, y = band ? h * (.62 - x / w * .5) + (r() + r() + r() - 1.5) * h * .22 : r() * h * .86; g.fillStyle = `rgba(255,255,255,${(.08 + t * t * .5).toFixed(2)})`; g.beginPath(); g.arc(x, y, t > .96 ? 1.1 : .55, 0, 7); g.fill(); }
+}
+let last = '';
+function draw() {
+  const box = $('#plot'), w = Math.round(box.clientWidth), h = Math.round(box.clientHeight); if (!w) return; const key = w + 'x' + h; if (key !== last) { paint(w, h); last = key; }
+  const wide = w > 640, x0 = 62, x1 = w - (wide ? 40 : 20), y0 = wide ? 52 : 44, y1 = h - (wide ? 130 : 118), X = i => +(x0 + (x1 - x0) * i / (NIGHTS.length - 1)).toFixed(1), Y = b => +(y0 + (clamp(b, LO, HI) - LO) / (HI - LO) * (y1 - y0)).toFixed(1), rr = t => (wide ? 3.2 : 2.5) + (wide ? 6.6 : 4.6) * clamp((t - 280) / 220);
+  P = NIGHTS.map((n, i) => ({ x: X(i), y: Y(n.bed), r: +rr(n.tst).toFixed(1) }));
+  let H = '<defs>' + NIGHTS.map((n, i) => `<radialGradient id="g${i}"><stop offset="0" stop-color="${C(n.band)}" stop-opacity="${(.12 + .78 * clamp((n.score - 40) / 50)).toFixed(2)}"/><stop offset=".35" stop-color="${C(n.band)}" stop-opacity="${(.05 + .3 * clamp((n.score - 40) / 50)).toFixed(2)}"/><stop offset="1" stop-color="${C(n.band)}" stop-opacity="0"/></radialGradient>`).join('') + '</defs>';
+  const L = NIGHTS.filter(inF), med = median(L.map(n => n.bed)), ym = Y(med);
+  for (const b of [1320, 1380, 1440, 1500, 1560]) H += `<path d="M${x0 - 8} ${Y(b)}H${w}" stroke="#fff" stroke-opacity=".09"/>`;
+  H += `<path d="M${x0 - 8} ${ym}H${w}" stroke="#FFE9A8" stroke-opacity=".75" stroke-width="1.600" stroke-dasharray=".1 6" stroke-linecap="round"/>` + hill(w, h);
+  for (let k = 0; k < 4; k++) { const I = [...Array(7)].map((_, j) => k * 7 + j); H += `<path class="wkl${f === 'all' ? '' : ' off'}" d="${I.map((i, j) => (j ? 'L' : 'M') + P[i].x + ' ' + P[i].y).join('')}" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="1.1"/>`; } // each week is its own constellation
+  H += NIGHTS.map((n, i) => `<g class="star${inF(n) ? '' : ' off'}" data-i="${i}" style="--i:${i}"><g>${star(P[i].x, P[i].y, P[i].r, C(n.band), i)}</g></g>`).join('') + `<circle class="pick" id="pick" r="${wide ? 19 : 15}"/>`;
+  const sv = $('#sv'); sv.setAttribute('viewBox', `0 0 ${w} ${h}`); sv.innerHTML = H; sv.setAttribute('aria-label', T('Each star is a night. Use the buttons on the card to go through them.', 'Каждая звезда — ночь. Кнопки на карточке листают ночи.'));
+  $('#lab').innerHTML = [1320, 1380, 1440, 1500, 1560].map(b => `<span class="hr num" style="top:${Y(b)}px">${fm(b)}</span>`).join('') + [0, 1, 2, 3].map(k => `<span class="wk num" style="left:${clamp((P[k * 7].x + P[k * 7 + 6].x) / 2, 50, w - 50)}px">${dm(NIGHTS[k * 7].d)}</span>`).join('') + `<span class="usual num">${T('Usually ', 'Обычно ')}${fm(med)}</span>`;
+  if (!inF(NIGHTS[sel])) sel = NIGHTS.map((n, i) => inF(n) ? i : -1).filter(i => i >= 0).pop(); mark();
+}
+const IC = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+function mark(ping) {
+  const n = NIGHTS[sel], p = P[sel], k = $('#pick'); k.setAttribute('cx', p.x); k.setAttribute('cy', p.y);
+  if (ping && !still()) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 15); c.setAttribute('class', 'ping'); $('#sv').append(c); setTimeout(() => c.remove(), 750); }
+  const V = NIGHTS.map((x, i) => inF(x) ? i : -1).filter(i => i >= 0), at = V.indexOf(sel), a0 = 1260, a1 = 2040, pc = m => ((m - a0) / (a1 - a0) * 100).toFixed(1), med = median(NIGHTS.filter(x => x.we === n.we).map(x => x.bed)), late = Math.round((n.bed - med) / 5) * 5;
+  $('#card').innerHTML = `<div class="c-h"><button data-go="${at > 0 ? V[at - 1] : ''}" aria-label="${T('Night before', 'Предыдущая ночь')}"${at > 0 ? '' : ' disabled'}>${IC('M15 5l-7 7 7 7')}</button><div><b class="num">${wdm(n.d)}</b><small>${sel === 27 ? T('Last night', 'Прошлая ночь') : n.we ? T('Weekend', 'Выходные') : T('Weekday', 'Будни')}</small></div><button data-go="${at < V.length - 1 ? V[at + 1] : ''}" aria-label="${T('Night after', 'Следующая ночь')}"${at < V.length - 1 ? '' : ' disabled'}>${IC('M9 5l7 7-7 7')}</button></div>` +
+    `<div class="c-m">${lionSVG(n)}<div><b class="num">${n.score}<small>${T('of 100', 'из 100')}</small></b><p>${T(BAND[n.band][0], BAND[n.band][1])}</p></div></div>` +
+    `<div><div class="bar" role="img" aria-label="${fm(n.bed)}–${fm(n.wake)}"><i style="left:${pc(n.bed)}%;width:${(pc(n.wake + 1440) - pc(n.bed)).toFixed(1)}%"></i><u style="left:${pc(med)}%"></u></div><div class="axis num"><span>21:00</span><span>${T('Bed', 'Отбой')} ${fm(n.bed)}, ${T('up', 'подъём')} ${fm(n.wake)}</span><span>10:00</span></div></div>` +
+    `<ul class="why"><li style="--c:#B79BFF"><span>${T('Asleep', 'Сон')}</span><b>${hm(n.tst)}</b></li><li style="--c:#5CE1C0"><span>${T('Sleep owed that week', 'Недосып за неделю')}</span><b>${n.debt < 15 ? T('none', 'нет') : hm(Math.round(n.debt / 15) * 15)}</b></li><li style="--c:#FFD25A"><span>${T('Against your usual bedtime', 'Относительно обычного отбоя')}</span><b>${Math.abs(late) < 10 ? T('on time', 'вовремя') : hm(Math.abs(late)) + (late > 0 ? T(' later', ' позже') : T(' earlier', ' раньше'))}</b></li></ul>`;
+}
+function words() {
+  const wk = median(NIGHTS.filter(n => !n.we).map(n => n.bed)), we = median(NIGHTS.filter(n => n.we).map(n => n.bed)), d = Math.round((we - wk) / 5) * 5, L = NIGHTS.filter(inF), med = median(L.map(n => n.bed)), near = L.filter(n => Math.abs(n.bed - med) <= 30).length, avg = L.reduce((a, n) => a + n.tst, 0) / L.length, r5 = m => fm(Math.round(m / 5) * 5);
+  $('#sub').textContent = T('Your last 28 nights, sample data', 'Последние 28 ночей, пример');
+  $('#say').textContent = f === 'all' ? T(`At weekends you go to bed ${hm(d)} later than on weekdays.`, `По выходным ты ложишься на ${hm(d)} позже, чем в будни.`) : T(`${near} of ${L.length} nights were within half an hour of ${r5(med)}. You slept ${hm(avg)} on average.`, `${near} из ${L.length} ночей: отбой в пределах получаса от ${r5(med)}. В среднем сон ${hm(avg)}.`);
+  $('#seg').innerHTML = [['all', T('Every night', 'Все ночи')], ['wk', T('Weekdays', 'Будни')], ['we', T('Weekends', 'Выходные')]].map(([k, l]) => `<button data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join(''); $('#seg').setAttribute('aria-label', T('Which nights', 'Какие ночи'));
+  $('#key').innerHTML = ['hi', 'mid', 'low'].map((b, i) => `<li><svg viewBox="0 0 22 22" aria-hidden="true"><defs><radialGradient id="gk${i}"><stop offset="0" stop-color="${C(b)}" stop-opacity="${[.9, .55, .3][i]}"/><stop offset="1" stop-color="${C(b)}" stop-opacity="0"/></radialGradient></defs>${star(11, 11, 4.4, C(b), 'k' + i)}</svg>${T(BAND[b][0], BAND[b][1])}</li>`).join('');
+  $('#tips').textContent = T('Higher is an earlier night. Bigger is more sleep. A stronger glow is a readier morning. Each line joins one week. Friday and Saturday nights count as the weekend.', 'Чем выше, тем раньше отбой. Чем крупнее, тем дольше сон. Чем ярче сияние, тем бодрее утро. Линия соединяет одну неделю. Ночи на субботу и воскресенье считаются выходными.');
+}
+/* nearest star to the finger or the mouse; hovering shows a night, a tap keeps it */
+const near = e => { const b = $('#plot').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let k = -1, d = 1e9; P.forEach((p, i) => { if (!inF(NIGHTS[i])) return; const q = Math.hypot((p.x - x) * 1.6, (p.y - y) * .55); if (q < d) { d = q; k = i; } }); return k; };
+$('#plot').addEventListener('click', e => { const k = near(e); if (k >= 0) { sel = k; mark(true); } });
+$('#plot').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const k = near(e); if (k >= 0 && k !== sel) { sel = k; mark(); } });
+$('#card').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b || b.dataset.go === '') return; const right = b === $('#card .c-h').lastElementChild; sel = +b.dataset.go; mark(true); const B = $$('#card .c-h button'), t = B[right ? 1 : 0]; (t.disabled ? B[right ? 0 : 1] : t).focus({ preventScroll: true }); });
+$('#seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; f = b.dataset.f; $('#plot').classList.remove('first'); words(); draw(); $(`#seg [data-f=${f}]`).focus(); });
+const ro = new ResizeObserver(() => { if (last && last !== $('#plot').clientWidth + 'x' + $('#plot').clientHeight) draw(); }); ro.observe($('#plot'));
+setTimeout(() => $('#plot').classList.remove('first'), 1500);
+onLang.push(() => { words(); draw(); }); setLang(RU);
+}
+</script></body></html>
