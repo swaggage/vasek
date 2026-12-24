@@ -1669,7 +1669,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? swapSheet(S.sheet) ?? affordSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -2141,7 +2141,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2160,7 +2160,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
-  if (lockInput(e) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
+  if (lockInput(e) || affordInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
   if (t.id === 'fo-vol') { S.settings.focusVol = +t.value; if (SND.master && ac && !S.ssnd) SND.master.gain.setTargetAtTime(volGain(S.settings.focusVol), ac.currentTime, 0.05); clearTimeout(S.volT); S.volT = setTimeout(saveSettings, 600); return; }
@@ -2171,7 +2171,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (lockChange(e) || eveningChange(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (lockChange(e) || eveningChange(t) || affordChange(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -2400,7 +2400,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241457'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241502'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2653,12 +2653,12 @@ function balanceNow() {
 function safe() {
   const m = M(); if (!m.bal) return null;
   const td = todayStr(), bal = balanceNow();
-  const today = allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0);
+  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0);
   const pay = m.pay && m.pay.d > td ? m.pay.d : null;
-  if (!pay) return { bal, today, pay: null };
-  const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0);
-  const perDay = Math.floor((bal + today - bills) / days); // this morning's money, less bills, spread over the days left
-  return { bal, today, pay, days, bills, perDay, left: perDay - today };
+  if (!pay) return { bal, today, pay: null, buys: 0 };
+  const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0), buys = buysDue(pay); // planned buys (afford.js) come off as if they were bills
+  const perDay = Math.floor((bal + today - bills - buys) / days); // this morning's money, less bills, spread over the days left
+  return { bal, today, pay, days, bills, buys, perDay, left: perDay - today };
 }
 function weekSpent(from = V.mondayOf(todayStr())) { return allTx().filter(t => t.k === 'out' && t.d >= from && t.d <= todayStr()).reduce((a, t) => a + t.p, 0); }
 // Subscriptions: next payment date moves on by its cycle; monthly ones keep their day of the month (31st → 28th/29th/30th)
@@ -2715,14 +2715,14 @@ function moneyHTML() {
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
-    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
+    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
       : `<div class="card mhero${over ? ' over' : ''}"><span class="mh-l">${over ? 'Over today’s amount by' : 'Left to spend today'}</span><b class="mh-n num">${gbp(Math.abs(sf.left))}</b>` +
       `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' Tomorrow’s amount adjusts.' : ''}</p>`;
     h += 
-      `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
+      `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -3616,7 +3616,7 @@ function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
-  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {} });
+  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {} });
   if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });
@@ -4822,7 +4822,7 @@ function shopTop() {
     (cards.length ? cards.map(([id, c]) => `<button class="chip" data-act="lc-show" data-v="${esc(id)}">${lico('ticket')}${esc(c.n)}</button>`).join('') : '') +
     `<button class="chip" data-act="lc-new">${lico('ticket')}${cards.length ? '+' : 'Add a loyalty card'}</button>` +
     (todo.length ? `<button class="chip" data-act="sp-share">${lico('share')}Share list</button>` : '') + '</div>';
-  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>`;
+  if (priced) h += `<p class="shsum num">About ${gbpX(sum(todo))} for ${plural(priced, 'priced item')}${priced < todo.length ? ` (${todo.length - priced} without a price)` : ''}</p>${shopFits(sum(todo))}`;
   return h + '</div>';
 }
 function buyAgain2() { // what's usually bought again around now comes first
@@ -9596,7 +9596,7 @@ function nightTick() { // every second, but it only touches what changed
 const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null };
 VL.first = new Promise(r => { VL.go = r; });
 try { VL.pref = localStorage.getItem('vasek.mlock') || ''; } catch (_) {}
-const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo'];
+const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo', 'buys'];
 const vlOn = () => !!(VL.L && VL.L.on);
 const vlKey = () => (VL.L && VL.KS[VL.L.kid]) || null;
 const vlMiss = () => vlOn() && !!VL.keysIn && !vlKey(); // encrypted, and this device hasn't been given the code yet
@@ -9672,11 +9672,11 @@ async function keyKeep(K) { const db = await lkDB(); await cpReq(db, 'k', 'readw
 
 /* ---------- reading: what's saved → what Dingus works with ---------- */
 async function vlRead(raw, rawM, KS) { // opens everything, then lays readable entries that turned up later on top
-  const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
+  const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {}, buys: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
   const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : v; };
   const M1 = out.money, jobs = [];
   for (const k of ['bal', 'pay']) jobs.push(get('', k, e[k]).then(v => { M1[k] = v; }));
-  for (const k of ['subs', 'goals']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
+  for (const k of ['subs', 'goals', 'buys']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
   for (const k of ['learn', 'subNo']) for (const h in e[k] || {}) jobs.push(get('', k + '/' + h, e[k][h]).then(v => { if (Array.isArray(v)) M1[k][v[0]] = v[1]; }));
   for (const m in rawM) { const E1 = rawM[m].e || {}, T = out.months[m] = {}; for (const id in E1) jobs.push(get(m, 'tx/' + m + '/' + id, E1[id]).then(v => { if (v) T[id] = v; })); }
   await Promise.all(jobs);
@@ -9684,7 +9684,7 @@ async function vlRead(raw, rawM, KS) { // opens everything, then lays readable e
   if (isObj(raw.bal)) M1.bal = raw.bal;
   if ('pay' in raw) M1.pay = raw.pay || null;
   const lay = (to, from) => { for (const id in from || {}) { const v = from[id]; if (isObj(v)) to[id] = isObj(to[id]) ? Object.assign({}, to[id], v) : v; else if (v == null) delete to[id]; else to[id] = v; } };
-  for (const k of ['subs', 'learn', 'goals', 'subNo']) lay(M1[k], raw[k]);
+  for (const k of ['subs', 'learn', 'goals', 'subNo', 'buys']) lay(M1[k], raw[k]);
   for (const m in rawM) if ('tx' in rawM[m]) { out.old.add(m); lay(out.months[m], rawM[m].tx); }
   return out;
 }
@@ -9698,7 +9698,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
   const front = () => S.sheet === 'mlock' && S.lk && S.lk.step === 'home' && !S.lk.busy; if (raw && front()) setTimeout(() => { if (front()) renderSheet(); }, 0); // never while you're typing the code
   if (!vlOn() && !isSealed(x, VL.rawM)) { // the plain layout, as before
     VL.mine.clear();
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {}, buys: x.buys || {} };
     if (VL.rawM) { const m = {}; for (const k in VL.rawM) m[k] = VL.rawM[k].tx || {}; S.mtx = m; S.mtxLoaded = true; }
     return vlShown();
   }
@@ -9769,9 +9769,9 @@ function vlStop() { // Money can't be saved here until this device has the code
 const canon = x => JSON.stringify(x, (k, v) => isObj(v) ? Object.fromEntries(Object.keys(v).sort().map(j => [j, v[j]])) : v);
 const oops = code => Object.assign(new Error(code), { code });
 async function sealAll(P, K) { // { money: e, months: { m: e } }
-  const e = { subs: {}, goals: {}, learn: {}, subNo: {} }, months = {}, m = P.money, jobs = [];
+  const e = { subs: {}, goals: {}, learn: {}, subNo: {}, buys: {} }, months = {}, m = P.money, jobs = [];
   for (const k of ['bal', 'pay']) if (m[k]) jobs.push(vSeal(K, k, m[k]).then(b => { e[k] = b; }));
-  for (const k of ['subs', 'goals']) for (const [id, v] of kept(m[k])) jobs.push(vSeal(K, k + '/' + id, v).then(b => { e[k][id] = b; }));
+  for (const k of ['subs', 'goals', 'buys']) for (const [id, v] of kept(m[k])) jobs.push(vSeal(K, k + '/' + id, v).then(b => { e[k][id] = b; }));
   for (const k of ['learn', 'subNo']) for (const w in m[k]) if (m[k][w] != null) jobs.push(hashName(K, k, w).then(h => vSeal(K, k + '/' + h, [w, m[k][w]]).then(b => { e[k][h] = b; })));
   for (const mo in P.months) { months[mo] = {}; for (const [id, t] of kept(P.months[mo])) jobs.push(vSeal(K, 'tx/' + mo + '/' + id, t).then(b => { months[mo][id] = b; })); }
   await Promise.all(jobs); return { money: e, months };
@@ -9796,7 +9796,7 @@ async function vlRewrite(how, K, L) { // on: seal it all · sweep: tidy up stray
     if (to) {
       const s = await sealAll(P, to); D.money.lock = how === 'sweep' ? cur : Object.assign({}, how === 'on' ? cur : L, { on: true, at: Date.now() });
       const gone = x => { const o = {}; for (const id in x || {}) if (x[id] == null) o[id] = null; return o; }, safely = how === 'sweep' && P.bad; // something here can't be opened: leave it as it is
-      D.money.e = safely ? deep(deep(raw.e || {}, { subs: gone(raw.subs), goals: gone(raw.goals) }), s.money) : s.money;
+      D.money.e = safely ? deep(deep(raw.e || {}, { subs: gone(raw.subs), goals: gone(raw.goals), buys: gone(raw.buys) }), s.money) : s.money;
       for (const m of ids) D.months[m] = Object.assign(bare(rawM[m], 'e', 'tx'), { e: safely ? Object.assign({}, rawM[m].e, gone(rawM[m].tx), s.months[m]) : s.months[m] });
     } else {
       if (how === 'off') delete D.money.lock;
@@ -9853,13 +9853,13 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
+  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);
 document.addEventListener('visibilitychange', () => { if (document.hidden) VL.hid = Date.now(); else if (VL.hid && Date.now() - VL.hid > 60000) mLockNow(); });
 // Things that show an amount ask first; adding new spending doesn't
-const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open', 'rx-open']);
+const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'buy-new', 'buy-edit', 'ss-add', 'lk-open', 'rx-open']);
 function lockGate(act, b) {
   if (!GATED.has(act) || !mHid()) return false;
   if (vlMiss()) { if (act === 'lk-open') return false; lifeGo('money'); return true; }
@@ -10013,7 +10013,7 @@ const lockKeyDown = e => { if (e.key !== 'Enter' || (e.target && e.target.id) !=
 /* ---------- backups: Money stays sealed in the file, and opens with the code that was in use when it was made ---------- */
 const fileLock = D => isObj(D) && isObj(D.money) && isObj(D.money.lock) && D.money.lock.on ? D.money.lock : null;
 const hasMoney = D => isObj(D) && Object.keys(D).some(p => p === 'money' || p.startsWith('money/months/'));
-const plainHere = () => !vlOn() && !!S.money && !!(S.money.bal || kept(S.money.subs).length || kept(S.money.goals).length || allTx().length);
+const plainHere = () => !vlOn() && !!S.money && !!(S.money.bal || kept(S.money.subs).length || kept(S.money.goals).length || kept(S.money.buys).length || allTx().length);
 function impNeed(d) { // 'code': the file has its own code · 'miss': this device hasn't opened Money yet
   const D = d && d.docs, F = fileLock(D); if (!hasMoney(D)) return '';
   if (F && !VL.KS[F.kid] && (plainHere() || (vlOn() && VL.L.kid !== F.kid))) return 'code';
@@ -10893,6 +10893,7 @@ function riverData() {
   const m = M(), start = balanceNow(); if (start == null) return null;
   const td = todayStr(), pay = m.pay && m.pay.d > td ? m.pay : null, far = pay ? dayDiff(td, pay.d) : 0, long = far > RVW.max, days = pay && (!long || S.rvLong) ? Math.max(28, Math.min(120, far + 5)) : RVW.base, end = V.addDays(td, days);
   const L = subsDue(V.addDays(td, 1), V.addDays(end, 1)).map(x => ({ d: x.d, n: x.s.n, p: -x.s.p, sid: x.s.id }));
+  for (const b of buyList()) if (b.d <= end) L.push({ d: b.d > td ? b.d : V.addDays(td, 1), n: b.n, p: -b.p, bid: b.id }); // planned buys, dashed
   if (pay && pay.d <= end) L.push({ d: pay.d, n: T2('Money in', 'Поступление'), p: pay.p || 0, pay: true, unk: !pay.p });
   if (!L.length) return null;
   L.sort((a, b) => a.d.localeCompare(b.d) || a.p - b.p); let left = start; for (const x of L) x.left = left += x.p;
@@ -10925,7 +10926,7 @@ function riverFig(R) {
   const streams = E.map(e => {
     const h = Math.max(3, Math.min(11, Math.abs(e.p) * k)) / 2, ya = e.y, yb = e.y + e.T, A = xr(ya) - 1, B = xr(yb) - 1, m = Math.max(A, B) + (W - Math.max(A, B)) * .55, d = `M${P(A, ya)}C${P(m, ya)} ${P(m, e.ly - h)} ${P(W, e.ly - h)}L${P(W, e.ly + h)}C${P(m, e.ly + h)} ${P(m, yb)} ${P(B, yb)}Z`;
     if (e.p >= 0) { const X = B - 5, Y = yb + 7; return `<path class="rvr-in${e.unk ? ' unk' : ''}" stroke-width="${e.unk ? 2 : 11}" d="M${P(W, e.ly)}C${P(X + (W - X) * .4, e.ly)} ${P(X + (W - X) * .6, Y)} ${P(X, Y)}"/>`; }
-    return `<path class="rvr-out" d="${d}"/>`;
+    return `<path class="rvr-out${e.bid ? ' buy' : ''}" d="${d}"/>`;
   }).join('');
   let ticks = ''; for (let i = 1; i <= R.days; i++) { const d = V.addDays(R.td, i); if (V.weekday(d) === 1) ticks += `<path class="rvr-tk" d="M34 ${yOf(d).toFixed(1)}H${W}"/><text x="0" y="${(yOf(d) + 4).toFixed(1)}">${V.ddmm(d)}</text>`; }
   const bx = xl(y0) + Math.max(14, wd(R.start) / 2), cat = beastSVG(petBeast(), 'rvr-cat').replace('<svg ', `<svg x="${(bx - 17).toFixed(1)}" y="0" width="34" height="35" `);
@@ -10935,11 +10936,11 @@ function riverFig(R) {
 }
 function riverCard() {
   const R = riverData(); if (!R) return ''; const F = riverFig(R), all = S.rvAll || R.L.length <= 9, rows = all ? R.L : R.L.slice(0, 8), amt = x => x.unk ? T2('not set', 'не указано') : (x.p > 0 ? '+' : '−') + gbp(Math.abs(x.p));
-  const act = x => x.pay ? 'data-act="m-setup"' : `data-act="sub-edit" data-sid="${esc(x.sid)}"`, nm = x => x.pay ? x.n : `<span translate="no">${esc(x.n)}</span>`;
+  const act = x => x.pay ? 'data-act="m-setup"' : x.bid ? `data-act="buy-edit" data-v="${esc(x.bid)}"` : `data-act="sub-edit" data-sid="${esc(x.sid)}"`, nm = x => x.pay ? x.n : `<span translate="no">${esc(x.n)}</span>`;
   return `<section class="card rvr"><h2 class="ch">${T2('Money river', 'Река денег')}<span class="cn">${T2('Next ' + R.days + ' days', 'Следующие ' + plural(R.days, 'day'))}</span></h2>` +
     (R.long ? `<div class="seg rvr-g" role="group" aria-label="${T2('How far ahead', 'На сколько вперёд')}"><button data-act="rv-long" data-v="0" aria-pressed="${!S.rvLong}">${T2('5 weeks', '5 недель')}</button><button data-act="rv-long" data-v="1" aria-pressed="${!!S.rvLong}">${T2('Until money comes in', 'До поступления')}</button></div>` : '') +
     `<p class="rvr-s">${riverSay(R)}</p><div class="rvr-x"><div><div class="rvr-f" style="height:${Math.ceil(F.H)}px;--rw:${F.W}px" aria-hidden="true">${F.svg}${F.E.map(e => `<span class="rvr-b${e.pay ? ' in' : ''}" ${act(e)} style="top:${(e.ly - 20).toFixed(1)}px"><b>${nm(e)}</b><small class="num">${amt(e)} · ${rvDay(e.d)}</small></span>`).join('')}</div>` +
-    (R.weak && [R.start, ...R.L.map(x => x.left)].some(b => b > 0 && b < R.weak) ? `<p class="rvr-k"><i></i>${T2(`Low water: under ${gbp(R.weak)}, a week of your usual spending`, `Мелко: меньше ${gbp(R.weak)}, это неделя обычных трат`)}</p>` : '') + (F.over ? `<p class="rvr-k">${T2('Once money comes in, the river is wider than fits here.', 'После поступления река шире, чем помещается.')}</p>` : '') + '</div>' +
+    (R.weak && [R.start, ...R.L.map(x => x.left)].some(b => b > 0 && b < R.weak) ? `<p class="rvr-k"><i></i>${T2(`Low water: under ${gbp(R.weak)}, a week of your usual spending`, `Мелко: меньше ${gbp(R.weak)}, это неделя обычных трат`)}</p>` : '') + (R.L.some(x => x.bid) ? `<p class="rvr-k"><i class="buy"></i>${T2('Dashed: something you plan to buy', 'Пунктир: планируемая покупка')}</p>` : '') + (F.over ? `<p class="rvr-k">${T2('Once money comes in, the river is wider than fits here.', 'После поступления река шире, чем помещается.')}</p>` : '') + '</div>' +
     `<div><table class="rvr-t"><thead><tr><th scope="col">${T2('Date', 'Дата')}</th><th scope="col">${T2('What', 'Что')}</th><th scope="col">${T2('Amount', 'Сумма')}</th><th scope="col">${T2('Left', 'Остаток')}</th></tr></thead><tbody><tr><td>${T2('Now', 'Сейчас')}</td><td>${T2('In your account', 'На счёте')}</td><td></td><td class="num">${gbp(R.start)}</td></tr>` +
     rows.map(x => `<tr><td class="num">${V.ddmm(x.d)}</td><td><button ${act(x)}>${nm(x)}</button></td><td class="num${x.p > 0 ? ' in' : ''}">${amt(x)}</td><td class="num">${gbp(x.left)}</td></tr>`).join('') + '</tbody></table>' +
     (all ? '' : `<button class="btn wide" data-act="rv-all">${T2('Show all ' + R.L.length, 'Показать все: ' + R.L.length)}</button>`) +
@@ -10950,6 +10951,105 @@ function riverAct(act, v) {
   if (act === 'rv-long') { S.rvLong = v === '1'; S.rvAll = false; render(); return true; }
   if (act === 'rv-all') { S.rvAll = true; render(); return true; }
   return false;
+}
+
+/* =====================================================================================================
+   CAN I AFFORD IT?  Something you're thinking of buying, with a price and a day
+   The answer compares two numbers: what's left a day until money comes in now, and with it bought. "Tight" means less than you
+   usually spend on an ordinary day (usualDay in river.js, only once there are two weeks to go on). Add it as planned and its price
+   comes off safe-to-spend straight away, and it leaves the money river on its day as a dashed stream. It uses only the numbers
+   already in Dingus.
+   Data: money.buys { id: { n, p, d, at } }, sealed like the rest of Money. A payment that turned out to be a planned buy has pb: 1,
+   so it isn't taken off today's amount a second time.
+   ===================================================================================================== */
+const buyList = () => kept(M().buys).map(([id, b]) => Object.assign({}, b, { id })).filter(b => b.p > 0 && b.d).sort((a, b) => a.d.localeCompare(b.d) || (a.at || 0) - (b.at || 0));
+const buysDue = (before, skip) => buyList().filter(b => b.d < before && b.id !== skip).reduce((a, b) => a + b.p, 0); // the ones before money comes in
+function affordIt(p, d, skip) { // null without a balance
+  const m = M(), s = safe(); if (!s) return null;
+  const td = todayStr(), usual = usualDay();
+  if (!s.pay) { const end = V.addDays(td, 30), out = subsDue(V.addDays(td, 1), end).reduce((a, x) => a + x.s.p, 0), rest = s.bal - out - buysDue('9999', skip) - p; return { v: rest < 0 ? 'no' : 'ok', nopay: true, rest, out }; }
+  const base = s.bal + s.today - s.bills - buysDue(s.pay, skip), now = Math.floor(base / s.days);
+  if (d >= s.pay) return { v: 'later', now, then: now, pay: s.pay, usual, days: s.days };
+  const then = Math.floor((base - p) / s.days);
+  return { v: then < 0 ? 'no' : usual && then < usual && then < now ? 'tight' : 'ok', now, then, usual, pay: s.pay, days: s.days, short: Math.max(0, p - base), known: m.pay && m.pay.p };
+}
+function affordHTML(p, d, skip) { // the answer: a sentence, and the two days side by side
+  const A = affordIt(p, d, skip);
+  if (!A) return `<p class="af-a">${T2('Tell Dingus your balance first', 'Сначала укажи баланс')}</p><button class="btn" data-act="m-setup">${T2('Set it up', 'Настроить')}</button>`;
+  if (A.nopay) return `<p class="af-a">${A.v === 'no' ? T2('Not with what you have now', 'С тем, что есть, не получится') : T2('Yes', 'Да')}</p><p class="af-s">${A.v === 'no' ? T2(`You’d be ${gbp(-A.rest)} short after the next 30 days of payments.`, `После платежей за 30 дней не хватит ${gbp(-A.rest)}.`) : T2(`${gbp(A.rest)} would be left after the next 30 days of payments.`, `После платежей за 30 дней останется ${gbp(A.rest)}.`)} ${T2('Add when money next comes in for a daily amount.', 'Добавь дату следующего поступления, и появится сумма на день.')}</p>`;
+  const day = shortDay(A.pay), max = Math.max(A.now, A.usual || 0, 1), bar = (v, l, c) => `<div class="af-r"><span>${l}</span><i><i class="${c}" style="width:${Math.max(1, Math.round(clamp01(v / max) * 100))}%"></i>${A.usual ? `<u style="left:${Math.round(A.usual / max * 100)}%"></u>` : ''}</i><b class="num">${gbp(Math.max(0, v))}</b></div>`;
+  if (A.v === 'later') return `<p class="af-a">${T2(`It waits for ${day}`, `Подождёт до ${day}`)}</p><p class="af-s">${T2(`That’s when money comes in, so today’s amount stays at ${gbp(Math.max(0, A.now))} a day.`, `Тогда придут деньги, поэтому на день остаётся те же ${gbp(Math.max(0, A.now))}.`)}</p>`;
+  return `<p class="af-a">${A.v === 'no' ? T2(`Not before ${day}`, `Не раньше ${day}`) : A.v === 'tight' ? T2('Yes, but it gets tight', 'Да, но впритык') : T2('Yes', 'Да')}</p>` +
+    `<div class="af-b" role="img" aria-label="${esc(T2(`${gbp(Math.max(0, A.now))} a day now, ${gbp(Math.max(0, A.then))} a day with it`, `Сейчас ${gbp(Math.max(0, A.now))} в день, с покупкой ${gbp(Math.max(0, A.then))}`))}">${bar(A.now, T2('Now', 'Сейчас'), '')}${bar(A.then, T2('With it', 'С покупкой'), A.v)}</div>` +
+    `<p class="af-s">${A.v === 'no' ? T2(`You’d be ${gbp(A.short)} short before money comes in.`, `До поступления не хватит ${gbp(A.short)}.`) : T2(`A day, until money comes in on ${day}.`, `В день, до поступления ${day}.`)}${A.usual ? ' ' + T2(`The mark is an ordinary day for you, about ${gbp(A.usual)}.`, `Отметка — твой обычный день, примерно ${gbp(A.usual)}.`) : ''}</p>`;
+}
+
+/* ---------- the card on Money ---------- */
+function buyMatch(b) { // a payment that looks like this buy, already logged by hand, from the bank app or a statement
+  return allTx().find(t => t.k === 'out' && !t.s && !t.pb && t.d >= V.ymd(new Date(b.at || 0)) && t.d <= todayStr() && Math.abs(t.p - b.p) <= Math.max(100, b.p * .03)) || null;
+}
+function affordCard() {
+  if (!S.money) return '';
+  const L = buyList(), td = todayStr(), s = safe();
+  return `<section class="card afc"><h2 class="ch">${T2('Can I afford it?', 'Могу ли я это купить?')}${L.length ? `<button class="lnk cn" data-act="buy-new">${T2('+ Another', '+ Ещё')}</button>` : ''}</h2>` +
+    (L.length ? L.map(b => { const t = buyMatch(b), late = b.d < td, wait = s && s.pay && b.d >= s.pay;
+      return `<div class="buy"><button class="mrow" data-act="buy-edit" data-v="${esc(b.id)}" style="${tone(COLORS.butter)}"><span class="cap">${lico('bag')}</span><span class="rt"><b translate="no">${esc(b.n)}</b><small>${late ? T2('Was planned for ', 'Было на ') + shortDay(b.d) : b.d === td ? T2('Planned for today', 'На сегодня') : T2('By ', 'До ') + shortDay(b.d)}${wait ? T2(', after money comes in', ', после поступления') : ''}</small></span><span class="amt num">${gbp(b.p)}</span></button>` +
+        (t && !mHid() ? `<p class="buy-q">${T2('Was it this?', 'Это оно?')} <span translate="no">${esc(t.n || mcat(t.c).n)}</span>, <span class="num">${gbp(t.p)}, ${shortDay(t.d)}</span></p>` : '') +
+        `<div class="row2"><button class="btn" data-act="buy-done" data-v="${esc(b.id)}">${CHECK}${t ? T2('Yes, that’s it', 'Да, это оно') : T2('Bought it', 'Куплено')}</button>${late ? `<button class="btn" data-act="buy-del" data-v="${esc(b.id)}">${T2('Not any more', 'Уже не нужно')}</button>` : ''}</div></div>`; }).join('') +
+      (s && s.buys ? `<p class="note-s">${T2(`${gbp(s.buys)} is set aside, so what’s left a day already allows for it.`, `${gbp(s.buys)} отложено, сумма на день уже это учитывает.`)}</p>` : '')
+      : `<p class="muted">${T2('Type what you want and its price. Dingus shows what it does to each day until money comes in.', 'Напиши, что хочешь купить и за сколько. Dingus покажет, сколько останется на каждый день до поступления.')}</p><button class="btn wide" data-act="buy-new">${T2('Try a price', 'Проверить цену')}</button>`) + '</section>';
+}
+
+/* ---------- the sheet ---------- */
+function openBuy(id) {
+  const b = id && (M().buys || {})[id]; S.buy = b ? { id, n: b.n, p: (b.p / 100).toFixed(2).replace(/\.00$/, ''), d: b.d } : { n: '', p: '', d: todayStr() };
+  openSheet('buy'); if (!b && !isTouch) setTimeout(() => { const el = $('#by-n'); if (el) el.focus(); }, 80);
+}
+const buyAnswer = () => { const B = S.buy, p = pence(B.p); return p > 0 ? affordHTML(p, B.d || todayStr(), B.id) : `<p class="af-s">${T2('Type a price to see.', 'Напиши цену, и появится ответ.')}</p>`; };
+function buyHTML() {
+  const B = S.buy, td = todayStr(), s = safe(), D = [[td, T2('Today', 'Сегодня')], [V.addDays(td, 7), T2('In a week', 'Через неделю')]]; if (!B) return '';
+  if (s && s.pay && s.pay > V.addDays(td, 7)) D.push([s.pay, T2('After ', 'После ') + shortDay(s.pay)]);
+  return `<div class="sh-h"><h2 id="shTitle">${B.id ? T2('Planned buy', 'Планируемая покупка') : T2('Can I afford it?', 'Могу ли я это купить?')}</h2>${xBtn}</div>` +
+    `<div class="fld"><label for="by-n">${T2('What is it?', 'Что это?')}</label><input id="by-n" class="tin tsm" maxlength="40" autocomplete="off" placeholder="${T2('e.g. trainers', 'напр. кроссовки')}" value="${esc(B.n)}"></div>` +
+    `<div class="fld"><label for="by-p">${T2('Price', 'Цена')}</label><div class="amt-in"><span>£</span><input id="by-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(B.p)}"></div></div>` +
+    `<div class="fld"><label for="by-d">${T2('By when?', 'К какому дню?')}</label><div class="chips">${D.map(([d, l]) => `<button class="chip" data-act="buy-day" data-v="${d}" aria-pressed="${B.d === d}">${l}</button>`).join('')}</div><input type="date" id="by-d" class="tin tsm" min="${td}" value="${esc(B.d)}"></div>` +
+    `<div class="af" id="by-a" aria-live="polite">${buyAnswer()}</div>` +
+    `<div class="sh-f">${B.id ? `<button class="btn del" data-act="buy-del" data-v="${esc(B.id)}">${T2('Remove', 'Убрать')}</button>` : ''}<span class="sp"></span><button class="btn pri" data-act="buy-save">${B.id ? T2('Save', 'Сохранить') : T2('Plan it', 'Запланировать')}</button></div>`;
+}
+const affordSheet = k => k === 'buy' ? buyHTML() : undefined;
+const buyFresh = () => { const a = $('#by-a'); if (a && S.buy) a.innerHTML = buyAnswer(); };
+function affordInput(t) { const B = S.buy, k = { 'by-n': 'n', 'by-p': 'p' }[t.id]; if (!B || !k) return false; B[k] = t.value; if (k === 'p') buyFresh(); return true; }
+function affordChange(t) { if (t.id !== 'by-d' || !S.buy) return false; if (/^\d{4}-\d\d-\d\d$/.test(t.value)) { S.buy.d = t.value; renderSheet(); } return true; }
+function affordAct(act, b) {
+  const v = b.dataset.v;
+  switch (act) {
+    case 'buy-new': openBuy(); break;
+    case 'buy-edit': openBuy(v); break;
+    case 'buy-day': S.buy.d = v; renderSheet(); break;
+    case 'buy-save': {
+      const B = S.buy, p = pence(B.p); if (!p || p <= 0) { toast(T2('Type a price, like 80', 'Напиши цену, например 80')); const el = $('#by-p'); if (el) el.focus(); break; }
+      if (vlStop()) break;
+      const id = B.id || newId(), old = clone((M().buys || {})[id] || null); saveMoney({ buys: { [id]: { n: B.n.trim().slice(0, 40) || T2('Something nice', 'Покупка'), p, d: B.d || todayStr(), at: old ? old.at : Date.now() } } });
+      S.buy = null; closeSheet(); render(); toast(old ? T2('Saved', 'Сохранено') : T2(`${gbp(p)} set aside`, `Отложено ${gbp(p)}`), () => { saveMoney({ buys: { [id]: old } }); render(); }); break;
+    }
+    case 'buy-del': { const old = clone((M().buys || {})[v]); if (!old || vlStop()) break; saveMoney({ buys: { [v]: null } }); if (S.sheet === 'buy') closeSheet(); render(); toast(T2('No longer planned', 'Больше не планируется'), () => { saveMoney({ buys: { [v]: old } }); render(); }); break; }
+    case 'buy-done': {
+      const old = clone((M().buys || {})[v]); if (!old || vlStop()) break; const t = buyMatch(old); let undo;
+      if (t) { const raw = clone(S.mtx[t.m][t.id]); putTx(t.id, Object.assign({}, raw, { pb: 1 })); undo = () => putTx(t.id, raw); }
+      else { const id = newId(), d = todayStr(); putTx(id, { k: 'out', p: old.p, c: guessCat(old.n), n: old.n, d, at: Date.now(), pb: 1 }); undo = () => dropTx(id, ymOf(d)); }
+      saveMoney({ buys: { [v]: null } }); buzz(10); render(); toast(T2('Added to your spending', 'Добавлено в траты'), () => { undo(); saveMoney({ buys: { [v]: old } }); render(); }); break;
+    }
+    default: return false;
+  }
+  return true;
+}
+
+/* ---------- under the shopping list's total ---------- */
+function shopFits(p) {
+  if (!areaOn('money') || mHid() || !(p > 0)) return ''; const s = safe(); if (!s || !s.pay) return '';
+  const then = Math.floor((s.bal + s.today - s.bills - s.buys - p) / s.days), short = then < 0;
+  return `<p class="shfit ${short ? 'no' : p <= s.left ? 'ok' : 'mid'}">${short ? T2(`That’s more than you have until ${shortDay(s.pay)}, after payments.`, `Это больше, чем останется до ${shortDay(s.pay)} после платежей.`)
+    : p <= s.left ? T2(`Fits today’s ${gbp(s.left)}.`, `Укладывается в сегодняшние ${gbp(s.left)}.`) : T2(`More than today’s ${gbp(Math.max(0, s.left))}, but it fits: ${gbp(then)} a day until ${shortDay(s.pay)}.`, `Больше сегодняшних ${gbp(Math.max(0, s.left))}, но хватает: по ${gbp(then)} в день до ${shortDay(s.pay)}.`)}</p>`;
 }
 
 /* =====================================================================================================

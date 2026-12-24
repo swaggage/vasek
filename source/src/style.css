@@ -2661,3 +2661,29 @@ html[lang=ru] .stp button{font-size:12.5px}
 .swr small{margin-top:2px}
 .swm{flex:none;max-width:38%;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;text-align:left}
 .swm i{flex:none;width:12px;height:12px;border-radius:4px;background:var(--rc)}
+
+/* can I afford it? */
+.rvr-out.buy{fill:color-mix(in srgb,#FFD35C 22%,transparent);stroke:#FFD35C;stroke-width:1.400;stroke-dasharray:4 4}
+.rvr-k i.buy{background:color-mix(in srgb,#FFD35C 22%,transparent);border:1.500px dashed #FFD35C}
+.mh-b{margin:0;font-size:14px;color:var(--mut)}
+.buy+.buy{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.buy .row2{margin:6px 0 0}
+.buy .btn{min-height:40px;flex:0 1 auto;padding:0 14px;font-size:14px}
+.buy .btn .i{width:16px;height:16px;margin-right:6px}
+.buy-q{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
+.afc .buy+.note-s{margin-top:14px}
+#by-d{margin-top:10px}
+.af{margin-top:18px;padding:16px;border-radius:18px;background:color-mix(in srgb,#4FE0A8 10%,var(--s2));min-height:132px}
+.af-a{font:800 19px/1.2 var(--disp);margin:0 0 10px}
+.af-s{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.af-b{display:grid;gap:8px}
+.af-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;font-size:14px}
+.af-r>i{position:relative;height:16px;border-radius:8px;background:var(--s3)}
+.af-r>i>i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:#5EC4FF}
+.af-r>i>i.ok{background:#4FE0A8}.af-r>i>i.tight,.af-r>i>i.no{background:#FFD35C}
+.af-r u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+.af-r span{white-space:nowrap;min-width:82px}
+.af-r b{min-width:64px;text-align:right}
+.shfit{margin:2px 0 0;font-size:14px;font-weight:700}
+.shfit::before{content:'';display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:7px;background:#4FE0A8}
+.shfit.mid::before{background:#5EC4FF}.shfit.no::before{background:#FFD35C}

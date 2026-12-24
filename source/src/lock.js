@@ -20,7 +20,7 @@
 const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null };
 VL.first = new Promise(r => { VL.go = r; });
 try { VL.pref = localStorage.getItem('vasek.mlock') || ''; } catch (_) {}
-const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo'];
+const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo', 'buys'];
 const vlOn = () => !!(VL.L && VL.L.on);
 const vlKey = () => (VL.L && VL.KS[VL.L.kid]) || null;
 const vlMiss = () => vlOn() && !!VL.keysIn && !vlKey(); // encrypted, and this device hasn't been given the code yet
@@ -96,11 +96,11 @@ async function keyKeep(K) { const db = await lkDB(); await cpReq(db, 'k', 'readw
 
 /* ---------- reading: what's saved → what Dingus works with ---------- */
 async function vlRead(raw, rawM, KS) { // opens everything, then lays readable entries that turned up later on top
-  const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
+  const e = isObj(raw.e) ? raw.e : {}, out = { money: { bal: null, pay: null, subs: {}, learn: {}, goals: {}, subNo: {}, buys: {} }, months: {}, bad: 0, old: new Set() }, kid = isObj(raw.lock) ? raw.lock.kid : '';
   const get = async (where, path, b) => { if (b == null) return null; if (blobKid(b) !== kid) out.old.add(where); const v = await vOpen(KS, path, b); if (v === undefined) out.bad++; return v === undefined ? null : v; };
   const M1 = out.money, jobs = [];
   for (const k of ['bal', 'pay']) jobs.push(get('', k, e[k]).then(v => { M1[k] = v; }));
-  for (const k of ['subs', 'goals']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
+  for (const k of ['subs', 'goals', 'buys']) for (const id in e[k] || {}) jobs.push(get('', k + '/' + id, e[k][id]).then(v => { if (v) M1[k][id] = v; }));
   for (const k of ['learn', 'subNo']) for (const h in e[k] || {}) jobs.push(get('', k + '/' + h, e[k][h]).then(v => { if (Array.isArray(v)) M1[k][v[0]] = v[1]; }));
   for (const m in rawM) { const E1 = rawM[m].e || {}, T = out.months[m] = {}; for (const id in E1) jobs.push(get(m, 'tx/' + m + '/' + id, E1[id]).then(v => { if (v) T[id] = v; })); }
   await Promise.all(jobs);
@@ -108,7 +108,7 @@ async function vlRead(raw, rawM, KS) { // opens everything, then lays readable e
   if (isObj(raw.bal)) M1.bal = raw.bal;
   if ('pay' in raw) M1.pay = raw.pay || null;
   const lay = (to, from) => { for (const id in from || {}) { const v = from[id]; if (isObj(v)) to[id] = isObj(to[id]) ? Object.assign({}, to[id], v) : v; else if (v == null) delete to[id]; else to[id] = v; } };
-  for (const k of ['subs', 'learn', 'goals', 'subNo']) lay(M1[k], raw[k]);
+  for (const k of ['subs', 'learn', 'goals', 'subNo', 'buys']) lay(M1[k], raw[k]);
   for (const m in rawM) if ('tx' in rawM[m]) { out.old.add(m); lay(out.months[m], rawM[m].tx); }
   return out;
 }
@@ -122,7 +122,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
   const front = () => S.sheet === 'mlock' && S.lk && S.lk.step === 'home' && !S.lk.busy; if (raw && front()) setTimeout(() => { if (front()) renderSheet(); }, 0); // never while you're typing the code
   if (!vlOn() && !isSealed(x, VL.rawM)) { // the plain layout, as before
     VL.mine.clear();
-    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {} };
+    S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {}, buys: x.buys || {} };
     if (VL.rawM) { const m = {}; for (const k in VL.rawM) m[k] = VL.rawM[k].tx || {}; S.mtx = m; S.mtxLoaded = true; }
     return vlShown();
   }
@@ -193,9 +193,9 @@ function vlStop() { // Money can't be saved here until this device has the code
 const canon = x => JSON.stringify(x, (k, v) => isObj(v) ? Object.fromEntries(Object.keys(v).sort().map(j => [j, v[j]])) : v);
 const oops = code => Object.assign(new Error(code), { code });
 async function sealAll(P, K) { // { money: e, months: { m: e } }
-  const e = { subs: {}, goals: {}, learn: {}, subNo: {} }, months = {}, m = P.money, jobs = [];
+  const e = { subs: {}, goals: {}, learn: {}, subNo: {}, buys: {} }, months = {}, m = P.money, jobs = [];
   for (const k of ['bal', 'pay']) if (m[k]) jobs.push(vSeal(K, k, m[k]).then(b => { e[k] = b; }));
-  for (const k of ['subs', 'goals']) for (const [id, v] of kept(m[k])) jobs.push(vSeal(K, k + '/' + id, v).then(b => { e[k][id] = b; }));
+  for (const k of ['subs', 'goals', 'buys']) for (const [id, v] of kept(m[k])) jobs.push(vSeal(K, k + '/' + id, v).then(b => { e[k][id] = b; }));
   for (const k of ['learn', 'subNo']) for (const w in m[k]) if (m[k][w] != null) jobs.push(hashName(K, k, w).then(h => vSeal(K, k + '/' + h, [w, m[k][w]]).then(b => { e[k][h] = b; })));
   for (const mo in P.months) { months[mo] = {}; for (const [id, t] of kept(P.months[mo])) jobs.push(vSeal(K, 'tx/' + mo + '/' + id, t).then(b => { months[mo][id] = b; })); }
   await Promise.all(jobs); return { money: e, months };
@@ -220,7 +220,7 @@ async function vlRewrite(how, K, L) { // on: seal it all · sweep: tidy up stray
     if (to) {
       const s = await sealAll(P, to); D.money.lock = how === 'sweep' ? cur : Object.assign({}, how === 'on' ? cur : L, { on: true, at: Date.now() });
       const gone = x => { const o = {}; for (const id in x || {}) if (x[id] == null) o[id] = null; return o; }, safely = how === 'sweep' && P.bad; // something here can't be opened: leave it as it is
-      D.money.e = safely ? deep(deep(raw.e || {}, { subs: gone(raw.subs), goals: gone(raw.goals) }), s.money) : s.money;
+      D.money.e = safely ? deep(deep(raw.e || {}, { subs: gone(raw.subs), goals: gone(raw.goals), buys: gone(raw.buys) }), s.money) : s.money;
       for (const m of ids) D.months[m] = Object.assign(bare(rawM[m], 'e', 'tx'), { e: safely ? Object.assign({}, rawM[m].e, gone(rawM[m].tx), s.months[m]) : s.months[m] });
     } else {
       if (how === 'off') delete D.money.lock;
@@ -277,13 +277,13 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
+  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);
 document.addEventListener('visibilitychange', () => { if (document.hidden) VL.hid = Date.now(); else if (VL.hid && Date.now() - VL.hid > 60000) mLockNow(); });
 // Things that show an amount ask first; adding new spending doesn't
-const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'ss-add', 'lk-open', 'rx-open']);
+const GATED = new Set(['m-edit', 'm-setup', 'sub-edit', 'sub-new', 'gl-edit', 'gl-new', 'buy-new', 'buy-edit', 'ss-add', 'lk-open', 'rx-open']);
 function lockGate(act, b) {
   if (!GATED.has(act) || !mHid()) return false;
   if (vlMiss()) { if (act === 'lk-open') return false; lifeGo('money'); return true; }
@@ -437,7 +437,7 @@ const lockKeyDown = e => { if (e.key !== 'Enter' || (e.target && e.target.id) !=
 /* ---------- backups: Money stays sealed in the file, and opens with the code that was in use when it was made ---------- */
 const fileLock = D => isObj(D) && isObj(D.money) && isObj(D.money.lock) && D.money.lock.on ? D.money.lock : null;
 const hasMoney = D => isObj(D) && Object.keys(D).some(p => p === 'money' || p.startsWith('money/months/'));
-const plainHere = () => !vlOn() && !!S.money && !!(S.money.bal || kept(S.money.subs).length || kept(S.money.goals).length || allTx().length);
+const plainHere = () => !vlOn() && !!S.money && !!(S.money.bal || kept(S.money.subs).length || kept(S.money.goals).length || kept(S.money.buys).length || allTx().length);
 function impNeed(d) { // 'code': the file has its own code · 'miss': this device hasn't opened Money yet
   const D = d && d.docs, F = fileLock(D); if (!hasMoney(D)) return '';
   if (F && !VL.KS[F.kid] && (plainHere() || (vlOn() && VL.L.kid !== F.kid))) return 'code';

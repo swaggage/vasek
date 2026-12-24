@@ -217,12 +217,12 @@ function balanceNow() {
 function safe() {
   const m = M(); if (!m.bal) return null;
   const td = todayStr(), bal = balanceNow();
-  const today = allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0);
+  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0);
   const pay = m.pay && m.pay.d > td ? m.pay.d : null;
-  if (!pay) return { bal, today, pay: null };
-  const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0);
-  const perDay = Math.floor((bal + today - bills) / days); // this morning's money, less bills, spread over the days left
-  return { bal, today, pay, days, bills, perDay, left: perDay - today };
+  if (!pay) return { bal, today, pay: null, buys: 0 };
+  const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0), buys = buysDue(pay); // planned buys (afford.js) come off as if they were bills
+  const perDay = Math.floor((bal + today - bills - buys) / days); // this morning's money, less bills, spread over the days left
+  return { bal, today, pay, days, bills, buys, perDay, left: perDay - today };
 }
 function weekSpent(from = V.mondayOf(todayStr())) { return allTx().filter(t => t.k === 'out' && t.d >= from && t.d <= todayStr()).reduce((a, t) => a + t.p, 0); }
 // Subscriptions: next payment date moves on by its cycle; monthly ones keep their day of the month (31st → 28th/29th/30th)
@@ -279,14 +279,14 @@ function moneyHTML() {
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
-    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
+    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
       : `<div class="card mhero${over ? ' over' : ''}"><span class="mh-l">${over ? 'Over today’s amount by' : 'Left to spend today'}</span><b class="mh-n num">${gbp(Math.abs(sf.left))}</b>` +
       `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' Tomorrow’s amount adjusts.' : ''}</p>`;
     h += 
-      `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
+      `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -1180,7 +1180,7 @@ function lifeImport(d) {
   if (!d || typeof d !== 'object') return;
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (vlMiss()) { if (obj(d.money)) vlStop(); d = Object.assign({}, d, { money: null, moneyMonths: null }); }
-  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {} });
+  if (obj(d.money)) saveMoney({ bal: d.money.bal || null, pay: d.money.pay || null, subs: d.money.subs || {}, learn: d.money.learn || {}, goals: d.money.goals || {}, buys: d.money.buys || {} });
   if (obj(d.moneyMonths)) for (const m in d.moneyMonths) if (/^\d{4}-\d{2}$/.test(m) && obj(d.moneyMonths[m])) { S.mtx[m] = Object.assign({}, S.mtx[m], d.moneyMonths[m]); txPut(m, d.moneyMonths[m]); }
   if (obj(d.shop)) saveShop({ items: d.shop.items || {}, hist: d.shop.hist || {}, cat: d.shop.cat || {}, cards: d.shop.cards || {}, usual: d.shop.usual || null });
   if (obj(d.gym)) saveGym({ plans: d.gym.plans || {}, custom: d.gym.custom || {} });

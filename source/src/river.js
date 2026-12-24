@@ -14,6 +14,7 @@ function riverData() {
   const m = M(), start = balanceNow(); if (start == null) return null;
   const td = todayStr(), pay = m.pay && m.pay.d > td ? m.pay : null, far = pay ? dayDiff(td, pay.d) : 0, long = far > RVW.max, days = pay && (!long || S.rvLong) ? Math.max(28, Math.min(120, far + 5)) : RVW.base, end = V.addDays(td, days);
   const L = subsDue(V.addDays(td, 1), V.addDays(end, 1)).map(x => ({ d: x.d, n: x.s.n, p: -x.s.p, sid: x.s.id }));
+  for (const b of buyList()) if (b.d <= end) L.push({ d: b.d > td ? b.d : V.addDays(td, 1), n: b.n, p: -b.p, bid: b.id }); // planned buys, dashed
   if (pay && pay.d <= end) L.push({ d: pay.d, n: T2('Money in', 'Поступление'), p: pay.p || 0, pay: true, unk: !pay.p });
   if (!L.length) return null;
   L.sort((a, b) => a.d.localeCompare(b.d) || a.p - b.p); let left = start; for (const x of L) x.left = left += x.p;
@@ -46,7 +47,7 @@ function riverFig(R) {
   const streams = E.map(e => {
     const h = Math.max(3, Math.min(11, Math.abs(e.p) * k)) / 2, ya = e.y, yb = e.y + e.T, A = xr(ya) - 1, B = xr(yb) - 1, m = Math.max(A, B) + (W - Math.max(A, B)) * .55, d = `M${P(A, ya)}C${P(m, ya)} ${P(m, e.ly - h)} ${P(W, e.ly - h)}L${P(W, e.ly + h)}C${P(m, e.ly + h)} ${P(m, yb)} ${P(B, yb)}Z`;
     if (e.p >= 0) { const X = B - 5, Y = yb + 7; return `<path class="rvr-in${e.unk ? ' unk' : ''}" stroke-width="${e.unk ? 2 : 11}" d="M${P(W, e.ly)}C${P(X + (W - X) * .4, e.ly)} ${P(X + (W - X) * .6, Y)} ${P(X, Y)}"/>`; }
-    return `<path class="rvr-out" d="${d}"/>`;
+    return `<path class="rvr-out${e.bid ? ' buy' : ''}" d="${d}"/>`;
   }).join('');
   let ticks = ''; for (let i = 1; i <= R.days; i++) { const d = V.addDays(R.td, i); if (V.weekday(d) === 1) ticks += `<path class="rvr-tk" d="M34 ${yOf(d).toFixed(1)}H${W}"/><text x="0" y="${(yOf(d) + 4).toFixed(1)}">${V.ddmm(d)}</text>`; }
   const bx = xl(y0) + Math.max(14, wd(R.start) / 2), cat = beastSVG(petBeast(), 'rvr-cat').replace('<svg ', `<svg x="${(bx - 17).toFixed(1)}" y="0" width="34" height="35" `);
@@ -56,11 +57,11 @@ function riverFig(R) {
 }
 function riverCard() {
   const R = riverData(); if (!R) return ''; const F = riverFig(R), all = S.rvAll || R.L.length <= 9, rows = all ? R.L : R.L.slice(0, 8), amt = x => x.unk ? T2('not set', 'не указано') : (x.p > 0 ? '+' : '−') + gbp(Math.abs(x.p));
-  const act = x => x.pay ? 'data-act="m-setup"' : `data-act="sub-edit" data-sid="${esc(x.sid)}"`, nm = x => x.pay ? x.n : `<span translate="no">${esc(x.n)}</span>`;
+  const act = x => x.pay ? 'data-act="m-setup"' : x.bid ? `data-act="buy-edit" data-v="${esc(x.bid)}"` : `data-act="sub-edit" data-sid="${esc(x.sid)}"`, nm = x => x.pay ? x.n : `<span translate="no">${esc(x.n)}</span>`;
   return `<section class="card rvr"><h2 class="ch">${T2('Money river', 'Река денег')}<span class="cn">${T2('Next ' + R.days + ' days', 'Следующие ' + plural(R.days, 'day'))}</span></h2>` +
     (R.long ? `<div class="seg rvr-g" role="group" aria-label="${T2('How far ahead', 'На сколько вперёд')}"><button data-act="rv-long" data-v="0" aria-pressed="${!S.rvLong}">${T2('5 weeks', '5 недель')}</button><button data-act="rv-long" data-v="1" aria-pressed="${!!S.rvLong}">${T2('Until money comes in', 'До поступления')}</button></div>` : '') +
     `<p class="rvr-s">${riverSay(R)}</p><div class="rvr-x"><div><div class="rvr-f" style="height:${Math.ceil(F.H)}px;--rw:${F.W}px" aria-hidden="true">${F.svg}${F.E.map(e => `<span class="rvr-b${e.pay ? ' in' : ''}" ${act(e)} style="top:${(e.ly - 20).toFixed(1)}px"><b>${nm(e)}</b><small class="num">${amt(e)} · ${rvDay(e.d)}</small></span>`).join('')}</div>` +
-    (R.weak && [R.start, ...R.L.map(x => x.left)].some(b => b > 0 && b < R.weak) ? `<p class="rvr-k"><i></i>${T2(`Low water: under ${gbp(R.weak)}, a week of your usual spending`, `Мелко: меньше ${gbp(R.weak)}, это неделя обычных трат`)}</p>` : '') + (F.over ? `<p class="rvr-k">${T2('Once money comes in, the river is wider than fits here.', 'После поступления река шире, чем помещается.')}</p>` : '') + '</div>' +
+    (R.weak && [R.start, ...R.L.map(x => x.left)].some(b => b > 0 && b < R.weak) ? `<p class="rvr-k"><i></i>${T2(`Low water: under ${gbp(R.weak)}, a week of your usual spending`, `Мелко: меньше ${gbp(R.weak)}, это неделя обычных трат`)}</p>` : '') + (R.L.some(x => x.bid) ? `<p class="rvr-k"><i class="buy"></i>${T2('Dashed: something you plan to buy', 'Пунктир: планируемая покупка')}</p>` : '') + (F.over ? `<p class="rvr-k">${T2('Once money comes in, the river is wider than fits here.', 'После поступления река шире, чем помещается.')}</p>` : '') + '</div>' +
     `<div><table class="rvr-t"><thead><tr><th scope="col">${T2('Date', 'Дата')}</th><th scope="col">${T2('What', 'Что')}</th><th scope="col">${T2('Amount', 'Сумма')}</th><th scope="col">${T2('Left', 'Остаток')}</th></tr></thead><tbody><tr><td>${T2('Now', 'Сейчас')}</td><td>${T2('In your account', 'На счёте')}</td><td></td><td class="num">${gbp(R.start)}</td></tr>` +
     rows.map(x => `<tr><td class="num">${V.ddmm(x.d)}</td><td><button ${act(x)}>${nm(x)}</button></td><td class="num${x.p > 0 ? ' in' : ''}">${amt(x)}</td><td class="num">${gbp(x.left)}</td></tr>`).join('') + '</tbody></table>' +
     (all ? '' : `<button class="btn wide" data-act="rv-all">${T2('Show all ' + R.L.length, 'Показать все: ' + R.L.length)}</button>`) +

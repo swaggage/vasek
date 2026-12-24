@@ -15,7 +15,7 @@ SECRETS = ['842.17', '84217', 'Spotify', '1199', 'Tesco', '2210', 'Greggs', 'New
 def seed(**more):
     d = {U + '/planner': planner(home={'chips': ['left', 'spent', 'bill', 'tasks']}),
         U + '/money': {'bal': {'p': 84217, 'd': '2026-12-22', 'at': ms(2026, 12, 22, 9)}, 'pay': {'d': '2027-01-15', 'p': 350000}, 'learn': {'pret': 'eat'}, 'subNo': {'zorbo': 1},
-            'subs': {'s1': {'n': 'Spotify', 'p': 1199, 'cyc': 'm', 'day': 25, 'next': '2026-12-25', 'at': 1}}, 'goals': {'g1': {'n': 'New laptop', 'target': 90000, 'saved': 12500, 'at': 2}}},
+            'subs': {'s1': {'n': 'Spotify', 'p': 1199, 'cyc': 'm', 'day': 25, 'next': '2026-12-25', 'at': 1}}, 'goals': {'g1': {'n': 'New laptop', 'target': 90000, 'saved': 12500, 'at': 2}}, 'buys': {'b1': {'n': 'Zebra slippers', 'p': 3300, 'd': '2027-03-01', 'at': 3}}},
         U + '/money/months/2026-11': {'tx': {'x1': {'k': 'out', 'p': 2210, 'c': 'groc', 'n': 'Tesco', 'd': '2026-11-21', 'at': ms(2026, 11, 21)}}},
         U + '/money/months/2026-12': {'tx': {'x2': {'k': 'out', 'p': 345, 'c': 'eat', 'n': 'Greggs', 'd': '2026-12-14', 'at': ms(2026, 12, 14)}, 'x3': {'k': 'out', 'p': 610, 'c': 'eat', 'n': 'Greggs', 'd': '2026-12-24', 'at': ms(2026, 12, 24, 9)}}}}
     d.update(more); return d
@@ -55,7 +55,7 @@ async def part_code(b):
     ok('a wrong code changes nothing', 'isn’t the right code' in await l.inner_text('.lkerr') and money(await data(l)) == money(d)); await shot(l, 'lock_type_l'); await layout(l, 'typing the code, laptop')
     await l.evaluate("window.__txFail = true"); await type_code(l, code); await real(l, "document.querySelector('.lkerr') && /internet/.test(document.querySelector('.lkerr').innerText)"); ok('no connection half-way changes nothing', money(await data(l)) == money(d) and not await l.evaluate('!!vlKey()')); await l.evaluate("window.__txFail = false")
     cyr = code.translate(str.maketrans('ABEKMHPCTYX', 'АВЕКМНРСТУХ')).replace('-', ' ').lower(); await type_code(l, cyr); ok('the right code encrypts it (typed small, with spaces, on a Russian keyboard)', await real(l, ON), await l.evaluate("JSON.stringify(S.lk)"))
-    e = await data(l); ok('nothing readable is saved online', not leaks(e), leaks(e)); ok('the readable copy is gone', not any(k in e[U + '/money'] for k in ('bal', 'pay', 'subs', 'learn', 'goals', 'subNo')) and not any('tx' in v for k, v in e.items() if '/months/' in k), e[U + '/money'].keys())
+    e = await data(l); ok('nothing readable is saved online', not leaks(e), leaks(e)); ok('the readable copy is gone', not any(k in e[U + '/money'] for k in ('bal', 'pay', 'subs', 'learn', 'goals', 'subNo', 'buys')) and not any('tx' in v for k, v in e.items() if '/months/' in k), e[U + '/money'].keys())
     sizes = {len(x) for k, v in e.items() if '/months/' in k for x in v['e'].values()}; ok('amounts can’t be told from the length', len(sizes) == 1, sizes)
     ok('the laptop shows the same as before', await view(l) == before, (before, await view(l))); cp = await l.evaluate("(async () => { const db = await cpDB(); return (await cpReq(db, 'copy', 'readonly', s => s.getAll())).map(x => x.why); })()"); ok('a safety copy was made first', cp and set(cp) == {'before'}, cp)
     await sync(l, a); await real(a, ON); ok('the phone opens it by itself', await view(a) == before, await view(a)); await a.evaluate('closeSheet()'); await go(a); await shot(a, 'lock_on_p'); ok('no more offers', not await a.query_selector('.lkc'))
@@ -67,7 +67,7 @@ async def part_code(b):
     await l.evaluate("putTx('n2', { k: 'out', p: 888, c: 'eat', n: 'Pret', d: '2026-12-24', at: Date.now() }); dropTx('x2', '2026-12')"); await real(a, "VL.mine.size === 0"); await real(l, "VL.mine.size === 0")
     da, dl = await data(a), await data(l); m = U + '/money/months/2026-12'; mix = json.loads(json.dumps(da)); mix[m]['e'].update({k: v for k, v in dl[m]['e'].items() if k in ('n2', 'x2')})  # both saved at the same time, and the server merged them
     for p in (a, l): await p.evaluate("d => { for (const k in d) window.__data.set(k, d[k]); window.__notify(); }", mix); await tick(p, 400); await real(p, "S.mtx['2026-12'] && S.mtx['2026-12'].n1 && S.mtx['2026-12'].n2")
-    ok('both devices’ changes are kept', await view(a) == await view(l) and await a.evaluate("!S.mtx['2026-12'].x2 && M().goals.g1.saved === 15000 && M().goals.g1.n === 'New laptop' && M().learn.zorbo === 'groc'"), await view(a))
+    ok('both devices’ changes are kept', await view(a) == await view(l) and await a.evaluate("!S.mtx['2026-12'].x2 && M().goals.g1.saved === 15000 && M().goals.g1.n === 'New laptop' && M().learn.zorbo === 'groc' && M().buys.b1.n === 'Zebra slippers'"), await view(a))
     ok('still nothing readable', not leaks(await data(a)), leaks(await data(a)))
     print('Readable entries that turn up later')
     await a.evaluate("(() => { const k = 'data/users/u123/money/months/2026-12', x = window.__data.get(k); x.tx = { old1: { k: 'out', p: 1234, c: 'fun', n: 'Cinema', d: '2026-12-23', at: 5 }, n1: null }; const y = window.__data.get('data/users/u123/money'); y.subs = { s1: { next: '2027-01-25', trial: false } }; window.__notify(); })()")
