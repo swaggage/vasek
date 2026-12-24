@@ -308,6 +308,10 @@ log(ev('github.io', "closeSheet(), 'closed'"))
 log('shop:', ev('github.io', "(lifeGo('pet'), new Promise(r => setTimeout(r, 1200))).then(() => (document.querySelector('.card.shop') || {innerText: 'no shop'}).innerText.replace(/\\n+/g, ' | ').slice(0, 300))"))
 log('swipe to replan offered on Home rows:', ev('github.io', "(tabGo('home'), new Promise(r => setTimeout(r, 1200))).then(() => [...document.querySelectorAll('main .row[data-id]')].map(r => r.innerText.split('\\n')[0] + ': ' + swOpts(r).map(o => o[1]).join(' / ')).join(' | ') || 'no task rows')"))
 
+def green(name, dim=1): # is the big green balance on this picture?
+    from PIL import Image
+    im = Image.open(OUT / name).convert('RGB').resize((270, 600)); r, g, b = [round(c * dim) for c in (80, 227, 162)]
+    return sum(abs(p[0] - r) < 30 and abs(p[1] - g) < 30 and abs(p[2] - b) < 30 for p in im.getdata()) > 1000
 def check_lock():
     section('Money: encrypted on this phone, opened with the phone\'s own lock, blank in recent apps')
     adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
@@ -332,6 +336,12 @@ def check_lock():
     log('locked:', ev('github.io', "(render(), new Promise(r => setTimeout(r, 600))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 200))")); time.sleep(1); shot('22_locked.png')
     log(ev('github.io', "(document.querySelector('[data-act=lk-unlock]').click(), 'tapped Open Money')")); time.sleep(4); adb('shell', 'input', 'text', '2468'); time.sleep(1); adb('shell', 'input', 'keyevent', '66'); time.sleep(3)
     log('opened with the PIN:', ev('github.io', "/842/.test(document.querySelector('main').innerText)")); shot('23_opened.png')
+    # With Money open, recent apps must show a cover instead of the amounts; a list of choices inside Dingus must not
+    adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('24_recents_open.png'); log('amounts hidden in recent apps while Money is open:', not green('24_recents_open.png'), '(the check sees them on the page:', str(green('23_opened.png')) + ')')
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3); shot('25_back.png'); log('page back afterwards:', green('25_back.png'))
+    ev('github.io', "(document.body.insertAdjacentHTML('beforeend', '<select id=smk style=\"position:fixed;z-index:9999;left:10%;top:60%;width:80%;height:90px\"><option>one<option>two</select>'), 'x')")
+    w, h = map(int, re.search(r'(\d+)x(\d+)', adb('shell', 'wm', 'size')).groups()); adb('shell', 'input', 'tap', str(w // 2), str(int(h * .62))); time.sleep(2); shot('26_choices.png'); log('page still there behind a list of choices:', green('26_choices.png', .4))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(1); ev('github.io', "(document.getElementById('smk').remove(), 'x')")
     log(ev('github.io', "(mlSet(''), 'lock off')"), adb('shell', 'locksettings', 'clear', '--old', '2468').strip())
 try: check_lock()
 except Exception as e: log("  this part of the test stopped early:", repr(e)[:300]); adb('shell', 'locksettings', 'clear', '--old', '2468')
