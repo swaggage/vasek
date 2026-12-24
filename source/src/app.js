@@ -166,8 +166,9 @@ function oopsLog(e, where) {
 window.addEventListener('error', e => { if (e.error) oopsLog(e.error, 'page'); });
 window.addEventListener('unhandledrejection', e => oopsLog(e.reason, 'promise'));
 /* The website saves on this device first and online a moment later, so a refusal arrives after the change has shown (shell.js) */
-let REFT = 0;
+let REFT = 0, REFN = 0; // when it was last said, and how many so far
 window.addEventListener('dingus-refused', e => {
+  REFN++;
   if (Date.now() - REFT < 10000) return; REFT = Date.now();
   const c = e.detail && e.detail.code;
   toast(c === 'resource_exhausted' ? T2('The free daily limit for saving online is used up. Try again tomorrow.', 'Дневной лимит бесплатного сохранения исчерпан. Попробуй завтра.') : T2('A change wasn’t saved online, so it was undone. Try it again.', 'Изменение не сохранилось в сети и отменено. Попробуй ещё раз.'));

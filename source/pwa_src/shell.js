@@ -16,7 +16,7 @@ const CODES = { 'not-found': 'not_found',  'permission-denied': 'invalid_argumen
 const err = e => ({ code: CODES[e && e.code] || 'unavailable', message: String((e && e.message) || e) });
 const wrapDoc = s => ({ id: s.id, exists: s.exists(), data: () => s.data(), metadata: s.metadata });
 // Writes land in the local copy at once and sync in the background (so nothing waits while offline). If the server refuses one later,
-// the page hears about it through "dingus-refused", and db.settled() says how many of the writes on their way were refused.
+// the page hears about it through "dingus-refused". db.settled() waits until nothing is on its way.
 const flying = new Set();
 const fire = (p, path, many) => {
   const q = p.then(() => null, e => {
@@ -58,8 +58,9 @@ const db = {
     for (const [p, how, d] of ops) { const r = doc(fs, p); if (how === 'delete') b.delete(r); else if (how === 'change') b.update(r, ...pairs(d)); else if (how === 'merge') b.set(r, d, { merge: true }); else b.set(r, d); }
     return fire(b.commit(), ops[0][0], true);
   },
-  // Waits for the server's answer to everything on its way, also what an earlier visit left waiting. { ok: false } when it takes longer than ms (offline)
-  settled: (ms = 15000) => Promise.race([Promise.all([waitForPendingWrites(fs).then(() => null, () => null), ...flying]).then(L => ({ ok: true, bad: L.filter(Boolean).length })), new Promise(res => setTimeout(() => res({ ok: false, bad: 0 }), ms))]),
+  // Waits for the server's answer to everything on its way, also what an earlier visit left waiting. { ok: false } when it takes longer than ms (offline).
+  // Refusals are heard through "dingus-refused"
+  settled: (ms = 15000) => Promise.race([Promise.all([waitForPendingWrites(fs).then(() => null, () => null), ...flying]).then(() => ({ ok: true })), new Promise(res => setTimeout(() => res({ ok: false }), ms))]),
   // All or nothing, on what's saved online right now (so it needs a connection). fn gets { get(path), set(path, data) }: every get before the first set.
   atomic: fn => runTransaction(fs, t => fn({ get: async p => { const s = await t.get(doc(fs, p)); return s.exists() ? s.data() : null; }, set: (p, d) => { t.set(doc(fs, p), d); } })),
 };

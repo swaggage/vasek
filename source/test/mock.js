@@ -32,7 +32,7 @@ if (!("__VASEK_START" in window)) window.__VASEK_START = "day"; // older tests s
   });
   const atomic = async fn => { const W = []; const r = await fn({ get: async p => data.has(p) ? JSON.parse(JSON.stringify(data.get(p))) : null, set: (p, d) => { W.push([p, JSON.parse(JSON.stringify(d))]); } }); if (window.__txFail) throw Object.assign(new Error('offline'), { code: 'unavailable' }); W.forEach(([p, d]) => data.set(p, d)); setTimeout(notify, 5); return r; };
   const batch = async ops => { window.__batches = (window.__batches || 0) + 1; for (const [p, how, d] of ops) await docRef(p)[how](d); };
-  const db = { doc: docRef, collection: colRef, atomic, batch, settled: async () => ({ ok: !window.__noAnswer, bad: window.__badWrites || 0 }) };
+  const db = { doc: docRef, collection: colRef, atomic, batch, settled: async () => ({ ok: !window.__noAnswer }) };
   const user = { id: async () => 'u123', isOwner: async () => true };
   window.__data = data; window.__notify = notify;
   const downloads = { save: async ({ filename, data }) => { if (window.__dlFail) { const e = new Error('x'); e.code = window.__dlFail; throw e; } window.__saved = { filename, data: typeof data === 'string' ? data : '[binary]' }; return { status: 'saved' }; } };

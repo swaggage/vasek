@@ -44,7 +44,7 @@ function bkAreas(d) { // what a full backup holds, in words
 }
 const noNull = x => { if (!isObj(x)) return x; const o = {}; for (const k in x) if (x[k] !== null && x[k] !== undefined) o[k] = noNull(x[k]); return o; };
 async function bkRestore(d) {
-  const own = vlOn() || fileLock(d.docs), D = {}, P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])).filter(p => !own || !(p === 'money' || p.startsWith('money/')) || !(D[p] = d.docs[p])); let n = 0, left = false;
+  const own = vlOn() || fileLock(d.docs), D = {}, P = Object.keys(d.docs).filter(p => bkOk(p) && isObj(d.docs[p])).filter(p => !own || !(p === 'money' || p.startsWith('money/')) || !(D[p] = d.docs[p])); let n = 0, left = false; const ref0 = REFN;
   await copyKeep('before'); // if there's no room for a safety copy, go ahead anyway: importing only ever adds
   toast('Importing…');
   for (const p of P) {
@@ -60,7 +60,7 @@ async function bkRestore(d) {
     if (++n % 40 === 0) toast('Importing… ' + n + ' of ' + P.length);
   }
   if (hasMoney(D)) try { left = !await vlRestore(D); } catch (e) { console.warn('Dingus restore', 'money', e); S.impBad = (S.impBad || 0) + 1; } // encrypted here or in the file: lock.js knows how
-  const sent = await store.db.settled(20000); S.impBad = (S.impBad || 0) + sent.bad; // a refusal only comes back after the change has shown here
+  const sent = await store.db.settled(20000); S.impBad = (S.impBad || 0) + REFN - ref0; // a refusal only comes back after the change has shown here
   const bad = S.impBad; S.impBad = 0; S.imp = null; EXI = null; scheduleRender();
   toast(left && !bad ? T2('Everything except Money is back', 'Вернулось всё, кроме «Денег»') : bad ? T2(bad + ' parts couldn’t be put back. Try the import again.', 'Не удалось вернуть частей: ' + bad + '. Попробуй ещё раз.') : T2('Everything is back: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' and the rest', 'Всё вернулось: ' + plural(bkCount(d, 'tasks'), 'task') + ', ' + plural(bkCount(d, 'habits'), 'habit') + ' и остальное') + (sent.ok ? '' : T2('. It’s saved on this device and goes online when you’re connected.', '. Сохранено на этом устройстве, в сеть уйдёт при подключении.')));
 }

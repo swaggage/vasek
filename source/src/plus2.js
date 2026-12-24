@@ -65,14 +65,14 @@ async function bankLogged() {
   if (!natHas('getBankLog') || !LS.months || S.capBusy || !S.mtxLoaded || vlMiss()) return; // kept on the phone, encrypted, until Money can be opened
   S.capBusy = true;
   try {
-    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [], seen = capSeen();
+    const r = await nat('getBankLog'), L = ((r && r.items) || []).filter(c => c && c.id && c.p > 0), made = [], seen = capSeen(), ref0 = REFN;
     for (const c of L) { const t = capTx(c), id = 'cp' + c.id, m = ymOf(t.d); if (seen.includes(c.id) || (S.mtx[m] || {})[id] || stTwin(t)) continue; putTx(id, t); made.push([id, m, t, c.id]); }
     if (L.length) capSeen(seen.concat(L.map(c => c.id)));
     if (made.length) { const t = made[0][2]; toast(made.length === 1 ? 'Logged ' + gbpX(t.p) + ' · ' + mcat(t.c).n : T2('Logged ' + plural(made.length, 'payment'), 'Записано оплат: ' + made.length), () => made.forEach(([id, m]) => dropTx(id, m))); }
     if (L.length) { // the phone lets go of a payment only once it's safely saved online: offline, it's kept until next time
       await Promise.all(made.map(([, m]) => queues.get('mt' + m)));
-      const a = await store.db.settled();
-      if (a.ok && !a.bad) await nat('clearBankLog', { ids: L.map(c => c.id) }); else if (a.bad) capSeen(capSeen().filter(k => !made.some(x => x[3] === k))); // refused: try them again next time
+      const a = await store.db.settled(), bad = REFN > ref0;
+      if (a.ok && !bad) await nat('clearBankLog', { ids: L.map(c => c.id) }); else if (bad) capSeen(capSeen().filter(k => !made.some(x => x[3] === k))); // refused: try them again next time
     }
   } catch (_) {}
   S.capBusy = false;
