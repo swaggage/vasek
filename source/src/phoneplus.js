@@ -1,12 +1,13 @@
 /* =====================================================================================================
-   Extras on this phone: honest focus, the short-video counter, and what's playing in Spotify. All three are off until
+   Extras on this phone: honest focus, the short-video counter, what's playing in Spotify, steps (steps.js) and weather
+   where you are (weather.js). Then the shortcuts behind a long press on the icon. The extras are all off until
    switched on in Settings, and need phone build 26 or newer: natHas('extras') is false on anything older and on the
    laptop, and then none of this shows. The switches and the numbers live on the phone (Extras.java), not in the account.
    - Honest focus asks the phone which apps were in front between a session's start and end. Android already keeps that
      record, so nothing runs during the session. The answer is only held until Dingus closes.
    - S.focus.began and .end are when the focus part really started and ended, and .gaps its pauses: startedAt moves when you resume.
    ===================================================================================================== */
-Object.assign(S, { pp: null, ppSig: '', hf: null });
+Object.assign(S, { pp: null, ppSig: '', hf: null, pk: null });
 const PPAPPS = [['tiktok', 'TikTok'], ['reels', 'Reels'], ['shorts', 'Shorts']];
 function ppTake(r) {
   const sig = JSON.stringify(r); if (!r || !r.focus || sig === S.ppSig) return;
@@ -15,10 +16,12 @@ function ppTake(r) {
 }
 async function ppRead() {
   if (!natHas('extras')) return;
+  stepsRead(); pkRead();
   try { ppTake(await nat('extras')); } catch (_) { return; }
   hfLook();
 }
 setTimeout(ppRead, 0); // after sleep.js, which knows whether this is the phone
+setTimeout(pkRead, 3000); // your settings are here by then, so it knows the language
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ppRead(); });
 beat(() => { if (S.sheet === 'settings') ppRead(); }, 5000); // back from Android's settings, or a new song
 
@@ -56,7 +59,7 @@ const ppBlocked = again => `<div class="ptrs"><b>${T2('Does Android say “Restr
 function ppSetHTML() {
   const P = S.pp; if (!P || !natHas('extras')) return '';
   const F = P.focus, C = P.scroll, M = P.spotify;
-  let h = `<div class="fld ppx"><span class="lb">${T2('Extras on this phone', 'Дополнительно на этом телефоне')}</span><p class="note-s">${T2('All off until you switch them on. What they notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что они замечают, остаётся на этом телефоне.')}</p>`;
+  let h = `<div class="fld ppx"><span class="lb">${T2('Extras on this phone', 'Дополнительно на этом телефоне')}</span><p class="note-s">${stNat('status') || wxNat() ? T2('All off until you switch them on. What the first three notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что замечают первые три, остаётся на этом телефоне.') : T2('All off until you switch them on. What they notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что они замечают, остаётся на этом телефоне.')}</p>`;
 
   h += ppTog('focus', F.on, T2('Honest focus', 'Честный фокус'), T2('After a focus session, see which other apps you had open and for how long. It never blocks anything or pops up.', 'После сеанса фокуса видно, какие ещё приложения были открыты и сколько времени. Ничего не блокирует и не всплывает.'));
   if (F.on && !F.allowed) h += `<div class="ppb"><p class="note-s">${T2('It reads Android’s own record of open apps, which needs <b>Usage access</b>: tap the button, find <b>Dingus</b> and switch it on.', 'Он читает запись Android об открытых приложениях. Для этого нужен <b>доступ к истории использования</b>: нажми кнопку, найди <b>Dingus</b> и включи.')}</p>` +
@@ -81,7 +84,28 @@ function ppSetHTML() {
         T2('Under <b>Playback</b>, switch on <b>Device Broadcast Status</b>.', 'В разделе <b>«Воспроизведение»</b> включи трансляцию статуса (<span translate="no">Device Broadcast Status</span>).'),
         T2('Play a song and come back here.', 'Включи песню и вернись сюда.')]) + ppBtn('spotify', T2('Open Spotify', 'Открыть Spotify'))) +
       `<p class="note-s">${T2('It only hears Spotify while Dingus is running, so a song may be missed when Dingus is fully closed. Nothing is saved.', 'Он слышит Spotify, только пока Dingus запущен, поэтому при закрытом Dingus песня может пропасть. Ничего не сохраняется.')}</p></div>`; }
-  return h + '</div>';
+  return h + wxSetHTML() + stepsTogs() + '</div>' + pkHTML();
+}
+
+/* ---------- the icon's shortcuts ---------- */
+// The phone keeps which ones (IconShortcuts.java). Android shows four at most
+const PKN = { add: ['Quick add', 'Добавить'], inbox: ['Inbox', 'Черновики'], weather: ['Weather', 'Погода'], spend: ['Log spending', 'Записать трату'], focus: ['Focus', 'Фокус'], alarm: ['New alarm', 'Будильник'] };
+const pkHas = () => NATIVE && !!Capacitor.PluginHeaders && natHas('setShortcuts');
+function pkTake(r) { if (!r || !Array.isArray(r.picks) || !Array.isArray(r.all)) return; const was = JSON.stringify(S.pk); S.pk = r; if (JSON.stringify(r) !== was && S.sheet === 'settings') renderSheet(); }
+async function pkRead() {
+  if (!pkHas()) return;
+  try { pkTake(await nat('getShortcuts')); if (S.pk && S.settingsLoaded && !!S.pk.ru !== RUON) pkTake(await nat('setShortcuts', { ru: RUON })); } catch (_) {} // their names follow Dingus's language
+}
+function pkHTML() {
+  const C = S.pk; if (!C || !pkHas()) return '';
+  return `<div class="fld pkp"><span class="lb">${T2('Shortcuts on the Dingus icon', 'Быстрые действия на значке Dingus')}</span><p class="note-s">${T2(`Hold the icon on your home screen to see them. Choose up to ${C.most}.`, `Удерживай значок на главном экране, чтобы их увидеть. Можно выбрать до ${C.most}.`)}</p>` +
+    `<div class="towns" role="group">${C.all.filter(k => PKN[k]).map(k => `<button class="chip" data-act="pk-pick" data-v="${k}" aria-pressed="${C.picks.includes(k)}">${T2(...PKN[k])}</button>`).join('')}</div>` +
+    `<p class="note-s">${T2('Did you drag one onto your home screen with an older Dingus? That copy turns grey after this update. Remove it, then hold the Dingus icon and drag the new one out. Copies you make from now on keep working, even if you change your choice here.', 'Если действие было вынесено на главный экран в старой версии Dingus, после обновления эта копия станет серой. Удали её, затем удерживай значок Dingus и вынеси новую. Копии, сделанные теперь, будут работать, даже если поменять выбор здесь.')}</p></div>`;
+}
+function pkPick(k) {
+  const C = S.pk; if (!C) return; const has = C.picks.includes(k);
+  if (!has && C.picks.length >= C.most) { toast(T2('Android shows four at most. Tap one to take it off first', 'Android показывает не больше четырёх. Сначала убери одно')); return; }
+  nat('setShortcuts', { picks: C.all.filter(x => x === k ? !has : C.picks.includes(x)), ru: RUON }).then(pkTake).catch(() => toast(T2('Couldn’t change that. Try again.', 'Не получилось. Попробуй ещё раз.')));
 }
 function ppChange(t) {
   if (!/^pp-(focus|scroll|spotify)$/.test(t.id || '') || !S.pp) return false;
@@ -91,6 +115,7 @@ function ppChange(t) {
   return true;
 }
 function ppAct(act, v) {
+  if (act === 'pk-pick') { pkPick(v); return true; }
   if (act !== 'pp-open') return false;
   nat('openSettings', { what: v }).catch(() => {});
   return true;

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steps_privacy_title">Dingus and your steps</string>
+    <string name="steps_privacy">Dingus reads one thing from Health Connect: how many steps you took each day.\n\nIt keeps the totals for the last 7 days on this phone and saves one number a day to your own Dingus account, held by Google Firebase, so your laptop can show them too. They aren’t sold, passed on to anyone else or used for adverts.\n\nDingus never writes to Health Connect and can’t see anything else in it.\n\nIf you allow reading in the background, it looks once an hour. The numbers go to your account when you open Dingus or, if you switch on “Update while Dingus is closed”, after each hourly look. For that it keeps your Dingus sign-in on this phone, encrypted, until you switch it off or sign out.\n\nTo stop: open Steps in Dingus and switch off “Count my steps”, or take the permission away in Settings, Security and privacy, Health Connect. To delete the saved numbers, delete your Dingus data.</string>
+</resources>

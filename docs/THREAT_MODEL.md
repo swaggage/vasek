@@ -28,6 +28,7 @@ What Dingus protects, from whom, and where the gaps are. Checked against the cod
 | **Someone holding the unlocked phone or laptop** | Optional Money lock: fingerprint on the phone, Windows Hello on the laptop. Locks again after 60 seconds away, hides figures in notifications and the recent-apps view | Everything else is open. The lock hides Money on screen; it is not encryption |
 | **A stolen, locked device** | The device's own encryption. Money keys and safety-copy keys can't be exported | Depends on the screen lock |
 | **Another app on the phone** | Private app storage, Android backup off, bank payments sealed with a Keystore key, only bank and wallet apps' notifications read, alarm parts not open to other apps | The sign-in hand-over, see gap 1 |
+| **Someone who can get into the phone's storage** | The step counter's copy of the sign-in is sealed with a Keystore key, can't be read before the first unlock after a restart, and is only there while "Update while Dingus is closed" is on | The WebView keeps the same sign-in in its own private storage, unsealed, whether or not that switch is on |
 | **Bad text in a task, calendar or product name** | `esc()` before anything becomes HTML | Relies on every new screen doing it |
 | **A changed outside file** | HTTPS; Firebase pinned to version 10.14.1 | No Content-Security-Policy, so outside code runs with full access |
 | **Someone changing the repo** | GitHub access to one account | A push to `main` is live in a minute and can also release a phone build |
@@ -61,6 +62,8 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 | --- | --- | --- |
 | Google sign-in and Firestore | The account and the data in `DATA_MODEL.md` | Always |
 | `www.gstatic.com`, Google Fonts | Ordinary file requests | On opening |
+| Google sign-in and Firestore, from the phone app itself | One number a day: your steps | Once an hour at most, only if "Update while Dingus is closed" is on |
+| Open-Meteo | A place rounded to about a kilometre: a town, or where you are if you switched that on | When the weather is on screen, at most every 45 minutes |
 | Open Food Facts | The food you typed or the barcode number | When you look up food |
 | `api.frankfurter.dev` | A currency name, never an amount | When a bill is in euros or dollars |
 | Reading Buses (`reading-opendata.r2p.com`) | A stop code and your key, in the address | Only when live transit is on: once a minute at most while Home is open, from 2½ hours before something at a linked place |
@@ -73,6 +76,9 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 
 A bank statement is read on the device and never saved or sent. `stSafe` (`source/src/statement.js`) removes account numbers from names.
 Card payments from notifications stay on the phone until they are logged.
+
+Steps are read from Health Connect as daily totals and nothing else is asked for. Where you are is Android's rough location, read only while Dingus
+is open and never synced. Before the first unlock after a restart, only alarms can be read (times, names and sounds of alarms, no tasks).
 
 ## Before adding something new
 

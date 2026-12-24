@@ -26,6 +26,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `ext/ev/<calendar id>` | `ev`: that calendar's events as text, up to 2,500, and `at` | `calRefresh` (cal.js) | whole document |
 | `food` | `goal`, `recent`, `codes` | `food.js` | merge |
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
+| `steps/days/<yyyy-mm-dd>` | `date`, `count`, `source`, `updatedAt` | `stepsPull` (steps.js), and the phone app itself (`StepsCloud.java`) if switched on | whole document |
 | `recall/decks/<countdown id>` | `cards`: `title` (the question), `notes` (the answer) and when it's next due | `recall.js`, only while switched on | merge |
 | `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
 | `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |

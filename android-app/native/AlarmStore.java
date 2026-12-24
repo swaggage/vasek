@@ -12,6 +12,7 @@ import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.UserManager;
 
 import androidx.core.app.NotificationCompat;
 
@@ -19,14 +20,16 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Everything about alarms that lives on the phone: the saved list, when each one rings next, and what happened (for the app to read). */
+/** Everything about alarms that lives on the phone: the saved list, when each one rings next, and what happened (for the app to read). When it rings is worked out in AlarmPlan. */
 final class AlarmStore {
     private AlarmStore() {}
 
@@ -58,28 +61,55 @@ final class AlarmStore {
     static final int N_CHECK = 4202;
     static final int N_SNOOZED = 4203;
     static final int N_REST = 4204;
+    static final int N_MISSED = 4300; // to 4389
 
     static final long RING_FOR = 10 * 60 * 1000L; // stop ringing after 10 minutes with no answer
     static final long CHECK_WINDOW = 100 * 1000L; // "Are you up?" waits this long before ringing again
 
+    /** What an alarm needs to ring. Kept where the phone can read it after a restart, before anyone has unlocked it (Direct Boot). */
+    private static final Set<String> EARLY = new HashSet<>(Arrays.asList("alarms", "scheduled", "due", "snoozed", "check", "checkat", "test", "events"));
+
+    /** Everything else (reminders, with the names of your tasks) stays in the ordinary storage, which only opens after the first unlock. */
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("vasek_alarms", Context.MODE_PRIVATE);
     }
 
+    static boolean unlocked(Context c) {
+        UserManager u = c.getSystemService(UserManager.class);
+        return u == null || u.isUserUnlocked();
+    }
+
+    private static SharedPreferences prefs(Context c, String key) { return EARLY.contains(key) ? early(c) : prefs(c); }
+
+    private static synchronized SharedPreferences early(Context c) {
+        SharedPreferences e = c.createDeviceProtectedStorageContext().getSharedPreferences("dingus_alarms_early", Context.MODE_PRIVATE);
+        if (e.getBoolean("moved", false) || !unlocked(c)) return e;
+        SharedPreferences old = prefs(c); // phone apps up to build 26 kept everything together: move the alarms over, once
+        SharedPreferences.Editor to = e.edit(), from = old.edit();
+        for (String k : EARLY) {
+            Object v = old.getAll().get(k);
+            if (v instanceof String) to.putString(k, (String) v);
+            else if (v instanceof Set) to.putStringSet(k, new HashSet<>(old.getStringSet(k, new HashSet<>())));
+            from.remove(k);
+        }
+        if (to.putBoolean("moved", true).commit()) from.commit();
+        return e;
+    }
+
     static JSONArray arr(Context c, String key) {
         try {
-            return new JSONArray(prefs(c).getString(key, "[]"));
+            return new JSONArray(prefs(c, key).getString(key, "[]"));
         } catch (JSONException e) {
             return new JSONArray();
         }
     }
 
     static void putArr(Context c, String key, JSONArray a) {
-        prefs(c).edit().putString(key, a.toString()).commit();
+        prefs(c, key).edit().putString(key, a.toString()).commit();
     }
 
     static JSONObject obj(Context c, String key) {
-        String s = prefs(c).getString(key, null);
+        String s = prefs(c, key).getString(key, null);
         if (s == null) return null;
         try {
             return new JSONObject(s);
@@ -89,8 +119,8 @@ final class AlarmStore {
     }
 
     static void putObj(Context c, String key, JSONObject o) {
-        if (o == null) prefs(c).edit().remove(key).commit();
-        else prefs(c).edit().putString(key, o.toString()).commit();
+        if (o == null) prefs(c, key).edit().remove(key).commit();
+        else prefs(c, key).edit().putString(key, o.toString()).commit();
     }
 
     static JSONObject find(JSONArray a, String id) {
@@ -108,7 +138,7 @@ final class AlarmStore {
 
     /** Dingus is in Russian (the website says so with the widget's text). */
     static boolean ru(Context c) {
-        return c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).getString("json", "").contains("\"ru\":1");
+        return unlocked(c) && c.getSharedPreferences("vasek_widget", Context.MODE_PRIVATE).getString("json", "").contains("\"ru\":1");
     }
 
     /* ---------- how an alarm stops: tap, hold, swipe or a challenge ---------- */
@@ -159,32 +189,25 @@ final class AlarmStore {
         return String.format(Locale.UK, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
-    /** When this alarm rings next (same rules as the app): days are 1 = Monday ... 7 = Sunday, none = once. 0 = never. */
-    static long next(JSONObject a, long now) {
-        if (a == null || !a.optBoolean("on")) return 0;
-        int h = a.optInt("h", 7), m = a.optInt("m", 0);
+    /** When this alarm rings, given the day it was planned for (see AlarmPlan). Days are 1 = Monday ... 7 = Sunday, none = once. */
+    private static AlarmPlan.Step plan(JSONObject a, AlarmPlan.Due due, long now) {
         Set<Integer> days = new HashSet<>();
         JSONArray d = a.optJSONArray("days");
         if (d != null) for (int i = 0; i < d.length(); i++) days.add(d.optInt(i));
-        String skip = a.optString("skip", "");
-        for (int i = 0; i < 9; i++) {
-            Calendar c = Calendar.getInstance();
-            c.setTimeInMillis(now);
-            c.set(Calendar.HOUR_OF_DAY, 0);
-            c.set(Calendar.MINUTE, 0);
-            c.set(Calendar.SECOND, 0);
-            c.set(Calendar.MILLISECOND, 0);
-            c.add(Calendar.DAY_OF_MONTH, i);
-            c.set(Calendar.HOUR_OF_DAY, h);
-            c.set(Calendar.MINUTE, m);
-            long t = c.getTimeInMillis();
-            if (t <= now) continue;
-            int iso = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
-            if (!days.isEmpty() && !days.contains(iso)) continue;
-            if (skip.equals(ymd(c))) continue;
-            return t;
-        }
-        return 0;
+        return AlarmPlan.step(a.optBoolean("on"), a.optInt("h", 7), a.optInt("m", 0), days, a.optString("skip", ""), due, now, ZoneId.systemDefault());
+    }
+
+    private static AlarmPlan.Due due(JSONObject all, String id) {
+        JSONObject o = all == null ? null : all.optJSONObject(id);
+        return o == null ? null : new AlarmPlan.Due(o.optString("d"), o.optInt("h"), o.optInt("m"), o.optLong("r"));
+    }
+
+    /** Android says this alarm is due. False if it has already rung: the same call can come twice when the clock changes. */
+    static synchronized boolean take(Context c, String id) {
+        JSONObject all = obj(c, "due");
+        if (!AlarmPlan.rings(due(all, id), System.currentTimeMillis(), ZoneId.systemDefault())) return false;
+        if (all != null) { all.remove(id); putObj(c, "due", all); }
+        return true;
     }
 
     /* ---------- scheduling with Android ---------- */
@@ -246,33 +269,105 @@ final class AlarmStore {
         p.cancel();
     }
 
-    /** Puts every alarm that is on into Android's alarm list, and takes out ones that were removed. Returns the soonest. */
+    /**
+     * Puts every alarm that is on into Android's alarm list, and takes out ones that were removed. One that was due while the
+     * phone was off rings now if that was under an hour ago; otherwise a notification says it was missed. Returns the soonest.
+     */
     static synchronized long scheduleAll(Context c) {
         JSONArray list = arr(c, "alarms");
+        JSONObject due = obj(c, "due"), plans = new JSONObject();
         long now = System.currentTimeMillis(), soonest = 0;
         Set<String> want = new HashSet<>();
         for (int i = 0; i < list.length(); i++) {
             JSONObject a = list.optJSONObject(i);
             if (a == null) continue;
             String id = a.optString("id");
-            long t = next(a, now);
-            if (t > 0) {
-                setClock(c, t, upd(c, A_FIRE, id));
+            AlarmPlan.Step s = plan(a, due(due, id), now);
+            if (s.due != null) {
+                try {
+                    plans.put(id, new JSONObject().put("d", s.due.day).put("h", s.due.h).put("m", s.due.m).put("r", s.due.ring));
+                } catch (JSONException ignored) {
+                }
+            }
+            if (s.at > 0) {
+                setClock(c, s.at, upd(c, A_FIRE, id));
                 want.add(id);
-                if (soonest == 0 || t < soonest) soonest = t;
+                if (soonest == 0 || s.at < soonest) soonest = s.at;
+            }
+            if (s.missed > 0) {
+                event(c, "missed", id, 0);
+                turnOffIfOnce(c, id);
+                sayMissed(c, a, s.missed);
             }
         }
-        for (String old : new HashSet<>(prefs(c).getStringSet("scheduled", new HashSet<>()))) {
+        putObj(c, "due", plans);
+        SharedPreferences e = prefs(c, "scheduled");
+        for (String old : new HashSet<>(e.getStringSet("scheduled", new HashSet<>()))) {
             if (!want.contains(old)) cancel(c, A_FIRE, old);
         }
-        prefs(c).edit().putStringSet("scheduled", want).commit();
+        e.edit().putStringSet("scheduled", want).commit();
         JSONObject s = obj(c, "snoozed");
         if (s != null) {
-            long until = s.optLong("until");
-            if (until > now) setClock(c, until, upd(c, A_SNOOZE_FIRE, s.optString("id")));
-            else putObj(c, "snoozed", null);
+            long until = s.optLong("until"), at = AlarmPlan.soon(until, now, s.optLong("ring"));
+            if (at > 0) {
+                setClock(c, at, upd(c, A_SNOOZE_FIRE, s.optString("id")));
+                if (at != until) {
+                    try {
+                        putObj(c, "snoozed", s.put("ring", at));
+                    } catch (JSONException ignored) {
+                    }
+                }
+            } else {
+                putObj(c, "snoozed", null);
+                cancelNote(c, N_SNOOZED);
+                JSONObject a = s.optJSONObject("alarm");
+                if (a != null && !"test".equals(s.optString("id"))) {
+                    event(c, "missed", s.optString("id"), s.optInt("n"));
+                    sayMissed(c, a, until);
+                }
+            }
         }
         return soonest;
+    }
+
+    private static void sayMissed(Context c, JSONObject a, long at) {
+        boolean ru = a.optInt("ru", 0) == 1;
+        Calendar k = Calendar.getInstance();
+        k.setTimeInMillis(at);
+        String when = hhmm(at) + (ymd(k).equals(ymd(Calendar.getInstance())) ? "" : String.format(Locale.UK, " (%02d/%02d)", k.get(Calendar.DAY_OF_MONTH), k.get(Calendar.MONTH) + 1)), label = a.optString("label", "");
+        notify(c, N_MISSED + Math.abs(a.optString("id").hashCode() % 90), note(c, CH_TASK, R.drawable.ic_stat_alarm, ru ? "Пропущен будильник на " + when : "You missed your " + when + " alarm",
+            (label.isEmpty() ? "" : label + ". ") + (ru ? "Телефон был выключен или Dingus был остановлен." : "Your phone was off, or Dingus had been stopped."))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(c, "vasek://alarm", 4)).build());
+    }
+
+    /* ---------- "Are you up?" ---------- */
+
+    /** ring: false for the question itself, true for ringing again because nobody answered it. The time is saved, so a restart can't lose it. */
+    static void setCheck(Context c, String id, long at, boolean ring) {
+        try {
+            putObj(c, "checkat", new JSONObject().put("id", id).put("at", at).put("ring", ring));
+        } catch (JSONException ignored) {
+        }
+        if (ring) setClock(c, at, upd(c, A_RECHECK, "check"));
+        else setQuiet(c, at, upd(c, A_CHECK, id));
+    }
+
+    /** After a restart Android has forgotten it. */
+    static synchronized void restoreCheck(Context c) {
+        JSONObject k = obj(c, "checkat");
+        if (k == null || obj(c, "check") == null) return;
+        long at = AlarmPlan.soon(k.optLong("at"), System.currentTimeMillis(), 0);
+        if (at > 0) setCheck(c, k.optString("id"), at, k.optBoolean("ring"));
+        else dropCheck(c);
+    }
+
+    static void dropCheck(Context c) {
+        putObj(c, "check", null);
+        putObj(c, "checkat", null);
     }
 
     static synchronized void scheduleReminders(Context c) {
@@ -614,7 +709,7 @@ final class AlarmStore {
             int chk = a.optInt("chk", 0);
             if (chk > 0) {
                 putObj(c, "check", a);
-                setQuiet(c, System.currentTimeMillis() + chk * 60000L, upd(c, A_CHECK, id));
+                setCheck(c, id, System.currentTimeMillis() + chk * 60000L, false);
             }
         }
         scheduleAll(c);
@@ -658,7 +753,7 @@ final class AlarmStore {
         cancel(c, A_CHECK, "check");
         JSONObject chk = obj(c, "check");
         if (chk != null) cancel(c, A_CHECK, chk.optString("id"));
-        putObj(c, "check", null);
+        dropCheck(c);
         cancelNote(c, N_CHECK);
         JSONObject s = obj(c, "snoozed");
         if (s != null) {
@@ -669,7 +764,7 @@ final class AlarmStore {
             JSONObject a = s.optJSONObject("alarm");
             if (a != null && a.optInt("chk", 0) > 0 && !"test".equals(id)) {
                 putObj(c, "check", a);
-                setQuiet(c, System.currentTimeMillis() + a.optInt("chk", 0) * 60000L, upd(c, A_CHECK, id));
+                setCheck(c, id, System.currentTimeMillis() + a.optInt("chk", 0) * 60000L, false);
             }
         }
         cancelNote(c, N_SNOOZED);
@@ -680,8 +775,12 @@ final class AlarmStore {
         JSONObject a = AlarmService.current;
         AlarmService.stop(c);
         if (a == null) return;
-        String id = a.optString("id");
-        if (!"test".equals(id)) event(c, "missed", id, AlarmService.snoozes);
+        unanswered(c, a, AlarmService.snoozes);
         scheduleAll(c);
+    }
+
+    /** Nobody stopped or snoozed it: it rang for 10 minutes, or another alarm took over. */
+    static void unanswered(Context c, JSONObject a, int n) {
+        if (!"test".equals(a.optString("id"))) event(c, "missed", a.optString("id"), n);
     }
 }

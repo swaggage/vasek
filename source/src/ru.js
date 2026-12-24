@@ -1517,7 +1517,7 @@ function setLang(v) {
   S.settings.lang = v === 'ru' ? 'ru' : 'en'; saveSettings();
   const was = RUON; ruApply(S.settings.lang === 'ru');
   if (was && !RUON) location.reload(); // simplest way back to English everywhere
-  else { render(); renderSheet(); remindSync(); widgetSync(); }
+  else { render(); renderSheet(); remindSync(); widgetSync(); pkRead(); }
 }
 function ruSync() { const want = (S.settings && S.settings.lang) === 'ru'; if (want !== RUON && S.settingsLoaded) ruApply(want); }
 function ruInput() { return false; }

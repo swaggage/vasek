@@ -1716,6 +1716,7 @@ button.dl-kr em{color:var(--acc);font-weight:700;text-decoration:underline;text-
 .sh-3{font:800 17px/1.2 var(--disp);margin:var(--f3) 0 4px}
 .towns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--f3)}
 .towns .chip{min-height:44px;font-size:15px}
+.pkp .towns{margin-top:var(--f3)}
 /* the first time on Home it sweeps open, clockwise from midnight */
 @property --dlp{syntax:'<angle>';inherits:false;initial-value:360deg}
 .drawin .dl-svg{-webkit-mask:conic-gradient(from 180deg,#000 var(--dlp),transparent calc(var(--dlp) + 1deg));mask:conic-gradient(from 180deg,#000 var(--dlp),transparent calc(var(--dlp) + 1deg));animation:dl-open 1.3s var(--ad,0ms) var(--eo) both}

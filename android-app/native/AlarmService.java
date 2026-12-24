@@ -97,6 +97,8 @@ public class AlarmService extends Service {
         }
         stopSound();
         h.removeCallbacksAndMessages(null);
+        JSONObject was = current;
+        if (self == this && was != null && !was.optString("id").equals(a.optString("id"))) AlarmStore.unanswered(getApplicationContext(), was, snoozes); // it was still ringing when this one started
         self = this;
         current = a;
         snoozes = in.getIntExtra("snoozes", 0);
@@ -104,11 +106,13 @@ public class AlarmService extends Service {
         started = System.currentTimeMillis();
         quietUntil = 0;
         PowerManager pm = getSystemService(PowerManager.class);
-        if (pm != null && wl == null) {
+        if (wl != null && wl.isHeld()) wl.release(); // the last one's lock would run out in the middle of this one
+        if (pm != null) {
             wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vasek:alarm");
             wl.acquire(AlarmStore.RING_FOR + 60000L);
         }
         play(a);
+        RingActivity.refresh(); // the screen may still be showing the alarm before this one
         // While you're using the phone, Android only shows a banner for an alarm. If Dingus is open, show the alarm screen.
         if (MainActivity.visible) h.post(() -> MainActivity.showRing(this));
         h.postDelayed(() -> AlarmStore.missed(getApplicationContext()), AlarmStore.RING_FOR);

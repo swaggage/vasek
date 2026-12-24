@@ -7,6 +7,10 @@
     <string name="sc_inbox_long">Открыть черновики</string>
     <string name="sc_weather">Погода</string>
     <string name="sc_weather_long">Погода и что надеть</string>
+    <string name="sc_spend">Записать трату</string>
+    <string name="sc_spend_long">Записать трату в «Деньги»</string>
+    <string name="sc_focus">Фокус</string>
+    <string name="sc_focus_long">Открыть таймер фокуса</string>
     <string name="sc_alarm">Будильник</string>
     <string name="sc_alarm_long">Поставить новый будильник</string>
     <string name="share_label">Черновики Dingus</string>
