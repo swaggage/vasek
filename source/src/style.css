@@ -2419,3 +2419,20 @@ html[lang=ru] .stp button{font-size:12.5px}
 .lkst .rt small{color:var(--mut);font-size:14px;line-height:1.35}
 .lkt{margin-top:14px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
 .sh-f .lnk{padding:0 10px}
+
+/* ---------- Bills in the calendar ---------- */
+.bcur{flex:none;flex-wrap:nowrap;gap:4px;padding:0 10px 0 6px;background:none;box-shadow:none}
+.bcur button{min-width:44px;min-height:44px;padding:0;justify-content:center;font-weight:800}
+.amt-in:has(.bcur) .tin{min-width:0}
+.blrow .xr-t{padding-left:6px;min-width:60px;color:var(--tc)}
+.blrow.paid{opacity:.72}
+.mbl{position:absolute;top:5px;left:8px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 14px);color:var(--tc);font-size:12px;font-weight:700;line-height:1.2}
+.mbl>b{font:800 12px/1 var(--disp)}
+.mbl>span{display:none}
+.mbl.paid{opacity:.55}
+@media (min-width:900px){
+  .mbl{top:auto;bottom:9px;left:12px;max-width:calc(100% - 24px);font-size:13px}
+  .mbl>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wgrid .blrow{flex-direction:column;align-items:flex-start;gap:0;padding:8px 8px 8px 12px}
+  .wgrid .blrow .xr-t{padding-left:0;min-width:0}
+}

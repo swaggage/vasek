@@ -135,7 +135,7 @@ function qaSync() {
   const qi = $('#qain'), ph = homePlaceholder() || lifePlaceholder() || (isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…');
   if (qi && qi.placeholder !== ph) qi.placeholder = ph;
 }
-const parseQA = v => homeParse(v) || lifeParse(v) || V.parse(v, new Date());
+const parseQA = v => billParse(v) || homeParse(v) || lifeParse(v) || V.parse(v, new Date());
 function reparse() { const qi = $('#qain'), v = qi ? qi.value.trim() : ''; S.qa = v ? parseQA(v) : null; renderPreview(); }
 function openAdd(ctx) {
   S.adding = true; S.addCtx = ctx || null; qaSync(); reparse();

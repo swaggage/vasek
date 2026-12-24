@@ -242,7 +242,7 @@ function subsDue(from, to) { // payments falling between two dates (to not inclu
 }
 function subAlerts() {
   const td = todayStr();
-  return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= (x.s.trial ? 3 : 1));
+  return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= Math.max(0, bWarn(x.s)));
 }
 // On each day: payments due today or missed while the app was closed go into spending; money due in arrives
 function moneyCatchUp() {
@@ -286,7 +286,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -331,8 +331,9 @@ function recentCard() {
 function subRow(s) {
   const n = dayDiff(todayStr(), s.next);
   const when = s.trial ? `Free trial ends ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : shortDay(s.next)}, then ${gbp(s.p)} ${CYC[s.cyc || 'm'][1]}` : (n === 0 ? 'Payment today' : n === 1 ? 'Renews tomorrow' : 'Renews ' + shortDay(s.next));
+  const own = bOwn(s) && !s.trial ? ` · <span class="num">${bOwn(s)}</span>` : '';
   return `<button class="mrow" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><span class="cap">${lico('rep')}</span>` +
-    `<span class="rt"><b translate="no">${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
+    `<span class="rt"><b translate="no">${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}${own}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
 }
 function subsCard() {
   const L = subList(), mo = L.reduce((a, s) => a + perMonth(s), 0);
@@ -406,8 +407,8 @@ function msetupSave() {
 }
 const SUBQ = ['Spotify', 'Netflix', 'Amazon Prime', 'Disney+', 'Apple', 'YouTube Premium', 'Phone contract', 'Gym'];
 function openSub(s) {
-  S.lsh = s ? { id: s.id, n: s.n, amt: (s.p / 100).toFixed(2), cyc: s.cyc || 'm', next: s.next, trial: !!s.trial }
-    : { n: '', amt: '', cyc: 'm', next: '', trial: false };
+  S.lsh = s ? { id: s.id, n: s.n, amt: ((s.cur && s.cp || s.p) / 100).toFixed(2), cur: s.cur && s.cp ? s.cur : 'GBP', gbp: (s.p / 100).toFixed(2), gbpOwn: true, warn: s.warn, cyc: s.cyc || 'm', next: s.next, trial: !!s.trial }
+    : { n: '', amt: '', cur: 'GBP', cyc: 'm', next: '', trial: false };
   openSheet('sub');
   if (!s) setTimeout(() => { const el = $('#sub-n'); if (el) el.focus(); }, 80);
 }
@@ -415,22 +416,25 @@ function subHTML() {
   const L = S.lsh, td = todayStr();
   return `<div class="sh-h"><h2>${L.id ? 'Subscription' : 'Add a subscription'}</h2>${xBtn}</div>` +
     `<div class="fld"><label for="sub-n">Name</label><input id="sub-n" class="tin tsm" autocomplete="off" maxlength="40" placeholder="e.g. Spotify" value="${esc(L.n)}">` +
-    (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`) + '</div>' +
-    `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>£</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
+    (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}"${/^(Phone|Gym)/.test(n) ? '' : ' translate="no"'}>${esc(n)}</button>`).join('')}</div>`) + '</div>' +
+    `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>${BCUR[L.cur] || '£'}</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}">${billCurHTML(L)}</div></div>` + billGbpHTML(L) +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
-    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
-    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` +
-    `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
+    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you before it ends, so you can cancel in time.</small></span></label>` +
+    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` + billWarnHTML(L) +
+    `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}${billOut(L)}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
 function subSave() {
-  const L = S.lsh, p = pence(L.amt), td = todayStr();
+  const L = S.lsh, cp = pence(L.amt), cur = L.cur && L.cur !== 'GBP' ? L.cur : null, p = cur ? pence(L.gbp) : cp, td = todayStr();
   if (!L.n.trim()) { toast('Give it a name'); return; }
-  if (!p || p < 0) { toast('Type the price, like 11.99'); return; }
+  if (!cp || cp < 0) { toast('Type the price, like 11.99'); return; }
+  if (!p || p < 0) { toast(T2('Type about how much that is in pounds', 'Укажи, сколько это примерно в фунтах')); return; }
   if (!L.next || L.next < td) { toast(L.trial ? 'Pick the day the trial ends' : 'Pick the next payment date (today or later)'); return; }
   const id = L.id || newId(), old = L.id && M().subs[L.id];
-  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: 'subs', at: old ? old.at || Date.now() : Date.now() } } });
+  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() } } });
+  const t0 = L.task && S.tasks.get(L.task); if (t0) removeTask(t0.id); if (L.from) { clearQA(); S.addCtx = null; qaSync(); }
   closeSheet(); moneyCatchUp();
-  toast(L.id ? 'Saved' : L.n.trim() + ' added');
+  if (L.id) toast('Saved');
+  else toast(T2(L.n.trim() + ' is in Money and in your calendar', L.n.trim() + ': в «Деньгах» и в календаре'), t0 ? () => { saveMoney({ subs: { [id]: null } }); putTask(clone(t0)); } : () => go('day', L.next), t0 ? undefined : T2('Show', 'Показать'));
 }
 
 /* =====================================================================================================
@@ -940,7 +944,7 @@ function lifeSubmit(q) {
    ===================================================================================================== */
 function alertTile(x) {
   const { s, n } = x, big = n === 0 ? '!' : n;
-  const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : 'Renews tomorrow';
+  const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : n === 1 ? 'Renews tomorrow' : T2('days until it renews', ruN(n, 'день', 'дня', 'дней') + ' до продления');
   return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)}${mHid() ? '' : ' · ' + gbp(s.p)}</span></span></button>`;
 }
 function lifeTiles() { return !areaOn('money') ? '' : subAlerts().slice(0, 3).map(alertTile).join(''); }
@@ -1117,7 +1121,8 @@ function lifeInput(e) {
   if (id === 'm-date' && L) { if (t.value) { L.d = t.value; } return true; }
   if ((id === 'ms-bal' || id === 'ms-payp' || id === 'ms-payd') && L) { L[{ 'ms-bal': 'bal', 'ms-payp': 'payp', 'ms-payd': 'payd' }[id]] = t.value; return true; }
   if (id === 'sub-n' && L) { L.n = t.value; return true; }
-  if (id === 'sub-p' && L) { L.amt = t.value; return true; }
+  if (id === 'sub-p' && L) { L.amt = t.value; if (L.cur !== 'GBP' && !L.gbpOwn) { bRateFill(L); const g = $('#sub-g'); if (g) g.value = L.gbp || ''; } return true; }
+  if (id === 'sub-g' && L) { L.gbp = t.value; L.gbpOwn = true; return true; }
   if (id === 'sub-next' && L) { L.next = t.value; return true; }
   if (id === 'it-n' && L) { L.n = t.value; return true; }
   if ((id === 'sp-amt' || id === 'sp-store') && L) { L[id === 'sp-amt' ? 'amt' : 'store'] = t.value; return true; }
@@ -1135,11 +1140,12 @@ function lifeInput(e) {
 function lifeChange(e) {
   const t = e.target, id = t.id || '', L = S.lsh;
   if (id === 'm-date' && L) { if (t.value) { L.d = t.value; renderSheet(); } return true; }
+  if (id === 'sub-warn' && L) { L.warn = +t.value; return true; }
   if (id === 'sub-trial' && L) { L.trial = t.checked; renderSheet(); return true; }
   if (id === 'gd-plan' && L) { L.saveAs = t.checked; renderSheet(); return true; }
   if (id === 'sl-wake' && L) { L.wake = t.value; return true; }
   if (id === 'sl-caf' && L) { L.caf = t.value; return true; }
-  return ['m-amt', 'm-note', 'ms-bal', 'ms-payp', 'ms-payd', 'sub-n', 'sub-p', 'sub-next', 'it-n', 'sp-amt', 'sp-store', 'pl-n', 'ex-q', 'gd-name', 'g-name', 'sl-vol'].includes(id) || /^g[wr]-/.test(id);
+  return ['m-amt', 'm-note', 'ms-bal', 'ms-payp', 'ms-payd', 'sub-n', 'sub-p', 'sub-g', 'sub-next', 'it-n', 'sp-amt', 'sp-store', 'pl-n', 'ex-q', 'gd-name', 'g-name', 'sl-vol'].includes(id) || /^g[wr]-/.test(id);
 }
 function lifeKey(e) {
   if (e.key !== 'Enter') return false;

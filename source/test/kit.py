@@ -33,6 +33,15 @@ async def open_app(b, size, seed, now, native=False, perm=None, ru=False, start=
     await page.goto(URL); await page.clock.run_for(4600); await page.wait_for_timeout(350)
     await settle(page)
     return page
+def peek(name):  # the same page with a way to look inside: page.evaluate then sees the app's own functions
+    global URL
+    page_html = (ROOT / 'dist' / 'index.html').read_text(); at = page_html.rindex('}\n</script>'); f = ROOT / 'dist' / (name + '-test.html')
+    f.write_text(page_html[:at] + 'window.__e = s => eval(s);\n' + page_html[at:]); URL = f.as_uri()
+    async def go(*a, **k):
+        page = await open_app(*a, **k); run = page.evaluate
+        async def look(js, arg=None): return await run("([s, a]) => { const r = window.__e(s); return typeof r === 'function' ? r(a) : r; }", [js, arg])
+        page.evaluate = look; return page
+    return go
 async def settle(page):
     await page.evaluate("document.getAnimations().forEach(a => { try { if (a.timeline === document.timeline) a.finish(); } catch (e) {} })")
 async def tick(page, ms_=400):
@@ -43,7 +52,7 @@ async def shot(page, name): await settle(page); await page.screenshot(path=str(O
 async def layout(page, name):
     r = [x for x in await page.evaluate(CHECK) if not (re.search(r'<>\s+(Calendar|Focus|Sleep|Life|Календарь|Фокус|Сон|Жизнь)$', x) and x.count('<>') == 1)]  # a card scrolled part-way under the bottom bar is fine
     ok('nothing overlaps: ' + name, not r, json.dumps(r[:4], ensure_ascii=False))
-    w = await page.evaluate("document.documentElement.scrollWidth - innerWidth"); ok('fits the width: ' + name, w <= 0, w)
+    w = await page.evaluate("document.documentElement.scrollWidth - innerWidth"); ok('fits the width: ' + name, w <= 0, w and [w] + await page.evaluate("[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + .3).slice(0, 5).map(e => e.tagName + '.' + e.className + ' ' + e.getBoundingClientRect().right + ' ' + (e.innerText || '').slice(0, 30))"))
 async def small(page, sel, name, least=40):
     r = await page.evaluate("([s, n]) => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => [e.innerText.slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < n)", [sel, least])
     ok('big enough to tap: ' + name, not r, r)

@@ -656,7 +656,7 @@ Add when money next comes in, and Dingus will show how much you can spend each d
 Add your payday for a daily budget|Укажи день поступления денег, чтобы видеть бюджет на день
 Set up your balance for a daily budget|Укажи баланс, чтобы видеть бюджет на день
 It's a free trial|Это пробный период
-Dingus warns you 3 days before it ends, so you can cancel in time.|Dingus предупредит за 3 дня до конца, чтобы ты успел отменить.
+Dingus warns you before it ends, so you can cancel in time.|Dingus предупредит заранее, чтобы ты не пропустил срок отмены.
 Phone contract|Мобильный тариф
 Savings goals|Цели накоплений
 Add a savings goal|Добавить цель накоплений

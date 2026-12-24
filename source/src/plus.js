@@ -260,15 +260,6 @@ function morningItems(now) {
   }
   return out;
 }
-function billItems(now) {
-  const out = []; if (!areaOn('money') || !S.money) return out;
-  for (const x of subsDue(todayStr(), V.addDays(todayStr(), 10))) {
-    const lead = x.s.trial ? 3 : 1, at = atMin(V.addDays(x.d, -lead), 18 * 60);
-    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: mlPriv() ? (x.s.trial ? 'Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : 'The payment goes out on ' + shortDay(x.d) + '.') : x.s.trial ? 'Then ' + gbpX(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbpX(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
-  }
-  return out;
-}
-
 /* ---------- clicks, typing ---------- */
 function plusAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined;
