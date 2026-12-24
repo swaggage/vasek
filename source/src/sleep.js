@@ -348,7 +348,7 @@ function diaryCard() {
   const mo = sleepMore(st);
   if (mo) h += `<div class="sstat sm">${mo.debt != null ? `<div><b class="num">${mo.debt < 15 ? 'None' : hm(Math.round(mo.debt / 5) * 5)}</b><small>sleep debt over the last ${plural(mo.n7, 'night')}</small></div>` : ''}<div><b>${mo.reg}</b><small>your timing${mo.bsd != null ? ': bedtime ±' + mo.bsd + ' min' : ''}</small></div></div>`;
   h += sleepChart(st.L.slice(0, 7)) + sleepPathHTML();
-  const gap = st.need - st.tst;
+  h += readyHint(); const gap = st.need - st.tst;
   h += `<p class="note-s">${Math.abs(gap) < 15 ? 'About the sleep you’re aiming for.' : gap > 0 ? 'About ' + hm(gap) + ' a night less than your ' + hm(st.need) + ' goal.' : 'About ' + hm(-gap) + ' a night more than your goal.'} ${st.se < 85 && st.n >= 5 ? 'You spend a fair bit of time in bed awake. Going to bed only when sleepy and getting up at the same time each day usually helps.' : ''}</p>`;
   if (mo && mo.debt >= 120) h += '<p class="note-s">To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.</p>';
   return h + `<div class="row2">${ln && !ln.chk ? `<button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button>` : `<button class="btn" data-act="ck-new">Log a night</button>`}<button class="btn" data-act="sl-diary">Sleep log</button></div></div>`;
@@ -391,7 +391,7 @@ function tipsCard() {
 }
 function sleepHome() {
   if (NATIVE && Date.now() - (S.permAt || 0) > 30000) { S.permAt = Date.now(); refreshPerm(); }
-  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + alarmsCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
+  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + readyCard('card') + alarmsCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
   if (S.night) h += nightHTML();
   return h;
 }

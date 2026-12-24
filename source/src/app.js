@@ -565,7 +565,9 @@ const RING = 2 * Math.PI * 92;
 const PRESETS = [[25, 5], [50, 10], [90, 20]];
 const FSET = () => Object.assign({ focusLong: 15, focusEvery: 4, focusAuto: false, focusAwake: !NATIVE, /* on the phone the timer runs with the screen off */ focusNotify: false, focusGoal: 120, focusSound: 'off', focusVol: 0.4 }, S.settings);
 function draft() {
-  if (!S.fdraft) S.fdraft = { label: '', taskId: null, work: S.settings.focusWork || 25, brk: S.settings.focusBreak || 5, next: newId(), mode: S.settings.focusMode === 'flow' ? 'flow' : 'timer' };
+  const easy = rdYes('focus') ? todayStr() : null; // shorter blocks, just for today (ready.js)
+  if (S.fdraft && (S.fdraft.easy || null) !== easy) { S.fdraft.easy = easy; S.fdraft.work = rdWork(); }
+  if (!S.fdraft) S.fdraft = { label: '', taskId: null, easy, work: rdWork(), brk: S.settings.focusBreak || 5, next: newId(), mode: S.settings.focusMode === 'flow' ? 'flow' : 'timer' };
   return S.fdraft;
 }
 function newSession(src, round) {
@@ -829,6 +831,7 @@ function focusViewHTML() {
     h += flow ? '<p class="fmsg">Work until your focus fades, then tap “Take a break”. The break is sized to how long you worked: 5 min after up to 25, up to 15 min after 90+.</p>'
       : '<div class="steps">' + stepper('work', 'Focus', d.work) + stepper('brk', 'Break', d.brk) + '</div>';
     h += `<div class="fbtns"><button class="btn pri big" data-act="fo-start">${PLAY}${flow ? 'Start stopwatch' : 'Start focus'}</button></div>`;
+    if (!flow) h += rdBox('focus');
   } else {
     if (label) h += `<div class="ftask" style="${tone(L.c)}">${t ? `<span class="cap">${ico(L.icon)}</span>` : ''}<b>${esc(label)}</b></div>`;
     if (st.phase === 'done') {
@@ -930,9 +933,9 @@ function focusAct(a, b) {
     const k = b.dataset.k, n = +b.dataset.v, v = d[k], step = n > 0 ? (v < 10 ? 1 : 5) : (v <= 10 ? 1 : 5);
     d[k] = k === 'work' ? Math.max(1, Math.min(180, v + step * n)) : Math.max(1, Math.min(60, v + step * n));
     if (v > 10 && d[k] < 10 && n < 0) d[k] = 10; // 15 → 10, then minute by minute
-    S.settings[k === 'work' ? 'focusWork' : 'focusBreak'] = d[k]; saveSettings();
+    if (k !== 'work' || !d.easy) { S.settings[k === 'work' ? 'focusWork' : 'focusBreak'] = d[k]; saveSettings(); } // on an easier day, the usual length stays as it was
   }
-  if (a === 'fo-preset') { d.work = +b.dataset.w; d.brk = +b.dataset.b; S.settings.focusWork = d.work; S.settings.focusBreak = d.brk; saveSettings(); }
+  if (a === 'fo-preset') { d.work = +b.dataset.w; d.brk = +b.dataset.b; if (!d.easy) S.settings.focusWork = d.work; S.settings.focusBreak = d.brk; saveSettings(); }
   if (a === 'fo-mode') { d.mode = b.dataset.v === 'flow' ? 'flow' : 'timer'; S.settings.focusMode = d.mode; saveSettings(); }
   if (a === 'fo-tag') { d.label = b.dataset.v; d.taskId = null; }
   if (a === 'fo-unlink') { d.taskId = null; d.label = ''; }
@@ -1290,7 +1293,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -1762,7 +1765,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {

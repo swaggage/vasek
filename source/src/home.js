@@ -384,6 +384,7 @@ function insightCard() {
 function homeCard(k) {
   switch (k) {
     case 'arc': return arcCard();
+    case 'ready': return readyCard();
     case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() : ''; }
     case 'glance': return glanceHTML();
     case 'pet': return petCard();
