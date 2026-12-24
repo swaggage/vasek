@@ -2,10 +2,10 @@
    FOOD: calories and water (FatSecret, Cal AI, MyFitnessPal), kept simple.
    A daily calorie goal (worked out with the Mifflin-St Jeor formula, or typed in), four meals, a built-in list of
    everyday UK foods, your recent foods for one-tap logging, quick add, an online search of Open Food Facts
-   (including a barcode number), and glasses of water.
+   (a barcode is scanned or typed: see scan.js), and glasses of water.
    Data, under data/users/<uid>/ (never shared):
-     food                { goal:{kcal,p,c,f,glasses,glass,calc:{sex,age,h,w,act,aim}}, recent:{key:{n,por,kcal,p,c,f,k,t}} }
-     food/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { e:{id:{m:'b'|'l'|'d'|'s', n, por, q, kcal, p, c, f, at}}, w: ml } } }
+     food                { goal:{kcal,p,c,f,glasses,glass,calc:{sex,age,h,w,act,aim}}, recent:{key:{n,por,kcal,p,c,f,k,t}}, codes: see scan.js }
+     food/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { e:{id:{m:'b'|'l'|'d'|'s', n, por, q, kcal, p, c, f, at, g: grams, ml: g is millilitres}}, w: ml } } }
    ===================================================================================================== */
 Object.assign(S, { food: null, fdays: {}, fdLoaded: false, fday: null, fadd: null, fed: null, fg: null });
 const FS = { food: null, months: null };
@@ -143,7 +143,7 @@ const fFromList = x => ({ n: fnm(x), por: fpor(x), kcal: x[4], p: x[5], c: x[6],
 function foodConnect(db, uid) {
   try { FS.food = db.doc('data/users/' + uid + '/food'); FS.months = FS.food.collection('months'); } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'home') scheduleRender(); if (S.sheet === 'fadd' || S.sheet === 'fgoal') renderSheet(); };
-  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {} }; redraw(); }, () => {});
+  FS.food.onSnapshot(s => { const x = s.data() || {}; S.food = { goal: x.goal || null, recent: x.recent || {}, codes: x.codes || {} }; redraw(); }, () => {});
   FS.months.onSnapshot(s => { const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); } S.fdays = m; S.fdLoaded = true; redraw(); }, () => {});
 }
 function saveFood(part) { S.food = deep(S.food || { goal: null, recent: {} }, part); mergeTo(FS.food, 'food', part); scheduleRender(); }
@@ -167,10 +167,12 @@ const r1 = v => Math.round(v * 10) / 10;
 const kc = n => Math.round(n).toLocaleString('en-GB');
 function logFood(d, m, x, q) {
   const id = newId(), e = { m, n: String(x.n).slice(0, 80), por: String(x.por || '').slice(0, 60), q, kcal: Math.round(x.kcal * q), p: r1((x.p || 0) * q), c: r1((x.c || 0) * q), f: r1((x.f || 0) * q), at: Date.now() };
-  if (x.per100) e.g = q * 100;
+  if (x.per100) { e.g = Math.round(q * 1000) / 10; if (x.ml) e.ml = true; }
   saveDay(d, { e: { [id]: e } });
   const key = skey(x.n + ' ' + (x.por || '')).slice(0, 90), was = ((S.food && S.food.recent) || {})[key];
-  saveFood({ recent: { [key]: { n: x.n, por: x.por || '', kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, per100: !!x.per100, sv: x.sv || 0, k: ((was && was.k) || 0) + 1, t: Date.now() } } });
+  const r = { n: x.n, por: x.por || '', kcal: x.kcal, p: x.p || 0, c: x.c || 0, f: x.f || 0, per100: !!x.per100, sv: x.sv || 0, k: ((was && was.k) || 0) + 1, t: Date.now() };
+  if (x.ml) r.ml = true; if (x.pk) r.pk = x.pk; if (x.bc) { r.bc = x.bc; r.own = !!x.own; }
+  saveFood(Object.assign({ recent: { [key]: r } }, x.bc ? { codes: scKeep(x) } : {}));
   haptic('light');
   return id;
 }
@@ -214,7 +216,7 @@ function foodHTML() {
       macroBar('Protein', T.p, G.p, '#FF8F5C') + macroBar('Carbs', T.c, G.c, '#FFD35C') + macroBar('Fat', T.f, G.f, '#5EC4FF') + '</div></div>';
   }
   h += waterCard(d, G);
-  h += '<div class="card fmeals">' + MEALS.map(([k, l]) => {
+  h += scPageBtn() + '<div class="card fmeals">' + MEALS.map(([k, l]) => {
     const L = E.filter(e => (e.m || 's') === k), sum = L.reduce((a, e) => a + (e.kcal || 0), 0);
     return `<div class="fmeal"><div class="fm-h"><h3>${l}</h3>${L.length ? `<span class="num">${kc(sum)} ${KC()}</span>` : ''}<button class="ib fm-add" data-act="f-add" data-v="${k}" aria-label="${addTo(k)}">${lico('plus')}</button></div>` +
       (L.length ? L.map(e => `<button class="frow" data-act="f-edit" data-v="${esc(e.id)}"><span class="rt"><b translate="no">${esc(e.n)}</b><small>${esc(porText(e))}</small></span><span class="num">${kc(e.kcal)}</span></button>`).join('')
@@ -226,7 +228,7 @@ function foodHTML() {
 }
 function porText(e) {
   const q = e.q || 1;
-  if (e.g) return Math.round(e.g) + ' ' + GR();
+  if (e.g) return Math.round(e.g) + ' ' + scU(e);
   if (!e.por) return q === 1 ? '' : r1(q) + ' ×';
   return (q === 1 ? '' : (q === 0.5 ? '½' : q === 1.5 ? '1½' : String(r1(q))) + ' × ') + e.por;
 }
@@ -269,9 +271,9 @@ function fResults() {
   const P = FOODS.map(x => [x, Math.max(match(x[0]), match(x[1]))]).filter(z => z[1]).sort((a, b) => b[1] - a[1]).map(z => fFromList(z[0])).filter(x => !R.some(r => r.n === x.n)).slice(0, 30);
   return { R, P };
 }
-const fKey = x => esc(JSON.stringify({ n: x.n, por: x.por, kcal: x.kcal, p: x.p, c: x.c, f: x.f, per100: !!x.per100, sv: x.sv || 0 }));
+const fKey = x => esc(JSON.stringify({ n: x.n, por: x.por, kcal: x.kcal, p: x.p, c: x.c, f: x.f, per100: !!x.per100, sv: x.sv || 0, ml: x.ml || undefined, pk: x.pk || undefined, bc: x.bc, own: x.own || undefined }));
 function fRow(x) {
-  const per = x.per100 ? T2('per 100 g', 'на 100 г') : x.por;
+  const per = x.per100 ? T2('per 100 ', 'на 100 ') + scU(x) : x.por;
   return `<div class="farow"><button class="fa-t" data-act="fa-pick" data-x="${fKey(x)}"><b translate="no">${esc(x.n)}</b><small>${esc(per || '')}${per ? ' · ' : ''}<span class="num">${kc(x.kcal)} ${KC()}</span></small></button>` +
     `<button class="ib fa-q" data-act="fa-quick" data-x="${fKey(x)}" aria-label="${T2('Add ', 'Добавить ')}${esc(x.n)}">${lico('plus')}</button></div>`;
 }
@@ -297,6 +299,7 @@ function faddHTML() {
   const A = S.fadd; if (!A) return '';
   const seg = `<div class="seg fa-meal" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button data-act="fa-meal" data-v="${k}" aria-pressed="${A.m === k}">${l}</button>`).join('')}</div>`;
   if (A.pick) return fPickHTML(seg);
+  if (A.sc && A.sc.code) return scHTML(A);
   if (A.quick) return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle">Quick add</h2>${xBtn}</div>${seg}` +
     `<div class="fld"><label for="fq-n">What was it? <span class="muted">Optional</span></label><input id="fq-n" class="tin tsm" maxlength="60" placeholder="e.g. Mum’s curry" value="${esc(A.qn)}"></div>` +
     `<div class="fld"><label for="fq-k">Calories</label><div class="amt-in"><input id="fq-k" class="tin" inputmode="numeric" placeholder="0" value="${esc(A.qk)}"><span>kcal</span></div></div>` +
@@ -304,18 +307,18 @@ function faddHTML() {
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fq-save">${addTo(A.m)}</button></div>`;
   return `<div class="sh-h"><h2 id="shTitle">Add food</h2>${xBtn}</div>${seg}` +
     `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
-    `<button class="lnk fa-qk" data-act="fa-quickform">Quick add calories</button><div id="fa-res" class="fa-res">${fResultsHTML()}</div>`;
+    scBar(A) + `<button class="lnk fa-qk" data-act="fa-quickform">Quick add calories</button><div id="fa-res" class="fa-res">${fResultsHTML()}</div>`;
 }
 function fPickHTML(seg) {
   const A = S.fadd, x = A.pick, q = A.mult;
   const kcal = Math.round(x.kcal * q), mac = ['p', 'c', 'f'].map(k => r1((x[k] || 0) * q));
   let amt;
-  if (x.per100) amt = `<div class="fld"><label for="fa-g">How much</label><div class="amt-in"><input id="fa-g" class="tin" inputmode="decimal" value="${esc(String(Math.round(q * 100)))}"><span>g</span></div>` +
-    (x.sv ? `<div class="chips"><button class="chip" data-act="fa-g" data-v="${x.sv}">${T2('1 serving, ' + x.sv + ' g', '1 порция, ' + x.sv + ' г')}</button><button class="chip" data-act="fa-g" data-v="100">100 ${GR()}</button></div>` : '') + '</div>';
+  if (x.per100) amt = `<div class="fld"><label for="fa-g">How much</label><div class="amt-in"><input id="fa-g" class="tin" inputmode="decimal" value="${esc(String(Math.round(q * 100)))}"><span>${scU(x)}</span></div>` +
+    (x.sv || x.pk ? `<div class="chips">${x.sv ? `<button class="chip" data-act="fa-g" data-v="${x.sv}">${T2('1 serving, ', '1 порция, ') + x.sv + ' ' + scU(x)}</button>` : ''}${x.pk && x.pk !== x.sv ? `<button class="chip" data-act="fa-g" data-v="${x.pk}">${T2('Whole pack, ', 'Вся упаковка, ') + x.pk + ' ' + scU(x)}</button>` : ''}${x.sv !== 100 && x.pk !== 100 ? `<button class="chip" data-act="fa-g" data-v="100">100 ${scU(x)}</button>` : ''}</div>` : '') + '</div>';
   else amt = `<div class="fld"><span class="lb">How much <span class="muted">${T2(esc(x.por || '1 portion') + ' each', 'порция: ' + esc(x.por || '1'))}</span></span><div class="chips fa-mult">${[0.5, 1, 1.5, 2, 3].map(m => `<button class="chip" data-act="fa-mult" data-v="${m}" aria-pressed="${q === m}">${m === 0.5 ? '½' : m === 1.5 ? '1½' : m}</button>`).join('')}` +
     `<input id="fa-mx" class="tin tsm" inputmode="decimal" aria-label="Number of portions" placeholder="Other" value="${[0.5, 1, 1.5, 2, 3].includes(q) ? '' : esc(String(q))}"></div></div>`;
-  return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle" translate="no">${esc(x.n)}</h2>${xBtn}</div>${seg}${amt}` +
-    `<div class="fa-sum"><b class="num" id="fa-kc">${kc(kcal)}</b><span>kcal</span><span class="fa-mac num" id="fa-mac">${macLine(mac)}</span></div>` +
+  return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle" translate="no">${esc(x.n)}</h2>${xBtn}</div>${x.bc ? scTag(x.bc) : ''}${seg}${amt}` +
+    `<div class="fa-sum"><b class="num" id="fa-kc">${kc(kcal)}</b><span>kcal</span><span class="fa-mac num" id="fa-mac">${macLine(mac)}</span></div>${x.bc ? scNote(x) : ''}` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fa-add">${addTo(A.m)}</button></div>`;
 }
 function macLine(m) { return T2(`Protein ${m[0]} g · Carbs ${m[1]} g · Fat ${m[2]} g`, `Белки ${m[0]} г · Углеводы ${m[1]} г · Жиры ${m[2]} г`);
@@ -338,14 +341,14 @@ async function fJSON(url) {
 }
 async function fWeb() {
   const A = S.fadd, q = A.q.trim(); if (!q) return;
+  if (/^\d{8,14}$/.test(q)) { if (scOK(q)) scLook(q); else toast(T2('That number isn’t quite right. Check each digit under the barcode.', 'В номере ошибка. Проверь каждую цифру под штрихкодом.')); return; }
   A.web = { busy: true, q }; fResDraw();
-  const code = /^\d{8,14}$/.test(q), F = 'code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity', e = encodeURIComponent(q);
-  // the newer search service first, then the older one; a barcode goes straight to the product
-  const urls = code ? [`https://world.openfoodfacts.org/api/v2/product/${q}.json?fields=${F}`]
-    : [`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q + ' countries_tags:"en:united-kingdom"')}&page_size=24&langs=en&fields=${F}`, `https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=en&fields=${F}`, `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${e}&search_simple=1&action=process&json=1&page_size=24&fields=${F}`];
+  const F = 'code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity', e = encodeURIComponent(q);
+  // the newer search service first, then the older one
+  const urls = [`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q + ' countries_tags:"en:united-kingdom"')}&page_size=24&langs=en&fields=${F}`, `https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=en&fields=${F}`, `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${e}&search_simple=1&action=process&json=1&page_size=24&fields=${F}`];
   let P = null, err = null;
   for (const url of urls) {
-    try { const d = await fJSON(url); P = code ? (d && d.product ? [d.product] : []) : ((d && (d.hits || d.products)) || []); if (P.length) break; }
+    try { const d = await fJSON(url); P = (d && (d.hits || d.products)) || []; if (P.length) break; }
     catch (x) { err = x; }
   }
   if (S.fadd !== A || !A.web || A.web.q !== q) return;
@@ -353,12 +356,23 @@ async function fWeb() {
   A.web = { q, err: fail ? T2('Couldn’t reach Open Food Facts. Check your internet, or use Quick add.', 'Не удалось связаться с Open Food Facts. Проверь интернет или добавь вручную.') : null, L: fail ? null : (P || []).map(offFood).filter(Boolean).slice(0, 20) };
   fResDraw();
 }
+// Open Food Facts keeps numbers per 100 g or 100 ml: in "nutriments" (version 2) or "nutrition" (version 3)
+function offNums(p) {
+  const a = p.nutrition && p.nutrition.aggregated_set, N = a && a.nutrients; if (!N || !/^100(g|ml)$/.test(a.per || '')) return p.nutriments || {};
+  const v = k => { const x = N[k]; return x ? x.value != null ? x.value : x.value_computed : undefined; };
+  return { 'energy-kcal_100g': v('energy-kcal'), energy_100g: v('energy-kj') != null ? v('energy-kj') : v('energy'), proteins_100g: v('proteins'), carbohydrates_100g: v('carbohydrates'), fat_100g: v('fat') };
+}
+function offName(p) {
+  const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(), brand = String(Array.isArray(p.brands) ? p.brands[0] || '' : p.brands || '').split(',')[0].replace(/^[a-z]{2}:/, '').trim();
+  return name ? (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name : '';
+}
+const offMl = p => { const per = (p.nutrition && p.nutrition.aggregated_set && p.nutrition.aggregated_set.per) || p.nutrition_data_per; return per === '100ml' || (p.serving_quantity_unit ? p.serving_quantity_unit === 'ml' : p.product_quantity_unit ? p.product_quantity_unit === 'ml' : /\d\s*(ml|cl|l)\b/i.test(p.serving_size || p.quantity || '')); };
 function offFood(p) {
-  const n = p.nutriments || {}; let k = +n['energy-kcal_100g']; if (!k && n.energy_100g) k = n.energy_100g / 4.184;
-  const name = String(p.product_name || p.product_name_en || p.generic_name || '').trim(); if (!name || !(k >= 0) || !isFinite(k)) return null;
-  const brand = String(Array.isArray(p.brands) ? p.brands[0] || '' : p.brands || '').split(',')[0].replace(/^[a-z]{2}:/, '').trim();
-  return { n: (brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand + ' ' : '') + name, por: p.serving_size ? '1 serving ' + p.serving_size : '', kcal: Math.round(k),
-    p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0), per100: true, sv: Math.round(+p.serving_quantity || 0) || 0 };
+  const n = offNums(p); let k = parseFloat(n['energy-kcal_100g']); if (!k && n.energy_100g) k = n.energy_100g / 4.184;
+  const name = offName(p); if (!name || !(k >= 0) || !isFinite(k)) return null;
+  const pk = Math.round(+p.product_quantity || 0), x = { n: name, por: p.serving_size ? '1 serving ' + p.serving_size : '', kcal: Math.round(k), p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0), per100: true, sv: Math.round(+p.serving_quantity || 0) || 0 };
+  if (offMl(p)) x.ml = true; if (pk > 0 && pk <= 3000) x.pk = pk;
+  return x;
 }
 function fResDraw() { const el = $('#fa-res'); if (el && S.sheet === 'fadd') el.innerHTML = fResultsHTML(); else if (S.sheet === 'fadd') renderSheet(); }
 
@@ -373,13 +387,13 @@ function feditHTML() {
   const base = e.g ? e.kcal / e.g : e.kcal / (e.q || 1), now = Math.round(base * E.q);
   return `<div class="sh-h"><h2 id="shTitle" translate="no">${esc(e.n)}</h2>${xBtn}</div>` +
     `<div class="seg fa-meal" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button data-act="fe-meal" data-v="${k}" aria-pressed="${E.m === k}">${l}</button>`).join('')}</div>` +
-    `<div class="fld"><label for="fe-q">${E.g ? 'Grams' : 'Portions'} <span class="muted">${esc(E.g ? '' : e.por || '')}</span></label><div class="amt-in"><input id="fe-q" class="tin" inputmode="decimal" value="${esc(String(E.q))}"><span>${E.g ? 'g' : '×'}</span></div></div>` +
+    `<div class="fld"><label for="fe-q">${E.g ? (e.ml ? T2('Millilitres', 'Миллилитры') : 'Grams') : 'Portions'} <span class="muted">${esc(E.g ? '' : e.por || '')}</span></label><div class="amt-in"><input id="fe-q" class="tin" inputmode="decimal" value="${esc(String(E.q))}"><span>${E.g ? scU(e) : '×'}</span></div></div>` +
     `<div class="fa-sum"><b class="num" id="fe-kc">${kc(now)}</b><span>kcal</span></div>` +
     `<div class="sh-f"><button class="btn del" data-act="fe-del">Remove</button><span class="sp"></span><button class="btn pri" data-act="fe-save">Save</button></div>`;
 }
 function feSave() {
   const E = S.fed, e = E && ((S.fdays[E.d] || {}).e || {})[E.id]; if (!e) return;
-  const q = +E.q; if (!(q > 0)) { toast(E.g ? 'Type how many grams' : 'Type how many portions'); return; }
+  const q = +E.q; if (!(q > 0)) { toast(E.g ? (e.ml ? T2('Type how many ml', 'Введи, сколько мл') : 'Type how many grams') : 'Type how many portions'); return; }
   const was = e.g || e.q || 1, f = q / was;
   const n = Object.assign({}, e, { m: E.m, kcal: Math.round(e.kcal * f), p: r1((e.p || 0) * f), c: r1((e.c || 0) * f), f: r1((e.f || 0) * f) });
   if (E.g) n.g = q; else n.q = q;
@@ -454,7 +468,7 @@ function foodAct(act, b, v) {
     case 'fa-mult': if (A) { A.mult = +v; renderSheet(); } break;
     case 'fa-g': if (A) { A.mult = +v / 100; renderSheet(); } break;
     case 'fa-add': if (A && A.pick) { if (!(A.mult > 0)) { toast('Type how much you had'); return true; } fAdded(A.pick, A.mult); closeSheet(); } break;
-    case 'fa-back': if (A) { A.pick = null; A.quick = false; renderSheet(); } break;
+    case 'fa-back': if (A && (A.pick || !scBack())) { A.pick = null; A.quick = false; renderSheet(); } break;
     case 'fa-quickform': if (A) { A.quick = true; A.qn = A.q; renderSheet(); setTimeout(() => { const el = $('#fq-k'); if (el) el.focus(); }, 60); } break;
     case 'fq-save': if (A) {
       const k = Math.round(+String(A.qk).replace(/[^\d.]/g, '')); if (!(k > 0 && k < 10000)) { toast('Type the calories, like 450'); return true; }
@@ -472,12 +486,13 @@ function foodAct(act, b, v) {
     case 'fg-act': if (S.fg) { S.fg.act = +v; renderSheet(); } break;
     case 'fg-aim': if (S.fg) { S.fg.aim = v; renderSheet(); } break;
     case 'fg-save': fgSave(); break;
-    default: return false;
+    default: return scAct(act, v);
   }
   return true;
 }
 function foodInput(e) {
   const t = e.target, A = S.fadd;
+  if (scInput(t)) return true;
   if (t.id === 'fa-q' && A) { A.q = t.value; if (A.web && A.web.q !== t.value.trim()) A.web = null; fResDraw(); return true; }
   if (t.id === 'fa-g' && A) { A.mult = (+t.value.replace(',', '.') || 0) / 100; fPickSum(); return true; }
   if (t.id === 'fa-mx' && A) { const m = +t.value.replace(',', '.'); if (m > 0) { A.mult = m; fPickSum(); document.querySelectorAll('.fa-mult .chip').forEach(c => c.setAttribute('aria-pressed', 'false')); } return true; }
@@ -498,6 +513,7 @@ function foodChange(e) {
   return false;
 }
 function foodBack() {
+  if (S.sheet === 'fadd' && S.fadd && !S.fadd.pick && S.fadd.sc && scBack()) return true;
   if (S.sheet === 'fadd' && S.fadd && (S.fadd.pick || S.fadd.quick || S.fadd.web)) { if (S.fadd.web && !S.fadd.pick && !S.fadd.quick) S.fadd.web = null; S.fadd.pick = null; S.fadd.quick = false; renderSheet(); return true; }
   return false;
 }
@@ -505,6 +521,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const t = e.target;
   if (t.id === 'fa-q' && S.fadd && t.value.trim()) { e.preventDefault(); e.stopPropagation(); const first = document.querySelector('#fa-res .fa-t'); if (first && !S.fadd.web) first.click(); else fWeb(); }
+  else if (/^sl-/.test(t.id) && S.fadd) { e.preventDefault(); e.stopPropagation(); scSave(); }
   else if (/^fq-/.test(t.id) && S.fadd) { e.preventDefault(); e.stopPropagation(); foodAct('fq-save'); }
   else if (t.id === 'fa-g' || t.id === 'fa-mx') { e.preventDefault(); e.stopPropagation(); foodAct('fa-add'); }
   else if (t.id === 'fe-q') { e.preventDefault(); e.stopPropagation(); feSave(); }

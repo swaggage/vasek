@@ -2305,6 +2305,23 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s cubic-bezi
 .fa-mac{flex-basis:100%;font-size:13px;color:var(--mut)}
 .fq-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .amt-in>input+span{padding-right:16px;font-size:18px}
+/* the barcode scanner */
+.sc-go{margin-top:10px;background:color-mix(in srgb,#B9DD6A 18%,var(--s2));color:#D6EF9E}
+.sc-go .i{width:20px;height:20px}
+.sc-pg{margin:0 0 12px}
+.sc-no{color:var(--ink)}
+.sheet .sc-go.wide{margin:12px 0 4px}
+.sc-tag{position:relative;width:184px;margin:46px auto 16px}
+.sc-cat{position:absolute;left:50%;top:-50px;width:66px;height:auto;translate:-50% 0}
+.sc-lbl{position:relative;display:block;padding:10px 14px 6px;border-radius:10px;background:#FFF6E6;color:#2B111C;text-align:center}
+.sc-lbl svg{display:block;width:100%;height:42px;fill:#2B111C}
+.sc-lbl .num{display:block;margin-top:4px;font-size:14px;font-weight:700;letter-spacing:.06em}
+.sc-p{margin:0 0 4px;text-align:center;text-wrap:balance}
+.sc-wait{justify-content:center}
+.sc-kj{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:8px 0 0;font-size:14px;color:var(--mut)}
+.sc-kj b{padding:2px 8px;border-radius:8px;background:#FFF6E6;color:#2B111C}
+.sc-sv .tin{padding-left:0}
+.sc-src{margin:10px 0 0}
 /* goals */
 .fg-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fg-3 .fld{margin:12px 0 0}
@@ -2555,7 +2572,7 @@ html[lang=ru] .stp button{font-size:12.5px}
 .rvr-e{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding-top:12px;border-top:2px solid var(--line)}
 @media (min-width:900px){.rvr-x{display:grid;grid-template-columns:minmax(0,540px) minmax(0,1fr);gap:32px;align-items:start}.rvr-t{margin-top:0}}
 
-:root{--build:"202612240126"}
+:root{--build:"202612241259"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -2617,6 +2634,6 @@ a.gbtn{text-decoration:none}
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612240126"></script>
+<script type="module" src="shell.js?v=202612241259"></script>
 </body>
 </html>

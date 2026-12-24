@@ -7,7 +7,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 
 | Folder | What it is |
 | --- | --- |
-| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `ready.js` (morning readiness, the lion’s mane), `body.js` (the gym recovery map), `river.js` (the money river), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
+| `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a Revolut statement), `ready.js` (morning readiness, the lion’s mane), `body.js` (the gym recovery map), `river.js` (the money river), `scan.js` (food barcodes), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
@@ -23,7 +23,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
@@ -31,6 +31,9 @@ The JavaScript files are joined inside one block, in the order in `parts.py`. `t
 Function declarations become global (tests can call them); `const` and `let` do not.
 
 ## Data (Firestore, under `data/users/<uid>/`)
+
+The database rules live in the Firebase console (Databases and storage, Firestore, Rules), not here. Checked on 24/12/2026: only
+the signed-in owner can read or write `data/users/<uid>/**`, and everything else is refused. So new data must stay under that path.
 
 `planner` (settings, tasks, habits), `me` (days: energy, tags; weeks: goals; cd: countdowns), `money` (balance, next payment,
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
@@ -63,6 +66,10 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   (what it's for, what helps); without one it counts for its whole group.
 - The money river (`river.js`) draws the picture, the list and the totals from one array, `riverData().L`. Keep it that way, so they
   can't disagree. Everyday spending is never put into those figures, because it would be a guess.
+- A barcode (`scan.js`) is looked up in `food.codes` first, then in Open Food Facts, then copied from the pack by the owner. `codes`
+  keeps every barcode that was used, so it works offline and corrected numbers (`own`) win. A food's `bc` is its barcode, `ml: true`
+  means its numbers are per 100 ml. Open Food Facts allows 15 product lookups a minute; version 2 of its API is being retired, so
+  `scFetch` asks version 3.6 when 2 has no answer and `offNums` reads both shapes.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
 - Take `copyKeep('before')` before anything that changes old data in bulk.
 
@@ -72,7 +79,8 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
   downloads, alarm sound) need a new APK: https://github.com/swaggage/vasek/releases/latest/download/vasek.apk
 - Native plugin `VasekAlarm` (Java): alarms, ring screen, reminders, keep-awake, fetchText (calendar .ics), widget, card
   payments from bank notifications (opt-in, encrypted in `BankStore.java`), the gym rest alert, saving files to Downloads, the
-  fingerprint question (`unlock`) and a blank recent-apps view (`setPrivate`).
+  fingerprint question (`unlock`), a blank recent-apps view (`setPrivate`) and the barcode scanner (`scanCode`, in `FoodScan.java`:
+  Google's own scanner, so there's no camera permission and none should be added).
 - An older phone app loads the new website too, and never answers a call it doesn't know. `natHas('name')` says whether this
   phone app has it; `nat()` checks by itself and fails straight away.
 - The APK is signed with a key made from a phrase kept in a private draft release (tag `vasek-signing-key`), so updates install

@@ -501,6 +501,14 @@ public class VasekAlarmPlugin extends Plugin {
         }).start();
     }
 
+    /** Reads the barcode on a food packet. Only the number comes back: see FoodScan. */
+    @PluginMethod
+    public void scanCode(final PluginCall call) {
+        final Activity a = getActivity();
+        if (a == null) { call.reject("Not on screen"); return; }
+        a.runOnUiThread(() -> FoodScan.start(a, call));
+    }
+
     /**
      * "Is it you?" before Money opens: fingerprint, face, or the phone's own PIN, pattern or password. Android asks and
      * answers yes or no; Dingus never sees any of it. why: 'none' when the phone has no screen lock at all.
