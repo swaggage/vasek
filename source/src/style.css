@@ -34,7 +34,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 @media (hover:hover) and (pointer:fine){.ib:hover{background:var(--s2);color:var(--ink)}}
 .pill{height:36px;padding:0 var(--f3);border-radius:18px;background:var(--s2);color:var(--ink);font-size:var(--t1);font-weight:700}
 @media (hover:hover) and (pointer:fine){.pill:hover{background:var(--s3)}}
-.tabs-d{display:none}
 #note{grid-area:note;margin:0 var(--f4);color:var(--mut);font-size:var(--t1)}
 #note:not(:empty){padding:var(--f2) var(--f3);margin-bottom:var(--f2);background:var(--s1);border-radius:var(--f3)}
 main{grid-area:main;min-height:0;overflow:hidden}
@@ -255,9 +254,6 @@ select.sel{height:44px;border-radius:var(--f3);border:0;background:var(--bg);pad
   #app{grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"top" "note" "qa" "main"}
   .top{padding:var(--f4) var(--f5) var(--f3)}
   .tabs{display:none}
-  .tabs-d{display:flex;gap:4px;background:var(--s1);border-radius:25px;padding:4px;margin-right:var(--f2)}
-  .tabs-d button{height:40px;padding:0 var(--f4);border-radius:20px;font-weight:700;color:var(--mut)}
-  .tabs-d button[aria-current=page]{background:var(--acc);color:var(--on)}
   #note{margin:0 var(--f5)}
   .qa{padding:0 var(--f5) var(--f3)}
   .pv{top:calc(100% - 4px);bottom:auto;left:var(--f5);right:auto;width:min(560px,calc(100% - 68px))}
@@ -587,9 +583,6 @@ body{background:var(--bg)}
 @media (hover:hover) and (pointer:fine){.ib:hover{background:var(--s1)}}
 @media (min-width:900px){
   .ttl h1{font-size:52px}
-  .tabs-d{background:var(--s1);border-radius:var(--r2);padding:5px;gap:2px}
-  .tabs-d button{height:42px;border-radius:13px;color:var(--mut);font-family:var(--disp);font-size:17px;font-weight:700;}
-  .tabs-d button[aria-current=page]{background:var(--acc);color:var(--on)}
   .logo{width:58px;height:58px}
 }
 .ticon{border-color:var(--dim);opacity:.85}
@@ -719,8 +712,6 @@ body{background:var(--bg)}
 .mc .ct{background:var(--acc);color:var(--on);border-radius:8px}
 .mc .mdue{position:absolute;top:5px;right:6px;color:var(--acc);display:flex}
 .mc .mdue svg.i{width:13px;height:13px}
-.mseg{margin:var(--f2) 0 var(--f3)}
-.mseg button{min-height:38px;font-family:var(--disp);font-size:16px}
 @media (min-width:900px){
   .wday{border-radius:var(--r2);background:var(--s1);padding:var(--f2) var(--f2) var(--f3)}
   .mc{height:96px;border-radius:18px}
@@ -2175,7 +2166,6 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s var(--eo),
 .wp-steps li i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--s3);color:transparent;transition:background .2s}
 .wp-steps li i .i{width:14px;height:14px}
 @keyframes wp-step{to{opacity:1;color:var(--ink)}}
-.wp-steps li{--done:0}
 .wp-steps li i{animation:wp-tick .25s calc(var(--i) * 2.3s / var(--n) + .5s) ease forwards}
 @keyframes wp-tick{to{background:var(--acc);color:var(--on)}}
 .wrs.wr-reveal>div{animation:wr-pop .45s var(--eb) both}

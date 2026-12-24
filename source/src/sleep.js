@@ -280,12 +280,6 @@ function alarmBlockers() {
   if (P.exact === false) miss.push(['exact', 'Allow alarms and reminders', 'So alarms ring at the exact minute']);
   return miss;
 }
-function alarmWarnHTML(where) {
-  if (!alarmList().some(a => a.on)) return '';
-  const miss = alarmBlockers(); if (!miss.length) return '';
-  return `<div class="${where === 'home' ? 'hc ' : 'card '}permc"><div class="hc-h"><h2>Your alarm can’t show its Stop screen</h2></div><p class="hc-e">Android plays the sound but shows nothing until you allow ${miss.length === 1 ? 'this' : 'these'}:</p>` +
-    miss.map(([k, b, s]) => `<button class="mrow" data-act="perm-fix" data-v="${k}" style="${tone(COLORS.butter)}"><span class="cap">${hico('alarm')}</span><span class="rt"><b>${b}</b><small>${s}</small></span>${I.chev}</button>`).join('') + '</div>';
-}
 function permCard() {
   const P = S.perm; if (!NATIVE || !P) return '';
   const miss = [];
@@ -353,12 +347,6 @@ function diaryCard() {
   if (mo && mo.debt >= 120) h += '<p class="note-s">To pay back sleep debt, go to bed a little earlier for a few nights rather than sleeping in: getting up at the same time keeps your body clock steady.</p>';
   return h + `<div class="row2">${ln && !ln.chk ? `<button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button>` : `<button class="btn" data-act="ck-new">Log a night</button>`}<button class="btn" data-act="sl-diary">Sleep log</button></div></div>`;
 }
-function diaryHTML() {
-  const L = nightList().slice(0, 60);
-  return `<div class="sh-h"><h2 id="shTitle">Sleep diary</h2>${xBtn}</div>` + (L.length ? L.map(n => { const c = nightCalc(n);
-    return `<button class="mrow" data-act="ck-open" data-v="${n.d}" style="${tone(COLORS.lav)}"><span class="cap">${I.moon}</span><span class="rt"><b>${esc(V.fmtDay(n.d))}</b><small>${n.bed ? hhmm(n.bed) + ' – ' : ''}${hhmm(n.wake)}${c ? ' · ' + c.se + '% asleep in bed' : ''}${n.chk ? '' : ' · not logged yet'}</small></span><span class="amt num">${c ? hm(c.tst) : '–'}</span></button>`; }).join('') : '<p class="muted">No nights yet.</p>') +
-    `<div class="sh-f"><button class="btn" data-act="ck-new">Add a night</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div>`;
-}
 function toolsCard() {
   return `<div class="card"><h2 class="ch">When you can’t sleep</h2>` +
     `<button class="brrow" data-act="cs-open"><span class="cap" style="${tone(COLORS.lav)}">${I.moon}</span><span class="rt"><b>Can’t sleep</b><small>What to do, and it notes the time you were awake</small></span></button>` +
@@ -373,13 +361,6 @@ function soundsCard() {
     (x ? `<div class="slplay"><div class="slp-t"><span class="fdot" style="${tone(COLORS.lav)}"></span><span><b>${soundLabel(x.kind)}</b><small id="sl-left">${x.end ? 'Fades out in ' + Math.max(1, Math.ceil((x.end - Date.now()) / 60000)) + ' min' : 'Playing until you stop it'}</small></span></div><div class="row2"><button class="btn" data-act="sl-night">Bedside clock</button><button class="btn pri" data-act="sl-stop">${lico('stop')}Stop</button></div></div>`
       : `<button class="btn pri wide big" data-act="sl-play">${lico('play')}Play ${soundLabel(s.sound).toLowerCase()}</button>`) +
     `<p class="muted">${NATIVE ? 'Keeps playing with the screen off, then fades out gently.' : 'Fades out gently at the end. Leave Dingus open and turn your screen off.'}</p></div>`;
-}
-function scheduleCard() {
-  const s = SLP(), t = sleepTimes(), caf = (t.lo - 360 + 1440) % 1440;
-  return `<div class="card"><h2 class="ch">Your sleep times<button class="lnk cn" data-act="sl-set">Change</button></h2>` +
-    `<div class="sday">${[[I.clock, 'Last coffee or tea', V.fromMin(caf)], [lico('wind'), 'Start winding down', V.fromMin(t.wd)], [I.moon, 'Lights out', V.fromMin(t.lo)], [hico('alarm'), 'Get up', s.wake]].map(([ic, l, v]) => `<div>${ic}<span>${l}</span><b class="num">${v}</b></div>`).join('')}</div>` +
-    (NATIVE ? `<label class="tog"><input type="checkbox" id="sl-remw"${s.remWind !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Wind-down reminder</b><small>A notification at ${V.fromMin(t.wd)}</small></span></label>` +
-      `<label class="tog"><input type="checkbox" id="sl-reml"${s.remLights ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Lights-out reminder</b><small>A notification at ${V.fromMin(t.lo)}</small></span></label>` : '') + '</div>';
 }
 function tipsCard() {
   return '<div class="card"><h2 class="ch">What helps</h2><ul class="tips">' +

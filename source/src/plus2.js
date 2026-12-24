@@ -259,7 +259,6 @@ function plusAct2(act, b, v) {
     case 'sp-share': shareList(); break;
     case 'sp-usave': { const u = {}; for (const x of shopItems().filter(x => !x.done)) u[skey(x.n)] = { n: x.n, q: x.q || 1 }; saveShop({ usual: u }); toast('Saved as your usual shop: ' + plural(Object.keys(u).length, 'item')); break; }
     case 'sp-usual': { const n = shopAdd(kept(S.shop.usual).map(([, x]) => ({ n: x.n, q: x.q || 1 }))); toast(n ? plural(n, 'item') + ' added from your usual shop' : 'Everything from your usual shop is already on the list', () => {}, 'OK'); break; }
-    case 'sp-uclear': saveShop({ usual: null }); toast('Usual shop cleared'); break;
     case 'it-st': L.st = L.st === v ? '' : v; renderSheet(); break;
     case 'lc-new': S.plc = { n: '', num: '' }; openSheet('lcard'); break;
     case 'lc-name': S.plc.n = v; renderSheet(); break;
