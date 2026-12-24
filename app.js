@@ -2141,7 +2141,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !swapAct(act, b) && !affordAct(act, b) && !riseAct(act, v) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2400,7 +2400,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241502'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241506'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2478,7 +2478,7 @@ const LP = { // extra icons (24px grid, stroked)
   ticket: 'M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v12',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   pound: 'M15 6.5A3.5 3.5 0 0 0 9 9v9M7 13h6M6 18h11',
-  plus: 'M12 5v14M5 12h14', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
+  plus: 'M12 5v14M5 12h14', rise: 'M4 17l6-6 4 4 6.500-7.500M15 7h5.500v5.500', swap: 'M7 4L3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20M20.500 16.500H7', minus: 'M5 12h14',
   play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z',
   wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   more: 'M12 6h.01M12 12h.01M12 18h.01',
@@ -2722,7 +2722,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + affordCard() + moneyWeek(sf) + billTaskCard() + riseCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -11050,6 +11050,52 @@ function shopFits(p) {
   const then = Math.floor((s.bal + s.today - s.bills - s.buys - p) / s.days), short = then < 0;
   return `<p class="shfit ${short ? 'no' : p <= s.left ? 'ok' : 'mid'}">${short ? T2(`That’s more than you have until ${shortDay(s.pay)}, after payments.`, `Это больше, чем останется до ${shortDay(s.pay)} после платежей.`)
     : p <= s.left ? T2(`Fits today’s ${gbp(s.left)}.`, `Укладывается в сегодняшние ${gbp(s.left)}.`) : T2(`More than today’s ${gbp(Math.max(0, s.left))}, but it fits: ${gbp(then)} a day until ${shortDay(s.pay)}.`, `Больше сегодняшних ${gbp(Math.max(0, s.left))}, но хватает: по ${gbp(then)} в день до ${shortDay(s.pay)}.`)}</p>`;
+}
+
+/* =====================================================================================================
+   PRICE RISES: a payment that came out higher than the bill it belongs to
+   Looks at payments you logged, captured or imported (not the ones Dingus adds by itself at the bill's own price). It must have the
+   bill's name, land within a few days of a date the bill is due, and be more by at least 50p and at least 5%, so exchange rates and
+   rounding stay quiet (10% for a bill in euros or dollars). Up to half as much again: more than that is probably something else.
+   "Update" changes the bill; "Not a rise" is remembered for that price as `np` on the bill.
+   ===================================================================================================== */
+const RISE = { p: 50, pc: .05, fx: .1, max: .5 };
+function cycBack(d, s) { // the due date before this one
+  if (s.cyc === 'w') return V.addDays(d, -7);
+  let [y, m] = d.split('-').map(Number); m -= s.cyc === 'y' ? 12 : s.cyc === 'q' ? 3 : 1; while (m < 1) { m += 12; y--; }
+  return y + '-' + V.pad(m) + '-' + V.pad(Math.min(s.day || +d.slice(8), V.dim(y, m)));
+}
+function nearDue(d, s) { const w = s.cyc === 'w' ? 2 : 5; let x = s.next; for (let i = 0; i < 20 && x >= V.addDays(d, -w); i++) { if (Math.abs(dayDiff(d, x)) <= w) return x; x = cycBack(x, s); } return null; }
+function priceRises() { // [{ s, p, d, t }]
+  if (!S.money || !S.mtxLoaded) return [];
+  const td = todayStr(), from = V.addDays(td, -125), all = allTx().filter(t => t.k === 'out' && t.n && t.d >= from && t.d <= td).map(t => ({ n: t.n, p: t.p, d: t.d, t }))
+    .concat((S.caps || []).map(c => ({ n: c.who, p: c.p, d: V.ymd(new Date(c.at)) }))).sort((a, b) => b.d.localeCompare(a.d));
+  const out = [];
+  for (const s of subList()) {
+    if (s.trial) continue; const k = subKey(s.n), auto = t => t && t.id.startsWith('s' + s.id) && !t.rv && !t.rm;
+    const x = all.find(x => !auto(x.t) && (!x.t || !x.t.s || x.t.s === s.id) && (stLike(x.n, s.n) || (k && (subKey(x.n) || {}).key === k.key)) && x.p >= s.p * .5 && x.p <= s.p * (1 + RISE.max) && nearDue(x.d, s)); // its latest payment
+    if (!x) continue; const more = x.p - s.p;
+    if (more < RISE.p || more < s.p * (s.cur ? RISE.fx : RISE.pc) || (s.np && Math.abs(x.p - s.np) < RISE.p)) continue;
+    out.push({ s, p: x.p, d: x.d, t: x.t || null });
+  }
+  return out;
+}
+function riseCard() {
+  const L = priceRises(); if (!L.length) return '';
+  return `<section class="card sspot rise"><h2 class="ch">${T2(L.length > 1 ? 'Prices went up' : 'A price went up', 'Подорожало')}</h2>` + L.map(({ s, p, d }) => { const yr = Math.round((p - s.p) * CYC[s.cyc || 'm'][2] * 12);
+    return `<div class="ssrow"><span class="cap" style="${tone(COLORS.butter)}">${lico('rise')}</span><span class="rt"><b translate="no">${esc(s.n)}</b><span class="rs-p num"><s>${gbp(s.p)}</s> ${gbp(p)}</span><small>${T2(`Paid ${V.ddmm(d)}. ${gbp(yr)} more a year.`, `Оплачено ${V.ddmm(d)}. На ${gbp(yr)} больше в год.`)}${s.cur ? ' ' + T2('It could be the exchange rate.', 'Возможно, дело в курсе.') : ''}</small></span>` +
+      `<span class="ss-b"><button class="btn" data-act="rise-no" data-v="${esc(s.id)}">${T2('Not a rise', 'Нет')}</button><button class="btn pri" data-act="rise-yes" data-v="${esc(s.id)}">${T2('Update it', 'Обновить')}</button></span></div>`; }).join('') + '</section>';
+}
+function riseAct(act, id) {
+  if (act !== 'rise-yes' && act !== 'rise-no') return false;
+  const x = priceRises().find(r => r.s.id === id); if (!x) { render(); return true; } if (vlStop()) return true;
+  const { s, p, t } = x;
+  if (act === 'rise-no') { saveMoney({ subs: { [id]: { np: p } } }); render(); toast(T2('Left at ', 'Осталось ') + gbp(s.p), () => { saveMoney({ subs: { [id]: { np: s.np || null } } }); render(); }); return true; }
+  const due = t && nearDue(x.d, s), aid = due && 's' + id + due.replace(/-/g, ''), m = due && ymOf(due), au = due && t.id !== aid && (S.mtx[m] || {})[aid], twin = au && !au.rv && !au.rm ? clone(au) : null, raw = t && clone(S.mtx[t.m][t.id]);
+  saveMoney({ subs: { [id]: { p, np: null } } });
+  if (twin) { dropTx(aid, m); putTx(t.id, Object.assign({}, raw, { s: id })); } // Dingus had added this payment too, at the old price: only the real one stays
+  buzz(10); render(); toast(T2(`${s.n} is now ${gbp(p)}`, `${s.n}: теперь ${gbp(p)}`), () => { saveMoney({ subs: { [id]: { p: s.p, np: s.np || null } } }); if (twin) { putTx(aid, twin); putTx(t.id, raw); } render(); });
+  return true;
 }
 
 /* =====================================================================================================
