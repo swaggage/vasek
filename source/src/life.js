@@ -286,7 +286,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + riverCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
