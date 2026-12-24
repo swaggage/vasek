@@ -12,4 +12,6 @@
     <string name="tile_label">Добавить в Dingus</string>
     <string name="arc_widget_label">Дуга дня Dingus</string>
     <string name="arc_widget_desc">Твоя энергия на сегодня и солнце в текущее время</string>
+    <string name="scroll_label">Счётчик коротких видео Dingus</string>
+    <string name="scroll_desc">Считает, сколько раз ты листаешь к другому видео в TikTok, Instagram Reels и YouTube Shorts. Он не может читать экран, а числа остаются на этом телефоне.</string>
 </resources>

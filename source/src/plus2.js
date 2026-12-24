@@ -232,12 +232,12 @@ function plusSetHTML() {
     calSetHTML() + soundSetHTML() +
     (NATIVE ? `<div class="fld"><span class="lb">Notifications</span><label class="tog"><input type="checkbox" id="s-msum"${S.settings.msum !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Morning summary</b><small>One notification 15 minutes after you get up (${esc(V.fromMin((V.toMin(SLP().wake) + 15) % 1440))}): tasks, events, habits, bills and countdowns.</small></span></label>` +
       (areaOn('sleep') ? `<label class="tog"><input type="checkbox" id="s-quiet"${S.settings.quiet !== false ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Quiet while you sleep</b><small>No task reminders between lights out and getting up. Alarms still ring.</small></span></label>` : '') + '</div>' : '') +
-    bankSetHTML() + lockSetHTML();
+    bankSetHTML() + ppSetHTML() + lockSetHTML();
 }
 
 /* ---------- clicks and typing ---------- */
 function plusAct2(act, b, v) {
-  if (calAct(act, b, v)) return true;
+  if (calAct(act, b, v) || ppAct(act, v)) return true;
   const L = S.lsh;
   switch (act) {
     case 'lang': setLang(v); break;
@@ -282,6 +282,7 @@ function plusInput2(e) {
 }
 function plusChange2(e) {
   const t = e.target, id = t.id || '';
+  if (ppChange(t)) return true;
   if (id === 'gl-by' && S.pgl) { S.pgl.by = t.value; return true; }
   if (t.dataset && t.dataset.cal) { const part = { cals: { [t.dataset.cal]: { on: t.checked } } }; S.ext = deep(S.ext || {}, part); EXI = null; mergeTo(PX.ext, 'ext', part); render(); return true; }
   if (id === 's-msum') { S.settings.msum = t.checked; saveSettings(); remindSync(); return true; }
