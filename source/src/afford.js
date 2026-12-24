@@ -57,13 +57,13 @@ function buyHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${B.id ? T2('Planned buy', 'Планируемая покупка') : T2('Can I afford it?', 'Могу ли я это купить?')}</h2>${xBtn}</div>` +
     `<div class="fld"><label for="by-n">${T2('What is it?', 'Что это?')}</label><input id="by-n" class="tin tsm" maxlength="40" autocomplete="off" placeholder="${T2('e.g. trainers', 'напр. кроссовки')}" value="${esc(B.n)}"></div>` +
     `<div class="fld"><label for="by-p">${T2('Price', 'Цена')}</label><div class="amt-in"><span>£</span><input id="by-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(B.p)}"></div></div>` +
-    `<div class="fld"><label for="by-d">${T2('By when?', 'К какому дню?')}</label><div class="chips">${D.map(([d, l]) => `<button class="chip" data-act="buy-day" data-v="${d}" aria-pressed="${B.d === d}">${l}</button>`).join('')}</div><input type="date" id="by-d" class="tin tsm" min="${td}" value="${esc(B.d)}"></div>` +
+    `<div class="fld"><label for="by-d">${T2('By when?', 'К какому дню?')}</label><div class="chips">${D.map(([d, l]) => `<button class="chip" data-act="buy-day" data-v="${d}" aria-pressed="${B.d === d}">${l}</button>`).join('')}</div>${dateBox('by-d', B.d, { min: td, label: T2('By when?', 'К какому дню?') })}</div>` +
     `<div class="af" id="by-a" aria-live="polite">${buyAnswer()}</div>` +
     `<div class="sh-f">${B.id ? `<button class="btn del" data-act="buy-del" data-v="${esc(B.id)}">${T2('Remove', 'Убрать')}</button>` : ''}<span class="sp"></span><button class="btn pri" data-act="buy-save">${B.id ? T2('Save', 'Сохранить') : T2('Plan it', 'Запланировать')}</button></div>`;
 }
 const affordSheet = k => k === 'buy' ? buyHTML() : undefined;
 const buyFresh = () => { const a = $('#by-a'); if (a && S.buy) a.innerHTML = buyAnswer(); };
-function affordInput(t) { const B = S.buy, k = { 'by-n': 'n', 'by-p': 'p' }[t.id]; if (!B || !k) return false; B[k] = t.value; if (k === 'p') buyFresh(); return true; }
+function affordInput(t) { const B = S.buy, k = { 'by-n': 'n', 'by-p': 'p' }[t.id]; if (B && t.id === 'by-d' && t.value) { B.d = t.value; return false; } if (!B || !k) return false; B[k] = t.value; if (k === 'p') buyFresh(); return true; }
 function affordChange(t) { if (t.id !== 'by-d' || !S.buy) return false; if (/^\d{4}-\d\d-\d\d$/.test(t.value)) { S.buy.d = t.value; renderSheet(); } return true; }
 function affordAct(act, b) {
   const v = b.dataset.v;

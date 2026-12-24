@@ -184,7 +184,7 @@ function cdHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
     (sg.length ? `<div class="fld"><span class="lb">From your calendar and deadlines</span><div class="chips">${sg.map((x, i) => `<button class="chip" data-act="cd-sg" data-v="${i}">${esc(x.n)} · ${esc(V.ddmm(x.d))}</button>`).join('')}</div></div>` : '') +
     `<div class="fld"><label for="cd-n">What</label><input id="cd-n" class="tin tsm" maxlength="60" placeholder="e.g. Statistics exam" value="${esc(C.n)}"></div>` +
-    `<div class="ck-t"><label><span>Date</span><input type="date" id="cd-d" class="tin tsm" min="${todayStr()}" value="${esc(C.d)}"></label><label><span>Time <span class="muted">optional</span></span><input type="time" id="cd-t" class="tin tsm num" value="${esc(C.t)}"></label></div>` + rwField() +
+    `<div class="ck-t"><label><span>Date</span>${dateBox('cd-d', C.d, { min: todayStr(), label: T2('Date', 'Дата') })}</label><label><span>Time <span class="muted">optional</span></span>${timeBox('cd-t', C.t, { label: T2('Time', 'Время') })}</label></div>` + rwField() +
     `<div class="sh-f">${C.id ? '<button class="btn del" data-act="cd-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="cd-save">Save</button></div>`;
 }
 GLANCE.count = { n: 'Next countdown', get() { const c = cdList()[0]; if (!c) return null; const n = dayDiff(todayStr(), c.d); return { v: n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days'), l: c.n, go: 'home', c: COLORS.peri }; } };
@@ -277,7 +277,7 @@ function plusAct(act, b) {
     case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id], r = rwSpread(id, { n: old.n, d: old.d, h: 0 }, true); saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => { saveMe({ cd: { [id]: old } }); r.undo(); }); break; }
     case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;
       R.push(n ? V.fromMin(Math.min(21 * 60, V.toMin(R[n - 1]) + 240)) : '09:00'); habitRemSet(id, R);
-      setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); try { el.showPicker(); } catch (_) {} } }, 60); break; }
+      setTimeout(() => { const el = document.querySelector(`[data-hrem="${id}"][data-i="${n}"]`); if (el) { el.focus(); if (!DTYPE) try { el.showPicker(); } catch (_) {} } }, 60); break; }
     case 'hrem-del': { const id = b.dataset.hid, R = hRem(S.habits.get(id)); R.splice(+v, 1); habitRemSet(id, R); break; }
     default: return plusAct2(act, b, v);
   }
@@ -288,7 +288,7 @@ const hRem = x => (Array.isArray(x && x.rem) ? x.rem : []).filter(t => /^\d\d:\d
 const BELL = '<svg class="i" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
 function habitRemHTML(x) {
   const R = hRem(x), id = esc(x.id);
-  return `<div class="hrem">${BELL}` + R.map((t, i) => `<span class="hrt"><input type="time" value="${t}" data-hrem="${id}" data-i="${i}" aria-label="Reminder time"><button class="x" data-act="hrem-del" data-hid="${id}" data-v="${i}" aria-label="Remove reminder">${I.x}</button></span>`).join('') +
+  return `<div class="hrem">${BELL}` + R.map((t, i) => `<span class="hrt">${timeBox('', t, { label: 'Reminder time', cls: '', data: ` data-hrem="${id}" data-i="${i}"` })}<button class="x" data-act="hrem-del" data-hid="${id}" data-v="${i}" aria-label="Remove reminder">${I.x}</button></span>`).join('') +
     (R.length < 3 ? `<button class="lnk" data-act="hrem-add" data-hid="${id}">${R.length ? 'Add a time' : 'Remind me'}</button>` : '') + (R.length && !NATIVE ? '<small>On your phone</small>' : '') + '</div>';
 }
 function habitRemSet(id, R) { const x0 = S.habits.get(id); if (!x0) return; putHabit(Object.assign(clone(x0), { rem: [...new Set(R)].sort() })); if (S.sheet === 'habits') renderSheet(); }

@@ -50,7 +50,7 @@ function goalHTML() {
       `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
     `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
     `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
-    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label><input type="date" id="gl-by" class="tin tsm" min="${V.addDays(todayStr(), 1)}" value="${esc(G.by)}"><p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
+    `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label>${dateBox('gl-by', G.by, { min: V.addDays(todayStr(), 1), label: T2('By', 'К какому дню') })}<p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
     `<div class="sh-f">${G.id ? '<button class="btn del" data-act="gl-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="gl-save">Save</button></div>`;
 }
 

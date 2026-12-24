@@ -363,7 +363,7 @@ function spendHTML() {
     `<div class="fld"><label for="m-amt">Amount</label><div class="amt-in"><span>£</span><input id="m-amt" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
     `<div class="fld"><label for="m-note">${out ? 'What for' : 'From'}</label><input id="m-note" class="tin tsm" autocomplete="off" maxlength="80" placeholder="${out ? 'e.g. meal deal' : 'e.g. student loan'}" value="${esc(L.note)}"><p class="hint2" id="m-hint"></p></div>` +
     (out ? `<div class="fld"><span class="lb">Category${L.c ? '' : ' <span class="muted">· picked from what you typed</span>'}</span><div class="seg mcats" id="m-cats">${catChips(c)}</div></div>` : '') +
-    `<div class="fld"><span class="lb">When</span><div class="seg">${dayChips('m-day', L.d)}<input type="date" id="m-date" class="datein" max="${td}" value="${L.d}" aria-label="Pick a date"></div></div>` +
+    `<div class="fld"><span class="lb">When</span><div class="seg">${dayChips('m-day', L.d)}${dateBox('m-date', L.d, { max: td, label: 'Pick a date', cls: 'datein' })}</div></div>` +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="m-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="m-save">${L.id ? 'Save' : out ? 'Log it' : 'Add it'}</button></div>`;
 }
 function spendSave() {
@@ -392,7 +392,7 @@ function msetupHTML() {
   const L = S.lsh, td = todayStr();
   return `<div class="sh-h"><h2>Your money</h2>${xBtn}</div><p class="sub">Only you can see this. Check your banking app for the exact figure.</p>` +
     `<div class="fld"><label for="ms-bal">How much is in your account right now?</label><div class="amt-in"><span>£</span><input id="ms-bal" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.bal)}"></div></div>` +
-    `<div class="fld"><label for="ms-payd">When does money next come in?</label><input type="date" id="ms-payd" class="tin tsm" min="${V.addDays(td, 1)}" value="${esc(L.payd)}">` +
+    `<div class="fld"><label for="ms-payd">When does money next come in?</label>${dateBox('ms-payd', L.payd, { min: V.addDays(td, 1), label: 'When does money next come in?' })}` +
     `<p class="hint2">Student Finance England pays your maintenance loan at the start of each term: late September or early October, January and April. Your exact dates are in your Student Finance account.</p></div>` +
     `<div class="fld"><label for="ms-payp">How much will it be? <span class="muted">Optional</span></label><div class="amt-in"><span>£</span><input id="ms-payp" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="e.g. 3500" value="${esc(L.payp)}"></div>` +
     `<p class="hint2">If you add it, Dingus adds it to your balance on the day, then asks for the next date.</p></div>` +
@@ -421,7 +421,7 @@ function subHTML() {
     `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>${BCUR[L.cur] || '£'}</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}">${billCurHTML(L)}</div></div>` + billGbpHTML(L) +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
     `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you before it ends, so you can cancel in time.</small></span></label>` +
-    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` + billWarnHTML(L) +
+    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label>${dateBox('sub-next', L.next, { min: td, label: L.trial ? 'Trial ends (first payment)' : 'Next payment' })}</div>` + billWarnHTML(L) +
     `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}${billOut(L)}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
 function subSave() {
@@ -849,10 +849,10 @@ function sleepHTML() {
 function sleepSetHTML() {
   const L = S.lsh;
   return `<div class="sh-h"><h2>Sleep times</h2>${xBtn}</div><p class="sub">Pick the time you want to get up every day, then how much sleep you need. Dingus works back to a lights-out time.</p>` +
-    `<div class="fld"><label for="sl-wake">Get up at</label><input type="time" id="sl-wake" class="tin tsm" value="${esc(L.wake)}"></div>` +
+    `<div class="fld"><label for="sl-wake">Get up at</label>${timeBox('sl-wake', L.wake, { label: 'Get up at' })}</div>` +
     `<div class="fld"><span class="lb">Sleep</span><div class="seg">${[[420, '7h'], [450, '7½h'], [480, '8h'], [510, '8½h'], [540, '9h']].concat([420, 450, 480, 510, 540].includes(L.need) ? [] : [[L.need, hm(L.need)]]).map(([v, l]) => `<button data-act="sl-need" data-v="${v}" aria-pressed="${L.need === v}">${l}</button>`).join('')}</div>` +
     '<p class="hint2">Most adults need 7 to 9 hours. Lights out is that long before you get up.</p></div>' +
-    `<div class="fld"><label for="sl-caf">Last coffee or tea by</label><input type="time" id="sl-caf" class="tin tsm" value="${esc(L.caf || '14:00')}"><p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
+    `<div class="fld"><label for="sl-caf">Last coffee or tea by</label>${timeBox('sl-caf', L.caf || '14:00', { label: 'Last coffee or tea by' })}<p class="hint2">Caffeine keeps working for hours: a 2023 review found coffee needs about 9 hours before bed to stop cutting your sleep.</p></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="sl-save">Save</button></div>`;
 }
 const BREATH = {
