@@ -26,10 +26,10 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js
+TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox offline dst revolut risebounds lockround newscreens phoneplus hobby; do python3 test/$t.py; done
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
@@ -51,7 +51,7 @@ the signed-in owner can read or write `data/users/<uid>/**`, and everything else
 
 `planner` (settings, tasks, habits), `me` (days: energy, tags; weeks: goals; cd: countdowns), `money` (balance, next payment,
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
-workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`.
+workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`, `hobby` (and `hobby/months`).
 
 - `planner/tasks`: `kind: 'event'` is an event (it can't be ticked off or overdue); `nq: 'ring' | 'wake'` is the answer for a reminder
   that falls in your sleep hours. `planner/habits`: `days: [1..7]` for a habit on chosen days.
@@ -118,6 +118,11 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   - Anything about codes, passwords, sign-in links or PINs is refused before it's saved. The list is `DENY` in `drafts-core.js`, with a copy in
     `MailRules.java` and another in the Gmail script. Change all three; `test/deny-vectors.json` is what all three are tested with.
   - Drafts are left out of backups on purpose. "Delete all drafts" really deletes them, with a few seconds to undo.
+- Music, hobbies and the laptop (`hobby-core.js`, `hobby.js`, `laptop.js`, `spotify.js`; guide: `docs/integrations-wave2.md`) are all off until
+  switched on in `settings.hob` (or, for ActivityWatch and Spotify's web service, in this browser). `hobby` = `{ s: { source: { at, from, to, u } },
+  life }` and `hobby/months/<yyyy-mm>` = one packed text for each source: read and write them with `HB.unpack` and `HB.join`. They're drawn by
+  `hbCard`, `swCard` and `awCard` (Review), `hobbyInsights` (Patterns), `awFocusHTML` (Focus) and `hobbySetHTML` (Settings).
+  Never save or count what `spotify.js` shows: Spotify's rules forbid it.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
   phone app with the step counter writes them.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.

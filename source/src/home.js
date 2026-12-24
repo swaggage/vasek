@@ -625,7 +625,7 @@ function insights() {
         viz: vizCmp([[mn(ym), sa, gbp(sa, true)], [mn(pm) + ' by now', sb, gbp(sb, true)]], COLORS.mint) });
     }
   }
-  sleepInsights(out); INC = out; INT = Date.now(); return out;
+  sleepInsights(out); hobbyInsights(out); INC = out; INT = Date.now(); return out;
 }
 function insightsHTML() {
   const L = insights();
@@ -708,7 +708,7 @@ function srGo(v) {
   if (isCal(v)) return go(v, todayStr());
   if (v === 'focus') return go('focus');
   if (v === 'wrev') return openWR();
-  if (['habits', 'routines', 'settings', 'hedit', 'drafts', 'wx', 'steps'].includes(v)) return openSheet(v);
+  if (['habits', 'routines', 'settings', 'hedit', 'drafts', 'wx', 'steps', 'hob'].includes(v)) return openSheet(v);
   lifeGo(v);
 }
 

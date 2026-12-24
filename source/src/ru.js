@@ -1187,6 +1187,7 @@ Pick any colour|Выбрать любой цвет
 =Any colour|Любой цвет
 =tasks today|задач на сегодня
 Nothing planned. Tap + to add a task.|Ничего не запланировано. Нажми +, чтобы добавить задачу.
+Keep ticking tasks and habits, focusing and logging for a couple of weeks. Patterns between areas show up here as soon as there’s enough to compare.|Отмечай задачи и привычки, занимайся и веди записи пару недель. Закономерности появятся здесь, как только будет что сравнить.
 After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.|Через пару недель здесь появятся закономерности между задачами, привычками, фокусом, залом, сном и тратами.
 Nothing spent yet this month.|В этом месяце трат пока нет.
 Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.|Укажи, сколько у тебя на счёте и когда придут следующие деньги (например, стипендия). Dingus вычтет подписки и посчитает, сколько можно тратить в день до этого.
@@ -1283,6 +1284,8 @@ You’re offline, so this is the copy on this device|Нет интернета, 
 =food|еда
 =phone time|время в телефоне
 =reviews and countdowns|обзоры и обратные отсчёты
+=music and hobbies|музыка и увлечения
+=Music, hobbies and laptop|Музыка, увлечения и ноутбук
 =Spend|Трата
 =Shop|Купить
 An event starts and ends by itself. There’s nothing to tick, and it’s never overdue.|Событие начинается и заканчивается само. Отмечать ничего не нужно, и просроченным оно не бывает.
