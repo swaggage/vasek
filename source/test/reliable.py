@@ -62,6 +62,8 @@ async def damaged(b):
         ok('a page that can’t be drawn says so' + (' in Russian' if ru else ''), await q.locator('.brk').count() == 1 and ('Не удалось' if ru else 'couldn’t be shown') in await q.inner_text('.brk')); await layout(q, 'broken page ' + ('laptop' if size == LAPTOP else 'phone')); await shot(q, 'rel_broken_' + ('ru' if ru else 'en'))
         await q.evaluate("() => { S.tasks = S.oldItems; render(); }"); await tick(q); ok('and it comes back by itself', await q.locator('.brk').count() == 0); ok('the mistake is kept for an export', 'test' in await q.evaluate("localStorage.getItem('vasek.oops')")); await q.context.close()
     await p.context.close()
+    p = await open_app(b, PHONE, {P: planner(focusVol='loud')}, NOW); s = await p.evaluate("(() => { try { soundPlay('rain'); soundPlay('rain'); soundStop(); return 'plays'; } catch (e) { return String(e); } })()")
+    ok('a sound volume that is not a number does not stop the focus sound', s == 'plays', s); await p.context.close()
 
 FAILS = "const np = Capacitor.nativePromise; window.__fail = {}; Capacitor.nativePromise = (p, m, o) => { if (window.__fail[m]) { window.__fail[m]--; window.__tries = (window.__tries || 0) + 1; return Promise.reject(new Error('busy')); } return np(p, m, o); };"
 def full(**k): return {P: planner(), U + '/sleep': SL, U + '/ext': {}, U + '/me': {}, U + '/money': {'bal': {'p': 1, 'd': '2026-12-01', 'at': 1}}, **k}

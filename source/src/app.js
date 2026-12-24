@@ -770,7 +770,7 @@ function soundStop(fast) {
   else kill();
   SND.nodes = []; SND.master = null;
 }
-const volGain = v => 0.32 * v * v; // the slider follows how loud it sounds, not raw power: the low end is really quiet
+const volGain = v => { v = +v || 0.4; return 0.32 * v * v; }; // a damaged setting plays at the usual volume; the slider follows how loud it sounds, not raw power: the low end is really quiet
 function soundPlay(kind, vol = FSET().focusVol) {
   if (SND.kind === kind) { if (SND.master && ac) SND.master.gain.setTargetAtTime(volGain(vol), ac.currentTime, 0.1); return; }
   soundStop(); if (!kind || kind === 'off') return;
