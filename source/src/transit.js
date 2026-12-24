@@ -5,7 +5,8 @@
    says so. The evening before there's nothing live to show yet, so the evening check only says when it will start.
    - Your keys are kept in this browser only (localStorage "vasek.tp"): never in your account, a backup or this project.
    - It asks only while the card is on screen, once a minute at most, and less often after a refusal.
-   - The rail service lets a website ask. The two bus services may not, so in the phone app they go through the phone itself.
+   - The rail service and Reading Buses let a website ask. BODS doesn't, so it only works in the phone app, through the phone itself.
+   - Reading Buses answers a wrong key by sending you to its login page, so that counts as a refused key.
    Data: settings.lab.stops[key] = { src, stop, line, to, op, walk, ride }, key as in the evening check ('p:place' or 'c:calendar').
    ===================================================================================================== */
 const TPS = { key: {}, c: {}, busy: {} }; // c[key] = { at, L, V, bad, n, next }
@@ -23,14 +24,14 @@ function tpNext() { // the next thing today at a place that's linked
 
 /* ---------- asking ---------- */
 const tpId = c => [c.src, c.stop, c.to, c.op, c.src === 'bods' ? c.line : ''].join('|').toLowerCase();
-async function tpGet(q) { // { status, text }
+async function tpGet(q, src) { // { status, text }
   if (inApp() && !Object.keys(q.headers).length && natHas('fetchText')) { const r = await nat('fetchText', { url: q.url, ua: 'Dingus/1.0 (personal planner app)' }); return { status: r.status, text: r.text || '' }; }
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000); try { const r = await fetch(q.url, { headers: q.headers, signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); return { status: r.status, text: r.ok ? await r.text() : '' }; } finally { clearTimeout(t); }
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000); try { const r = await fetch(q.url, { headers: q.headers, signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: src === 'rbus' ? 'manual' : 'follow' }); return { status: r.type === 'opaqueredirect' ? 401 : r.status, text: r.ok ? await r.text() : '' }; } finally { clearTimeout(t); }
 }
 async function tpLoad(c) {
   const id = tpId(c), was = TPS.c[id] || {}, now = Date.now(); if (TPS.busy[id] || document.hidden || navigator.onLine === false || now < (was.next || 0)) return;
   const q = TP.ask(c.src, c, TPS.key[c.src]); if (!q) return; TPS.busy[id] = true; let bad = null, L = null;
-  try { const r = await tpGet(q); if (r.status < 200 || r.status >= 300) bad = TP.fault(r.status); else { const t = Date.now(); if (c.src === 'rail') { let j = null; try { j = JSON.parse(r.text); } catch (_) {} L = TP.rail(j, t); } else L = c.src === 'bods' ? TP.where(r.text, t, c.line) : TP.bus(r.text); if (!L) bad = 'odd'; } }
+  try { const r = await tpGet(q, c.src); if (r.status < 200 || r.status >= 300) bad = TP.fault(r.status); else { const t = Date.now(); if (c.src === 'rail') { let j = null; try { j = JSON.parse(r.text); } catch (_) {} L = TP.rail(j, t); } else L = c.src === 'bods' ? TP.where(r.text, t, c.line) : TP.bus(r.text); if (!L) bad = c.src === 'rbus' && /^\s*<(!doctype )?html/i.test(r.text) ? 'key' : 'odd'; } }
   catch (_) { bad = 'net'; } // never the error itself: it could hold the address, and the address holds the key
   const n = bad ? (was.n || 0) + 1 : 0, at = Date.now(); TPS.c[id] = bad ? Object.assign({}, was, { bad, n, next: at + TP.wait(bad === 'net' || bad === 'odd' ? 'down' : bad === 'stop' ? 'key' : bad, n) }) : { at, L, bad: null, n: 0, next: at + TP.wait(null) };
   TPS.busy[id] = false; if (S.view === 'home') scheduleRender();
@@ -38,7 +39,7 @@ async function tpLoad(c) {
 beat(() => { if (S.view === 'home' && S.settingsLoaded) { const x = tpNext(); if (x) tpLoad(x.c); } }, 15000);
 addEventListener('online', () => { for (const k in TPS.c) if (TPS.c[k].bad === 'net') TPS.c[k].next = 0; });
 const TPBAD = { key: () => T2('The service didn’t accept your key.', 'Сервис не принял твой ключ.'), busy: () => T2('Too many requests, so Dingus is waiting 10 minutes.', 'Слишком много запросов, Dingus подождёт 10 минут.'), stop: () => T2('The service doesn’t know that stop.', 'Сервис не знает такой остановки.'), down: () => T2('The service isn’t answering.', 'Сервис не отвечает.'), odd: () => T2('The answer made no sense.', 'Ответ не удалось прочитать.'),
-  net: c => inApp() || c.src === 'rail' ? T2('Couldn’t get through.', 'Не удалось связаться.') : T2('Couldn’t get through. This bus service may only work in the phone app.', 'Не удалось связаться. Этот сервис может работать только в приложении на телефоне.') };
+  net: c => inApp() || c.src !== 'bods' ? T2('Couldn’t get through.', 'Не удалось связаться.') : T2('Couldn’t get through. This bus service only answers the phone app.', 'Не удалось связаться. Этот сервис отвечает только приложению на телефоне.') };
 
 /* ---------- the card ---------- */
 const tpAt = t => { const d = new Date(t); return V.pad(d.getHours()) + ':' + V.pad(d.getMinutes()); };

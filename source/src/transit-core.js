@@ -7,8 +7,8 @@
            so it has its own list (where) and never changes a time.
    st: live = has an expected time, plan = timetable only, late = "Delayed" with no time, off = cancelled.
    Every answer is treated as untrusted: read as text, cut short, and refused if it isn't what was asked for.
-   Addresses and names checked on 24/12/2026 from other people's working code, because the services themselves couldn't be
-   reached from where this was written. Nothing here has been tried with a real key yet: docs/experiments-transit-fsrs.md.
+   Checked on 24/12/2026: all three addresses exist and refuse a missing key. The names inside an answer come from other people's
+   working code, because nothing here has been tried with a real key yet: docs/experiments-transit-fsrs.md.
    ===================================================================================================== */
 const TP = (() => {
   const M = 60000, BIG = 2e6, MOST = 200, floor = t => Math.floor(t / M) * M;

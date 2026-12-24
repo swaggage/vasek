@@ -44,8 +44,8 @@ been seen moving in the last 10 minutes.
 - **Keys** are typed in by you and kept in that browser only (`localStorage`, `vasek.tp`). They're never in your account, a backup or this repository. Paste them once on each device. Anyone who can use the device could read them.
 - **When something goes wrong** (no key, no internet, key refused, too many requests, nonsense, or times over 10 minutes old) it says so and falls back to your own travel time.
 - **It asks** once a minute at most and only while Home is open, then waits 10 minutes after "too many requests" and an hour after a refused key.
-- **Not tried for real.** No key was available and the three services couldn't be reached from where this was built. Addresses and field names come from other people's published code, and the tests use made-up answers (`source/test/fixtures/transit.json`).
-- **In a laptop browser** the bus services may refuse to answer a website. The phone app asks through the phone itself, so it isn't affected. The rail service is reported to allow websites.
+- **Not tried for real.** All three addresses were checked on 24/12/2026 and they answer, but only to refuse a missing or wrong key. What's inside a real answer comes from other people's published code, and the tests use made-up answers (`source/test/fixtures/transit.json`).
+- **In a laptop browser** Reading Buses and the rail service allow a website to ask (checked on 24/12/2026). BODS doesn't, so it only works in the phone app, which asks through the phone itself.
 
 Data: `settings.lab.stops[place or calendar] = { src, stop, line, to, op, walk, ride }`.
 
