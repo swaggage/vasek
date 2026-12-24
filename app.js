@@ -791,8 +791,8 @@ function dayHTML() {
   const n = untimed.length + tray.length, left = untimed.concat(tray).filter(o => !o.done).length;
   h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + lifeBlock() + habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${!n ? '' : left ? left : '<span class="alld">' + CHECK + 'all done</span>'}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
-  h += extOn(d).filter(e => e.all).map(extRow).join('');
-  if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
+  h += billRows(d) + extOn(d).filter(e => e.all).map(extRow).join('');
+  if (!n && !billsOn(d).length) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   const eve = untimed.filter(o => o.t.evening), day = untimed.filter(o => !o.t.evening);
   h += day.map(o => rowHTML(o, { drag: true })).join('');
   if (eve.length) h += `<h3 class="eveh">${I.moon}This evening <span class="n">${eve.length}</span></h3>` + eve.map(o => rowHTML(o, { drag: true, noEve: true })).join('');
@@ -1368,8 +1368,8 @@ function weekHTML() {
     const d = V.addDays(mon, i), items = itemsOn(d);
     h += `<div class="wday${d === td ? ' today' : ''}"><button class="wd-h" data-act="openday" data-d="${d}" aria-label="Open ${V.DAY_LONG[i + 1]} ${V.ddmm(d)}"><b>${V.DAY_SHORT[i + 1]}</b><span>${V.ddmm(d)}</span><em>${I.chev}</em></button>`;
     const dues = [...S.tasks.values()].filter(t => t.deadline === d && !t.done && !t.repeat && !items.some(o => o.t.id === t.id));
-    const xe = extOn(d);
-    h += items.length || dues.length || xe.length ? xe.map(extRow).join('') + items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
+    const xe = extOn(d), bl = billRows(d);
+    h += items.length || dues.length || xe.length || bl ? bl + xe.map(extRow).join('') + items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
     h += '</div>';
   }
   h += '</div>';
@@ -1387,8 +1387,8 @@ function monthHTML() {
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
     const md = '<span class="mdots">' + extOn(d).slice(0, 2).map(e => `<i class="xd" style="background:${COLORS[e.c]}"></i>`).join('') + items.filter(o => !o.done).slice(0, 4 - Math.min(2, extOn(d).length)).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
     const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
-    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
-    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
+    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}${billLabel(d)}`;
+    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${billMark(d)}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
   }
   return h + '</div></section>';
 }
@@ -1597,6 +1597,7 @@ function routineChips(d) {
 /* ---------- quick add ---------- */
 function renderPreview() {
   const pv = $('#pv'), q = S.qa;
+  if (q && q.bill) return billPreview(q, pv);
   if (q && q.habit) return homePreview(q, pv);
   if (q && q.life) return lifePreview(q, pv);
   $('#qaadd').disabled = !q || !q.title || !store.tasks;
@@ -1616,7 +1617,7 @@ function renderPreview() {
   const bell = q.title ? remLine(newTask(fromParse(q))) : ''; // when it will remind you, before you press Add
   pv.innerHTML = (r ? `<p class="rnote">${I.list}Your routine · ${esc(plural(r.steps.length, 'step'))}: ${esc(r.steps.map(x => x.text).join(', '))}</p>` : '') + `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(r ? r.name : q.title) : q.event ? 'Type a name for the event' : 'Type a name for the task'}</b></div><div class="chips">` +
     chips.map(([ic, l, dim]) => `<button type="button" class="chip${dim ? ' dim' : ''}" data-act="qaedit">${ic}<span>${esc(l)}</span></button>`).join('') +
-    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + (q.event ? '' : lifeTaskChip(q)) + (bell ? `<p class="pv-rem">${BELL}<span>${bell}</span></p>` : '') + '<p>Tap a detail to change it, or press Add.</p>';
+    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + (q.event ? '' : lifeTaskChip(q) + billChip(q)) + (bell ? `<p class="pv-rem">${BELL}<span>${bell}</span></p>` : '') + '<p>Tap a detail to change it, or press Add.</p>';
   pv.hidden = false;
 }
 function clearQA() { $('#qain').value = ''; S.qa = null; renderPreview(); }
@@ -1688,7 +1689,7 @@ function formHTML() {
   const f = F, td = todayStr(), seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(l)}</button>`;
   const ev = f.kind === 'event';
   let h = `<div class="sh-h"><h2 id="shTitle">${ev ? f.id ? 'Edit event' : 'New event' : f.id ? 'Edit task' : 'New task'}</h2>${f.id && !ev ? `<button class="pill fbtn" data-act="focus-open">${PLAY}Focus</button>` : ''}${xBtn}</div>`;
-  h += `<div class="fld"><input class="tin" id="f-title" placeholder="What do you want to do?" value="${esc(f.title)}" aria-label="Task name" enterkeyhint="done"></div>`;
+  h += `<div class="fld"><input class="tin" id="f-title" placeholder="What do you want to do?" value="${esc(f.title)}" aria-label="Task name" enterkeyhint="done">${billFormBtn(f)}</div>`;
   h += `<div class="fld fkind"><div class="seg">${seg('f-kind', 'task', 'Task', !ev)}${seg('f-kind', 'event', 'Event', ev)}</div><p class="note-s">${ev ? 'An event starts and ends by itself. There’s nothing to tick, and it’s never overdue.' : 'A task gets ticked off. If you miss it, Dingus asks about it the next morning.'}</p></div>`;
   h += `<div class="fld"><span class="lb">When</span><div class="seg">${ev ? '' : seg('f-when', 'date', 'On a day', f.when === 'date') + seg('f-when', 'week', f.when === 'week' ? whenLabel(null, f.week) : whenLabel(null, trayWeek()), f.when === 'week') + seg('f-when', 'none', 'No date', f.when === 'none')}</div>`;
   if (f.when === 'date') {
@@ -2121,7 +2122,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2180,7 +2181,8 @@ document.addEventListener('change', e => {
 });
 $('#qaform').addEventListener('submit', e => {
   e.preventDefault();
-  const q = S.qa; if (q && q.habit) { if (homeSubmit(q)) clearQA(); return; }
+  const q = S.qa; if (q && q.bill) return billSubmit(q);
+  if (q && q.habit) { if (homeSubmit(q)) clearQA(); return; }
   if (q && q.life) { if (lifeSubmit(q)) clearQA(); return; }
   if (!q || !q.title || !store.tasks) return;
   const t = newTask(fromParse(q));
@@ -2379,7 +2381,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612240050'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612240059'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2657,7 +2659,7 @@ function subsDue(from, to) { // payments falling between two dates (to not inclu
 }
 function subAlerts() {
   const td = todayStr();
-  return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= (x.s.trial ? 3 : 1));
+  return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= Math.max(0, bWarn(x.s)));
 }
 // On each day: payments due today or missed while the app was closed go into spending; money due in arrives
 function moneyCatchUp() {
@@ -2701,7 +2703,7 @@ function moneyHTML() {
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
   }
-  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
+  h = capsCard() + h + lockCard() + '<div class="mcols"><div>' + moneyWeek(sf) + billTaskCard() + subSpotCard() + subsCard() + goalsCard() + '</div><div>' + catCard() + recentCard() + '</div></div>' + lockLink();
   return h;
 }
 function moneyWeek(sf) {
@@ -2746,8 +2748,9 @@ function recentCard() {
 function subRow(s) {
   const n = dayDiff(todayStr(), s.next);
   const when = s.trial ? `Free trial ends ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : shortDay(s.next)}, then ${gbp(s.p)} ${CYC[s.cyc || 'm'][1]}` : (n === 0 ? 'Payment today' : n === 1 ? 'Renews tomorrow' : 'Renews ' + shortDay(s.next));
+  const own = bOwn(s) && !s.trial ? ` · <span class="num">${bOwn(s)}</span>` : '';
   return `<button class="mrow" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><span class="cap">${lico('rep')}</span>` +
-    `<span class="rt"><b translate="no">${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
+    `<span class="rt"><b translate="no">${esc(s.n)}</b><small class="${s.trial || n <= 1 ? 'soon' : ''}">${when}${own}</small></span><span class="amt num">${gbp(s.p)}<small>${CYC[s.cyc || 'm'][1]}</small></span></button>`;
 }
 function subsCard() {
   const L = subList(), mo = L.reduce((a, s) => a + perMonth(s), 0);
@@ -2821,8 +2824,8 @@ function msetupSave() {
 }
 const SUBQ = ['Spotify', 'Netflix', 'Amazon Prime', 'Disney+', 'Apple', 'YouTube Premium', 'Phone contract', 'Gym'];
 function openSub(s) {
-  S.lsh = s ? { id: s.id, n: s.n, amt: (s.p / 100).toFixed(2), cyc: s.cyc || 'm', next: s.next, trial: !!s.trial }
-    : { n: '', amt: '', cyc: 'm', next: '', trial: false };
+  S.lsh = s ? { id: s.id, n: s.n, amt: ((s.cur && s.cp || s.p) / 100).toFixed(2), cur: s.cur && s.cp ? s.cur : 'GBP', gbp: (s.p / 100).toFixed(2), gbpOwn: true, warn: s.warn, cyc: s.cyc || 'm', next: s.next, trial: !!s.trial }
+    : { n: '', amt: '', cur: 'GBP', cyc: 'm', next: '', trial: false };
   openSheet('sub');
   if (!s) setTimeout(() => { const el = $('#sub-n'); if (el) el.focus(); }, 80);
 }
@@ -2830,22 +2833,25 @@ function subHTML() {
   const L = S.lsh, td = todayStr();
   return `<div class="sh-h"><h2>${L.id ? 'Subscription' : 'Add a subscription'}</h2>${xBtn}</div>` +
     `<div class="fld"><label for="sub-n">Name</label><input id="sub-n" class="tin tsm" autocomplete="off" maxlength="40" placeholder="e.g. Spotify" value="${esc(L.n)}">` +
-    (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`) + '</div>' +
-    `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>£</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}"></div></div>` +
+    (L.id ? '' : `<div class="chips qchips">${SUBQ.map(n => `<button class="chip" data-act="sub-quick" data-v="${esc(n)}"${/^(Phone|Gym)/.test(n) ? '' : ' translate="no"'}>${esc(n)}</button>`).join('')}</div>`) + '</div>' +
+    `<div class="fld"><label for="sub-p">Price${L.trial ? ' after the trial' : ''}</label><div class="amt-in"><span>${BCUR[L.cur] || '£'}</span><input id="sub-p" class="tin" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.amt)}">${billCurHTML(L)}</div></div>` + billGbpHTML(L) +
     `<div class="fld"><span class="lb">How often</span><div class="seg">${Object.entries(CYC).map(([k, c]) => `<button data-act="sub-cyc" data-v="${k}" aria-pressed="${L.cyc === k}">${c[0]}</button>`).join('')}</div></div>` +
-    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you 3 days before it ends, so you can cancel in time.</small></span></label>` +
-    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` +
-    `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
+    `<label class="tog"><input type="checkbox" id="sub-trial"${L.trial ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>It's a free trial</b><small>Dingus warns you before it ends, so you can cancel in time.</small></span></label>` +
+    `<div class="fld"><label for="sub-next">${L.trial ? 'Trial ends (first payment)' : 'Next payment'}</label><input type="date" id="sub-next" class="tin tsm" min="${td}" value="${esc(L.next)}"></div>` + billWarnHTML(L) +
+    `<div class="sh-f">${L.id ? '<button class="btn del" data-act="sub-del">Delete</button>' : ''}${billOut(L)}<span class="sp"></span><button class="btn pri" data-act="sub-save">Save</button></div>`;
 }
 function subSave() {
-  const L = S.lsh, p = pence(L.amt), td = todayStr();
+  const L = S.lsh, cp = pence(L.amt), cur = L.cur && L.cur !== 'GBP' ? L.cur : null, p = cur ? pence(L.gbp) : cp, td = todayStr();
   if (!L.n.trim()) { toast('Give it a name'); return; }
-  if (!p || p < 0) { toast('Type the price, like 11.99'); return; }
+  if (!cp || cp < 0) { toast('Type the price, like 11.99'); return; }
+  if (!p || p < 0) { toast(T2('Type about how much that is in pounds', 'Укажи, сколько это примерно в фунтах')); return; }
   if (!L.next || L.next < td) { toast(L.trial ? 'Pick the day the trial ends' : 'Pick the next payment date (today or later)'); return; }
   const id = L.id || newId(), old = L.id && M().subs[L.id];
-  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: 'subs', at: old ? old.at || Date.now() : Date.now() } } });
+  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() } } });
+  const t0 = L.task && S.tasks.get(L.task); if (t0) removeTask(t0.id); if (L.from) { clearQA(); S.addCtx = null; qaSync(); }
   closeSheet(); moneyCatchUp();
-  toast(L.id ? 'Saved' : L.n.trim() + ' added');
+  if (L.id) toast('Saved');
+  else toast(T2(L.n.trim() + ' is in Money and in your calendar', L.n.trim() + ': в «Деньгах» и в календаре'), t0 ? () => { saveMoney({ subs: { [id]: null } }); putTask(clone(t0)); } : () => go('day', L.next), t0 ? undefined : T2('Show', 'Показать'));
 }
 
 /* =====================================================================================================
@@ -3355,7 +3361,7 @@ function lifeSubmit(q) {
    ===================================================================================================== */
 function alertTile(x) {
   const { s, n } = x, big = n === 0 ? '!' : n;
-  const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : 'Renews tomorrow';
+  const small = s.trial ? (n === 0 ? 'Free trial ends today' : n === 1 ? 'Free trial ends tomorrow' : 'days left of free trial') : n === 0 ? 'Payment today' : n === 1 ? 'Renews tomorrow' : T2('days until it renews', ruN(n, 'день', 'дня', 'дней') + ' до продления');
   return `<button class="due${n <= 1 ? ' hot' : ''}" data-act="sub-edit" data-sid="${esc(s.id)}" style="${tone(COLORS.peri)}"><b class="num">${big}</b><span class="dt"><span class="dl">${small}</span><span class="dn">${esc(s.n)}${mHid() ? '' : ' · ' + gbp(s.p)}</span></span></button>`;
 }
 function lifeTiles() { return !areaOn('money') ? '' : subAlerts().slice(0, 3).map(alertTile).join(''); }
@@ -3532,7 +3538,8 @@ function lifeInput(e) {
   if (id === 'm-date' && L) { if (t.value) { L.d = t.value; } return true; }
   if ((id === 'ms-bal' || id === 'ms-payp' || id === 'ms-payd') && L) { L[{ 'ms-bal': 'bal', 'ms-payp': 'payp', 'ms-payd': 'payd' }[id]] = t.value; return true; }
   if (id === 'sub-n' && L) { L.n = t.value; return true; }
-  if (id === 'sub-p' && L) { L.amt = t.value; return true; }
+  if (id === 'sub-p' && L) { L.amt = t.value; if (L.cur !== 'GBP' && !L.gbpOwn) { bRateFill(L); const g = $('#sub-g'); if (g) g.value = L.gbp || ''; } return true; }
+  if (id === 'sub-g' && L) { L.gbp = t.value; L.gbpOwn = true; return true; }
   if (id === 'sub-next' && L) { L.next = t.value; return true; }
   if (id === 'it-n' && L) { L.n = t.value; return true; }
   if ((id === 'sp-amt' || id === 'sp-store') && L) { L[id === 'sp-amt' ? 'amt' : 'store'] = t.value; return true; }
@@ -3550,11 +3557,12 @@ function lifeInput(e) {
 function lifeChange(e) {
   const t = e.target, id = t.id || '', L = S.lsh;
   if (id === 'm-date' && L) { if (t.value) { L.d = t.value; renderSheet(); } return true; }
+  if (id === 'sub-warn' && L) { L.warn = +t.value; return true; }
   if (id === 'sub-trial' && L) { L.trial = t.checked; renderSheet(); return true; }
   if (id === 'gd-plan' && L) { L.saveAs = t.checked; renderSheet(); return true; }
   if (id === 'sl-wake' && L) { L.wake = t.value; return true; }
   if (id === 'sl-caf' && L) { L.caf = t.value; return true; }
-  return ['m-amt', 'm-note', 'ms-bal', 'ms-payp', 'ms-payd', 'sub-n', 'sub-p', 'sub-next', 'it-n', 'sp-amt', 'sp-store', 'pl-n', 'ex-q', 'gd-name', 'g-name', 'sl-vol'].includes(id) || /^g[wr]-/.test(id);
+  return ['m-amt', 'm-note', 'ms-bal', 'ms-payp', 'ms-payd', 'sub-n', 'sub-p', 'sub-g', 'sub-next', 'it-n', 'sp-amt', 'sp-store', 'pl-n', 'ex-q', 'gd-name', 'g-name', 'sl-vol'].includes(id) || /^g[wr]-/.test(id);
 }
 function lifeKey(e) {
   if (e.key !== 'Enter') return false;
@@ -3728,7 +3736,7 @@ function qaSync() {
   const qi = $('#qain'), ph = homePlaceholder() || lifePlaceholder() || (isWide() ? 'Add a task… e.g. gym mon 18:00 1h every week' : 'Add a task…');
   if (qi && qi.placeholder !== ph) qi.placeholder = ph;
 }
-const parseQA = v => homeParse(v) || lifeParse(v) || V.parse(v, new Date());
+const parseQA = v => billParse(v) || homeParse(v) || lifeParse(v) || V.parse(v, new Date());
 function reparse() { const qi = $('#qain'), v = qi ? qi.value.trim() : ''; S.qa = v ? parseQA(v) : null; renderPreview(); }
 function openAdd(ctx) {
   S.adding = true; S.addCtx = ctx || null; qaSync(); reparse();
@@ -4613,15 +4621,6 @@ function morningItems(now) {
   }
   return out;
 }
-function billItems(now) {
-  const out = []; if (!areaOn('money') || !S.money) return out;
-  for (const x of subsDue(todayStr(), V.addDays(todayStr(), 10))) {
-    const lead = x.s.trial ? 3 : 1, at = atMin(V.addDays(x.d, -lead), 18 * 60);
-    if (at > now) out.push({ id: 'b' + x.s.id + x.d, at, title: x.s.trial ? x.s.n + ' free trial ends in 3 days' : x.s.n + ' renews tomorrow', text: mlPriv() ? (x.s.trial ? 'Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : 'The payment goes out on ' + shortDay(x.d) + '.') : x.s.trial ? 'Then ' + gbpX(x.s.p) + ' ' + CYC[x.s.cyc || 'm'][1] + '. Cancel before ' + shortDay(x.d) + ' if you don’t want it.' : gbpX(x.s.p) + ' will go out on ' + shortDay(x.d) + '.', kind: 'task' });
-  }
-  return out;
-}
-
 /* ---------- clicks, typing ---------- */
 function plusAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined;
@@ -5970,7 +5969,7 @@ Add when money next comes in, and Dingus will show how much you can spend each d
 Add your payday for a daily budget|Укажи день поступления денег, чтобы видеть бюджет на день
 Set up your balance for a daily budget|Укажи баланс, чтобы видеть бюджет на день
 It's a free trial|Это пробный период
-Dingus warns you 3 days before it ends, so you can cancel in time.|Dingus предупредит за 3 дня до конца, чтобы ты успел отменить.
+Dingus warns you before it ends, so you can cancel in time.|Dingus предупредит заранее, чтобы ты не пропустил срок отмены.
 Phone contract|Мобильный тариф
 Savings goals|Цели накоплений
 Add a savings goal|Добавить цель накоплений
@@ -7203,7 +7202,7 @@ function dayListHTML(d, items, timed) {
       (L.length ? L.map(x => x.o.ext ? extRow(x.o.ext) : rowHTML(x.o)).join('') : '<p class="dl-e">Free</p>') + '</div>';
   }
   const any = items.filter(o => !o.start), ev = extOn(d).filter(e => e.all);
-  h += `<div class="dl-p"><h3>Any time${any.length + ev.length ? `<span class="n">${any.length + ev.length}</span>` : ''}</h3>` + ev.map(extRow).join('') +
+  h += `<div class="dl-p"><h3>Any time${any.length + ev.length ? `<span class="n">${any.length + ev.length}</span>` : ''}</h3>` + billRows(d) + ev.map(extRow).join('') +
     (any.length ? any.map(o => rowHTML(o)).join('') : ev.length ? '' : '<p class="dl-e">Nothing without a time</p>') + '</div>';
   return h + '</div>';
 }
@@ -9746,6 +9745,146 @@ async function vlRestore(D) { // the money parts of a full backup, when either s
 }
 
 /* =====================================================================================================
+   BILLS: ONE PAYMENT, IN THE CALENDAR AND IN MONEY
+   A subscription is kept once, in money.subs. The calendar draws it from there (Day, Week, Month), so there's
+   nothing to keep in step: open it from either side and it's the same entry.
+   - "Spotify subscription", or a price that repeats ("rent £650 every month"), asks for the price, how often and
+     when to warn you, instead of becoming a task. "Cancel Spotify" stays a task. Every guess can be turned down.
+   - More fields on a subscription, all optional: warn (days before; -1 off; none: 1, or 3 for a free trial),
+     cur + cp (the price in euros or dollars). p stays the amount in pence, which is what Money counts with.
+   ===================================================================================================== */
+const BCUR = { GBP: '£', EUR: '€', USD: '$' };
+const bWarn = s => Number.isInteger(s.warn) ? s.warn : s.trial ? 3 : 1;
+const bWarnName = n => n < 0 ? T2('Off', 'Не напоминать') : n === 0 ? T2('On the day', 'В тот же день') : n === 1 ? T2('The day before', 'За день') : n === 7 ? T2('A week before', 'За неделю') : T2(n + ' days before', 'За ' + n + ' ' + ruN(n, 'день', 'дня', 'дней'));
+const bOwn = s => s.cur && s.cp && BCUR[s.cur] ? (mHid() ? BCUR[s.cur] + '•••' : BCUR[s.cur] + (s.cp / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : ''; // "$20.00", only for a price that isn't in pounds
+const bCyc = c => T2(CYC[c || 'm'][1], { w: 'в неделю', m: 'в месяц', q: 'раз в 3 месяца', y: 'в год' }[c || 'm']);
+
+/* ---------- what you typed: is it a bill? ---------- */
+const BWORD = /(^|[^\p{L}])(subscriptions?|membership|free trial|direct debit|renews|подписк\p{L}*|абонемент\p{L}*|пробн\p{L}* период\p{L}*|автоплат[её]ж\p{L}*)(?!\p{L})/iu;
+const BSOFT = /(^|[^\p{L}])(bill|rent|insurance|contract|instalment|счет за|счёт за|аренд\p{L}*|квартплат\p{L}*|страховк\p{L}*)(?!\p{L})/iu;
+// "Cancel Spotify subscription" is a job to do, not a payment
+const BVERB = /^((cancel|stop|end|quit|pause|unsubscribe|change|check|review|ask|call|phone(?! (bill|contract|plan|insurance))|ring|email|message|text|sort|update|switch|compare|find|look|set|sign|get|try|decide|think|buy|gift|read|write|send|renew|start|remind|remember)(?!\p{L})|отмен|отказ|позвон|провер|узна|напис|смен|найт|найд|оформ|куп|подум|продл|прочит|спрос|отправ|сравн|разобр)/iu;
+const BCYC = [['q', /(every (3|three) months|quarterly|раз в (3|три) месяца|каждые (3|три) месяца)/i], ['y', /(every year|each year|yearly|annual(ly)?|(a|per) year|\/ ?(yr|year)|в год|ежегодн\p{L}*|каждый год)/iu],
+  ['m', /(every month|each month|monthly|(a|per) month|\/ ?(mo|month)|в месяц|ежемесячн\p{L}*|каждый месяц)/iu], ['w', /(every week|each week|weekly|(a|per) week|\/ ?(wk|week)|в неделю|еженедельн\p{L}*|каждую неделю)/iu]];
+const BAMT = /([£€$])\s*(\d{1,6}(?:[.,]\d{1,2})?)(?!\d)|(?<![\d.,])(\d{1,6}(?:[.,]\d{1,2})?)\s*(£|€|\$|(?:gbp|eur|usd|pounds?|euros?|dollars?|фунт\p{L}*|евро|доллар\p{L}*)(?!\p{L}))/iu;
+const bCurOf = s => /[€]|^eu|^евро/i.test(s) ? 'EUR' : /[$]|^us|^dol|^долл/i.test(s) ? 'USD' : 'GBP';
+function billRead(v) { // everything a line of text says about a payment
+  const o = { raw: v, name: '', amt: '', cur: 'GBP', cyc: null, next: '', trial: /free trial|(^|\s)trial(\s|$)|пробн/i.test(v) }; let s = ' ' + v + ' ';
+  const a = s.match(BAMT); if (a) { o.amt = (a[2] || a[3]).replace(',', '.'); o.cur = bCurOf(a[1] || a[4]); s = s.replace(a[0], ' '); }
+  let q = V.parse(s.trim(), new Date());
+  if (q.repeat && q.repeat.type === 'monthly') { o.cyc = 'm'; o.next = q.dated && q.date || ''; s = q.title || ''; }
+  for (const [k, re] of BCYC) if (re.test(s)) { if (!o.cyc) o.cyc = k; s = s.replace(re, ' '); break; }
+  q = V.parse(s.replace(/\s+/g, ' ').trim(), new Date());
+  if (!o.next && q.dated && q.date) o.next = q.date;
+  if (!o.next && q.deadline) o.next = q.deadline;
+  if (o.next && o.next < todayStr()) o.next = '';
+  s = ' ' + (q.title || '') + ' ';
+  s = s.replace(/(^|[^\p{L}])(free trial( of| for| with)?|trial|subscriptions?( to| for)?|direct debit( for| to)?|renews( on)?|подписк\p{L}*( на)?|пробн\p{L}* период\p{L}*( на| в)?|автоплат[её]ж\p{L}*( за)?)(?!\p{L})/giu, ' ').replace(/^\s*(my|the|a|for|on|pay|за|на|мо[яй]|оплат\p{L}*|платить|заплатить)\s+/iu, ' ').replace(/\s+(on|from|for|at|с|на|за)\s*$/i, ' ').replace(/\s+/g, ' ').replace(/^[\s,.:;–-]+|[\s,.:;–-]+$/g, '');
+  const k = s && subKey(s); o.name = (k && k.known && s.split(' ').length <= 3 ? k.name : cap(s)).slice(0, 40);
+  return o;
+}
+function billLike(v) { // 2: ask straight away, 1: only offer it, 0: no
+  v = String(v || '').trim(); if (v.length < 3 || !areaOn('money')) return 0;
+  const amt = BAMT.test(v), cyc = BCYC.some(([, re]) => re.test(v)), w = subNorm(v).split(' '), k = subKey(v);
+  const yes = BWORD.test(v), maybe = BSOFT.test(v) || (k && k.known && w.length <= 3);
+  if (BVERB.test(v)) return yes || (maybe && amt) ? 1 : 0;
+  return yes || (amt && cyc) || (maybe && amt && k && k.known) ? 2 : maybe ? 1 : 0;
+}
+function billParse(v) { // for the add box
+  if (S.qaNoBill === v || !LS.money || qctx() === 'shop' || billLike(v) !== 2) return null;
+  const o = billRead(v); if (qctx() === 'money' && o.amt && !o.cyc) return null; // on the Money page that's a payment you've made
+  return Object.assign(o, { bill: true, title: o.name || v });
+}
+function billPreview(q, pv) {
+  $('#qaadd').disabled = !LS.money;
+  const chip = (ic, l, dim) => `<span class="chip${dim ? ' dim' : ''}">${ic}<span>${l}</span></span>`;
+  pv.innerHTML = `<div class="pv-h"><span class="cap" style="${tone(COLORS.peri)}">${lico('rep')}</span><b translate="no">${esc(q.name || cap(q.raw))}</b></div><div class="chips">` +
+    chip(q.amt ? '' : lico('pound'), q.amt ? BCUR[q.cur] + esc(q.amt) : T2('No price yet', 'Цены пока нет'), !q.amt) + chip(I.rep, T2(CYC[q.cyc || 'm'][0], { w: 'Каждую неделю', m: 'Каждый месяц', q: 'Раз в 3 месяца', y: 'Каждый год' }[q.cyc || 'm']), !q.cyc) + chip(I.cal, q.next ? esc(shortDay(q.next)) : T2('No date yet', 'Даты пока нет'), !q.next) + '</div>' +
+    `<button type="button" class="chip mkh" data-act="bl-no">${q.amt ? lico('bag') + T2('Just log it as spending', 'Просто записать как трату') : I.list + T2('Just a task', 'Просто задача')}</button>` +
+    `<p>${T2('A payment that comes back. Press Add to set the price and the warning. It shows in Calendar and in Money.', 'Регулярный платёж. Нажми «Добавить», чтобы указать цену и напоминание. Он будет и в календаре, и в «Деньгах».')}</p>`;
+  pv.hidden = false;
+}
+function billAsk(o, more) { // the subscription form, filled in with what's known
+  openSub(null); Object.assign(S.lsh, { n: o.name || '', amt: o.amt || '', cur: o.cur || 'GBP', cyc: o.cyc || 'm', next: o.next || '', trial: !!o.trial }, more);
+  if (S.lsh.cur !== 'GBP') bRate(); renderSheet();
+}
+function billSubmit(q) { if (vlStop()) return; billAsk(q, { from: q.raw }); }
+const billChip = q => q && q.title && !q.repeat && !q.start && billLike(q.title) === 1 && LS.money && !BVERB.test(q.title) ? `<button type="button" class="chip mkh" data-act="bl-qa">${lico('rep')}${T2('Make it a bill instead', 'Лучше сделать платежом')}</button>` : '';
+
+/* ---------- a task that's really a bill ---------- */
+const billFormBtn = f => f.kind !== 'event' && f.title && billLike(f.title) && LS.money ? `<button class="pill mkr" data-act="bl-form">${lico('rep')}${T2('Make it a bill in Money', 'Сделать платежом в «Деньгах»')}</button>` : '';
+function billFromTask(t) {
+  const o = billRead(t.title), r = t.repeat && t.repeat.type; if (!o.cyc && r) o.cyc = r === 'weekly' ? 'w' : 'm';
+  if (!o.next) { const d = t.repeat ? V.nextOccurrence(t, V.addDays(todayStr(), -1)) : t.date || t.deadline; if (d && d >= todayStr()) o.next = d; }
+  billAsk(o, { task: t.id || null, from: F && F.fromQA && !t.id ? $('#qain').value.trim() : null });
+}
+const billTasks = () => { const no = S.settings.bno || {}; return !LS.money || vlMiss() ? [] : [...S.tasks.values()].filter(t => !t.done && !no[t.id] && billLike(t.title) === 2).slice(0, 3); };
+function billTaskCard() {
+  const L = billTasks(); if (!L.length) return '';
+  return `<div class="card sspot"><h2 class="ch">${T2(L.length === 1 ? 'A task that looks like a bill' : 'Tasks that look like bills', L.length === 1 ? 'Задача, похожая на платёж' : 'Задачи, похожие на платежи')}</h2><p class="note-s" style="margin-top:0">${T2('As a bill it comes back by itself, warns you before it’s taken, and counts in what’s safe to spend.', 'Платёж повторяется сам, предупреждает заранее и учитывается в том, сколько можно тратить.')}</p>` +
+    L.map(t => `<div class="ssrow"><span class="cap" style="${tone(COLORS.peri)}">${lico('rep')}</span><span class="rt"><b translate="no">${esc(t.title)}</b><small>${t.date ? esc(V.fmtDay(t.date)) : T2('No date', 'Без даты')}</small></span>` +
+      `<span class="ss-b"><button class="btn" data-act="bl-keep" data-v="${esc(t.id)}">${T2('Keep', 'Оставить')}</button><button class="btn pri" data-act="bl-task" data-v="${esc(t.id)}">${T2('Make a bill', 'В платежи')}</button></span></div>`).join('') + '</div>';
+}
+
+/* ---------- the form: more than the price ---------- */
+function bRate() { // about how much that is in pounds. Only the currency's name leaves the device
+  const L = S.lsh, c = L && L.cur; if (!c || c === 'GBP') return;
+  const put = r => { S.brate = Object.assign({}, S.brate, { [c]: r }); if (S.lsh === L && L.cur === c && !L.gbpOwn) { bRateFill(L); renderSheet(); } };
+  if (S.brate && S.brate[c]) { bRateFill(L); return; }
+  fJSON('https://api.frankfurter.dev/v2/rate/' + c.toLowerCase() + '/gbp').then(j => { const r = +(j && (j.rate || (j.rates && j.rates.GBP))); if (r > 0.05 && r < 20) put(r); }).catch(() => {});
+}
+function bRateFill(L) { const r = S.brate && S.brate[L.cur], p = pence(L.amt); if (r && !L.gbpOwn) L.gbp = p ? (Math.round(p * r) / 100).toFixed(2) : ''; }
+const billCurHTML = L => `<div class="seg bcur" role="group" aria-label="${T2('Currency', 'Валюта')}">${Object.entries(BCUR).map(([k, s]) => `<button data-act="bl-cur" data-v="${k}" aria-pressed="${(L.cur || 'GBP') === k}" aria-label="${{ GBP: T2('Pounds', 'Фунты'), EUR: T2('Euros', 'Евро'), USD: T2('Dollars', 'Доллары') }[k]}">${s}</button>`).join('')}</div>`;
+const billGbpHTML = L => (L.cur || 'GBP') === 'GBP' ? '' : `<div class="fld"><label for="sub-g">${T2('About how much is that in pounds?', 'Сколько это примерно в фунтах?')}</label><div class="amt-in"><span>£</span><input id="sub-g" class="tin tsm" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(L.gbp || '')}"></div>` +
+  `<p class="hint2">${S.brate && S.brate[L.cur] && !L.gbpOwn ? T2('Worked out at today’s rate, from <span translate=no>frankfurter.dev</span>. Your bank’s will be slightly different.', 'Посчитано по сегодняшнему курсу с <span translate=no>frankfurter.dev</span>. У банка он немного другой.') : T2('Money counts in pounds, so it uses this amount.', '«Деньги» считают в фунтах, поэтому нужна эта сумма.')}</p></div>`;
+const billWarnHTML = L => { const cur = L.warn ?? (L.trial ? 3 : 1); return `<div class="fld"><label for="sub-warn">${T2('Warn me', 'Напомнить')}</label><select class="sel" id="sub-warn">${[-1, 0, 1, 2, 3, 7].map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${bWarnName(n)}</option>`).join('')}</select></div>`; };
+const billOut = L => L.from && !L.id ? `<button class="btn" data-act="bl-astask">${T2('Just a task', 'Просто задача')}</button>` : '';
+
+/* ---------- in the calendar ---------- */
+function billsOn(d) { // still to come: from the subscriptions; already taken: from what's been logged
+  if (!areaOn('money') || !S.money) return [];
+  const td = todayStr(), out = [];
+  if (d <= td) for (const [id, t] of kept(S.mtx[ymOf(d)])) if (t.s && t.d === d && t.k === 'out') out.push({ paid: true, id, m: ymOf(d), sid: t.s, n: t.n, p: t.p });
+  if (d >= td) for (const x of subsDue(d, V.addDays(d, 1))) if (!out.some(o => o.sid === x.s.id)) out.push({ sid: x.s.id, n: x.s.n, p: x.s.p, s: x.s, trial: x.s.trial && x.d === x.s.next });
+  return out;
+}
+const billRow = b => `<button class="row xrow blrow${b.paid ? ' paid' : ''}" ${b.paid ? `data-act="m-edit" data-tid="${esc(b.id)}" data-m="${esc(b.m)}"` : `data-act="sub-edit" data-sid="${esc(b.sid)}"`} style="${tone(COLORS.peri)}"><span class="xr-t num">${b.s && bOwn(b.s) || gbp(b.p)}</span><span class="rt"><span class="ti">${esc(b.n)}</span>` +
+  `<span class="meta"><span>${b.paid ? T2('Paid', 'Оплачено') : b.trial ? T2('Free trial ends', 'Конец пробного периода') : T2('Payment', 'Платёж')}</span></span></span></button>`;
+const billRows = d => billsOn(d).map(billRow).join('');
+const billMark = d => { const L = billsOn(d); return L.length ? `<span class="mbl${L.every(b => b.paid) ? ' paid' : ''}" style="${tone(COLORS.peri)}"><b>£</b><span translate="no">${esc(L[0].n)}${L.length > 1 ? ' +' + (L.length - 1) : ''}</span></span>` : ''; }; // in Month: a small £, with the name where there's room
+const billLabel = d => { const n = billsOn(d).length; return n ? T2(', ' + plural(n, 'payment'), ', платежей: ' + n) : ''; };
+
+/* ---------- reminders ---------- */
+function billRems(now) {
+  const out = [], td = todayStr(); if (!areaOn('money') || !S.money) return out;
+  for (const x of subsDue(td, V.addDays(td, 18))) {
+    const s = x.s, w = bWarn(s), tr = s.trial && x.d === s.next; if (w < 0) continue;
+    let at = w ? atMin(V.addDays(x.d, -w), 18 * 60) : atMin(x.d, V.toMin(remDay() || '09:00')); if (inSleepHours(at)) at = wakeAfter(at); if (at <= now) continue;
+    const when = w === 0 ? T2('today', 'сегодня') : w === 1 ? T2('tomorrow', 'завтра') : w === 7 ? T2('in a week', 'через неделю') : T2('in ' + w + ' days', 'через ' + w + ' ' + ruN(w, 'день', 'дня', 'дней')), day = shortDay(x.d), own = s.cur && s.cp && BCUR[s.cur] ? BCUR[s.cur] + (s.cp / 100).toFixed(2) : gbpX(s.p);
+    out.push({ id: 'b' + s.id + x.d, at, kind: 'task', title: tr ? T2(s.n + ' free trial ends ' + when, s.n + ': пробный период заканчивается ' + when) : T2(s.n + ' renews ' + when, s.n + ': продление ' + when),
+      text: tr ? (mlPriv() ? '' : T2('Then ' + own + ' ' + bCyc(s.cyc) + '. ', 'Потом ' + own + ' ' + bCyc(s.cyc) + '. ')) + T2('Cancel before ' + day + ' if you don’t want it.', 'Если не нужно, отмени до ' + day + '.')
+        : mlPriv() ? T2('The payment goes out on ' + day + '.', 'Платёж: ' + day + '.') : T2(own + ' will go out on ' + day + '.', own + ' спишут ' + day + '.') });
+  }
+  return out;
+}
+
+/* ---------- clicks ---------- */
+function billAct(act, v) {
+  const L = S.lsh;
+  switch (act) {
+    case 'bl-no': S.qaNoBill = $('#qain').value.trim(); reparse(); $('#qain').focus(); break;
+    case 'bl-qa': if (S.qa) billSubmit(Object.assign(billRead($('#qain').value.trim()), {})); break;
+    case 'bl-form': { const t = formTask(); t.id = F.id || null; if (vlStop()) break; billFromTask(t); break; }
+    case 'bl-task': { const t = S.tasks.get(v); if (t && !vlStop()) billFromTask(t); break; }
+    case 'bl-keep': { const was = S.settings.bno || {}; S.settings.bno = Object.assign({}, was, { [v]: 1 }); saveSettings(); render(); toast(T2('It stays a task', 'Останется задачей'), () => { S.settings.bno = Object.assign({}, was, { [v]: null }); saveSettings(); render(); }); break; }
+    case 'bl-cur': if (L) { L.cur = v; L.gbpOwn = false; L.gbp = ''; bRate(); renderSheet(); } break;
+    case 'bl-astask': { const raw = L && L.from; if (!raw || !store.tasks) break; const q = V.parse(raw, new Date()), t = newTask(fromParse(q)); closeSheet(); putTask(t); clearQA(); S.addCtx = null; qaSync(); if (!nqAsk(t)) addedToast(t); break; }
+    default: return false;
+  }
+  return true;
+}
+
+/* =====================================================================================================
    SLEEP & ALARMS
    Research behind the design (December 2026):
    - Alarms like Google Clock and Samsung Clock: several alarms, repeat days, a label, "rings in 7h 20m" when set.
@@ -10178,7 +10317,7 @@ function remindSync() {
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
-    items.push(...morningItems(now), ...billItems(now).filter(x => !inSleepHours(x.at)), ...habitRemItems(now));
+    items.push(...morningItems(now), ...billRems(now), ...habitRemItems(now));
     const mine = taskRems(now).concat(triageRems(now), S.remTest && S.remTest.at > now ? [S.remTest] : []);
     const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
     for (const d of [V.addDays(todayStr(), -1), todayStr()]) {

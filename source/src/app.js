@@ -431,8 +431,8 @@ function dayHTML() {
   const n = untimed.length + tray.length, left = untimed.concat(tray).filter(o => !o.done).length;
   h += `<aside class="uns${S.unsOpen ? ' open' : ''}" id="uns" data-keep>${wide ? deadlinesBlock() + lifeBlock() + habitsBlock(d) + routineChips(d) : ''}` +
     `<button class="uns-h" data-act="uns" aria-expanded="${S.unsOpen}"><h2>${d === td ? 'Unscheduled today' : 'Unscheduled'} <span class="n">${!n ? '' : left ? left : '<span class="alld">' + CHECK + 'all done</span>'}</span></h2>${I.chev}</button><div class="uns-b" data-keep>`;
-  h += extOn(d).filter(e => e.all).map(extRow).join('');
-  if (!n) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
+  h += billRows(d) + extOn(d).filter(e => e.all).map(extRow).join('');
+  if (!n && !billsOn(d).length) h += '<p class="empty">Nothing waiting. Tasks for this day without a time show up here.</p>';
   const eve = untimed.filter(o => o.t.evening), day = untimed.filter(o => !o.t.evening);
   h += day.map(o => rowHTML(o, { drag: true })).join('');
   if (eve.length) h += `<h3 class="eveh">${I.moon}This evening <span class="n">${eve.length}</span></h3>` + eve.map(o => rowHTML(o, { drag: true, noEve: true })).join('');
@@ -1008,8 +1008,8 @@ function weekHTML() {
     const d = V.addDays(mon, i), items = itemsOn(d);
     h += `<div class="wday${d === td ? ' today' : ''}"><button class="wd-h" data-act="openday" data-d="${d}" aria-label="Open ${V.DAY_LONG[i + 1]} ${V.ddmm(d)}"><b>${V.DAY_SHORT[i + 1]}</b><span>${V.ddmm(d)}</span><em>${I.chev}</em></button>`;
     const dues = [...S.tasks.values()].filter(t => t.deadline === d && !t.done && !t.repeat && !items.some(o => o.t.id === t.id));
-    const xe = extOn(d);
-    h += items.length || dues.length || xe.length ? xe.map(extRow).join('') + items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
+    const xe = extOn(d), bl = billRows(d);
+    h += items.length || dues.length || xe.length || bl ? bl + xe.map(extRow).join('') + items.map(o => rowHTML(o)).join('') + dues.map(t => rowHTML(occ(t, null), { tag: 'Deadline' })).join('') : '<p class="empty">Nothing planned</p>';
     h += '</div>';
   }
   h += '</div>';
@@ -1027,8 +1027,8 @@ function monthHTML() {
     const ct = !items.length ? '<span class="ct none"></span>' : open ? `<span class="ct">${open}</span>` : `<span class="ct all">${I.ok}</span>`;
     const md = '<span class="mdots">' + extOn(d).slice(0, 2).map(e => `<i class="xd" style="background:${COLORS[e.c]}"></i>`).join('') + items.filter(o => !o.done).slice(0, 4 - Math.min(2, extOn(d).length)).map(o => `<i style="background:${look(o.t).c}"></i>`).join('') + '</span>';
     const due = [...S.tasks.values()].some(t => t.deadline === d && !t.done && !t.repeat);
-    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}`;
-    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
+    const lbl = `${V.fmtDay(d)}: ${items.length ? open + ' to do, ' + (items.length - open) + ' done' : 'no tasks'}${due ? ', a deadline' : ''}${billLabel(d)}`;
+    h += `<button class="mc${d.slice(0, 7) !== S.month ? ' out' : ''}${d === td ? ' today' : ''}${d < td ? ' past' : ''}" data-act="openday" data-d="${d}" aria-label="${lbl}"><span class="dn">${+d.slice(8)}</span>${ct}${md}${billMark(d)}${due ? `<span class="mdue">${I.due}</span>` : ''}</button>`;
   }
   return h + '</div></section>';
 }
@@ -1237,6 +1237,7 @@ function routineChips(d) {
 /* ---------- quick add ---------- */
 function renderPreview() {
   const pv = $('#pv'), q = S.qa;
+  if (q && q.bill) return billPreview(q, pv);
   if (q && q.habit) return homePreview(q, pv);
   if (q && q.life) return lifePreview(q, pv);
   $('#qaadd').disabled = !q || !q.title || !store.tasks;
@@ -1256,7 +1257,7 @@ function renderPreview() {
   const bell = q.title ? remLine(newTask(fromParse(q))) : ''; // when it will remind you, before you press Add
   pv.innerHTML = (r ? `<p class="rnote">${I.list}Your routine · ${esc(plural(r.steps.length, 'step'))}: ${esc(r.steps.map(x => x.text).join(', '))}</p>` : '') + `<div class="pv-h"><span class="cap" style="${tone(L.c)}">${ico(L.icon)}</span><b class="${q.title ? '' : 'empty-t'}">${q.title ? esc(r ? r.name : q.title) : q.event ? 'Type a name for the event' : 'Type a name for the task'}</b></div><div class="chips">` +
     chips.map(([ic, l, dim]) => `<button type="button" class="chip${dim ? ' dim' : ''}" data-act="qaedit">${ic}<span>${esc(l)}</span></button>`).join('') +
-    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + (q.event ? '' : lifeTaskChip(q)) + (bell ? `<p class="pv-rem">${BELL}<span>${bell}</span></p>` : '') + '<p>Tap a detail to change it, or press Add.</p>';
+    '</div>' + (q.repeat && q.repeat.type === 'daily' && !q.start && q.title ? '<button type="button" class="chip mkh" data-act="qa-habit">' + CHECK + 'Make it a daily habit instead</button>' : '') + (q.event ? '' : lifeTaskChip(q) + billChip(q)) + (bell ? `<p class="pv-rem">${BELL}<span>${bell}</span></p>` : '') + '<p>Tap a detail to change it, or press Add.</p>';
   pv.hidden = false;
 }
 function clearQA() { $('#qain').value = ''; S.qa = null; renderPreview(); }
@@ -1328,7 +1329,7 @@ function formHTML() {
   const f = F, td = todayStr(), seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${esc(l)}</button>`;
   const ev = f.kind === 'event';
   let h = `<div class="sh-h"><h2 id="shTitle">${ev ? f.id ? 'Edit event' : 'New event' : f.id ? 'Edit task' : 'New task'}</h2>${f.id && !ev ? `<button class="pill fbtn" data-act="focus-open">${PLAY}Focus</button>` : ''}${xBtn}</div>`;
-  h += `<div class="fld"><input class="tin" id="f-title" placeholder="What do you want to do?" value="${esc(f.title)}" aria-label="Task name" enterkeyhint="done"></div>`;
+  h += `<div class="fld"><input class="tin" id="f-title" placeholder="What do you want to do?" value="${esc(f.title)}" aria-label="Task name" enterkeyhint="done">${billFormBtn(f)}</div>`;
   h += `<div class="fld fkind"><div class="seg">${seg('f-kind', 'task', 'Task', !ev)}${seg('f-kind', 'event', 'Event', ev)}</div><p class="note-s">${ev ? 'An event starts and ends by itself. There’s nothing to tick, and it’s never overdue.' : 'A task gets ticked off. If you miss it, Dingus asks about it the next morning.'}</p></div>`;
   h += `<div class="fld"><span class="lb">When</span><div class="seg">${ev ? '' : seg('f-when', 'date', 'On a day', f.when === 'date') + seg('f-when', 'week', f.when === 'week' ? whenLabel(null, f.week) : whenLabel(null, trayWeek()), f.when === 'week') + seg('f-when', 'none', 'No date', f.when === 'none')}</div>`;
   if (f.when === 'date') {
@@ -1761,7 +1762,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -1820,7 +1821,8 @@ document.addEventListener('change', e => {
 });
 $('#qaform').addEventListener('submit', e => {
   e.preventDefault();
-  const q = S.qa; if (q && q.habit) { if (homeSubmit(q)) clearQA(); return; }
+  const q = S.qa; if (q && q.bill) return billSubmit(q);
+  if (q && q.habit) { if (homeSubmit(q)) clearQA(); return; }
   if (q && q.life) { if (lifeSubmit(q)) clearQA(); return; }
   if (!q || !q.title || !store.tasks) return;
   const t = newTask(fromParse(q));

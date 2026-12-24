@@ -20,7 +20,7 @@ function dayListHTML(d, items, timed) {
       (L.length ? L.map(x => x.o.ext ? extRow(x.o.ext) : rowHTML(x.o)).join('') : '<p class="dl-e">Free</p>') + '</div>';
   }
   const any = items.filter(o => !o.start), ev = extOn(d).filter(e => e.all);
-  h += `<div class="dl-p"><h3>Any time${any.length + ev.length ? `<span class="n">${any.length + ev.length}</span>` : ''}</h3>` + ev.map(extRow).join('') +
+  h += `<div class="dl-p"><h3>Any time${any.length + ev.length ? `<span class="n">${any.length + ev.length}</span>` : ''}</h3>` + billRows(d) + ev.map(extRow).join('') +
     (any.length ? any.map(o => rowHTML(o)).join('') : ev.length ? '' : '<p class="dl-e">Nothing without a time</p>') + '</div>';
   return h + '</div>';
 }
