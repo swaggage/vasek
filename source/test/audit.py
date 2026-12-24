@@ -32,7 +32,7 @@ CHECK = r"""() => {
   const out = [], els = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) { const n = walk.currentNode; if (!n.textContent.trim()) continue; const el = n.parentElement;
-    if (!el || el.closest('[hidden],.zz,#boot,.sdots')) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    if (!el || el.closest('[hidden],.zz,#boot,.sdots,.scrim.bye,details:not([open]) > :not(summary)')) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
     const r = document.createRange(); r.selectNodeContents(n);
     for (const b0 of r.getClientRects()) {
       let b = { left: b0.left, right: b0.right, top: b0.top, bottom: b0.bottom };

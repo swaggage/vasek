@@ -1178,6 +1178,23 @@ List (or pinch in)|Список (или сведи пальцы)
 More colours|Больше цветов
 Pick any colour|Выбрать любой цвет
 =Any colour|Любой цвет
+=tasks today|задач на сегодня
+Nothing planned. Tap + to add a task.|Ничего не запланировано. Нажми +, чтобы добавить задачу.
+After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.|Через пару недель здесь появятся закономерности между задачами, привычками, фокусом, залом, сном и тратами.
+Nothing spent yet this month.|В этом месяце трат пока нет.
+Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.|Укажи, сколько у тебя на счёте и когда придут следующие деньги (например, стипендия). Dingus вычтет подписки и посчитает, сколько можно тратить в день до этого.
+Nothing logged yet. Type something like|Пока ничего не записано. Напиши, например,
+in the box at the bottom, or tap Log spending.|в поле внизу или нажми «Записать трату».
+=£4.50 meal deal|£4.50 обед
+Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.|Отмечай подход, когда закончишь. Dingus подставит веса с прошлого раза, запустит таймер отдыха (3 минуты для базовых упражнений, 60–90 секунд для небольших) и скажет, когда ты побьёшь рекорд.
+Ready when you are. Tick anything off to give it energy.|Готов, когда ты готов. Отметь что-нибудь, чтобы дать ему энергию.
+=Full of energy. Anything else today is a bonus.|Полон энергии. Всё остальное сегодня — бонус.
+=Getting stronger.|Набирается сил.
+=Warming up.|Разогревается.
+=Left to do|Осталось сделать
+=All wrapped up|Всё закончено
+Nothing left over from today.|С сегодняшнего дня ничего не осталось.
+Fades out gently at the end. Leave Dingus open and turn your screen off.|В конце мягко затихает. Оставь Dingus открытым и выключи экран.
 =Emoji|Эмодзи
 Type or paste any emoji|Введи или вставь любой эмодзи
 =Any emoji|Любой эмодзи
@@ -1386,6 +1403,7 @@ const RUP = [
   [/^(\d+)\/(\d+) this week · (\d+) weeks? in a row$/, (m, a, b, c) => a + '/' + b + ' на этой неделе · ' + c + ' ' + ruN(+c, 'неделя', 'недели', 'недель') + ' подряд'],
   [/^(.+) in a row · best (\d+)$/, '$1 подряд · рекорд $2'], [/^New habit$/, 'Новая привычка'],
   [/^Level (\d+) · (.+)$/, (m, a, b) => 'Уровень ' + a + ' · ' + ruT(b)], [/^Your companion · Level (\d+) · (.+)$/, (m, a, b) => 'Твой питомец · Уровень ' + a + ' · ' + ruT(b)],
+  [/^Nothing yet in (\d{4})\. Every task, habit, focus session or workout lights up its day here\.$/, 'В $1 году пока пусто. Каждая задача, привычка, сеанс фокуса или тренировка зажжёт здесь свой день.'],
   [/^Energy today: (\d+) of (\d+)$/, 'Энергия сегодня: $1 из $2'], [/^(\d+) energy so far$/, '$1 энергии пока'], [/^(\d+) more energy until (.+)$/, (m, a, b) => 'Ещё ' + a + ' энергии до стадии «' + ruT(b.replace(/\.$/, '')) + '».'],
   [/^Last done (.+)$/, 'Последний раз $1'], [/^Not done yet$/, 'Ещё не делали'], [/^(.+) · (Sun|Mon|Tue|Wed|Thu|Fri|Sat|Пн|Вт|Ср|Чт|Пт|Сб|Вс)(.*)$/, (m, a, b, c) => ruT(a) + ' · ' + b + c],
   [/^Aim: (.+)$/, (m, a) => 'Цель: ' + a.replace('plates each side', 'блины с каждой стороны').replace(/ kg/g, ' кг')], [/^Warm up first: (.+)$/, 'Сначала разминка: $1'],

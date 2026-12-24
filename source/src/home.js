@@ -248,13 +248,13 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
-    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
+  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>${T2('Energy today:', 'Энергия сегодня:')} <b class="num">${P.today}</b> ${T2('of 100.', 'из 100.')} <span>${energyText(P.today)}</span></p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';

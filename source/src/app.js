@@ -355,6 +355,8 @@ function rowHTML(o, opt = {}) {
 }
 
 /* ---------- Today / day view ---------- */
+// More things at once than fit side by side: the last column says "+2 more" and opens the day as a list
+const COLMAX = () => isWide() ? 4 : 3;
 function layout(L) {
   L.sort((a, b) => a.s - b.s || b.ve - a.ve);
   let group = [], end = -1;
@@ -362,12 +364,18 @@ function layout(L) {
     const cols = [];
     for (const x of group) { let k = cols.findIndex(e => e <= x.s); if (k < 0) { k = cols.length; cols.push(0); } cols[k] = x.ve; x.col = k; }
     group.forEach(x => { x.ncol = cols.length; });
+    if (cols.length > COLMAX()) {
+      const keep = COLMAX() - 1, over = group.filter(x => x.col >= keep), n = COLMAX();
+      group.forEach(x => { x.ncol = n; if (x.col >= keep) x.over = true; });
+      over[0].more = { n: over.length, s: Math.min(...over.map(x => x.s)), e: Math.max(...over.map(x => x.ve)), t: over.map(x => x.o.t.title) };
+    }
     group = [];
   };
   for (const x of L) { if (group.length && x.s >= end) flush(); group.push(x); end = Math.max(end, x.ve); }
   if (group.length) flush();
   return L;
 }
+const JCAL = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.500" rx="3.500"/><path d="M3.5 9.500h17M8 3v3.500M16 3v3.500"/><text x="12" y="17.600">${n}</text></svg>`;
 const isWide = () => !!(window.matchMedia && matchMedia('(min-width: 900px)').matches);
 function dayRange(d, timed) {
   let a = V.toMin(S.settings.dayStart || '07:00'), b = V.toMin(S.settings.dayEnd || '23:00');
@@ -398,6 +406,10 @@ function nowNext(d, timed) {
   if (!isWide()) h += dueSoon().slice(0, 4).map(dueTile).join('') + lifeTiles();
   return `<div class="nn">${h}</div>`;
 }
+function moreBlk(x) {
+  const m = x.more, l = T2('+' + m.n + ' more', '+ ещё ' + m.n);
+  return `<button class="blk more cols" data-act="daylist" style="top:${Y(m.s)}px;height:${Math.max(MINH, (m.e - m.s) * TL.ppm - 3)}px;--c:${x.ncol - 1};--n:${x.ncol}" aria-label="${esc(l + ': ' + m.t.join(', '))}"><b>${l}</b></button>`;
+}
 function dayHTML() {
   const d = S.day, td = todayStr(), items = itemsOn(d);
   const timed0 = items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e }; }).concat(extTimed(d));
@@ -412,6 +424,8 @@ function dayHTML() {
   for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
+    if (x.more) h += moreBlk(x);
+    if (x.over) continue;
     if (x.o.ext) { h += extBlk(x, d); continue; }
     const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * TL.ppm);
     const tm = o.start + (o.dur ? '–' + V.fromMin(x.e) : '');
@@ -419,7 +433,7 @@ function dayHTML() {
     const pop = S.pop === t.id + '|' + d ? ' pop' : '', sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
     const live = d === td && !o.done && x.s <= nm && x.e > nm, pct = live ? Math.round((nm - x.s) / Math.max(1, x.e - x.s) * 100) : 0;
     const steps = t.subtasks && t.subtasks.length ? ` · ${t.subtasks.filter(z => z.done).length}/${t.subtasks.length}` : '';
-    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
+    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${x.ncol > 1 ? ' cols' : ''}${x.ncol > 2 ? ' c3' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
       `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}${t.deadline && !o.done ? ' · ' + esc(dueText(t.deadline)) : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
@@ -851,7 +865,7 @@ function focusViewHTML() {
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
   const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
-  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
+  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b translate="no">${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
   h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? 'session' : 'sessions'} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
   if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="transform:scaleX(${pct / 100})"></i></div></div>`;
@@ -1092,7 +1106,7 @@ function renderHeader() {
     h1 = w === cur ? 'This week' : w === V.addDays(cur, 7) ? 'Next week' : w === V.addDays(cur, -7) && w !== V.mondayOf(td) ? 'Last week' : 'Week of ' + V.ddmm(w);
     sub = V.ddmm(w) + ' – ' + V.ddmm(V.addDays(w, 6)); here = w === cur; jl = 'This week';
   } else if (S.view === 'focus') {
-    const st = focusStats(); h1 = 'Focus'; sub = st.n ? `${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today` : 'No sessions yet today'; here = true; jl = '';
+    const st = focusStats(); h1 = 'Focus'; sub = st.n ? T2(`${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today`, `${st.n} ${ruN(st.n, 'сеанс', 'сеанса', 'сеансов')} · ${hm(st.mins)} сегодня`) : 'No sessions yet today'; here = true; jl = '';
   } else if (S.view === 'life') {
     const L = lifeHead(); h1 = L.h1; sub = L.sub; here = true; jl = '';
   } else if (S.view === 'home') {
@@ -1112,12 +1126,13 @@ function renderHeader() {
     const items = itemsOn(S.day), n = items.length, k = items.filter(o => o.done).length;
     if (n) {
       const C = 2 * Math.PI * 6.5;
-      pg.innerHTML = `<span class="pgi"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n} done</span>`;
+      pg.innerHTML = `<span class="pgi" title="${k} of ${n} done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n}${isWide() ? ' done' : ''}</span>`;
     }
     const e = S.day === td && eta();
-    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
+    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : '~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
-  const j = $('#jump'); j.hidden = here; j.textContent = jl;
+  const j = $('#jump'), sm = !isWide(); j.hidden = here; j.classList.toggle('sq', sm); j.setAttribute('aria-label', jl || 'Today');
+  const jh = sm ? JCAL(+td.slice(8)) : esc(jl); if (j.dataset.k !== jh) { j.dataset.k = jh; j.innerHTML = jh; } // on the phone: a small calendar with today's date, so the title has room
   navSync(); const ct = curTab();
   document.querySelectorAll('[data-act=tab]').forEach(b => {
     if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');

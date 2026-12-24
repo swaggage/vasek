@@ -23,7 +23,7 @@ It runs as a website (GitHub Pages, https://swaggage.github.io/vasek/) and as an
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst; do python3 test/$t.py; done
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
 
@@ -101,7 +101,8 @@ workouts in `gym/months/<yyyy-mm>`), `sleep` (alarms, nights), `focuslog`, `ext`
 - Move with `transform`, `scale` and `opacity`, never `width`, `left` or `font-size`. Never put a transition on a variable that children inherit.
 - A `:hover` rule goes inside `@media (hover:hover) and (pointer:fine)`. "Reduce motion" keeps fades and stops movement.
 - `closeSheet()` empties the sheet at once; what slides away is a copy. For anything private, call `sheetGone()` right after it.
-- `test/motion.py` checks all of this. The full audit is `docs/research/round2-upgrade-ideas.md`.
+- `test/motion.py` checks all of this. `test/worst.py` puts very long names, huge sums, nothing at all and five things at once on every screen;
+  add a new screen to its `SCREENS`. `fitText()` shrinks numbers and page titles until they fit (`FIT` in `delight3.js`). The full audit is `docs/research/round2-upgrade-ideas.md`.
 
 ## House rules for changes
 

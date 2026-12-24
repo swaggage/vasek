@@ -715,6 +715,8 @@ function rowHTML(o, opt = {}) {
 }
 
 /* ---------- Today / day view ---------- */
+// More things at once than fit side by side: the last column says "+2 more" and opens the day as a list
+const COLMAX = () => isWide() ? 4 : 3;
 function layout(L) {
   L.sort((a, b) => a.s - b.s || b.ve - a.ve);
   let group = [], end = -1;
@@ -722,12 +724,18 @@ function layout(L) {
     const cols = [];
     for (const x of group) { let k = cols.findIndex(e => e <= x.s); if (k < 0) { k = cols.length; cols.push(0); } cols[k] = x.ve; x.col = k; }
     group.forEach(x => { x.ncol = cols.length; });
+    if (cols.length > COLMAX()) {
+      const keep = COLMAX() - 1, over = group.filter(x => x.col >= keep), n = COLMAX();
+      group.forEach(x => { x.ncol = n; if (x.col >= keep) x.over = true; });
+      over[0].more = { n: over.length, s: Math.min(...over.map(x => x.s)), e: Math.max(...over.map(x => x.ve)), t: over.map(x => x.o.t.title) };
+    }
     group = [];
   };
   for (const x of L) { if (group.length && x.s >= end) flush(); group.push(x); end = Math.max(end, x.ve); }
   if (group.length) flush();
   return L;
 }
+const JCAL = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.500" rx="3.500"/><path d="M3.5 9.500h17M8 3v3.500M16 3v3.500"/><text x="12" y="17.600">${n}</text></svg>`;
 const isWide = () => !!(window.matchMedia && matchMedia('(min-width: 900px)').matches);
 function dayRange(d, timed) {
   let a = V.toMin(S.settings.dayStart || '07:00'), b = V.toMin(S.settings.dayEnd || '23:00');
@@ -758,6 +766,10 @@ function nowNext(d, timed) {
   if (!isWide()) h += dueSoon().slice(0, 4).map(dueTile).join('') + lifeTiles();
   return `<div class="nn">${h}</div>`;
 }
+function moreBlk(x) {
+  const m = x.more, l = T2('+' + m.n + ' more', '+ ещё ' + m.n);
+  return `<button class="blk more cols" data-act="daylist" style="top:${Y(m.s)}px;height:${Math.max(MINH, (m.e - m.s) * TL.ppm - 3)}px;--c:${x.ncol - 1};--n:${x.ncol}" aria-label="${esc(l + ': ' + m.t.join(', '))}"><b>${l}</b></button>`;
+}
 function dayHTML() {
   const d = S.day, td = todayStr(), items = itemsOn(d);
   const timed0 = items.filter(o => o.start).map(o => { const s = V.toMin(o.start), e = Math.min(1440, s + (o.dur || 30)); return { o, s, e }; }).concat(extTimed(d));
@@ -772,6 +784,8 @@ function dayHTML() {
   for (let m = TL.a; m <= TL.b; m += 60) h += `<div class="hr${(m / 60) % every || near(m) ? ' nol' : ''}${m === TL.b ? ' end' : ''}" style="top:${Y(m)}px"><span>${V.pad(m / 60 % 24)}:00</span></div>`;
   for (const [a, b] of freeGaps(d, timed)) if ((b - a) * TL.ppm >= 26) h += `<div class="gap" style="top:${Y(a)}px;height:${(b - a) * TL.ppm}px"><span>Free · ${V.fmtDur(b - a)}</span></div>`;
   for (const x of timed) {
+    if (x.more) h += moreBlk(x);
+    if (x.over) continue;
     if (x.o.ext) { h += extBlk(x, d); continue; }
     const o = x.o, t = o.t, L = look(t), ht = Math.max(MINH, (x.e - x.s) * TL.ppm);
     const tm = o.start + (o.dur ? '–' + V.fromMin(x.e) : '');
@@ -779,7 +793,7 @@ function dayHTML() {
     const pop = S.pop === t.id + '|' + d ? ' pop' : '', sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
     const live = d === td && !o.done && x.s <= nm && x.e > nm, pct = live ? Math.round((nm - x.s) / Math.max(1, x.e - x.s) * 100) : 0;
     const steps = t.subtasks && t.subtasks.length ? ` · ${t.subtasks.filter(z => z.done).length}/${t.subtasks.length}` : '';
-    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
+    h += `<div class="blk${o.done ? ' done' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${x.ncol > 1 ? ' cols' : ''}${x.ncol > 2 ? ' c3' : ''}${sz}${pop}" data-id="${esc(t.id)}" data-date="${d}" data-drag="move" data-s="${x.s}" data-dur="${o.dur || ''}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(L.c)}${live ? ';--p:' + pct + '%' : ''}" title="${esc(t.title)} · ${tm}">` +
       `<span class="cap" data-act="edit" aria-hidden="true">${ico(L.icon)}</span>` +
       `<div class="bt" data-act="edit" role="button" tabindex="0"><span class="ti">${esc(t.title)}</span><span class="tm">${tm}${steps}${t.priority === 'high' ? ' · High' : ''}${t.deadline && !o.done ? ' · ' + esc(dueText(t.deadline)) : ''}</span></div>` +
       `<button class="tick" data-act="tick" aria-label="${o.done ? 'Mark not done' : 'Mark done'}"><i>${I.check}</i></button>` +
@@ -1211,7 +1225,7 @@ function focusViewHTML() {
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
   const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
-  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b>${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
+  h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b translate="no">${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
   h += `<div class="fstats"><div><b class="num">${s.n}</b><span>${s.n === 1 ? 'session' : 'sessions'} today</span></div><div><b class="num">${hm(s.mins)}</b><span>focused today</span></div><div><b class="num">${hm(s.week)}</b><span>this week</span></div></div>`;
   if (goal) h += `<div class="fgoal"><div class="fg-h"><span>Daily goal</span><b>${hm(s.mins)} of ${hm(goal)}${pct >= 100 ? ' ✓' : ''}</b></div><div class="fg-bar"><i style="transform:scaleX(${pct / 100})"></i></div></div>`;
@@ -1452,7 +1466,7 @@ function renderHeader() {
     h1 = w === cur ? 'This week' : w === V.addDays(cur, 7) ? 'Next week' : w === V.addDays(cur, -7) && w !== V.mondayOf(td) ? 'Last week' : 'Week of ' + V.ddmm(w);
     sub = V.ddmm(w) + ' – ' + V.ddmm(V.addDays(w, 6)); here = w === cur; jl = 'This week';
   } else if (S.view === 'focus') {
-    const st = focusStats(); h1 = 'Focus'; sub = st.n ? `${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today` : 'No sessions yet today'; here = true; jl = '';
+    const st = focusStats(); h1 = 'Focus'; sub = st.n ? T2(`${st.n} session${st.n > 1 ? 's' : ''} · ${hm(st.mins)} today`, `${st.n} ${ruN(st.n, 'сеанс', 'сеанса', 'сеансов')} · ${hm(st.mins)} сегодня`) : 'No sessions yet today'; here = true; jl = '';
   } else if (S.view === 'life') {
     const L = lifeHead(); h1 = L.h1; sub = L.sub; here = true; jl = '';
   } else if (S.view === 'home') {
@@ -1472,12 +1486,13 @@ function renderHeader() {
     const items = itemsOn(S.day), n = items.length, k = items.filter(o => o.done).length;
     if (n) {
       const C = 2 * Math.PI * 6.5;
-      pg.innerHTML = `<span class="pgi"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n} done</span>`;
+      pg.innerHTML = `<span class="pgi" title="${k} of ${n} done"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--s3)" stroke-width="3"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * k / n).toFixed(1)} ${C.toFixed(1)}"/></svg>${k}${isWide() ? ' of ' : '/'}${n}${isWide() ? ' done' : ''}</span>`;
     }
     const e = S.day === td && eta();
-    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : 'finish ~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
+    if (e) pg.innerHTML += `<span class="eta" title="Time left on today's tasks, and roughly when you'll finish">${I.clock}${isWide() ? hm(e.left) + ' left, finish around ' : '~'}${e.fin >= 1440 ? 'after midnight' : V.fromMin(e.fin)}</span>`;
   }
-  const j = $('#jump'); j.hidden = here; j.textContent = jl;
+  const j = $('#jump'), sm = !isWide(); j.hidden = here; j.classList.toggle('sq', sm); j.setAttribute('aria-label', jl || 'Today');
+  const jh = sm ? JCAL(+td.slice(8)) : esc(jl); if (j.dataset.k !== jh) { j.dataset.k = jh; j.innerHTML = jh; } // on the phone: a small calendar with today's date, so the title has room
   navSync(); const ct = curTab();
   document.querySelectorAll('[data-act=tab]').forEach(b => {
     if (b.dataset.v === ct) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -2385,7 +2400,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241430'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241443'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3857,13 +3872,13 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b>${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2>${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
-    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>Energy today: <b class="num">${P.today}</b> of 100. ${energyText(P.today)}</p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
+  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+    `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>${T2('Energy today:', 'Энергия сегодня:')} <b class="num">${P.today}</b> ${T2('of 100.', 'из 100.')} <span>${energyText(P.today)}</span></p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
     (P.next ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round(P.frac * 100)}%"></i></span><p class="muted">${P.need.toLocaleString('en-GB')} more energy until ${P.next}.</p>` : '<p class="muted">Fully grown. It keeps collecting energy with you.</p>') + '</div>';
@@ -5034,7 +5049,7 @@ function extTimed(d) { // as timeline blocks
 }
 function extBlk(x, d) {
   const e = x.o.ext, ht = Math.max(MINH, (x.e - x.s) * TL.ppm), sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
-  return `<div class="blk ext${e.own ? ' own' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
+  return `<div class="blk ext${e.own ? ' own' : ''}${x.ncol > 1 ? ' cols' : ''}${x.ncol > 2 ? ' c3' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
     `<div class="bt"><span class="ti">${esc(e.t)}</span><span class="tm">${V.fromMin(e.s)}–${V.fromMin(Math.min(1439, e.e))}${e.l ? ' · ' + esc(e.l) : ''}</span></div></div>`;
 }
 const extRow = e => `<button class="row xrow" data-act="ext-open" data-v="${esc(e.id)}" data-date="${e.d}" style="${tone(COLORS[e.c])}"><span class="xr-t num">${e.all ? 'All day' : V.fromMin(e.s)}</span><span class="rt"><span class="ti">${esc(e.t)}</span>${e.l ? `<span class="meta"><span>${esc(e.l)}</span></span>` : ''}</span></button>`;
@@ -6500,6 +6515,23 @@ List (or pinch in)|Список (или сведи пальцы)
 More colours|Больше цветов
 Pick any colour|Выбрать любой цвет
 =Any colour|Любой цвет
+=tasks today|задач на сегодня
+Nothing planned. Tap + to add a task.|Ничего не запланировано. Нажми +, чтобы добавить задачу.
+After a couple of weeks, patterns between your tasks, habits, focus, gym, sleep and spending show up here.|Через пару недель здесь появятся закономерности между задачами, привычками, фокусом, залом, сном и тратами.
+Nothing spent yet this month.|В этом месяце трат пока нет.
+Tell Dingus how much is in your account and when money next comes in (like your next student loan payment). It takes off your subscriptions and works out how much you can spend each day until then.|Укажи, сколько у тебя на счёте и когда придут следующие деньги (например, стипендия). Dingus вычтет подписки и посчитает, сколько можно тратить в день до этого.
+Nothing logged yet. Type something like|Пока ничего не записано. Напиши, например,
+in the box at the bottom, or tap Log spending.|в поле внизу или нажми «Записать трату».
+=£4.50 meal deal|£4.50 обед
+Tick a set when you finish it. Dingus fills in last time’s weights, starts a rest timer (3 minutes for big lifts, 60–90 seconds for small ones) and tells you when you beat your best.|Отмечай подход, когда закончишь. Dingus подставит веса с прошлого раза, запустит таймер отдыха (3 минуты для базовых упражнений, 60–90 секунд для небольших) и скажет, когда ты побьёшь рекорд.
+Ready when you are. Tick anything off to give it energy.|Готов, когда ты готов. Отметь что-нибудь, чтобы дать ему энергию.
+=Full of energy. Anything else today is a bonus.|Полон энергии. Всё остальное сегодня — бонус.
+=Getting stronger.|Набирается сил.
+=Warming up.|Разогревается.
+=Left to do|Осталось сделать
+=All wrapped up|Всё закончено
+Nothing left over from today.|С сегодняшнего дня ничего не осталось.
+Fades out gently at the end. Leave Dingus open and turn your screen off.|В конце мягко затихает. Оставь Dingus открытым и выключи экран.
 =Emoji|Эмодзи
 Type or paste any emoji|Введи или вставь любой эмодзи
 =Any emoji|Любой эмодзи
@@ -6708,6 +6740,7 @@ const RUP = [
   [/^(\d+)\/(\d+) this week · (\d+) weeks? in a row$/, (m, a, b, c) => a + '/' + b + ' на этой неделе · ' + c + ' ' + ruN(+c, 'неделя', 'недели', 'недель') + ' подряд'],
   [/^(.+) in a row · best (\d+)$/, '$1 подряд · рекорд $2'], [/^New habit$/, 'Новая привычка'],
   [/^Level (\d+) · (.+)$/, (m, a, b) => 'Уровень ' + a + ' · ' + ruT(b)], [/^Your companion · Level (\d+) · (.+)$/, (m, a, b) => 'Твой питомец · Уровень ' + a + ' · ' + ruT(b)],
+  [/^Nothing yet in (\d{4})\. Every task, habit, focus session or workout lights up its day here\.$/, 'В $1 году пока пусто. Каждая задача, привычка, сеанс фокуса или тренировка зажжёт здесь свой день.'],
   [/^Energy today: (\d+) of (\d+)$/, 'Энергия сегодня: $1 из $2'], [/^(\d+) energy so far$/, '$1 энергии пока'], [/^(\d+) more energy until (.+)$/, (m, a, b) => 'Ещё ' + a + ' энергии до стадии «' + ruT(b.replace(/\.$/, '')) + '».'],
   [/^Last done (.+)$/, 'Последний раз $1'], [/^Not done yet$/, 'Ещё не делали'], [/^(.+) · (Sun|Mon|Tue|Wed|Thu|Fri|Sat|Пн|Вт|Ср|Чт|Пт|Сб|Вс)(.*)$/, (m, a, b, c) => ruT(a) + ' · ' + b + c],
   [/^Aim: (.+)$/, (m, a) => 'Цель: ' + a.replace('plates each side', 'блины с каждой стороны').replace(/ kg/g, ' кг')], [/^Warm up first: (.+)$/, 'Сначала разминка: $1'],
@@ -7275,6 +7308,7 @@ function colIcoHTML(f) { // the Colour and Icon fields of the task form
 function delight3Act(act, b, v) {
   switch (act) {
     case 'daymode': dayMode(!S.dayList); break;
+    case 'daylist': dayMode(true); break;
     case 'f-colmore': if (F) { F.colMore = !F.colMore; renderSheet(); } break;
     case 'f-emomore': if (F) { F.emoMore = !F.emoMore; renderSheet(); if (F.emoMore) setTimeout(() => { const el = $('#f-emoji'); if (el && !isTouch) el.focus(); }, 60); } break;
     default: return extraAct(act, b, v);
@@ -7435,14 +7469,23 @@ document.addEventListener('pointercancel', petUp, true);
 document.addEventListener('click', e => { if (Date.now() < (S.petNoClick || 0) && e.target.closest && e.target.closest('.hpet')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- big words in small tiles ("Свободно", "£1,234.56"): shrink to fit instead of being cut off ---------- */
+// Text that must never be cut: big numbers and page titles get a little smaller until they fit
+const FIT = [['main .gl b, main .hst b, main .cdr > b, main .ht-n, main .mh-n, main .fstats b, main .gx-r .gpv, main .ivd em', 10], ['.ttl h1', 13]];
 function fitText() {
-  document.querySelectorAll('main .gl b, main .hst b, main .cdr > b').forEach(el => {
+  for (const [sel, least] of FIT) document.querySelectorAll(sel).forEach(el => {
     if (el.querySelector('.rd')) return; // a number still rolling: fit it next time
-    el.style.fontSize = '';
+    const w = el.clientWidth, k = el.textContent + '|' + w; if (el.dataset.fit === k) return; // nothing changed since last time
+    el.style.fontSize = ''; el.classList.remove('two'); if (!w) return;
     let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
-    while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 10) { fs -= 1; el.style.fontSize = fs + 'px'; }
+    const g = document.createRange(); g.selectNodeContents(el);
+    const over = () => { const a = g.getBoundingClientRect().width, b = el.getBoundingClientRect().width; return a > b + 0.05 ? b / a : 0; }; // to the fraction of a pixel, because that's when … appears
+    for (let r; (r = over()) && fs > least && n++ < 8;) { fs = Math.max(least, Math.min(fs - 0.5, fs * r * 0.99)); el.style.fontSize = fs.toFixed(2) + 'px'; }
+    if (least === 13 && over()) el.classList.add('two'); // a long title on a very small phone takes two lines
+    el.dataset.fit = el.textContent + '|' + el.clientWidth;
   });
 }
+window.addEventListener('resize', () => requestAnimationFrame(fitText));
+try { document.fonts.ready.then(() => { document.querySelectorAll('[data-fit]').forEach(e => { delete e.dataset.fit; }); fitText(); }); } catch (_) {} // the real letters may be wider
 
 /* =====================================================================================================
    Sheets (the panels that come up from the bottom): they slide away when closed, and can be pulled down.

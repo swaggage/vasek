@@ -37,7 +37,7 @@ function extTimed(d) { // as timeline blocks
 }
 function extBlk(x, d) {
   const e = x.o.ext, ht = Math.max(MINH, (x.e - x.s) * TL.ppm), sz = ht < 31 ? ' xs' : ht < 52 ? ' sm' : '';
-  return `<div class="blk ext${e.own ? ' own' : ''}${x.ncol > 1 ? ' cols' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
+  return `<div class="blk ext${e.own ? ' own' : ''}${x.ncol > 1 ? ' cols' : ''}${x.ncol > 2 ? ' c3' : ''}${sz}" style="top:${Y(x.s)}px;height:${ht}px;--c:${x.col};--n:${x.ncol};${tone(COLORS[e.c])}" data-act="ext-open" data-v="${esc(e.id)}" data-date="${d}" role="button" tabindex="0">` +
     `<div class="bt"><span class="ti">${esc(e.t)}</span><span class="tm">${V.fromMin(e.s)}–${V.fromMin(Math.min(1439, e.e))}${e.l ? ' · ' + esc(e.l) : ''}</span></div></div>`;
 }
 const extRow = e => `<button class="row xrow" data-act="ext-open" data-v="${esc(e.id)}" data-date="${e.d}" style="${tone(COLORS[e.c])}"><span class="xr-t num">${e.all ? 'All day' : V.fromMin(e.s)}</span><span class="rt"><span class="ti">${esc(e.t)}</span>${e.l ? `<span class="meta"><span>${esc(e.l)}</span></span>` : ''}</span></button>`;
