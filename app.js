@@ -1669,7 +1669,7 @@ function renderSheet() {
   sh.innerHTML = S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
-    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
+    : S.sheet === 'text' ? textHTML() : S.sheet === 'import' ? importHTML() : S.sheet === 'hedit' ? heditHTML() : S.sheet === 'wrev' ? wrHTML() : (lockSheet(S.sheet) ?? readySheet(S.sheet) ?? eveningSheet(S.sheet) ?? bodySheet(S.sheet) ?? remSheet(S.sheet) ?? stopSheet(S.sheet) ?? sleepSheet(S.sheet) ?? plusSheet(S.sheet) ?? lifeSheet(S.sheet));
   sh.scrollTop = top;
 }
 const xBtn = '<button class="ib" data-act="close" aria-label="Close">' + I.x + '</button>';
@@ -2141,7 +2141,7 @@ document.addEventListener('click', e => {
       break;
     case 'rv-pick': reviewApply(id, 'date', b.dataset.d); break;
     case 'rv-done': toggleDone(id, null); renderSheet(); break;
-    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
+    default: if (!lockAct(act, v) && !billAct(act, v) && !stAct(act, v) && !readyAct(act, v) && !eveningAct(act, b) && !nightSkyAct(act, b) && !bodyAct(act, v) && !riverAct(act, v) && !remAct(act, b) && !stopAct(act, b) && !homeAct(act, b) && !sleepAct(act, b) && !plusAct(act, b)) lifeAct(act, b, e);
   }
 });
 document.addEventListener('keydown', e => {
@@ -2171,7 +2171,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (lockChange(e) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
+  if (lockChange(e) || eveningChange(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
   if (t.id === 'imp-file') { const fl = t.files && t.files[0]; if (fl) { const rd = new FileReader(); rd.onload = () => readBackup(String(rd.result || '')); rd.readAsText(fl); } t.value = ''; return; }
@@ -2400,7 +2400,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612241443'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612241454'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want) return;
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3225,7 +3225,7 @@ function wviewHTML() {
    SLEEP
    ===================================================================================================== */
 const SLP = () => Object.assign({ wake: '07:30', need: 480, sound: 'rain', vol: 0.3, timer: 45, caf: '14:00' }, S.settings.sleep || {});
-function sleepTimes(s = SLP()) { const w = V.toMin(s.wake), lo = (w - s.need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need: s.need }; }
+function sleepTimes(s = SLP()) { const w = V.toMin(s.wake), p = payNow(), need = s.need + (p ? p.m : 0), lo = (w - need + 1440) % 1440; return { w, lo, wd: (lo - 60 + 1440) % 1440, need }; } // a few minutes earlier while paying back sleep (evening.js)
 function windState() {
   const n = nowMin(), { lo, wd } = sleepTimes(), within = (a, b) => a <= b ? n >= a && n < b : n >= a || n < b;
   return within(wd, lo) ? 'wind' : within(lo, (lo + 240) % 1440) ? 'bed' : 'day';
@@ -4009,7 +4009,7 @@ function homeCard(k) {
   switch (k) {
     case 'arc': return arcCard();
     case 'ready': return readyCard();
-    case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() : ''; }
+    case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() + eveningCard() : ''; }
     case 'glance': return glanceHTML();
     case 'pet': return petCard();
     case 'today': return todayCard();
@@ -10536,6 +10536,201 @@ function readyAct(act, k) {
 }
 
 /* =====================================================================================================
+   THE EVENING CHECK: one card that looks at tomorrow, with up to three suggestions
+     1. an alarm early enough for tomorrow's first thing (getting ready + travel worked back from its start)
+     2. when to leave, from a travel time you set once for a place (or for a whole calendar, such as the uni timetable)
+     3. an earlier lights out for a few nights, when the last 7 nights left you short of sleep
+   Nothing changes until you tap yes, and a no is remembered. It shows on Home with "Close the day" and on the Sleep page from 18:00.
+   Data: settings.trips { prep, m: { 'p:place' | 'c:calendar' | 't:title': minutes } }, sleep.pay { d, n, m } (first evening, how many
+   nights, minutes earlier), me.days[day].ev { al, pay: -1 } for a no, me.days[day].lv { n, s, t } for a reminder to leave.
+   ===================================================================================================== */
+const evTonight = () => nowMin() < 240 ? V.addDays(todayStr(), -1) : todayStr(); // after midnight it's still last evening
+const TRIPS = () => Object.assign({ prep: 45, m: {} }, S.settings.trips || {});
+const tripName = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
+const ONLINE = /\b(online|zoom|teams|webinar|remote)\b|https?:|онлайн|дистанц/i;
+const tripKey = f => f.l ? 'p:' + tripName(f.l) : 't:' + tripName(f.n);
+function tripFor(f) { // minutes, 0 when there's nowhere to go, null when Dingus doesn't know yet
+  if (ONLINE.test(f.l + ' ' + f.n)) return 0;
+  const M = TRIPS().m, v = M[tripKey(f)] ?? (f.cal ? M['c:' + f.cal] : null) ?? null;
+  return v == null && f.task ? 0 : v; // a task has no place, so it's never asked about
+}
+function evFirst(d) { // the first thing at a set time on that day
+  const from = d === todayStr() ? nowMin() : 180, L = [];
+  for (const e of extOn(d)) if (!e.all && e.s > from) L.push({ s: e.s, n: e.t, l: e.l || '', cal: e.own ? '' : e.cal, cn: e.cn });
+  for (const o of itemsOn(d)) if (o.start && !o.done && V.toMin(o.start) > from) L.push({ s: V.toMin(o.start), n: o.t.title, l: '', cal: '', task: true });
+  return L.sort((a, b) => a.s - b.s || (a.task ? 1 : 0) - (b.task ? 1 : 0))[0] || null;
+}
+function evAlarm(d) { // the first alarm that rings that morning
+  return alarmList().filter(a => a.on && a.skip !== d && ((a.days || []).length ? a.days.includes(V.weekday(d)) : nextRing(a) && V.ymd(new Date(nextRing(a))) === d) && V.toMin(a.t) >= 180)[0] || null;
+}
+function evPlan() {
+  const d = V.addDays(evTonight(), 1), f = evFirst(d); if (!f) return { d };
+  const prep = TRIPS().prep, trip = tripFor(f), leave = f.s - (trip || 0), up = Math.floor((leave - prep) / 5) * 5, al = evAlarm(d), at = al ? V.toMin(al.t) : null, w = V.toMin(SLP().wake);
+  let set = null; // the alarm it would set
+  if (up >= 180 && !(d === todayStr() && up <= nowMin())) { if (al) { if (at > up + 4) set = up; } else if (f.s <= 14 * 60) set = Math.min(up, w); }
+  return { d, f, prep, trip, leave, up, al, at, set };
+}
+
+/* ---------- paying back sleep: a few minutes earlier for a few nights ---------- */
+function payNow() { // { m, i, n } tonight, or null
+  const P = S.sleep && S.sleep.pay; if (!P || !P.d || !P.m) return null;
+  const i = dayDiff(P.d, nowMin() < 720 ? V.addDays(todayStr(), -1) : todayStr()); return i >= 0 && i < P.n ? { m: P.m, i: i + 1, n: P.n } : null;
+}
+function payOffer() {
+  if (payNow() || !areaOn('sleep')) return null;
+  const e = evTonight(); for (let i = 0; i < 7; i++) if ((meDay(V.addDays(e, -i)).ev || {}).pay) return null; // a no lasts a week
+  const mo = sleepMore(sleepStats(14)); if (!mo || mo.debt == null || mo.debt < 60) return null;
+  const m = mo.debt <= 140 ? 20 : 30, n = Math.max(3, Math.min(10, Math.ceil(mo.debt / m))); return { debt: Math.round(mo.debt / 5) * 5, m, n, back: m * n, nights: mo.n7 };
+}
+
+/* ---------- the card ---------- */
+const PAW = '<svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="10.800" rx="3.400" ry="2.800"/><circle cx="3.600" cy="7.200" r="1.500"/><circle cx="6.300" cy="4.300" r="1.600"/><circle cx="9.700" cy="4.300" r="1.600"/><circle cx="12.400" cy="7.200" r="1.500"/></svg>';
+function evStrip(P) { // the morning as a path: alarm, getting ready, the walk in paw prints, the start
+  const { f, trip, leave, at } = P, go = trip > 0, a = at != null && at < leave ? at : null, seg = [];
+  if (a != null) seg.push(['al', V.fromMin(a), T2('alarm', 'будильник'), leave - a]);
+  if (go) seg.push(['go', V.fromMin(leave), T2('leave', 'выход'), trip]);
+  return `<div class="evp" aria-hidden="true">${seg.map(([k, t, l, m]) => `<div class="evs ${k}" style="flex-grow:${Math.max(20, Math.min(120, m))}"><b class="num">${t}</b><i>${k === 'go' ? PAW.repeat(Math.max(2, Math.min(6, Math.round(m / 8)))) : ''}</i><small>${l}</small></div>`).join('')}<div class="evs st"><b class="num">${V.fromMin(f.s)}</b><i></i><small>${T2('start', 'начало')}</small></div></div>`;
+}
+function evRows() {
+  const P = evPlan(), { d, f } = P, no = (meDay(evTonight()).ev) || {}, out = [], btn = (act, l, v) => `<button class="btn" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${l}</button>`;
+  if (f && P.set != null && !no.al) {
+    const t = V.fromMin(P.set), lo = V.fromMin((P.set - SLP().need + 1440) % 1440), pre = Math.min(P.prep, P.leave - P.set);
+    out.push(hrow(hico('alarm'), P.al ? T2(`Alarm at ${t} instead of ${P.al.t}`, `Будильник на ${t} вместо ${P.al.t}`) : T2(`No alarm yet. Set one for ${t}?`, `Будильника пока нет. Поставить на ${t}?`),
+      (P.trip ? T2(`${hm(pre)} to get ready and ${hm(P.trip)} to get there. `, `${hm(pre)} на сборы и ${hm(P.trip)} на дорогу. `) : T2(`${hm(P.leave - P.set)} before it starts. `, `${hm(P.leave - P.set)} до начала. `)) + T2(`Lights out by ${lo} still gives you ${hm(SLP().need)}.`, `Отбой до ${lo}, и выйдет ${hm(SLP().need)} сна.`),
+      `<div class="row2">${btn('ev-al', T2('Set ', 'Поставить ') + t)}${btn('ev-no', T2('Leave it', 'Не менять'), 'al')}</div>`));
+  }
+  if (f && P.trip == null) out.push(hrow(lico('bus'), T2('How long does it take to get there?', 'Сколько туда добираться?'), T2('Set it once and Dingus works out when to leave.', 'Укажи один раз, и Dingus посчитает, когда выходить.'), `<div class="row2">${btn('ev-trip', T2('Set travel time', 'Указать время в пути'))}</div>`));
+  else if (f && P.trip > 0) {
+    const on = lvOn(d, f), t = V.fromMin(P.leave);
+    out.push(hrow(on ? CHECK : lico('bus'), T2('Leave by ', 'Выйти до ') + t, on ? T2(`Your phone reminds you 10 minutes before, at ${V.fromMin(P.leave - 10)}.`, `Телефон напомнит за 10 минут, в ${V.fromMin(P.leave - 10)}.`) : T2(`${hm(P.trip)} on the way.`, `${hm(P.trip)} в пути.`),
+      `<div class="row2">${on ? btn('ev-lvoff', T2('Don’t remind me', 'Не напоминать')) : btn('ev-lv', T2('Remind me to leave', 'Напомнить о выходе'))}${btn('ev-trip', T2('Travel time', 'Время в пути'))}</div>`));
+  }
+  const pn = payNow(), po = pn ? null : payOffer();
+  if (pn) out.push(hrow(I.moon, T2(`Night ${pn.i} of ${pn.n}: lights out ${V.fromMin(sleepTimes().lo)}`, `Ночь ${pn.i} из ${pn.n}: отбой в ${V.fromMin(sleepTimes().lo)}`), T2(`${pn.m} minutes earlier than usual, to catch up on sleep.`, `На ${pn.m} минут раньше обычного, чтобы отоспаться.`), `<button class="lnk hlnk" data-act="ev-paystop">${T2('Back to my usual time', 'Вернуть обычное время')}</button>`));
+  else if (po) out.push(hrow(I.moon, T2(`${po.m} minutes earlier for ${po.n} nights`, `На ${po.m} минут раньше, ${po.n} ${ruN(po.n, 'ночь', 'ночи', 'ночей')} подряд`),
+    T2(`You’re ${hm(po.debt)} short over the last ${plural(po.nights, 'night')}. ${po.back >= po.debt ? 'This pays it back' : 'This pays back ' + hm(po.back)} without a lie-in. Tonight that’s lights out at ${V.fromMin((sleepTimes().lo - po.m + 1440) % 1440)}.`,
+      `За последние ${po.nights} ${ruN(po.nights, 'ночь', 'ночи', 'ночей')} не хватило ${hm(po.debt)} сна. ${po.back >= po.debt ? 'Так получится всё вернуть' : 'Так получится вернуть ' + hm(po.back)}, и не нужно спать до обеда. Сегодня отбой в ${V.fromMin((sleepTimes().lo - po.m + 1440) % 1440)}.`),
+    `<div class="row2">${btn('ev-pay', T2('Do that', 'Давай так'))}${btn('ev-no', T2('No, thanks', 'Не надо'), 'pay')}</div>`));
+  return { P, rows: out };
+}
+function evHours() { const n = nowMin(); return n >= 18 * 60 || n < 240; }
+function eveningCard(cls = 'hc') {
+  if (!areaOn('sleep') || !S.sleepLoaded || !evHours()) return '';
+  const { P, rows } = evRows(), f = P.f; if (!f && !rows.length) return '';
+  return `<section class="${cls} evc" style="${tone(COLORS.lav)}"><h2>${P.d === todayStr() ? T2('This morning', 'Сегодня утром') : T2('Tomorrow morning', 'Завтра утром')}</h2>` +
+    (f ? `<p class="evc-f"><b translate="no">${esc(f.n)}</b>${f.l ? `<span translate="no">${esc(f.l)}</span>` : ''}</p>${evStrip(P)}` : `<p class="evc-f"><span>${T2('Nothing at a set time.', 'Ничего по времени.')}</span></p>`) +
+    (rows.length ? `<div class="hm-l">${rows.join('')}</div>` : `<p class="note-s">${P.al ? T2('Your alarm leaves plenty of time.', 'По будильнику времени хватает.') : T2('Nothing to change.', 'Менять ничего не нужно.')}</p>`) + '</section>';
+}
+
+/* ---------- a reminder to leave, sent by the phone ---------- */
+const lvOn = (d, f) => { const L = meDay(d).lv; return !!(L && L.n === f.n && L.s === f.s); };
+function leaveRems(now) { // only while the thing is still there at the same time
+  const out = [];
+  for (const d of [todayStr(), V.addDays(todayStr(), 1)]) {
+    const L = meDay(d).lv; if (!L || !L.n) continue;
+    if (!extOn(d).some(e => e.t === L.n && e.s === L.s) && !itemsOn(d).some(o => !o.done && o.t.title === L.n && o.start && V.toMin(o.start) === L.s)) continue;
+    const at = atMin(d, L.t - 10); if (at > now) out.push({ id: 'lv' + d, at, title: T2('Leave in 10 minutes', 'Выходить через 10 минут'), text: T2(`By ${V.fromMin(L.t)}, for ${L.n} at ${V.fromMin(L.s)}`, `До ${V.fromMin(L.t)}, ${L.n} в ${V.fromMin(L.s)}`), kind: 'task', timed: true });
+  }
+  return out;
+}
+
+/* ---------- travel time ---------- */
+function openTrip() {
+  const { f, trip, d } = evPlan(); if (!f) return;
+  const M = TRIPS().m; S.trip = { f, d, was: trip, t: trip || 20, prep: TRIPS().prep, all: f.cal ? M[tripKey(f)] == null : false }; openSheet('trip');
+}
+function tripHTML() {
+  const T = S.trip; if (!T) return ''; const { f } = T;
+  const pick = (k, v, L) => `<div class="tsteps"><button class="ib" data-act="trip-step" data-k="${k}" data-v="-5" aria-label="${T2('5 minutes less', 'На 5 минут меньше')}"${v <= 0 ? ' disabled' : ''}>−</button><b class="num" aria-live="polite">${hm(v)}</b><button class="ib" data-act="trip-step" data-k="${k}" data-v="5" aria-label="${T2('5 minutes more', 'На 5 минут больше')}">+</button></div>` +
+    `<div class="tpick">${L.map(m => `<button class="pill" data-act="trip-set" data-k="${k}" data-v="${m}" aria-pressed="${m === v}">${hm(m)}</button>`).join('')}</div>`;
+  return `<div class="sh-h"><h2 id="shTitle">${T2('Travel time', 'Время в пути')}</h2>${xBtn}</div><p class="sub"><span translate="no">${esc(f.l || f.n)}</span></p>` +
+    `<div class="fld"><span class="lb">${T2('Getting there, door to door', 'Дорога от двери до двери')}</span>${pick('t', T.t, [10, 20, 30, 45, 60])}</div>` +
+    `<div class="fld"><span class="lb">${T2('Getting ready, from the alarm', 'Сборы после будильника')}</span>${pick('prep', T.prep, [20, 30, 45, 60, 90])}</div>` +
+    (f.cal ? `<label class="tog"><input type="checkbox" id="trip-all"${T.all ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${T2('Use it for the whole calendar', 'Для всего календаря')}</b><small><span translate="no">${esc(f.cn)}</span></small></span></label>` : '') +
+    `<p class="tsum">${T2(`Up at ${V.fromMin(Math.max(0, f.s - T.t - T.prep))}, leave by ${V.fromMin(Math.max(0, f.s - T.t))}, start at ${V.fromMin(f.s)}.`, `Подъём в ${V.fromMin(Math.max(0, f.s - T.t - T.prep))}, выход до ${V.fromMin(Math.max(0, f.s - T.t))}, начало в ${V.fromMin(f.s)}.`)}</p>` +
+    `<div class="sh-f"><button class="btn" data-act="close">${T2('Cancel', 'Отмена')}</button><span class="sp"></span><button class="btn pri" data-act="trip-save">${T2('Save', 'Сохранить')}</button></div>`;
+}
+const eveningSheet = k => k === 'trip' ? tripHTML() : undefined;
+function eveningAct(act, b) {
+  const v = b.dataset.v, e = evTonight(), P = /^ev-/.test(act) ? evPlan() : null, redo = () => { XPC = null; remindSync(); render(); };
+  switch (act) {
+    case 'ev-no': saveMe({ days: { [e]: { ev: { [v]: -1 } } } }); render(); toast(T2('Nothing changes', 'Всё остаётся как есть'), () => { saveMe({ days: { [e]: { ev: { [v]: null } } } }); render(); }); break;
+    case 'ev-al': {
+      if (P.set == null) { render(); break; }
+      const t = V.fromMin(P.set), a = P.al; let undo;
+      if (a && !(a.days || []).length) { const old = clone(S.sleep.alarms[a.id]); saveAlarm(Object.assign({}, a, { t }), true); undo = () => saveSleep({ alarms: { [a.id]: old } }); }
+      else { // a repeating alarm keeps its time: this one ring is skipped and a one-off takes its place
+        if (a) saveSleep({ alarms: { [a.id]: { skip: P.d } } });
+        const id = saveAlarm(Object.assign({}, a ? clone(a) : clone(blankAlarm()), { id: null, t, days: [], skip: null, on: true, at: Date.now(), label: a ? a.label || '' : '' }), true);
+        undo = () => saveSleep({ alarms: Object.assign({ [id]: null }, a ? { [a.id]: { skip: a.skip || null } } : {}) });
+      }
+      render(); toast(a ? T2(`Alarm at ${t} tomorrow. ${a.t} is back after that.`, `Завтра будильник в ${t}, потом снова ${a.t}.`) : T2('Alarm set for ' + t, 'Будильник на ' + t), () => { undo(); render(); }); break;
+    }
+    case 'ev-lv': saveMe({ days: { [P.d]: { lv: { n: P.f.n, s: P.f.s, t: P.leave } } } }); redo(); toast(T2('Your phone will remind you at ', 'Телефон напомнит в ') + V.fromMin(P.leave - 10), () => { saveMe({ days: { [P.d]: { lv: null } } }); redo(); }); break;
+    case 'ev-lvoff': saveMe({ days: { [P.d]: { lv: null } } }); redo(); break;
+    case 'ev-pay': { const o = payOffer(); if (!o) { render(); break; } saveSleep({ pay: { d: e, n: o.n, m: o.m } }); redo(); toast(T2('Tonight: lights out at ', 'Сегодня отбой в ') + V.fromMin(sleepTimes().lo), () => { saveSleep({ pay: null }); redo(); }); break; }
+    case 'ev-paystop': { const old = clone(S.sleep.pay); saveSleep({ pay: null }); saveMe({ days: { [e]: { ev: { pay: -1 } } } }); redo(); toast(T2('Back to lights out at ', 'Снова отбой в ') + V.fromMin(sleepTimes().lo), () => { saveSleep({ pay: old }); saveMe({ days: { [e]: { ev: { pay: null } } } }); redo(); }); break; }
+    case 'ev-trip': openTrip(); break;
+    case 'trip-step': S.trip[b.dataset.k] = Math.max(0, Math.min(240, S.trip[b.dataset.k] + +v)); renderSheet(); break;
+    case 'trip-set': S.trip[b.dataset.k] = +v; renderSheet(); break;
+    case 'trip-save': {
+      const T = S.trip, M = Object.assign({}, TRIPS().m), k = tripKey(T.f), old = S.settings.trips || null;
+      if (T.all) { delete M[k]; M['c:' + T.f.cal] = T.t; } else M[k] = T.t;
+      S.settings.trips = { prep: T.prep, m: M }; saveSettings();
+      if (lvOn(T.d, T.f)) saveMe({ days: { [T.d]: { lv: { t: T.f.s - T.t } } } });
+      S.trip = null; closeSheet(); redo(); toast(T2('Travel time saved', 'Время в пути сохранено'), () => { S.settings.trips = old; saveSettings(); redo(); }); break;
+    }
+    default: return false;
+  }
+  return true;
+}
+function eveningChange(t) { if (t.id === 'trip-all' && S.trip) { S.trip.all = t.checked; return true; } return false; }
+
+/* =====================================================================================================
+   THE NIGHT SKY: every night of the last four weeks is a star
+     height = when you went to bed (later is lower), size = hours asleep, colour = the next morning's readiness
+   A steady routine makes a neat line along the dotted one, which is your usual lights out. Worked out from the sleep log each
+   time and never saved. The lion and the cat watch from the hill. Tap anywhere to pick the nearest night.
+   ===================================================================================================== */
+const NSN = 28, NSW = 340, NSH = 200, NSC = { hi: '#FFD978', mid: '#C9B4FF', low: '#5DB9F0', none: '#E9ECFF' };
+const bedMin = n => { const d = new Date(n.bed), m = d.getHours() * 60 + d.getMinutes(); return m < 720 ? m + 1440 : m; };
+function skyNights() {
+  const td = todayStr(), from = V.addDays(td, 1 - NSN);
+  return nightList().filter(n => n.d >= from && n.d <= td && nightCalc(n)).reverse().map(n => { const c = nightCalc(n), r = readyFor(n.d); return { d: n.d, i: dayDiff(from, n.d), b: bedMin(n), bed: n.bed, tst: c.tst, r }; });
+}
+const nsStar = (x, y, r, c) => `<path d="M${x} ${(y - r).toFixed(1)}Q${x} ${y} ${(x + r).toFixed(1)} ${y}Q${x} ${y} ${x} ${(y + r).toFixed(1)}Q${x} ${y} ${(x - r).toFixed(1)} ${y}Q${x} ${y} ${x} ${(y - r).toFixed(1)}Z" fill="${c}"/><circle cx="${x}" cy="${y}" r="${(r * .36).toFixed(1)}" fill="${c}"/>`;
+const NSHILL = '<path d="M0 200V184Q70 164 150 180T340 170V200Z" fill="#0B0E2A"/>' + // the hill, then the lion and the cat from behind, looking up
+  '<g fill="#0B0E2A"><path d="M247 178q0-20 11-20t11 20z"/><circle cx="258" cy="154" r="9.500"/><circle cx="251" cy="146.500" r="3"/><circle cx="265" cy="146.500" r="3"/><path d="M247 176q-13 2-13-8" fill="none" stroke="#0B0E2A" stroke-width="2.600" stroke-linecap="round"/><circle cx="234" cy="167" r="3.200"/>' +
+  '<path d="M278 177q0-15 8-15t8 15z"/><circle cx="286" cy="159" r="6"/><path d="M280.500 157l.6-8 5 3.600zM291.500 157l-.6-8-5 3.600z"/><path d="M293 175q11 1 9-10" fill="none" stroke="#0B0E2A" stroke-width="2.400" stroke-linecap="round"/></g>' +
+  '<g fill="none" stroke="#F6B252" stroke-width="1" opacity=".55" stroke-linecap="round"><path d="M250 148.500a9.500 9.500 0 0 1 14-2.500"/><path d="M281.500 155a6 6 0 0 1 8-1.500" stroke="#C9B4FF"/></g>';
+function nightSkyCard() {
+  const L = skyNights(); if (L.length < 3) return '';
+  let goal = (V.toMin(SLP().wake) - SLP().need + 2880) % 1440; if (goal < 720) goal += 1440;
+  let lo = Math.min(goal, ...L.map(n => n.b)) - 25, hi = Math.max(goal, ...L.map(n => n.b)) + 25; const pad = Math.max(0, 200 - (hi - lo)) / 2; lo -= pad; hi += pad;
+  const X = i => +(46 + i * (NSW - 64) / (NSN - 1)).toFixed(1), Y = b => +(16 + (b - lo) / (hi - lo) * 126).toFixed(1), R = t => +(2.6 + 5 * clamp01((t - 240) / 300)).toFixed(1);
+  const step = hi - lo > 420 ? 120 : 60, hours = []; for (let h = Math.ceil(lo / step) * step; h <= hi; h += step) hours.push(h);
+  if (!L.some(n => n.d === S.nsd)) S.nsd = L[L.length - 1].d;
+  const k = L.findIndex(n => n.d === S.nsd), n = L[k], at = S.nsAt || (S.nsAt = Date.now()), grow = Date.now() - at < 1500, near = i => L.reduce((a, b) => Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a);
+  const S1 = L.map(x => x.b).sort((a, b) => a - b), med = S1[Math.floor(S1.length / 2)], close = L.filter(x => Math.abs(x.b - med) <= 30).length, cw = (NSW - 64) / (NSN - 1);
+  let link = ''; L.forEach((x, j) => { const p = L[j - 1]; if (p && x.i - p.i === 1) link += `M${X(p.i)} ${Y(p.b)}L${X(x.i)} ${Y(x.b)}`; });
+  const dust = Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 97 + 13) % 340}" cy="${(i * 53 + 7) % 160}" r="${i % 4 ? .5 : .8}"/>`).join('');
+  const say = T2(`${close} of ${L.length} bedtimes were within half an hour of ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`, `${close} из ${L.length} раз отбой был в пределах получаса от ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`);
+  return `<section class="card nsk"><h2 class="ch">${T2('Your night sky', 'Твоё ночное небо')}<span class="cn">${T2('Last 4 weeks', 'Последние 4 недели')}</span></h2>` +
+    `<div class="ns-w"><svg viewBox="0 0 ${NSW} ${NSH}" class="${grow ? 'nsg' : ''}" style="--rd:-${Date.now() - at}ms" role="img" aria-label="${esc(T2('Each star is a night. ', 'Каждая звезда — ночь. ') + say)}"><defs><linearGradient id="nsbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12163D"/><stop offset=".7" stop-color="#2C2A66"/><stop offset="1" stop-color="#5B4487"/></linearGradient><radialGradient id="nsgl"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>` +
+    `<rect width="${NSW}" height="${NSH}" fill="url(#nsbg)"/><g fill="#fff" opacity=".45">${dust}</g>${hours.map(h => `<path d="M42 ${Y(h)}H340" stroke="#fff" stroke-opacity=".09"/>`).join('')}<path d="M42 ${Y(goal)}H340" stroke="#fff" stroke-opacity=".6" stroke-width="1.200" stroke-dasharray=".1 5" stroke-linecap="round"/>${NSHILL}` +
+    `<path d="${link}" fill="none" stroke="#fff" stroke-opacity=".28"/><circle cx="${X(n.i)}" cy="${Y(n.b)}" r="13" fill="none" stroke="#fff" stroke-width="1.300"/>` +
+    L.map((x, j) => `<g class="nss" style="--i:${j}">${R(x.tst) > 6 ? `<circle cx="${X(x.i)}" cy="${Y(x.b)}" r="${(R(x.tst) * 1.7).toFixed(1)}" fill="url(#nsgl)"/>` : ''}${nsStar(X(x.i), Y(x.b), R(x.tst), NSC[x.r ? x.r.band : 'none'])}</g>`).join('') +
+    `<g class="nsh">${Array.from({ length: NSN }, (_, i) => `<rect x="${(X(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${NSH}" fill="transparent" data-act="ns-pick" data-v="${near(i).d}"/>`).join('')}</g></svg>` +
+    hours.map(h => `<span class="ns-h num" style="top:${(Y(h) / NSH * 100).toFixed(1)}%">${V.fromMin(h % 1440)}</span>`).join('') + '</div>' +
+    `<div class="ns-d"><button class="ib" data-act="ns-pick" data-v="${k ? L[k - 1].d : ''}" aria-label="${T2('Night before', 'Предыдущая ночь')}"${k ? '' : ' disabled'}>${I.left}</button>` +
+    `<button class="ns-n" data-act="ck-open" data-v="${n.d}"><b>${esc(V.DAY_SHORT[V.weekday(n.d)])} ${esc(V.ddmm(n.d))}</b><small>${T2(`Bed ${hhmm(n.bed)}, ${hm(n.tst)} asleep`, `Отбой ${hhmm(n.bed)}, сон ${hm(n.tst)}`)}</small><small>${n.r ? T2('Readiness ' + n.r.score + ' of 100', 'Готовность ' + n.r.score + ' из 100') : T2('No readiness that morning', 'Без оценки готовности')}</small></button>` +
+    `<button class="ib" data-act="ns-pick" data-v="${k < L.length - 1 ? L[k + 1].d : ''}" aria-label="${T2('Night after', 'Следующая ночь')}"${k < L.length - 1 ? '' : ' disabled'}>${I.chev}</button></div>` +
+    `<p class="ns-s">${say}</p><ul class="ns-k">${[['hi', T2('Ready for a big day', 'День для больших дел')], ['mid', T2('An ordinary day', 'Обычный день')], ['low', T2('Go gently', 'Поспокойнее')]].map(([c, l]) => `<li><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="5" fill="#1B1D4B"/>${nsStar(8, 8, 6, NSC[c])}</svg>${l}</li>`).join('')}</ul>` +
+    `<p class="note-s">${T2('Higher is an earlier night, bigger is more sleep, and the colour is how ready you were the next morning. The dotted line is your usual lights out.', 'Чем выше, тем раньше отбой. Чем крупнее, тем дольше сон. Цвет — готовность на следующее утро. Пунктир — твой обычный отбой.')}</p></section>`;
+}
+function nightSkyAct(act, b) { if (act !== 'ns-pick') return false; if (b.dataset.v) { S.nsd = b.dataset.v; const c = $('.nsk'); if (c) c.outerHTML = nightSkyCard(); } return true; }
+
+/* =====================================================================================================
    THE RECOVERY MAP: which muscles are ready, on the lion
    Worked out from saved workouts each time, never stored. Each set counts 1 for the muscles an exercise is for and a half
    for the ones that help. A workout tires a muscle by 1 - e^(-sets / 4): 4 sets leave it 63% tired, 8 sets 86%. That wears
@@ -10732,7 +10927,7 @@ function sleepConnect(db, uid) {
   try { SL.doc = db.doc('data/users/' + uid + '/sleep'); } catch (_) { return; }
   SL.doc.onSnapshot(s => {
     const x = s.data() || {};
-    S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null };
+    S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null, pay: x.pay || null };
     if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
     S.sleepLoaded = true; XPC = null;
     alarmSync(); nativeEvents();
@@ -11085,7 +11280,7 @@ function tipsCard() {
 }
 function sleepHome() {
   if (NATIVE && Date.now() - (S.permAt || 0) > 30000) { S.permAt = Date.now(); refreshPerm(); }
-  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + readyCard('card') + alarmsCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
+  let h = '<div class="slcols"><div>' + permCard() + tonightCard() + eveningCard('card') + readyCard('card') + alarmsCard() + nightSkyCard() + diaryCard() + '</div><div>' + arcCard('card harc sl') + dayPlanCard() + toolsCard() + soundsCard() + tipsCard() + '</div></div>';
   if (S.night) h += nightHTML();
   return h;
 }
@@ -11125,7 +11320,7 @@ function remindSync() {
       if (areaOn('sleep') && s.remLights) { const at = atMin(d, t.lo); if (at > now) items.push({ id: 'lo' + d, at, title: 'Lights out', text: 'Time for bed. Tap to set your alarm and say good night.', kind: 'sleep' }); }
       if (areaOn('sleep') && s.remCaf) { const at = atMin(d, V.toMin(cafTime())); if (at > now) items.push({ id: 'cf' + d, at, title: 'Last coffee or tea for today', text: 'After ' + cafTime() + ', caffeine is still in you at lights out (' + V.fromMin(t.lo) + ').', kind: 'sleep' }); }
     }
-    items.push(...morningItems(now), ...billRems(now), ...habitRemItems(now));
+    items.push(...leaveRems(now), ...morningItems(now), ...billRems(now), ...habitRemItems(now));
     const mine = taskRems(now).concat(triageRems(now), S.remTest && S.remTest.at > now ? [S.remTest] : []);
     const open = []; // tasks and habits still to do today (and yesterday): a reminder snoozed for anything else is dropped
     for (const d of [V.addDays(todayStr(), -1), todayStr()]) {
