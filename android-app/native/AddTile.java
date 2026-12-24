@@ -1,14 +1,19 @@
 package com.vasek.app;
 
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
-/** A Quick Settings tile (swipe down twice, then the pencil to add it): one tap opens Dingus's + menu. */
+/** A Quick Settings tile (swipe down twice, then the pencil to add it): one tap opens Dingus's + menu.
+ * It's an "active" tile: Android only wakes it when it's added or tapped, not every time you swipe down. */
 public class AddTile extends TileService {
+    @Override
+    public void onTileAdded() { requestListeningState(this, new ComponentName(this, AddTile.class)); }
+
     @Override
     public void onStartListening() {
         Tile t = getQsTile();

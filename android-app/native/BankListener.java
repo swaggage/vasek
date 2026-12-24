@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  * Reads notifications from the banking and wallet apps below and no others. From a card payment ("£4.50 at Tesco") it
  * keeps the amount, the shop and the time, encrypted on the phone (BankStore), and asks "Log £4.50 at Tesco?". Nothing
  * goes into Dingus until the user taps Log it, which works straight from the notification.
+ * It's the app's only notification listener, so it also passes Outlook and Gmail to MailCapture when those are switched on.
  */
 public class BankListener extends NotificationListenerService {
     static final String PREFS = "vasek_bank";
@@ -95,10 +96,10 @@ public class BankListener extends NotificationListenerService {
 
     private static volatile BankListener self;
 
-    /** Card payments switched off in Dingus: let go of the phone's notifications, so Android needn't keep Dingus running for them. */
+    /** Card payments and email drafts both switched off in Dingus: let go of the phone's notifications, so Android needn't keep Dingus running for them. */
     static void apply(Context c, boolean on) {
         try {
-            if (on) { if (allowed(c)) requestRebind(new ComponentName(c, BankListener.class)); }
+            if (on || MailCapture.on(c)) { if (allowed(c)) requestRebind(new ComponentName(c, BankListener.class)); }
             else if (self != null) self.requestUnbind();
         } catch (Exception ignored) { }
     }
@@ -106,15 +107,23 @@ public class BankListener extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         self = this;
-        if (!on(getApplicationContext())) apply(getApplicationContext(), false);
+        if (!on(getApplicationContext())) apply(getApplicationContext(), false); // stays if email drafts need it
     }
 
     @Override
-    public void onListenerDisconnected() { self = null; }
+    public void onListenerDisconnected() {
+        self = null;
+        Context c = getApplicationContext();
+        if (on(c) || MailCapture.on(c)) apply(c, true); // Android let go of it while something is still switched on: ask to be connected again
+    }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         Context c = getApplicationContext();
+        if (sbn != null && MailCapture.on(c, sbn.getPackageName())) { // Outlook or Gmail, switched on for the draft inbox
+            try { MailCapture.take(c, sbn); } catch (Exception ignored) { }
+            return;
+        }
         try {
             if (sbn == null || !bank(c, sbn.getPackageName()) || !on(c)) return; // any other app: not even looked at
             Bundle ex = sbn.getNotification().extras;

@@ -66,7 +66,14 @@
                 <data android:scheme="vasek" />
             </intent-filter>
 
-            <!-- long-press the icon: Add, Log spending, Focus, New alarm -->
+            <!-- Share, then Dingus: text and links only, never files. Goes to the draft inbox (ShareIn.java) -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- long-press the icon: Add, Inbox, Weather, New alarm -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
@@ -80,6 +87,7 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
         </service>
 
         <activity
@@ -124,7 +132,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <service android:name=".BankListener" android:exported="true" android:label="Dingus: card payments"
+        <service android:name=".BankListener" android:exported="true" android:label="@string/listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
