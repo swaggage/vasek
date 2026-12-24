@@ -107,7 +107,7 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
     the calendar without a tap on Confirm.
   - Anything about codes, passwords, sign-in links or PINs is refused before it's saved. The list is `DENY` in `drafts-core.js`, with a copy in
     `MailRules.java` and another in the Gmail script. Change all three; `test/deny-vectors.json` is what all three are tested with.
-  - Drafts are left out of backups on purpose. The same goes for "Empty the inbox": it deletes them for good.
+  - Drafts are left out of backups on purpose. "Delete all drafts" really deletes them, with a few seconds to undo.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
   phone app with the step counter writes them.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.
