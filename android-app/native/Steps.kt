@@ -121,16 +121,16 @@ internal object Steps {
     }
 
     /** "Update while Dingus is closed": keeps the sign-in it needs, or throws it away. False if it couldn't be kept safely. */
-    fun closed(c: Context, me: StepsCloud.Account?): Boolean {
+    suspend fun closed(c: Context, me: StepsCloud.Account?): Boolean {
         val kept = me != null && StepsAccount.put(c, me)
-        if (!kept) StepsAccount.forget(c)
-        prefs(c).edit().putBoolean("closed", kept).apply { if (!kept) remove("sent").remove("sentAt") }.commit()
+        if (!kept) StepsAccount.forget(c) // straight away, even if something is being sent
+        one.withLock { prefs(c).edit().putBoolean("closed", kept).apply { if (!kept) remove("sent").remove("sentAt") }.commit() }
         return kept
     }
 
-    fun off(c: Context) {
+    suspend fun off(c: Context) {
         WorkManager.getInstance(c).cancelUniqueWork(WORK)
         StepsAccount.forget(c)
-        prefs(c).edit().clear().commit()
+        one.withLock { prefs(c).edit().clear().commit() } // after anything still running, or it would write the totals back
     }
 }
