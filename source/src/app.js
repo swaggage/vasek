@@ -1890,7 +1890,7 @@ document.addEventListener('click', e => {
     case 'focus-show': go('focus'); break;
     case 'fo-step': case 'fo-start': case 'fo-again': case 'fo-pause': case 'fo-resume': case 'fo-skip': case 'fo-stop': case 'fo-done': case 'fo-preset': case 'fo-unlink':
     case 'fo-mode': case 'fo-tag': case 'fo-plus': case 'fo-sound': case 'fo-zen': case 'fo-opts': focusAct(act, b); break;
-    case 'close': closeSheet(); break;
+    case 'close': shClose(); break;
     case 'newform': openForm(null); break;
     case 'qaedit': if (S.qa) openForm(Object.assign(fromParse(S.qa), { id: null }), true); break;
     case 'calnav': if (S.sheet === 'form') F.calYm = b.dataset.ym; else S.rvYm = b.dataset.ym; renderSheet(); break;
@@ -1929,7 +1929,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain' && t.value) clearQA(); else if (S.adding) closeAdd(); return; }
+  if (e.key === 'Escape') { if (S.sheet) shClose(); else if (t.id === 'qain' && t.value) qaShut(true); else if (S.adding) qaShut(); return; }
   if (lockKeyDown(e) || lifeKey(e)) return;
   if (e.key === 'Enter' && t.id === 'f-sub') { e.preventDefault(); addSub(); return; }
   if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }

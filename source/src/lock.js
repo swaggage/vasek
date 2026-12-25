@@ -17,7 +17,7 @@
    Every entry is sealed by itself (AES-256-GCM, tied to its place), so the phone and laptop adding things at once still
    merge. Readable entries that turn up later (an old tab, an old backup) are sealed as soon as a device with the key sees them.
    ===================================================================================================== */
-const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null };
+const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null, from: null, kept: false, asking: false, tries: 0 }; // from: what S.money was made from; kept: it's this device's own copy, not checked with the database yet
 VL.first = new Promise(r => { VL.go = r; });
 try { VL.pref = localStorage.getItem('vasek.mlock') || ''; } catch (_) {}
 const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo', 'buys'];
@@ -121,7 +121,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
   const q = ++VL.seq, x = VL.raw;
   const front = () => S.sheet === 'mlock' && S.lk && S.lk.step === 'home' && !S.lk.busy; if (raw && front()) setTimeout(() => { if (front()) renderSheet(); }, 0); // never while you're typing the code
   if (!vlOn() && !isSealed(x, VL.rawM)) { // the plain layout, as before
-    VL.mine.clear();
+    VL.mine.clear(); VL.from = x;
     S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {}, buys: x.buys || {} };
     if (VL.rawM) { const m = {}; for (const k in VL.rawM) m[k] = VL.rawM[k].tx || {}; S.mtx = m; S.mtxLoaded = true; }
     return vlShown();
@@ -131,7 +131,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
     if (vlOn() && !vlKey()) { S.money = null; S.mtx = {}; S.mtxLoaded = false; return vlShown(); }
     const seen = VL.seen, P = await vlRead(x, VL.rawM || {}, VL.KS); if (q !== VL.seq) return;
     if (seen.size > 20000) VL.seen = new Map();
-    VL.bad = P.bad; mineOver(P); S.money = P.money;
+    VL.bad = P.bad; mineOver(P); S.money = P.money; VL.from = x;
     if (VL.rawM) { S.mtx = P.months; S.mtxLoaded = true; }
     vlShown();
     if (VL.rawM && (P.old.size || !vlOn())) sweepSoon();

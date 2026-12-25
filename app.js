@@ -2250,7 +2250,7 @@ document.addEventListener('click', e => {
     case 'focus-show': go('focus'); break;
     case 'fo-step': case 'fo-start': case 'fo-again': case 'fo-pause': case 'fo-resume': case 'fo-skip': case 'fo-stop': case 'fo-done': case 'fo-preset': case 'fo-unlink':
     case 'fo-mode': case 'fo-tag': case 'fo-plus': case 'fo-sound': case 'fo-zen': case 'fo-opts': focusAct(act, b); break;
-    case 'close': closeSheet(); break;
+    case 'close': shClose(); break;
     case 'newform': openForm(null); break;
     case 'qaedit': if (S.qa) openForm(Object.assign(fromParse(S.qa), { id: null }), true); break;
     case 'calnav': if (S.sheet === 'form') F.calYm = b.dataset.ym; else S.rvYm = b.dataset.ym; renderSheet(); break;
@@ -2289,7 +2289,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (e.key === 'Escape') { if (S.sheet) closeSheet(); else if (t.id === 'qain' && t.value) clearQA(); else if (S.adding) closeAdd(); return; }
+  if (e.key === 'Escape') { if (S.sheet) shClose(); else if (t.id === 'qain' && t.value) qaShut(true); else if (S.adding) qaShut(); return; }
   if (lockKeyDown(e) || lifeKey(e)) return;
   if (e.key === 'Enter' && t.id === 'f-sub') { e.preventDefault(); addSub(); return; }
   if (e.key === 'Enter' && t.id === 'r-step') { e.preventDefault(); addStep(); return; }
@@ -2543,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612251104'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251132'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2653,7 +2653,7 @@ function lifeConnect(db, uid) {
   } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   VL.keys = keysLoad(); // Money may be encrypted: lock.js opens it and fills S.money and S.mtx
-  listen(LS.money, s => { if (!notHere(s)) vlTake(s.data() || {}, null); });
+  listen(LS.money, s => { VL.kept = !!(s.metadata && s.metadata.fromCache); if (!notHere(s)) vlTake(s.data() || {}, null); });
   listen(LS.months, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); });
   listen(LS.shop, s => { if (notHere(s)) return; const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); });
   listen(LS.gym, s => {
@@ -2799,12 +2799,13 @@ const counts = (t, b) => !b || t.d > b.d || (t.d === b.d && (t.at || 0) > (b.at 
 function balanceNow() {
   const b = M().bal; if (!b) return null;
   let p = b.p; for (const t of allTx()) if (counts(t, b)) p += t.k === 'in' ? t.p : -t.p;
+  for (const x of billsWaiting()) if (counts({ d: x.d, at: Date.now() }, b)) p -= x.s.p;
   return p;
 }
 function safe() {
   const m = M(); if (!m.bal) return null;
   const td = todayStr(), bal = balanceNow();
-  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0);
+  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0) + billsWaiting().reduce((a, x) => a + (x.d === td ? x.s.p : 0), 0);
   const pay = m.pay && m.pay.d > td ? m.pay.d : null;
   if (!pay) return { bal, today, pay: null, buys: 0 };
   const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0), buys = buysDue(pay); // planned buys (afford.js) come off as if they were bills
@@ -2831,9 +2832,25 @@ function subAlerts() {
   const td = todayStr();
   return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= Math.max(0, bWarn(x.s)));
 }
-// On each day: payments due today or missed while the app was closed go into spending; money due in arrives
+// On each day: payments due today or missed while the app was closed go into spending; money due in arrives.
+// The copy kept on this device can be days old, and your other device may have moved the payday or changed a bill since. So the database is
+// asked first, and nothing is written unless this device has exactly what's there. If it hasn't, the newer copy is on its way and brings us back here
 function moneyCatchUp() {
-  if (!S.money || !S.mtxLoaded || !LS.money) return;
+  if (!S.money || !S.mtxLoaded || !LS.money || VL.kept || VL.asking) return;
+  const td = todayStr(), pay = M().pay; if (!(pay && pay.d <= td && pay.p) && !subList().some(s => s.next <= td)) return;
+  if (!store.db || !store.db.atomic) return moneyArrive();
+  const from = VL.from, again = () => { VL.asking = false; if (VL.from !== from) moneyCatchUp(); };
+  VL.asking = true;
+  store.db.atomic(t => t.get('data/users/' + store.uid + '/money')).then(x => {
+    if (VL.from === from && canon(x || {}) === canon(from)) { VL.tries = 0; moneyArrive(); } again();
+  }).catch(() => { again(); if (VL.tries++ < 5) setTimeout(moneyCatchUp, 20000); }); // no connection after all
+}
+function billsWaiting() { // due by now but not in your spending yet: offline, or the database hasn't answered. They count straight away
+  const td = todayStr(), out = []; if (!S.mtxLoaded) return out;
+  for (const s of subList()) for (let d = s.next, k = 0; d <= td && k++ < 24; d = nextCycle(d, s)) if (!(S.mtx[ymOf(d)] || {})['s' + s.id + d.replace(/-/g, '')]) out.push({ s, d });
+  return out;
+}
+function moneyArrive() {
   const td = todayStr(), subs = {}, now = Date.now(); let n = 0;
   for (const s of subList()) {
     let d = s.next, k = 0;
@@ -3907,6 +3924,11 @@ function closeAdd() {
   if (qi && document.activeElement === qi && !wide && !ctxScreen()) qi.blur();
   reparse(); qaSync();
 }
+function qaShut(clear) { // Back, Escape or the cross in the add box: what you'd typed can be brought back
+  const qi = $('#qain'), v = qi ? qi.value : '', ctx = S.addCtx, open = S.adding;
+  if (clear) clearQA(); else closeAdd();
+  if (v.trim() && !qi.value) shBack(() => { if (open && !S.adding) openAdd(ctx); qi.value = v; reparse(); qi.focus(); });
+}
 function qtPick(v) {
   if (v === 'gym') { closeAdd(); if (S.glive || planList().length) lifeGo('gym'); else gStart(null); return; }
   if (v === 'alarm') { closeAdd(); lifeGo('sleep'); openAlarm(null); return; }
@@ -4475,7 +4497,7 @@ function srGo(v) {
 function homeAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined, td = todayStr();
   switch (act) {
-    case 'plus': if (S.adding) closeAdd(); else openAdd(); break;
+    case 'plus': if (S.adding) qaShut(); else openAdd(); break;
     case 'qt': qtPick(v); break;
     case 'calv': calGo(v); break;
     case 'gl': glGo(v); break;
@@ -7742,17 +7764,17 @@ function shLet(cancel, at) {
   const G = SHDRAG; SHDRAG = null; if (!G || !G.on) return;
   S.noClick = Date.now() + 350;
   const a = G.tr[0], z = G.tr[G.tr.length - 1], v = a && z && z[0] > a[0] && !(at - z[0] > 100) ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // px per ms over the last moment; a finger that stopped first wasn't flicking
-  if (!cancel && ((v > 0.11 && G.dy > 24) || (G.dy > G.h * 0.35 && v > -0.05))) return shClose();
+  if (!cancel && ((v > 0.11 && G.dy > 24) || (G.dy > G.h * 0.35 && v > -0.05))) { haptic('light'); return shClose(); }
   const s = $('#sheet'), c = $('#scrim'), from = s.style.transform, bg = c.style.background;
   s.style.transform = c.style.background = ''; if (reduceMo() || !s.animate) return;
   s.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE.drawer }); c.animate([{ background: bg }, {}], { duration: 200 });
 }
-function shClose() {
-  haptic('light');
+function shClose() { // every way out that isn't Save: the cross, Back, Escape and pulling down
   if (S.sheet !== 'form' || !F) return closeSheet();
-  const keep = F, was = JSON.stringify(F); closeSheet();
-  if (SHF0 !== was) toast(T2('Closed without saving', 'Закрыто без сохранения'), () => { F = keep; openSheet('form'); SHF0 = null; }, T2('Go back', 'Вернуться'));
+  const keep = F, was = JSON.stringify(F), step = ($('#f-sub') || {}).value || ''; closeSheet();
+  if (SHF0 !== was || step.trim()) shBack(() => { F = keep; openSheet('form'); SHF0 = null; const n = $('#f-sub'); if (n) n.value = step; });
 }
+function shBack(fn) { toast(T2('Closed without saving', 'Закрыто без сохранения'), fn, T2('Go back', 'Вернуться')); }
 let SHF0 = null; // the task form as it was when it opened, to know if anything was changed
 document.addEventListener('touchstart', shDown, { passive: true });
 document.addEventListener('touchmove', shMove, { passive: false });
@@ -9668,7 +9690,7 @@ function stopAct(act, b) {
     case 'st-we': setStop({ stopWe: v }); break;
     case 'st-chal': setStop({ chal: v }); break;
     case 'st-lvl': setStop({ chalLvl: v }); break;
-    case 'st-reset': { const a = alarmList().find(x => x.id === v); if (!a) break; const old = clone(S.sleep.alarms[v]); saveSleep({ alarms: { [v]: Object.assign(clone(old), { stop: 'usual', task: 'none' }) } }); renderSheet(); toast(T2(a.t + ' now stops your usual way', a.t + ': теперь как обычно'), () => { saveSleep({ alarms: { [v]: Object.assign({ stop: null }, old) } }); if (S.sheet === 'stopset') renderSheet(); }); break; }
+    case 'st-reset': { const a = alarmList().find(x => x.id === v); if (!a) break; const old = clone(S.sleep.alarms[v]); saveSleep({ alarms: { [v]: { stop: 'usual', task: 'none' } } }); renderSheet(); toast(T2(a.t + ' now stops your usual way', a.t + ': теперь как обычно'), () => { saveSleep({ alarms: { [v]: { stop: old.stop || null, task: old.task || null } } }); if (S.sheet === 'stopset') renderSheet(); }); break; }
     case 'app-get': nat('openUrl', { url: 'https://github.com/swaggage/vasek/releases/latest/download/vasek.apk' }).catch(() => {}); break;
     default: return false;
   }
@@ -10066,7 +10088,7 @@ function nightTick() { // every second, but it only touches what changed
    Every entry is sealed by itself (AES-256-GCM, tied to its place), so the phone and laptop adding things at once still
    merge. Readable entries that turn up later (an old tab, an old backup) are sealed as soon as a device with the key sees them.
    ===================================================================================================== */
-const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null };
+const VL = { raw: null, rawM: null, L: null, KS: {}, keys: Promise.resolve(), seq: 0, seen: new Map(), mine: new Map(), bad: 0, open: false, pref: '', hid: 0, ask: 0, hello: null, from: null, kept: false, asking: false, tries: 0 }; // from: what S.money was made from; kept: it's this device's own copy, not checked with the database yet
 VL.first = new Promise(r => { VL.go = r; });
 try { VL.pref = localStorage.getItem('vasek.mlock') || ''; } catch (_) {}
 const PLAINK = ['bal', 'pay', 'subs', 'learn', 'goals', 'subNo', 'buys'];
@@ -10170,7 +10192,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
   const q = ++VL.seq, x = VL.raw;
   const front = () => S.sheet === 'mlock' && S.lk && S.lk.step === 'home' && !S.lk.busy; if (raw && front()) setTimeout(() => { if (front()) renderSheet(); }, 0); // never while you're typing the code
   if (!vlOn() && !isSealed(x, VL.rawM)) { // the plain layout, as before
-    VL.mine.clear();
+    VL.mine.clear(); VL.from = x;
     S.money = { bal: x.bal || null, pay: x.pay || null, subs: x.subs || {}, learn: x.learn || {}, goals: x.goals || {}, subNo: x.subNo || {}, buys: x.buys || {} };
     if (VL.rawM) { const m = {}; for (const k in VL.rawM) m[k] = VL.rawM[k].tx || {}; S.mtx = m; S.mtxLoaded = true; }
     return vlShown();
@@ -10180,7 +10202,7 @@ function vlTake(raw, rawM) { // a change arrived, from this device or the other 
     if (vlOn() && !vlKey()) { S.money = null; S.mtx = {}; S.mtxLoaded = false; return vlShown(); }
     const seen = VL.seen, P = await vlRead(x, VL.rawM || {}, VL.KS); if (q !== VL.seq) return;
     if (seen.size > 20000) VL.seen = new Map();
-    VL.bad = P.bad; mineOver(P); S.money = P.money;
+    VL.bad = P.bad; mineOver(P); S.money = P.money; VL.from = x;
     if (VL.rawM) { S.mtx = P.months; S.mtxLoaded = true; }
     vlShown();
     if (VL.rawM && (P.old.size || !vlOn())) sweepSoon();
@@ -14110,16 +14132,16 @@ function maybeBedFromAlarm(a) { // setting an alarm late in the evening counts a
   toast('Bedtime logged at ' + hhmm(Date.now()), () => saveSleep({ cur: was || null }));
   return true;
 }
-function saveAlarm(a, quiet) {
-  const id = a.id || newId(), body = Object.assign({}, a); delete body.id; body.at = body.at || Date.now();
-  saveSleep({ alarms: { [id]: body } }); buzz();
+function saveAlarm(a, quiet) { // a whole alarm, or just { id, on } for the switch: the time may have been changed on your other device since
+  const id = a.id || newId(), part = Object.assign({}, a); delete part.id; if (part.t) part.at = part.at || Date.now();
+  saveSleep({ alarms: { [id]: part } }); buzz(); const body = S.sleep.alarms[id];
   if (NATIVE && body.on && S.perm && S.perm.notifications !== 'granted') setTimeout(() => { toast('Allow notifications, so your alarm can show its Stop screen'); nat('requestNotifications').then(refreshPerm).catch(() => {}); }, 600);
   if (!quiet) { const at = nextRing(Object.assign({ id }, body)); if (body.on && at && !maybeBedFromAlarm(Object.assign({ id }, body))) toast('Alarm set for ' + hhmm(at) + ', ' + untilText(at)); }
   return id;
 }
 function quickAlarm(t) { // one-off alarm at a time, reusing a matching one if it exists
   const ex = alarmList().find(a => a.t === t && !(a.days || []).length);
-  if (ex) return saveAlarm(Object.assign({}, ex, { on: true }));
+  if (ex) return saveAlarm({ id: ex.id, on: true });
   return saveAlarm({ t, days: [], on: true, label: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0 });
 }
 const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0, skip: null });
@@ -14485,9 +14507,9 @@ function navTo(k) {
 function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
   if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
   if (extraBack()) return 'ok'; // the growing-up moment, an open swipe, the food scanner
-  if (S.sheet) { closeSheet(); return 'ok'; }
+  if (S.sheet) { shClose(); return 'ok'; }
   if (S.night) { S.night = false; render(); return 'ok'; }
-  if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }
+  if (S.adding || S.addCtx) { qaShut(); return 'ok'; }
   if (S.zen) { S.zen = false; document.body.classList.remove('zen'); render(); return 'ok'; }
   if (S.hAdd) { S.hAdd = false; render(); return 'ok'; }
   while (NAVH.length) { const k = NAVH.pop(); if (k !== navKey()) { navTo(k); return 'ok'; } }
@@ -14585,7 +14607,7 @@ function sleepInput(e) {
 }
 function sleepChange(e) {
   const t = e.target, id = t.id || '';
-  if (t.dataset && t.dataset.alarm) { const a = alarmList().find(x => x.id === t.dataset.alarm); if (a) { a.on = t.checked; saveAlarm(a, !t.checked); if (!t.checked) toast('Alarm ' + a.t + ' off'); } return true; }
+  if (t.dataset && t.dataset.alarm) { const a = alarmList().find(x => x.id === t.dataset.alarm); if (a) { saveAlarm({ id: a.id, on: t.checked }, !t.checked); if (!t.checked) toast('Alarm ' + a.t + ' off'); } return true; }
   if (id === 'al-ramp' && S.aed) { S.aed.ramp = t.checked; return true; }
   if (id === 'al-vib' && S.aed) { S.aed.vib = t.checked; return true; }
   if (id === 'al-skip' && S.aed) { const nx = nextRing(Object.assign({}, S.aed, { skip: null })); S.aed.skip = t.checked && nx ? V.ymd(new Date(nx)) : null; renderSheet(); return true; }

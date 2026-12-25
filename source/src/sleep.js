@@ -104,16 +104,16 @@ function maybeBedFromAlarm(a) { // setting an alarm late in the evening counts a
   toast('Bedtime logged at ' + hhmm(Date.now()), () => saveSleep({ cur: was || null }));
   return true;
 }
-function saveAlarm(a, quiet) {
-  const id = a.id || newId(), body = Object.assign({}, a); delete body.id; body.at = body.at || Date.now();
-  saveSleep({ alarms: { [id]: body } }); buzz();
+function saveAlarm(a, quiet) { // a whole alarm, or just { id, on } for the switch: the time may have been changed on your other device since
+  const id = a.id || newId(), part = Object.assign({}, a); delete part.id; if (part.t) part.at = part.at || Date.now();
+  saveSleep({ alarms: { [id]: part } }); buzz(); const body = S.sleep.alarms[id];
   if (NATIVE && body.on && S.perm && S.perm.notifications !== 'granted') setTimeout(() => { toast('Allow notifications, so your alarm can show its Stop screen'); nat('requestNotifications').then(refreshPerm).catch(() => {}); }, 600);
   if (!quiet) { const at = nextRing(Object.assign({ id }, body)); if (body.on && at && !maybeBedFromAlarm(Object.assign({ id }, body))) toast('Alarm set for ' + hhmm(at) + ', ' + untilText(at)); }
   return id;
 }
 function quickAlarm(t) { // one-off alarm at a time, reusing a matching one if it exists
   const ex = alarmList().find(a => a.t === t && !(a.days || []).length);
-  if (ex) return saveAlarm(Object.assign({}, ex, { on: true }));
+  if (ex) return saveAlarm({ id: ex.id, on: true });
   return saveAlarm({ t, days: [], on: true, label: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0 });
 }
 const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0, skip: null });
@@ -479,9 +479,9 @@ function navTo(k) {
 function dingusBack() { // returns 'exit' when there is nothing left to go back to (the app then goes to the background)
   if (document.querySelector('#boot:not(.gone)')) return 'ok'; // the start-up screen is still playing
   if (extraBack()) return 'ok'; // the growing-up moment, an open swipe, the food scanner
-  if (S.sheet) { closeSheet(); return 'ok'; }
+  if (S.sheet) { shClose(); return 'ok'; }
   if (S.night) { S.night = false; render(); return 'ok'; }
-  if (S.adding || S.addCtx) { closeAdd(); return 'ok'; }
+  if (S.adding || S.addCtx) { qaShut(); return 'ok'; }
   if (S.zen) { S.zen = false; document.body.classList.remove('zen'); render(); return 'ok'; }
   if (S.hAdd) { S.hAdd = false; render(); return 'ok'; }
   while (NAVH.length) { const k = NAVH.pop(); if (k !== navKey()) { navTo(k); return 'ok'; } }
@@ -579,7 +579,7 @@ function sleepInput(e) {
 }
 function sleepChange(e) {
   const t = e.target, id = t.id || '';
-  if (t.dataset && t.dataset.alarm) { const a = alarmList().find(x => x.id === t.dataset.alarm); if (a) { a.on = t.checked; saveAlarm(a, !t.checked); if (!t.checked) toast('Alarm ' + a.t + ' off'); } return true; }
+  if (t.dataset && t.dataset.alarm) { const a = alarmList().find(x => x.id === t.dataset.alarm); if (a) { saveAlarm({ id: a.id, on: t.checked }, !t.checked); if (!t.checked) toast('Alarm ' + a.t + ' off'); } return true; }
   if (id === 'al-ramp' && S.aed) { S.aed.ramp = t.checked; return true; }
   if (id === 'al-vib' && S.aed) { S.aed.vib = t.checked; return true; }
   if (id === 'al-skip' && S.aed) { const nx = nextRing(Object.assign({}, S.aed, { skip: null })); S.aed.skip = t.checked && nx ? V.ymd(new Date(nx)) : null; renderSheet(); return true; }

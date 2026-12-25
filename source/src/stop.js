@@ -62,7 +62,7 @@ function stopAct(act, b) {
     case 'st-we': setStop({ stopWe: v }); break;
     case 'st-chal': setStop({ chal: v }); break;
     case 'st-lvl': setStop({ chalLvl: v }); break;
-    case 'st-reset': { const a = alarmList().find(x => x.id === v); if (!a) break; const old = clone(S.sleep.alarms[v]); saveSleep({ alarms: { [v]: Object.assign(clone(old), { stop: 'usual', task: 'none' }) } }); renderSheet(); toast(T2(a.t + ' now stops your usual way', a.t + ': теперь как обычно'), () => { saveSleep({ alarms: { [v]: Object.assign({ stop: null }, old) } }); if (S.sheet === 'stopset') renderSheet(); }); break; }
+    case 'st-reset': { const a = alarmList().find(x => x.id === v); if (!a) break; const old = clone(S.sleep.alarms[v]); saveSleep({ alarms: { [v]: { stop: 'usual', task: 'none' } } }); renderSheet(); toast(T2(a.t + ' now stops your usual way', a.t + ': теперь как обычно'), () => { saveSleep({ alarms: { [v]: { stop: old.stop || null, task: old.task || null } } }); if (S.sheet === 'stopset') renderSheet(); }); break; }
     case 'app-get': nat('openUrl', { url: 'https://github.com/swaggage/vasek/releases/latest/download/vasek.apk' }).catch(() => {}); break;
     default: return false;
   }

@@ -72,7 +72,7 @@ function lifeConnect(db, uid) {
   } catch (_) { return; }
   const redraw = () => { if (S.view === 'life' || S.view === 'day' || S.view === 'home') scheduleRender(); };
   VL.keys = keysLoad(); // Money may be encrypted: lock.js opens it and fills S.money and S.mtx
-  listen(LS.money, s => { if (!notHere(s)) vlTake(s.data() || {}, null); });
+  listen(LS.money, s => { VL.kept = !!(s.metadata && s.metadata.fromCache); if (!notHere(s)) vlTake(s.data() || {}, null); });
   listen(LS.months, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) m[d.id] = d.data() || {}; vlTake(null, m); });
   listen(LS.shop, s => { if (notHere(s)) return; const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); });
   listen(LS.gym, s => {
@@ -218,12 +218,13 @@ const counts = (t, b) => !b || t.d > b.d || (t.d === b.d && (t.at || 0) > (b.at 
 function balanceNow() {
   const b = M().bal; if (!b) return null;
   let p = b.p; for (const t of allTx()) if (counts(t, b)) p += t.k === 'in' ? t.p : -t.p;
+  for (const x of billsWaiting()) if (counts({ d: x.d, at: Date.now() }, b)) p -= x.s.p;
   return p;
 }
 function safe() {
   const m = M(); if (!m.bal) return null;
   const td = todayStr(), bal = balanceNow();
-  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0);
+  const today = allTx().filter(t => t.d === td && t.k === 'out' && !t.pb).reduce((a, t) => a + t.p, 0) + billsWaiting().reduce((a, x) => a + (x.d === td ? x.s.p : 0), 0);
   const pay = m.pay && m.pay.d > td ? m.pay.d : null;
   if (!pay) return { bal, today, pay: null, buys: 0 };
   const days = Math.max(1, dayDiff(td, pay)), bills = subsDue(V.addDays(td, 1), pay).reduce((a, x) => a + x.s.p, 0), buys = buysDue(pay); // planned buys (afford.js) come off as if they were bills
@@ -250,9 +251,25 @@ function subAlerts() {
   const td = todayStr();
   return subList().map(s => ({ s, n: dayDiff(td, s.next) })).filter(x => x.n >= 0 && x.n <= Math.max(0, bWarn(x.s)));
 }
-// On each day: payments due today or missed while the app was closed go into spending; money due in arrives
+// On each day: payments due today or missed while the app was closed go into spending; money due in arrives.
+// The copy kept on this device can be days old, and your other device may have moved the payday or changed a bill since. So the database is
+// asked first, and nothing is written unless this device has exactly what's there. If it hasn't, the newer copy is on its way and brings us back here
 function moneyCatchUp() {
-  if (!S.money || !S.mtxLoaded || !LS.money) return;
+  if (!S.money || !S.mtxLoaded || !LS.money || VL.kept || VL.asking) return;
+  const td = todayStr(), pay = M().pay; if (!(pay && pay.d <= td && pay.p) && !subList().some(s => s.next <= td)) return;
+  if (!store.db || !store.db.atomic) return moneyArrive();
+  const from = VL.from, again = () => { VL.asking = false; if (VL.from !== from) moneyCatchUp(); };
+  VL.asking = true;
+  store.db.atomic(t => t.get('data/users/' + store.uid + '/money')).then(x => {
+    if (VL.from === from && canon(x || {}) === canon(from)) { VL.tries = 0; moneyArrive(); } again();
+  }).catch(() => { again(); if (VL.tries++ < 5) setTimeout(moneyCatchUp, 20000); }); // no connection after all
+}
+function billsWaiting() { // due by now but not in your spending yet: offline, or the database hasn't answered. They count straight away
+  const td = todayStr(), out = []; if (!S.mtxLoaded) return out;
+  for (const s of subList()) for (let d = s.next, k = 0; d <= td && k++ < 24; d = nextCycle(d, s)) if (!(S.mtx[ymOf(d)] || {})['s' + s.id + d.replace(/-/g, '')]) out.push({ s, d });
+  return out;
+}
+function moneyArrive() {
   const td = todayStr(), subs = {}, now = Date.now(); let n = 0;
   for (const s of subList()) {
     let d = s.next, k = 0;

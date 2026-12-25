@@ -151,6 +151,11 @@ function closeAdd() {
   if (qi && document.activeElement === qi && !wide && !ctxScreen()) qi.blur();
   reparse(); qaSync();
 }
+function qaShut(clear) { // Back, Escape or the cross in the add box: what you'd typed can be brought back
+  const qi = $('#qain'), v = qi ? qi.value : '', ctx = S.addCtx, open = S.adding;
+  if (clear) clearQA(); else closeAdd();
+  if (v.trim() && !qi.value) shBack(() => { if (open && !S.adding) openAdd(ctx); qi.value = v; reparse(); qi.focus(); });
+}
 function qtPick(v) {
   if (v === 'gym') { closeAdd(); if (S.glive || planList().length) lifeGo('gym'); else gStart(null); return; }
   if (v === 'alarm') { closeAdd(); lifeGo('sleep'); openAlarm(null); return; }
@@ -719,7 +724,7 @@ function srGo(v) {
 function homeAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined, td = todayStr();
   switch (act) {
-    case 'plus': if (S.adding) closeAdd(); else openAdd(); break;
+    case 'plus': if (S.adding) qaShut(); else openAdd(); break;
     case 'qt': qtPick(v); break;
     case 'calv': calGo(v); break;
     case 'gl': glGo(v); break;
