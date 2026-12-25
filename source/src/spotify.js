@@ -4,8 +4,8 @@
    your own (docs/integrations-wave2.md has the steps, and what Spotify's rules say).
    - Nothing is ever worked out from these lists, and they're never mixed into the numbers. Your history file is for that.
    - The sign-in (dingus.sp) stays in this browser. It isn't in your account or in backups, and can only read those two lists.
-   - So does one copy of the last answer (dingus.sp.last), for when Spotify stops answering. Each answer replaces the one before.
-     The owner asked for it, and `keep: false` turns it off: Spotify's terms allow only short-lived copies.
+   - The lists are only held while the page is open. One copy of the last answer (dingus.sp.last) is kept only if `keep` is true. It's off
+     unless the owner switches it on, because Spotify's terms allow only short-lived copies. Once Premium ends, your history file takes over.
    - Asks only when somebody is here: when a screen with music opens or is touched, and never on a timer.
    dingus.sp = { on, id, who: account, re, ac, exp, at: when you signed in, dead: the sign-in ran out, keep,
                  until + why: Spotify said to wait, hold: { why, at }: it said no, so it's asked once a day }
@@ -20,11 +20,11 @@ const swB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g
 
 /* ---------- the lists, and the copy of them ---------- */
 function swLists() { // { recent, short_term, medium_term, long_term }, each { at, L }
-  if (SW.who !== store.uid) { SW.who = store.uid; let t = null; try { t = localStorage.getItem(SPLAST); } catch (_) {} SW.d = HB.spSnap(t, store.uid, Date.now()); }
+  if (SW.who !== store.uid) { SW.who = store.uid; let t = null; try { t = SW.c.keep === true ? localStorage.getItem(SPLAST) : null; } catch (_) {} SW.d = HB.spSnap(t, store.uid, Date.now()); }
   return SW.d;
 }
 const swKept = () => { try { return Object.keys(HB.spSnap(localStorage.getItem(SPLAST), store.uid, Date.now())).length > 0; } catch (_) { return false; } };
-function swKeep() { if (SW.c.keep === false || !store.uid) return; try { localStorage.setItem(SPLAST, JSON.stringify({ v: 1, who: store.uid, d: SW.d })); } catch (_) {} }
+function swKeep() { if (SW.c.keep !== true || !store.uid) return; try { localStorage.setItem(SPLAST, JSON.stringify({ v: 1, who: store.uid, d: SW.d })); } catch (_) {} }
 function swDrop() { try { localStorage.removeItem(SPLAST); } catch (_) {} }
 function swForget() { // the sign-in and everything it brought in
   const { on, id, keep } = swRead(); SW.c = { on, id, keep }; try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} swDrop(); Object.assign(SW, { d: {}, tried: {}, st: '', top: '', next: '' });
@@ -70,7 +70,7 @@ async function swAsk(path) {
     const why = HB.spWhy(r.status, j), left = Math.max(0, +r.headers.get('Retry-After') || 0);
     if (why === 'slow' && left > 0 && left <= 10 && slow++ < 2) { await sleep(left * 1000 + 250); if (!swIn() || document.hidden) throw hbErr('off'); continue; } // a short wait: three goes at most
     if (why === 'slow' || why === 'quota') swSave({ why, until: Date.now() + (left ? Math.min(left, 30 * 86400) : why === 'quota' ? 12 * 3600 : 3600) * 1000 }); // browsers may hide how long it asked for
-    if (why === 'prem' || why === 'who') swSave({ hold: { why, at: Date.now() } }); throw hbErr(why);
+    if (why === 'prem' || why === 'who') { swSave({ hold: { why, at: Date.now() } }); if (SW.c.keep !== true) SW.d = {}; } throw hbErr(why);
   }
 }
 function swIssue() { // what's in the way, or ''
@@ -108,13 +108,13 @@ function swSetHTML() {
   if (!on) return tog;
   if (NATIVE) return tog + `<div class="ppb"><p class="note-s">${T2('Spotify’s sign-in can’t come back to the phone app yet, so its own lists only show in a browser. Here the card can show these:', 'Вход в <span translate="no">Spotify</span> пока не умеет возвращаться в приложение, поэтому списки самого сервиса видны только в браузере. Здесь карточка может показать это:')}</p>${mscWays()}</div>`;
   const id = SW.c.id || '', back = swBack(), say = swIssue() === 'setup' ? '' : swSay(swIssue());
-  const keep = hbTog('sw-keep', SW.c.keep !== false, T2('Keep a copy of the last lists', 'Хранить копию последних списков'), T2('In this browser only, for when Spotify stops answering. Spotify’s terms allow only short-lived copies, so switch this off to follow them to the letter.', 'Только в этом браузере, на случай если <span translate="no">Spotify</span> перестанет отвечать. Его правила разрешают только недолгие копии. Чтобы точно их соблюдать, выключи.')) + (swKept() ? `<button class="lnk" data-act="sw-clear">${T2('Delete the saved copy', 'Удалить копию')}</button>` : '');
+  const keep = hbTog('sw-keep', SW.c.keep === true, T2('Keep a copy of the last lists', 'Хранить копию последних списков'), T2('Off is best: Spotify’s terms allow only short-lived copies. If you switch it on, one copy stays in this browser for when Spotify stops answering.', 'Лучше не включать: правила <span translate="no">Spotify</span> разрешают только недолгие копии. Если включить, одна копия останется в этом браузере на случай, если <span translate="no">Spotify</span> перестанет отвечать.')) + (swKept() ? `<button class="lnk" data-act="sw-clear">${T2('Delete the saved copy', 'Удалить копию')}</button>` : '');
   return tog + `<div class="ppb"><p class="note-s">${T2('Dingus shows these lists but never counts them, because Spotify’s rules don’t allow it. For statistics, use your history file above.', 'Dingus показывает эти списки, но не считает: правила <span translate="no">Spotify</span> это запрещают. Для статистики используй файл с историей выше.')}</p>` +
     (swIn() ? `<p class="note-s" role="status">${T2('Signed in. Spotify will ask you to sign in again by ', 'Вход выполнен. Войти снова нужно будет до ')}<span class="num">${SWDAY(HB.spEnds(SW.c.at))}</span>.</p>` + (say ? `<p class="note-s" role="status">${say}</p>` : '') + `<div class="row2"><button class="btn" data-act="sw-re">${T2('Sign in again', 'Войти ещё раз')}</button><button class="btn" data-act="sw-off">${T2('Disconnect and delete', 'Отключить и удалить')}</button></div>`
       : !back.ok ? `<div class="ptrs"><b>${T2('Spotify can’t send you back to this address', '<span translate="no">Spotify</span> не сможет вернуть тебя на этот адрес')}</b><p>${back.uri ? T2('It refuses “localhost”. Open Dingus here instead: ', 'Он не принимает <span translate="no">localhost</span>. Открой Dingus здесь: ') + hbLink(esc(back.uri), esc(back.uri)) : T2('Open Dingus here instead: ', 'Открой Dingus здесь: ') + hbLink('https://swaggage.github.io/vasek/', 'swaggage.github.io/vasek')}</p></div>`
       : (say ? `<p class="note-s" role="status">${say}</p>` : '') + hbOl([T2('Open ', 'Открой ') + hbLink('https://developer.spotify.com/dashboard', 'developer.spotify.com/dashboard') + T2(', sign in and press <b>Create app</b>. Any name will do.', ', войди и нажми <b translate="no">Create app</b>. Название любое.'), T2('For <b>Redirect URI</b>, paste exactly this, with the / at the end, and press Add:', 'В поле <b translate="no">Redirect URI</b> вставь точно это, с / на конце, и нажми <span translate="no">Add</span>:') + `<br><code translate="no">${esc(back.uri)}</code>`, T2('Tick <b>Web API</b> and save.', 'Отметь <b translate="no">Web API</b> и сохрани.'), T2('Copy the <b>Client ID</b> and paste it here. Leave the Client secret where it is: Dingus never needs it.', 'Скопируй <b translate="no">Client ID</b> и вставь сюда. <span translate="no">Client secret</span> никому не нужен, и Dingus тоже.')]) +
         `<label class="lb" for="sw-id" translate="no">Client ID</label><div class="hobu"><input class="tin tsm" id="sw-id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="${esc(id)}"><button class="btn pri" data-act="sw-go">${T2('Sign in', 'Войти')}</button></div>${SW.bad ? `<p class="lkerr" role="alert">${T2('A Client ID is 32 letters and numbers. Copy it again.', '<span translate="no">Client ID</span> состоит из 32 букв и цифр. Скопируй его ещё раз.')}</p>` : ''}`) +
-    keep + `<p class="note-s">${T2('When your Premium ends, Spotify stops answering. The card then says so and shows what it still has. Your history file keeps working without Premium, and can take up to 30 days to arrive, so ask for it early.', 'Когда <span translate="no">Premium</span> закончится, <span translate="no">Spotify</span> перестанет отвечать. Карточка скажет об этом и покажет то, что есть. Файл с историей работает и без <span translate="no">Premium</span>, но может идти до 30 дней, поэтому запроси его заранее.')}</p>` +
+    keep + `<p class="note-s">${T2('When your Premium ends, Spotify stops answering. The card then says so and shows songs from your history file, which works without Premium. The file can take up to 30 days to arrive, so ask for it early.', 'Когда <span translate="no">Premium</span> закончится, <span translate="no">Spotify</span> перестанет отвечать. Карточка скажет об этом и покажет песни из файла с историей: он работает и без <span translate="no">Premium</span>. Файл может идти до 30 дней, поэтому запроси его заранее.')}</p>` +
     `<p class="note-s">${T2('Spotify’s “Personal” tier is for your own, non-commercial use: you and up to 5 people you add. Its new ', 'Уровень <span translate="no">Personal</span> только для личного, некоммерческого использования: ты и до 5 добавленных людей. Новые ')}${hbLink('https://developer.spotify.com/terms', T2('terms', 'условия'))}${T2(' and ', ' и ')}${hbLink('https://developer.spotify.com/policy', T2('policy', 'правила'))}${T2(' apply from 07/01/2027.', ' действуют с 07/01/2027.')}</p></div>`;
 }
 const swFail = () => toast(T2('This browser can’t do that', 'Этот браузер так не умеет'));

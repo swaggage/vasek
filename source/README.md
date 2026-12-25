@@ -133,9 +133,10 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   life }` and `hobby/months/<yyyy-mm>` = one packed text for each source: read and write them with `HB.unpack` and `HB.join`. They're drawn by
   `hbCard`, `swCard` and `awCard` (Review), `hobbyInsights` (Patterns), `awFocusHTML` (Focus) and `hobbySetHTML` (Settings).
   Never count what `spotify.js` brings in, and never put it in the account, a backup or `hbMusic()`: Spotify's rules forbid it.
-- The Music card (`music.js`; asking and signing in are in `spotify.js`) shows only when `dingus.sp.on` is true in that browser or phone. One copy of the
-  last lists is kept in `localStorage` (`dingus.sp.last`, tied to the account, `HB.spSnap` checks it on the way back). The owner asked for it, although
-  Spotify's terms allow only short-lived copies, so it has its own switch (`keep`). Don't add a history of answers.
+- The Music card (`music.js`; asking and signing in are in `spotify.js`) shows only when `dingus.sp.on` is true in that browser or phone. The lists
+  live only while the page is open. One copy of the last ones is kept in `localStorage` (`dingus.sp.last`, tied to the account, `HB.spSnap` checks it on
+  the way back) only if `keep` is on. The owner decided on 25/12/2026 that it's off by default, because Spotify's terms allow only short-lived copies:
+  once Premium ends the card shows the owner's own history file. Don't add a history of answers.
   It asks only when a screen with music is drawn within a minute of a touch: recent songs every 5 minutes at most, top tracks every 6 hours. Never add a timer.
   `swIssue()` says what's in the way. Covers stay whole with nothing on top, and every Spotify song keeps its link.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a

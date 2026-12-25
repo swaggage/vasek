@@ -94,16 +94,17 @@ mustn't be shared with this.
 | --- | --- |
 | Six months are nearly up | Spotify ends every sign-in 180 days after you gave it, however often it's used. For the last 14 days the card shows the date and **Sign in again** |
 | The sign-in ran out or was taken back | Deletes it, stops asking and shows **Reconnect Spotify** |
-| Premium ended | Says "Spotify Premium required for live sync — showing saved tracks", with the saved lists and the way to the history file. Looks again once a day |
+| Premium ended | Says "Spotify Premium required for live sync" and shows songs from your own history file, or how to add it. Looks again once a day |
 | Too many questions | Waits as long as Spotify says. Up to 10 seconds it waits by itself, three goes at most |
 | Spotify's limit reached (`QUOTA_EXCEEDED`) | Stops at once and says until when |
 
-**Before Premium ends:** ask for your history file early (above). It can take up to 30 days, and it's the lasting way to keep your songs.
+**Before Premium ends:** ask for your history file early (above). It can take up to 30 days. It's what the card shows afterwards: your last 50 songs and
+your most played ones, from the last four months. Without it the card only says what's wrong and how to add the file.
 
-**The saved copy, and Spotify's terms.** For when Spotify stops answering, Dingus keeps one copy of the last lists in that browser. Each
-answer replaces the one before. **This goes further than Spotify's terms allow.** They say apps may store its content only temporarily, as far as the app
-needs it to work right then, and not indefinitely. To follow them to the letter, switch off **Keep a copy of the last lists**.
-**Delete the saved copy** and **Disconnect and delete** clear it at once. Your own history file isn't covered by this: it's your data, sent to you.
+**The saved copy, and Spotify's terms.** Spotify's lists are forgotten when you close the page. **Keep a copy of the last lists** is off,
+because Spotify's terms say apps may store its content only temporarily, as far as the app needs it to work right then, and not indefinitely. If you
+switch it on, one copy stays in that browser for when Spotify stops answering, and each answer replaces the one before. That goes further than the
+terms allow. **Delete the saved copy** and **Disconnect and delete** clear it at once. Your own history file isn't covered by this: it's your data, sent to you.
 
 **Why there are no statistics.** Spotify's rules forbid analysing what this service returns. Dingus never counts these songs or mixes them with your own history.
 
@@ -145,7 +146,7 @@ of each other. A "late rabbit hole" is five or more of them, with at least 30 mi
 | | Kept | Not kept |
 | --- | --- | --- |
 | Songs (file, ListenBrainz) | Song, artist, when it started, how long | Place, devices, internet address, album, account name |
-| Spotify's web service | In that browser only: one copy of the last lists (song, artist, link, cover address, when), if its switch is on | Everything else |
+| Spotify's web service | Nothing, unless you switch on the copy: then one copy of the last lists in that browser (song, artist, link, cover address, when) | Everything else |
 | ActivityWatch | Nothing: only on screen while the page is open | Apps, window titles |
 | Chess.com | When, result, your rating, whether it's days per move | Opponents, moves |
 | OpenDota | When, how long, won or lost | Heroes, players |
@@ -155,7 +156,7 @@ of each other. A "late rabbit hole" is five or more of them, with at least 30 mi
 
 - It's in your own account, `data/users/<uid>/hobby` and `hobby/months/<yyyy-mm>`, which the database rules open only to you. It's in
   Export and the weekly copies.
-- The Spotify sign-in (`dingus.sp`), the copy of its last lists (`dingus.sp.last`) and the ActivityWatch switch and key (`dingus.aw`) stay in that one browser. They're never in your
+- The Spotify sign-in (`dingus.sp`), any copy of its last lists (`dingus.sp.last`) and the ActivityWatch switch and key (`dingus.aw`) stay in that one browser. They're never in your
   account or a backup.
 - Each part has **Delete what's saved**, with Undo. Switching off stops the asking but keeps what's there. Changing a name deletes
   what the old name brought in.
@@ -219,7 +220,7 @@ list of people as that. It doesn't use anything Spotify has taken away: populari
   `laptop.js` ActivityWatch; `spotify.js` the web service; `music.js` its card and screen. The connection points are listed in `source/README.md`.
 - A backup put back **joins** the months (`hbMend`), it doesn't replace them.
 - `hbSure` reads from the account, not the device's copy, before adding anything. Don't remove it: an old copy would wipe newer songs.
-- Don't count or mix in anything from `spotify.js`, or save it anywhere but its one copy. That's Spotify's rule, not a missing feature.
+- Don't count or mix in anything from `spotify.js`, or save it anywhere but its one optional copy. That's Spotify's rule, not a missing feature.
 - A Samsung home-screen widget (outside the app) is left for a phone build after Build 27.
 - No phone build is needed: the phone parts use `fetchText`, which the app has already.
 

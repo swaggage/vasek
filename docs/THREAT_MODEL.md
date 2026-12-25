@@ -54,7 +54,7 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 7. **The key-store password is written in `.github/workflows/android.yml`.** On its own it opens nothing: the signing key is made from
    a phrase in a private draft release. That phrase is the real secret. Losing it means updates can't install over the current app.
 8. **The Spotify sign-in and the ActivityWatch key are readable in `localStorage`** once those are switched on, like anything else there, by any
-   page on `swaggage.github.io`. The sign-in can only read recent songs and top tracks, and Disconnect deletes it along with the saved copy of those lists. Details: `docs/integrations-wave2.md`.
+   page on `swaggage.github.io`. The sign-in can only read recent songs and top tracks, and Disconnect deletes it along with any saved copy of those lists. Details: `docs/integrations-wave2.md`.
 
 ## What leaves the device
 

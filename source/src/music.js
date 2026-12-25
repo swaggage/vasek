@@ -2,7 +2,7 @@
    THE MUSIC CARD, on Home and in Review, and its screen: Recent and Top tracks. Off until it's switched on (spotify.js, swOn).
    Where the songs come from, best first:
      live   Spotify's web service, in a browser
-     saved  the copy of its last answer, when it can't be asked (Premium ended, sign-in ran out, no internet)
+     saved  its last answer, when it can't be asked just now. It's gone when the page closes or Premium ends, unless `keep` is on (spotify.js)
      own    your own history: Spotify's file or ListenBrainz (hobby.js). It works without Premium, and on the phone
      and in the phone app, what's playing now (phoneplus.js).
    The two kinds are never mixed in one list. Spotify's rules: say where it came from, link every song back to Spotify, show covers
