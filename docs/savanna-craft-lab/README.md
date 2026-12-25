@@ -10,7 +10,7 @@ Nothing here is part of Dingus. No file outside this folder was changed, and Din
 | `savanna-material.css`, `savanna-defs.svg`, `textures.js` | Paper: colours, three heights, torn edges, thread, tape, grain |
 | `lighting.js` | The seven lights, the seven weathers, and every minute between |
 | `landscape.js` | Sky bands, mountains, hills, sun and moon |
-| `mascots.svg`, `mascots.js` | Saint Gerald (six poses) and the Cat (five poses) |
+| `mascots.svg`, `mascots.js` | Dingus the lion (six poses) and Saint Gerald the cat (five poses) |
 | `scenes-and-icons.svg` | Six quiet scenes, three verbs, eight stamps, 20 icons |
 | `interactions.js`, `sound-foley.js` | Seal, scraps, shooting star, dragging; sounds and the background mixer |
 | `sprites.js` | The three SVG files in one script, so the page opens from a folder. Made by `node tools/pack.mjs` |

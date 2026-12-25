@@ -1,6 +1,6 @@
 # Taking the paper kit into Paper savanna
 
-For whoever does the work after pull request 39 is on `main`. Names of Dingus files and functions were read from that branch (commit `6d00ea8`); check them again first.
+Paper savanna went live on 25/12/2026 (pull request 39). Names of Dingus files and functions were read from its branch just before (commit `6d00ea8`); check them again first.
 
 ## Before you start
 
@@ -8,11 +8,11 @@ For whoever does the work after pull request 39 is on `main`. Names of Dingus fi
   classes `pc-…` and the values `cp-open`, `cp-now`, `st-open`, `st-own`, `st-reset`, `st-split`. The kit uses `pc-` and `st-` **only as symbol ids**, never as classes. Keep it so.
 - The kit makes these globals: `Textures Lighting Land Mascots Paper Foley`. The showcase adds `Postcard Screens Show`; leave `Screens` and `Show` behind.
 - Each script is wrapped in its own function, so joining the files in `parts.py` can't silently replace a Dingus function.
-- **Who is Saint Gerald?** Here he is the lion, as the brief said. In `design-system/MASTER.md` and the app, Saint Gerald is the fat cat. Settle that with the owner before any name reaches the app.
+- **Names, settled by the owner on 25/12/2026:** Dingus is the lion, Saint Gerald is the cat. `design-system/MASTER.md` says the same of the cat.
 
 ## What it weighs
 
-Plain size, then gzipped (what is really downloaded). For scale, Dingus's `app.js` is 1,501 KB, 505 KB gzipped.
+Plain size, then gzipped (what is really downloaded). For scale, Dingus's `app.js` is 1,570 KB, 530 KB gzipped (25/12/2026).
 
 | Part | Needs | KB | KB gzipped |
 | --- | --- | ---: | ---: |
@@ -74,7 +74,7 @@ Use one with `<svg viewBox="…"><use href="#name"/></svg>`. The viewBox is on e
 - **Verbs**: `vb-seal vb-seal-paw vb-button vb-press-here`
 - **Stamps**: `st-first-star st-streak-7 st-gym-pr st-zero-spend st-rainy-walk st-focus-hour st-early-morning st-exam-checkpoint`
 - **Landscape pieces**: `pc-tree pc-giraffe pc-tent pc-lantern pc-cloud-a pc-cloud-b pc-bolt pc-grass pc-raft`
-- **Mascots** (don't `<use>` these, call `Mascots.mount`): `mg-gerald mg-cat`
+- **Mascots** (don't `<use>` these, call `Mascots.mount`): `mg-dingus` (the lion) `mg-gerald` (the cat)
 - **Paper parts**: filters `cp-rim-warm cp-rim-cool`, pattern `cp-grain`, clip paths `cp-torn cp-torn-core cp-deckle`, `cp-tape cp-washi cp-brad`
 
 ## Calls
@@ -86,10 +86,10 @@ const light = Lighting.at(18 * 60, 'clear');         // any minute of the day, a
 Lighting.apply(el, light);                           // el has the class cp-lit
 Lighting.preset('golden', 'rain');                   // or one of: dawn morning midday golden dusk night bedside-dim
 
-const g = Mascots.mount(box, 'gerald', 'focus-lamp'); // box can be a button
-g.set('sleep-curled'); g.react(); g.remove();
-// gerald: morning-ready focus-lamp gym-pr-celebrate exam-trail-walk tired-low-readiness sleep-curled
-// cat:    knitting-scarf rain-umbrella cold-scarf-beanie sunny-chill night-dozing
+const lion = Mascots.mount(box, 'dingus', 'focus-lamp'); // box can be a button
+lion.set('sleep-curled'); lion.react(); lion.remove();
+// dingus: morning-ready focus-lamp gym-pr-celebrate exam-trail-walk tired-low-readiness sleep-curled
+// gerald: knitting-scarf rain-umbrella cold-scarf-beanie sunny-chill night-dozing
 
 Paper.seal(button, true);                            // a .cp-seal button: wax, puff of ink, thud, buzz
 Paper.scraps(host, x, y); Paper.shootingStar(host, { x, y }); // host is position:relative. Both clean up after themselves
@@ -100,7 +100,7 @@ Foley.on();                                          // ONLY inside a tap, click
 Foley.set('rain', .4); Foley.play('stamp'); Foley.mute(true); Foley.off();
 ```
 
-The Cat's fur takes `--mg-coat`, `--mg-stripe` and `--mg-belly`, so it can wear the companion's colours.
+Saint Gerald's fur takes `--mg-coat`, `--mg-stripe` and `--mg-belly`, so it can wear the companion's colours.
 
 ## Join it to what Dingus already has
 

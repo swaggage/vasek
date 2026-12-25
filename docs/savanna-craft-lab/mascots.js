@@ -1,11 +1,11 @@
-/* Saint Gerald (the lion) and the Cat, as jointed paper puppets.
-   Mascots.mount(box, 'gerald', 'focus-lamp') puts one in; .set(state) changes its pose; .react() plays one short reaction.
+/* Dingus (the lion) and Saint Gerald (the cat), as jointed paper puppets.
+   Mascots.mount(box, 'dingus', 'focus-lamp') puts one in; .set(state) changes its pose; .react() plays one short reaction.
    Nothing runs between taps: a pose is a CSS transition, a reaction is one Web Animations call that ends and removes itself. */
 (function () {
   'use strict';
   const STATES = {
-    gerald: { 'morning-ready': 'open', 'focus-lamp': 'open', 'gym-pr-celebrate': 'happy', 'exam-trail-walk': 'open', 'tired-low-readiness': 'half', 'sleep-curled': 'shut' },
-    cat: { 'knitting-scarf': 'open', 'rain-umbrella': 'open', 'cold-scarf-beanie': 'open', 'sunny-chill': 'happy', 'night-dozing': 'shut' }
+    dingus: { 'morning-ready': 'open', 'focus-lamp': 'open', 'gym-pr-celebrate': 'happy', 'exam-trail-walk': 'open', 'tired-low-readiness': 'half', 'sleep-curled': 'shut' },
+    gerald: { 'knitting-scarf': 'open', 'rain-umbrella': 'open', 'cold-scarf-beanie': 'open', 'sunny-chill': 'happy', 'night-dozing': 'shut' }
   };
   const POSE = { 'exam-trail-walk': 'walk', 'sleep-curled': 'curl', 'sunny-chill': 'chill', 'night-dozing': 'doze' };
   const NS = 'http://www.w3.org/2000/svg';
@@ -24,7 +24,7 @@
       set(s) {
         if (!(s in STATES[who]) || s === self.state) return self;
         self.state = s; svg.dataset.state = s; svg.dataset.eyes = STATES[who][s];
-        const pose = POSE[s] || (who === 'gerald' ? 'up' : 'sit');
+        const pose = POSE[s] || (who === 'dingus' ? 'up' : 'sit');
         for (const g of all('.pose')) g.classList.toggle('on', g.classList.contains(pose));
         for (const g of all('.p')) if (!g.classList.contains('pose')) g.classList.toggle('on', g.classList.contains('p-' + s));
         return self;

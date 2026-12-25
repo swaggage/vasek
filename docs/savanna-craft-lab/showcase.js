@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement, stage = $('#stage');
   const S = window.Show = {
-    ru: /(^|[#&])ru\b/.test(location.hash), min: 540, wx: 'clear', gerald: 'auto', cat: 'auto', xray: false, tab: 'home', wide: innerWidth >= 1000, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, haptics: false,
+    ru: /(^|[#&])ru\b/.test(location.hash), min: 540, wx: 'clear', dingus: 'auto', gerald: 'auto', xray: false, tab: 'home', wide: innerWidth >= 1000, calm: matchMedia('(prefers-reduced-motion:reduce)').matches, haptics: false,
     T: (en, ru) => S.ru ? ru : en, light: null
   };
   const T = S.T;
@@ -13,17 +13,17 @@
   const LIGHTS = { dawn: ['Dawn', 'Рассвет'], morning: ['Morning', 'Утро'], midday: ['Midday', 'Полдень'], golden: ['Golden hour', 'Золотой час'], dusk: ['Dusk', 'Сумерки'], night: ['Night', 'Ночь'], 'bedside-dim': ['Bedside lamp', 'Ночник'] };
   const WX = { clear: ['Clear', 'Ясно'], 'partly-cloudy': ['Some cloud', 'Облачно'], overcast: ['Overcast', 'Пасмурно'], rain: ['Rain', 'Дождь'], storm: ['Storm', 'Гроза'], fog: ['Fog', 'Туман'], 'windy-cold': ['Windy and cold', 'Ветер и холод'] };
   const POSES = {
-    gerald: { 'morning-ready': ['Ready for the day', 'Готов к дню'], 'focus-lamp': ['At the desk', 'За столом'], 'gym-pr-celebrate': ['New record', 'Новый рекорд'], 'exam-trail-walk': ['On the trail', 'На тропе'], 'tired-low-readiness': ['Slept badly', 'Не выспался'], 'sleep-curled': ['Asleep', 'Спит'] },
-    cat: { 'knitting-scarf': ['Knitting', 'Вяжет'], 'rain-umbrella': ['Umbrella', 'С зонтом'], 'cold-scarf-beanie': ['Wrapped up', 'В шапке'], 'sunny-chill': ['Sunbathing', 'Загорает'], 'night-dozing': ['Dozing', 'Дремлет'] }
+    dingus: { 'morning-ready': ['Ready for the day', 'Готов к дню'], 'focus-lamp': ['At the desk', 'За столом'], 'gym-pr-celebrate': ['New record', 'Новый рекорд'], 'exam-trail-walk': ['On the trail', 'На тропе'], 'tired-low-readiness': ['Slept badly', 'Не выспался'], 'sleep-curled': ['Asleep', 'Спит'] },
+    gerald: { 'knitting-scarf': ['Knitting', 'Вяжет'], 'rain-umbrella': ['Umbrella', 'С зонтом'], 'cold-scarf-beanie': ['Wrapped up', 'В шапке'], 'sunny-chill': ['Sunbathing', 'Загорает'], 'night-dozing': ['Dozing', 'Дремлет'] }
   };
   const say = S.say = k => T(...k);
   /* who is doing what, if you leave it to them */
-  S.poseOf = (who, p = S.light.preset, wx = S.wx) => who === 'gerald' ? { dawn: 'tired-low-readiness', morning: 'morning-ready', midday: 'gym-pr-celebrate', golden: 'exam-trail-walk', dusk: 'focus-lamp', night: 'sleep-curled', 'bedside-dim': 'sleep-curled' }[p]
+  S.poseOf = (who, p = S.light.preset, wx = S.wx) => who === 'dingus' ? { dawn: 'tired-low-readiness', morning: 'morning-ready', midday: 'gym-pr-celebrate', golden: 'exam-trail-walk', dusk: 'focus-lamp', night: 'sleep-curled', 'bedside-dim': 'sleep-curled' }[p]
     : wx === 'rain' || wx === 'storm' ? 'rain-umbrella' : wx === 'windy-cold' ? 'cold-scarf-beanie' : p === 'night' || p === 'bedside-dim' ? 'night-dozing' : p === 'midday' && wx !== 'fog' && wx !== 'overcast' ? 'sunny-chill' : 'knitting-scarf';
 
   /* ================= the stage ================= */
   const arcY = t => 74 - 40 * Math.sin(Math.PI * t); // the front hill, from midnight on the left to midnight on the right, in px from its top
-  let G, K, geo = { w: 0, h: 0, top: 120 };
+  let lion, cat, geo = { w: 0, h: 0, top: 120 };
   function buildStage() {
     const L = window.Land, lab = (n, en, ru) => `<b class="lab" data-t="${en}|${ru}"></b>`;
     const cloud = (id, c, side, css) => `<svg class="cl free sn ${c} ${side}" style="${css}" viewBox="${id === 'a' ? '-90 -46 180 70' : '-66 -32 132 52'}" aria-hidden="true"><use href="#pc-cloud-${id}" ${id === 'a' ? 'x="-90" y="-46" width="180" height="70"' : 'x="-66" y="-32" width="132" height="52"'}/></svg>`;
@@ -34,14 +34,14 @@
       <div class="st s1 cp-lit" style="--z:0">${L.board('', L.sky() + `<g class="stars">${L.stars()}</g>`)}<div class="orb" id="orb"><span class="sn">${L.sun}</span><span class="mn">${L.moon}</span></div>${lab(1, 'Sky', 'Небо')}</div>
       <div class="st s2 cp-lit" style="--z:1">${cloud('a', 'c1', 'l', 'width:230px;left:calc(50% - 330px);top:27%')}${cloud('b', 'c2', 'r', 'width:170px;left:calc(50% + 40px);top:34%')}${L.board('sn', L.far())}${lab(2, 'Mountains', 'Горы')}</div>
       <div class="st s3 cp-lit" style="--z:2">${cloud('a', 'c3', 'r', 'width:300px;left:calc(50% + 120px);top:20%')}${cloud('b', 'c4', 'l', 'width:250px;left:calc(50% - 210px);top:38%')}${cloud('b', 'c5', 'l', 'width:210px;left:calc(50% - 500px);top:42%')}<div class="bolt"><svg class="free sn" viewBox="-24 -4 48 92" aria-hidden="true"><use href="#pc-bolt" x="-24" y="-4" width="48" height="92"/></svg></div>${L.board('sn', L.mid())}${lab(3, 'Plain', 'Равнина')}</div>
-      <div class="st s4" style="--z:3"><div class="nr cp-lit"><div class="fogs"><i></i><i></i><i></i></div>${L.board('sn', L.near())}<div class="glow"></div></div><button class="pup pk cp-lit" data-pup="cat"></button><button class="pup pg cp-lit" data-pup="gerald"></button>${lab(4, 'Puppets', 'Куклы')}</div>
+      <div class="st s4" style="--z:3"><div class="nr cp-lit"><div class="fogs"><i></i><i></i><i></i></div>${L.board('sn', L.near())}<div class="glow"></div></div><button class="pup pk cp-lit" data-pup="gerald"></button><button class="pup pl cp-lit" data-pup="dingus"></button>${lab(4, 'Puppets', 'Куклы')}</div>
       <div class="st s5 cp-lit" style="--z:4"><div class="snowy"><svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" fill="#fff" aria-hidden="true">${flakes}</svg></div><div class="rainy"><svg viewBox="0 0 1200 1200" preserveAspectRatio="xMidYMid slice" fill="#CFE6F2" aria-hidden="true">${drops}</svg></div>
         <div class="fore" id="fore"><svg class="arc" viewBox="0 0 1000 128" preserveAspectRatio="none" aria-hidden="true"></svg><div class="tufts sn" style="--tr:var(--cp-fore)"></div><div class="hrs cp-num" aria-hidden="true"></div>
         <div class="knob" id="knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1439"><svg class="kd" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 6.500a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11zM11 1h2v3.500h-2zM11 19.500h2V23h-2zM1 11h3.500v2H1zM19.500 11H23v2h-3.500zM3.500 5l1.500-1.500L7.500 6 6 7.500zM16.500 18l1.500-1.500 2.500 2.500-1.500 1.500zM3.500 19L6 16.500 7.500 18 5 20.500zM16.500 6L19 3.500 20.500 5 18 7.500z"/></svg><svg class="kn" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-sleep"/></svg></div></div>${lab(5, 'The day', 'День')}</div>
     </div><div class="grain"></div><div class="flash" id="flash"></div>
-    <div class="over cp-lit"><div class="words"><h1 data-t="Saint Gerald’s paper theatre|Бумажный театр святого Джеральда"></h1><p class="now"><b class="cp-num" id="clock"></b><span id="lname"></span></p></div>
+    <div class="over cp-lit"><div class="words"><h1 data-t="Dingus’s paper theatre|Бумажный театр Дингуса"></h1><p class="now"><b class="cp-num" id="clock"></b><span id="lname"></span></p></div>
       <div class="rt"><div class="lang" role="group" aria-label="Language, язык"><button data-lang="en" lang="en">EN</button><button data-lang="ru" lang="ru">RU</button></div><button class="cp-btn xr" id="xray" aria-pressed="false"></button></div></div>`;
-    G = window.Mascots.mount($('.pg', stage), 'gerald', 'morning-ready'); K = window.Mascots.mount($('.pk', stage), 'cat', 'knitting-scarf');
+    lion = window.Mascots.mount($('.pl', stage), 'dingus', 'morning-ready'); cat = window.Mascots.mount($('.pk', stage), 'gerald', 'knitting-scarf');
     let pts = ''; for (let i = 0; i <= 40; i++) { const t = i / 40; pts += (i ? 'L' : 'M') + (t * 1000).toFixed(0) + ' ' + (arcY(t) + (i % 2 ? .9 : -.7)).toFixed(1); }
     $('.arc', stage).innerHTML = `<g class="ld-sh" fill="none">${[26, 18, 11, 5].map(w => `<path d="${pts}" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`).join('')}</g><path d="${pts}V150H0Z" fill="var(--cp-paper)"/><path d="${pts}" fill="none" stroke="var(--cp-glow)" stroke-opacity=".5" stroke-width="1.800" vector-effect="non-scaling-stroke"/><path d="${pts}" transform="translate(0 9)" fill="none" stroke="var(--cp-ink)" stroke-opacity=".5" stroke-width="1.600" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
 
@@ -54,7 +54,7 @@
       if (to == null) return; e.preventDefault(); window.Paper.stopGlide(); toMin(to, true); window.Foley.play('tick'); settle();
     });
     stage.addEventListener('click', e => {
-      const p = e.target.closest('.pup'); if (p) { (p.dataset.pup === 'cat' ? K : G).react(); window.Foley.play('slide'); window.Paper.buzz(8); return; }
+      const p = e.target.closest('.pup'); if (p) { (p.dataset.pup === 'gerald' ? cat : lion).react(); window.Foley.play('slide'); window.Paper.buzz(8); return; }
       if (e.target.closest('button,.fore,.orb,a') || S.xray) return;
       const b = stage.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
       if ((S.wx === 'rain' || S.wx === 'storm') && y > geo.h * .5) return ripple(x, y);
@@ -98,8 +98,8 @@
   function settle() { relight(); window.Screens.light(); }
   function goTo(min) { const a = S.min; let b = min; if (b - a > 720) b -= 1440; if (a - b > 720) b += 1440; window.Paper.glide(a, b, 1100, v => toMin(v, true), settle); }
   function poses() {
-    const g = S.gerald === 'auto' ? S.poseOf('gerald') : S.gerald, k = S.cat === 'auto' ? S.poseOf('cat') : S.cat; G.set(g); K.set(k);
-    $('.pg', stage).setAttribute('aria-label', T('Saint Gerald the lion: ', 'Святой Джеральд, лев: ') + say(POSES.gerald[g])); $('.pk', stage).setAttribute('aria-label', T('The Cat: ', 'Кот: ') + say(POSES.cat[k]));
+    const g = S.dingus === 'auto' ? S.poseOf('dingus') : S.dingus, k = S.gerald === 'auto' ? S.poseOf('gerald') : S.gerald; lion.set(g); cat.set(k);
+    $('.pl', stage).setAttribute('aria-label', T('Dingus the lion: ', 'Дингус, лев: ') + say(POSES.dingus[g])); $('.pk', stage).setAttribute('aria-label', T('Saint Gerald the cat: ', 'Святой Джеральд, кот: ') + say(POSES.gerald[k]));
   }
 
   /* ================= weather ================= */
@@ -129,7 +129,7 @@
     $('#controls').innerHTML = `<div class="in"><div class="cp-sheet front desk">
       <div class="grp" style="gap:20px"><div class="grp"><h3>${T('Time of day', 'Время суток')}</h3><div class="chips" role="group">${Object.keys(LIGHTS).map(k => chip('light', k, say(LIGHTS[k]), S.light.preset === k)).join('')}</div></div>
         <div class="grp"><h3>${T('Weather', 'Погода')}</h3><div class="chips" role="group">${Object.keys(WX).map(k => chip('wx', k, say(WX[k]), S.wx === k)).join('')}</div></div></div>
-      <div class="grp" style="gap:20px">${['gerald', 'cat'].map(w => `<div class="grp"><h3>${w === 'cat' ? T('The Cat', 'Кот') : T('Saint Gerald', 'Святой Джеральд')}</h3><div class="chips" role="group">${chip(w, 'auto', T('Follow the day', 'По времени суток'), S[w] === 'auto')}${Object.keys(POSES[w]).map(k => chip(w, k, say(POSES[w][k]), S[w] === k)).join('')}</div></div>`).join('')}</div>
+      <div class="grp" style="gap:20px">${['dingus', 'gerald'].map(w => `<div class="grp"><h3>${w === 'gerald' ? T('Saint Gerald', 'Святой Джеральд') : T('Dingus', 'Дингус')}</h3><div class="chips" role="group">${chip(w, 'auto', T('Follow the day', 'По времени суток'), S[w] === 'auto')}${Object.keys(POSES[w]).map(k => chip(w, k, say(POSES[w][k]), S[w] === k)).join('')}</div></div>`).join('')}</div>
       <div class="grp" style="gap:12px"><div class="sws">${sw('calm', T('Calm motion', 'Спокойные движения'), T('Fades instead of slides and springs', 'Плавное появление вместо прыжков'), S.calm)}
         ${sw('haptics', T('Buzz on tap', 'Вибрация'), 'vibrate' in navigator ? T('Short taps, on phones that can', 'Короткий отклик, если телефон умеет') : T('This browser can’t', 'Этот браузер не умеет'), S.haptics)}
         ${sw('sound', T('Paper sounds', 'Звуки бумаги'), T('Off until you switch it on', 'Выключены, пока не включишь'), window.Foley.isOn)}</div>
@@ -146,7 +146,7 @@
     if (d.lang) { S.ru = d.lang === 'ru'; history.replaceState(null, '', '#' + d.lang); return words(); }
     if (d.light && b.classList.contains('chip')) { window.Foley.play('slide'); return goTo(window.Lighting.HOURS[d.light]); }
     if (d.wx) { window.Foley.play('slide'); press('wx', d.wx); return weather(d.wx); }
-    for (const w of ['gerald', 'cat']) if (d[w]) { S[w] = d[w]; press(w, d[w]); poses(); window.Foley.play('slide'); return; }
+    for (const w of ['dingus', 'gerald']) if (d[w]) { S[w] = d[w]; press(w, d[w]); poses(); window.Foley.play('slide'); return; }
     if (b.id === 'xray') { S.xray = !S.xray; if (S.xray) stage.classList.add('deep'); else setTimeout(() => { if (!S.xray) stage.classList.remove('deep'); }, 1000); stage.classList.toggle('xray', S.xray); b.setAttribute('aria-pressed', S.xray); xrayName(); window.Foley.play('slide'); return; }
     if (b.id === 'calm') { S.calm = !S.calm; b.setAttribute('aria-checked', S.calm); root.classList.toggle('cp-calm', S.calm); window.Paper.opt.calm = S.calm || null; return; }
     if (b.id === 'haptics') { S.haptics = window.Paper.opt.haptics = !S.haptics; b.setAttribute('aria-checked', S.haptics); window.Paper.buzz(12); return; }
@@ -173,8 +173,8 @@
         <div class="verbs"><div class="cp-sheet vb">${sealBtn(false, T('Press the seal', 'Поставить печать'), 'data-demo="seal"')}<div><h3>${T('Seal it', 'Запечатать')}</h3><p class="mut">${T('Done', 'Готово')}</p></div></div>
           <div class="cp-sheet alt vb"><button class="cp-switch" role="switch" aria-checked="true" data-demo="switch" aria-label="${T('Sewn switch', 'Пришитый переключатель')}"><svg viewBox="0 0 32 32" class="sn" aria-hidden="true"><use href="#vb-button"/></svg></button><div><h3>${T('Slide the button', 'Сдвинуть пуговицу')}</h3><p class="mut">${T('On or off', 'Вкл. или выкл.')}</p></div></div>
           <div class="cp-sheet vb"><button class="lk" aria-pressed="true" data-demo="lock" aria-label="${T('Folded shut', 'Сложено')}"><span class="b"></span><span class="f"></span><svg class="w sn" viewBox="0 0 64 64" aria-hidden="true"><use href="#vb-seal-paw"/></svg></button><div><h3>${T('Fold it shut', 'Сложить')}</h3><p class="mut">${T('Locked or open', 'Закрыто или открыто')}</p></div></div></div></section>
-      <section class="cp-later"><h2>${T('Saint Gerald', 'Святой Джеральд')}</h2><p class="lead mut">${T('One puppet with pinned joints, six poses. Tap him.', 'Одна кукла на шарнирах, шесть поз. Нажми на него.')}</p><div class="zoo">${Object.keys(POSES.gerald).map(k => `<figure><button class="pup" data-zoo="gerald ${k}" aria-label="${say(POSES.gerald[k])}"></button><figcaption>${say(POSES.gerald[k])}</figcaption></figure>`).join('')}</div></section>
-      <section class="cp-later"><h2>${T('The Cat', 'Кот')}</h2><p class="lead mut">${T('Five poses. Its fur can take your companion’s colours.', 'Пять поз. Шерсть может взять цвета твоего питомца.')}</p><div class="zoo">${Object.keys(POSES.cat).map(k => `<figure><button class="pup" data-zoo="cat ${k}" aria-label="${say(POSES.cat[k])}"></button><figcaption>${say(POSES.cat[k])}</figcaption></figure>`).join('')}</div></section>
+      <section class="cp-later"><h2>${T('Dingus', 'Дингус')}</h2><p class="lead mut">${T('One puppet with pinned joints, six poses. Tap him.', 'Одна кукла на шарнирах, шесть поз. Нажми на него.')}</p><div class="zoo">${Object.keys(POSES.dingus).map(k => `<figure><button class="pup" data-zoo="dingus ${k}" aria-label="${say(POSES.dingus[k])}"></button><figcaption>${say(POSES.dingus[k])}</figcaption></figure>`).join('')}</div></section>
+      <section class="cp-later"><h2>${T('Saint Gerald', 'Святой Джеральд')}</h2><p class="lead mut">${T('Five poses. His fur can take your companion’s colours.', 'Пять поз. Шерсть может взять цвета твоего питомца.')}</p><div class="zoo">${Object.keys(POSES.gerald).map(k => `<figure><button class="pup" data-zoo="gerald ${k}" aria-label="${say(POSES.gerald[k])}"></button><figcaption>${say(POSES.gerald[k])}</figcaption></figure>`).join('')}</div></section>
       <section class="cp-later"><h2>${T('Quiet moments', 'Тихие моменты')}</h2><p class="lead mut">${T('What a screen shows when there is nothing to show.', 'Что показывает экран, когда показывать нечего.')}</p><div class="dios">${Object.keys(DIOS).map(k => `<figure>${S.dio(k, say(DIOS[k]))}<figcaption>${say(DIOS[k])}</figcaption></figure>`).join('')}</div></section>
       <section class="cp-later"><h2>${T('Icons', 'Значки')}</h2><p class="lead mut">${T('Twenty holes cut in card.', 'Двадцать прорезей в картоне.')}</p><div class="ics">${Object.keys(ICONS).map(k => `<div>${ic(k)}<span>${say(ICONS[k])}</span></div>`).join('')}</div></section>
       <p class="mut">${T('Everything here is made up: Alex, the amounts, the songs and the exam.', 'Всё здесь выдумано: Алекс, суммы, песни и экзамен.')}</p></div>`;

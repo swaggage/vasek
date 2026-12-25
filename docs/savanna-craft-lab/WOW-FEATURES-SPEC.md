@@ -14,7 +14,7 @@ Best value first. I would do 1 to 4 and then stop and look.
 | 1 | **Six quiet scenes** for empty pages: drafts, gym, Money locked, first night, offline, nothing spent | Today these are a line of text. The cheapest visible change here | S | "Offline" must check `notHere(snap)`, and "nothing spent" must read `safe()` or the day's transactions, never guess |
 | 2 | **Wax-seal tick** on tasks and habits | The thing you press most often. Goes with the existing `haptic('done')` | S | Must not slow ticking several in a row. Keep today's undo |
 | 3 | **20 icons** cut from one sheet | One family instead of several styles | S | Every place that uses an old icon needs a look at 360 px |
-| 4 | **Mascot poses** that follow what is already known: readiness, focus, a gym record, an exam, bedtime | The poses are real states, not decoration | M | Five or so kinds of screen. Don't replace the readiness lion or the scarf cat, which carry numbers. Settle first who is called Saint Gerald |
+| 4 | **Mascot poses** that follow what is already known: readiness, focus, a gym record, an exam, bedtime | The poses are real states, not decoration | M | Five or so kinds of screen. Don't replace the readiness lion or the scarf cat, which carry numbers. |
 | 5 | **Light that follows the clock** on Home | The picture at 18:00 is not the one at 09:00 | M | Paper savanna already has four skies. This adds the ones between and turns the shadows. Change it every few minutes, not continuously |
 | 6 | **Weather on the landscape** | The forecast is already in Dingus | S, after 5 | Still pictures only. No falling rain while you read |
 | 7 | **Weekly postcard** | The weekly review has the numbers; this makes them worth keeping | M | Laptop only at first, see below. Money hidden unless you choose to show it |
@@ -46,6 +46,6 @@ Best value first. I would do 1 to 4 and then stop and look.
 
 ## What this does not claim
 
-- The kit adds about 49 KB to a 505 KB download, a tenth more, if all of it is taken. Most of that is drawings.
+- The kit adds about 49 KB to a 530 KB download, about a tenth more, if all of it is taken. Most of that is drawings.
 - "Smooth" was measured in a desktop browser with its processor slowed down. That is a stand-in for a phone, not a phone.
 - Russian texts were written by me and checked for fit. A Russian speaker should read them once.
