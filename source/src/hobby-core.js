@@ -166,12 +166,42 @@ const HB = (() => {
     query: [`afk = flood(query_bucket("${P.afk}"));`, `win = flood(query_bucket("${P.win}"));`, 'win = filter_period_intersect(win, filter_keyvals(afk, "status", ["not-afk"]));', `win = merge_events_by_keys(win, ["app"${titles ? ', "title"' : ''}]);`, 'RETURN = sort_by_duration(win);'] });
   const awApps = (j, titles) => !Array.isArray(j) ? null : j.map(L => { const apps = list(L).map(e => { const d = obj(e) && obj(e.data) ? e.data : {}, s = len(obj(e) && e.duration); return s ? [text(d.app, 60).replace(/\.exe$/i, '') || '?', s, titles ? text(d.title) : ''] : null; }).filter(x => x && !/^(LockApp|LogonUI|ScreenSaver)$/i.test(x[0])); return { sec: apps.reduce((a, x) => a + x[1], 0), apps }; });
 
-  /* ---------- Spotify's web service: a list of recent songs to look at, and nothing else (its rules forbid working anything out from it) ---------- */
-  const spRecent = (j, now) => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.map(x => { const k = obj(x) && obj(x.track) ? x.track : {}, t = obj(x) ? secs(x.played_at) : 0, u = obj(k.external_urls) ? k.external_urls.spotify : ''; return okT(t, now) && text(k.name) ? { t, a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '' } : null; }).filter(Boolean); };
-  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played', code_challenge_method: 'S256', code_challenge: chal, state });
+  /* ---------- Spotify's web service: lists to look at, never to count (its rules forbid working anything out from them) ---------- */
+  const spUrl = u => typeof u === 'string' && /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '', spImg = u => typeof u === 'string' && /^https:\/\/[a-z\d-]+\.(scdn\.co|spotifycdn\.com)\/[\w./-]+$/.test(u) ? u : '';
+  function spSong(k) { // only what's shown. Every other field may be missing: Spotify has been removing them
+    k = obj(k) ? k : {}; const im = list(obj(k.album) && k.album.images).filter(x => obj(x) && spImg(x.url)).sort((a, b) => (a.width || 0) - (b.width || 0)), i = im.find(x => x.width >= 200) || im[im.length - 1];
+    return text(k.name) ? { a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: spUrl(obj(k.external_urls) && k.external_urls.spotify), i: i ? i.url : '' } : null;
+  }
+  const spItems = j => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.slice(0, 50); };
+  const spRecent = (j, now) => spItems(j).map(x => { const k = obj(x) && spSong(x.track), t = obj(x) ? secs(x.played_at) : 0; return k && okT(t, now) ? { t, ...k } : null; }).filter(Boolean);
+  const spTop = j => spItems(j).map(spSong).filter(Boolean);
+  const spWhy = (status, j) => { // what a refusal means
+    const e = obj(j) && obj(j.error) ? j.error : {}, m = text(e.message);
+    if (status === 429) return e.reason === 'QUOTA_EXCEEDED' ? 'quota' : 'slow';
+    if (status === 403) return /scope/i.test(m) ? 'scope' : /not registered/i.test(m) ? 'who' : 'prem';
+    return status >= 500 ? 'down' : 'odd';
+  };
+  function spBack(loc) { // the address Spotify sends you back to: https, or http on 127.0.0.1 or [::1] with a port. It refuses "localhost"
+    const path = loc.pathname.replace(/index\.html$/, ''), at = h => `${loc.protocol}//${h}${path}`;
+    if (loc.protocol === 'https:') return { ok: true, uri: at(loc.host) };
+    if (loc.protocol !== 'http:' || !loc.port) return { ok: false, uri: '' };
+    return /^(127\.0\.0\.1|\[::1\])$/.test(loc.hostname) ? { ok: true, uri: at(loc.host) } : { ok: false, uri: loc.hostname === 'localhost' ? at('127.0.0.1:' + loc.port) : '' };
+  }
+  const SPL = ['recent', 'short_term', 'medium_term', 'long_term'];
+  function spSnap(txt, who, now) { // the last lists, as kept in this browser. Checked again, like anything that comes in
+    let x; try { x = JSON.parse(txt); } catch (_) {} if (!obj(x) || !who || x.who !== who || !obj(x.d)) return {};
+    const out = {}; for (const k of SPL) { const e = x.d[k]; if (!obj(e) || !Number.isInteger(e.at) || e.at < 1.6e12 || e.at > now + 6e4) continue;
+      out[k] = { at: e.at, L: list(e.L).slice(0, 50).map(s => obj(s) && text(s.n) && (k !== 'recent' || okT(s.t, now)) ? { ...(k === 'recent' ? { t: s.t } : {}), a: text(s.a, 500), n: text(s.n), u: spUrl(s.u), i: spImg(s.i) } : null).filter(Boolean) }; }
+    return out;
+  }
+  function songs(L, n) { // the most played songs in your own history (a file or ListenBrainz, never Spotify's web service)
+    const m = new Map(); for (const x of L) { const k = x.a + '\n' + x.n, e = m.get(k) || { a: x.a, n: x.n, k: 0 }; e.k++; m.set(k, e); } return [...m.values()].sort((a, b) => b.k - a.k).slice(0, n);
+  }
+  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played user-top-read', code_challenge_method: 'S256', code_challenge: chal, state });
   const spId = v => { v = String(v || '').trim().toLowerCase(); return /^[\da-f]{32}$/.test(v) ? v : ''; };
   const spEnds = t => t + 180 * 864e5; // a sign-in stops working 180 days after you gave it, however often it's used
+  const spSoon = (t, now) => t > 0 && spEnds(t) - now < 14 * 864e5;
 
-  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spAsk, spId, spEnds, text, okD };
+  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spTop, spWhy, spBack, spSnap, spSoon, SPL, songs, spAsk, spId, spEnds, text, okD };
 })();
 if (typeof module !== 'undefined') module.exports = HB;

@@ -42,6 +42,7 @@ Sessions before a long break|Сеансов до длинного перерыв
 =No goal|Без цели
 Phone time is turned off above|Время в телефоне выключено выше
 Weather and what to wear|Погода и что надеть
+=Music|Музыка
 =Weather|Погода
 Draft inbox|Черновики
 =Steps|Шаги
