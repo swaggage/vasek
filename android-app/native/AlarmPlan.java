@@ -70,6 +70,12 @@ final class AlarmPlan {
     /** Android says an alarm is due. False when that's a second call for one that has already rung (its plan is for a later day by then). */
     static boolean rings(Due due, long now, ZoneId z) { return due == null || time(due, z) <= now; }
 
+    /** How long an alarm that began ringing at "began" may go on for, 0 if it's over. A clock that was put back starts it afresh. */
+    static long left(long began, long now, long ringFor) {
+        long gone = now - began;
+        return gone < 0 ? ringFor : Math.max(0, ringFor - gone);
+    }
+
     /** For something set for "at": then, or now if that was under an hour ago, or 0 if it's too late. already: the answer the last time it was asked. */
     static long soon(long at, long now, long already) {
         if (at > now) return at;

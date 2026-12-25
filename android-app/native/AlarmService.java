@@ -39,13 +39,16 @@ public class AlarmService extends Service {
     private MediaPlayer mp;
     private Vibrator vib;
     private boolean vibOn, wantVib, ramp;
-    private long started, quietUntil;
+    private long started, quietUntil, pushed;
     private PowerManager.WakeLock wl;
     private AudioManager am;
     private AudioFocusRequest focus;
 
-    static void start(Context c, JSONObject alarm, int n, String reason) {
-        Intent i = new Intent(c, AlarmService.class).putExtra("alarm", alarm.toString()).putExtra("snoozes", n).putExtra("why", reason);
+    static void start(Context c, JSONObject alarm, int n, String reason) { start(c, alarm, n, reason, 0); }
+
+    /** began: when it first rang, if Android cut it off and this carries on from there. Otherwise 0. */
+    static void start(Context c, JSONObject alarm, int n, String reason, long began) {
+        Intent i = new Intent(c, AlarmService.class).putExtra("alarm", alarm.toString()).putExtra("snoozes", n).putExtra("why", reason).putExtra("began", began);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
             else c.startService(i);
@@ -61,6 +64,7 @@ public class AlarmService extends Service {
     static void stop(Context c) {
         current = null;
         why = "";
+        AlarmStore.rangOut(c);
         c.stopService(new Intent(c, AlarmService.class));
         RingActivity.close();
     }
@@ -103,8 +107,11 @@ public class AlarmService extends Service {
         current = a;
         snoozes = in.getIntExtra("snoozes", 0);
         why = in.getStringExtra("why") == null ? "" : in.getStringExtra("why");
-        started = System.currentTimeMillis();
+        long now = System.currentTimeMillis(), began = in.getLongExtra("began", 0);
+        started = began > 0 && began <= now ? began : now;
         quietUntil = 0;
+        pushed = now;
+        AlarmStore.ringing(this, a, snoozes, why, started); // before the sound: from here on, Android closing Dingus can't silence it for good
         PowerManager pm = getSystemService(PowerManager.class);
         if (wl != null && wl.isHeld()) wl.release(); // the last one's lock would run out in the middle of this one
         if (pm != null) {
@@ -115,7 +122,7 @@ public class AlarmService extends Service {
         RingActivity.refresh(); // the screen may still be showing the alarm before this one
         // While you're using the phone, Android only shows a banner for an alarm. If Dingus is open, show the alarm screen.
         if (MainActivity.visible) h.post(() -> MainActivity.showRing(this));
-        h.postDelayed(() -> AlarmStore.missed(getApplicationContext()), AlarmStore.RING_FOR);
+        h.postDelayed(() -> AlarmStore.missed(getApplicationContext()), AlarmPlan.left(started, now, AlarmStore.RING_FOR));
         return START_NOT_STICKY;
     }
 
@@ -198,6 +205,11 @@ public class AlarmService extends Service {
         @Override
         public void run() {
             apply();
+            long now = System.currentTimeMillis();
+            if (current != null && Math.abs(now - pushed) >= AlarmStore.STILL_IN / 2) {
+                pushed = now;
+                AlarmStore.pushBack(AlarmService.this);
+            }
             h.postDelayed(this, 500);
         }
     };

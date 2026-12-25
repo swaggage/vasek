@@ -45,6 +45,7 @@ final class AlarmStore {
     static final String A_FIRE = "com.vasek.app.FIRE";
     static final String A_SNOOZE_FIRE = "com.vasek.app.SNOOZE_FIRE";
     static final String A_TEST = "com.vasek.app.TEST";
+    static final String A_STILL = "com.vasek.app.STILL";      // an alarm should be ringing now: is it?
     static final String A_SNOOZE = "com.vasek.app.SNOOZE";
     static final String A_CHECK = "com.vasek.app.CHECK";
     static final String A_RECHECK = "com.vasek.app.RECHECK";
@@ -64,10 +65,11 @@ final class AlarmStore {
     static final int N_MISSED = 4300; // to 4389
 
     static final long RING_FOR = 10 * 60 * 1000L; // stop ringing after 10 minutes with no answer
+    static final long STILL_IN = 20000L;          // a ringing alarm that Android cuts off starts again within this long
     static final long CHECK_WINDOW = 100 * 1000L; // "Are you up?" waits this long before ringing again
 
     /** What an alarm needs to ring. Kept where the phone can read it after a restart, before anyone has unlocked it (Direct Boot). */
-    private static final Set<String> EARLY = new HashSet<>(Arrays.asList("alarms", "scheduled", "due", "snoozed", "check", "checkat", "test", "events"));
+    private static final Set<String> EARLY = new HashSet<>(Arrays.asList("alarms", "scheduled", "due", "snoozed", "check", "checkat", "test", "events", "ringing"));
 
     /** Everything else (reminders, with the names of your tasks) stays in the ordinary storage, which only opens after the first unlock. */
     static SharedPreferences prefs(Context c) {
@@ -342,6 +344,46 @@ final class AlarmStore {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openApp(c, "vasek://alarm", 4)).build());
+    }
+
+    /* ---------- an alarm Android cuts off ---------- */
+
+    /**
+     * Android can close Dingus in the middle of an alarm (Google Play services restarting is enough), and doesn't start it
+     * again. So while one rings, it is written down here, and an alarm clock is always set for a few seconds ahead.
+     * AlarmService keeps pushing that one back. If it ever goes off, the ringing has died, and stillRinging starts it again.
+     */
+    static void ringing(Context c, JSONObject a, int n, String why, long began) {
+        try {
+            putObj(c, "ringing", new JSONObject().put("alarm", a).put("n", n).put("why", why).put("began", began));
+        } catch (JSONException ignored) {
+        }
+        pushBack(c);
+    }
+
+    static void pushBack(Context c) { setClock(c, System.currentTimeMillis() + STILL_IN, upd(c, A_STILL, "ring")); }
+
+    /** Stopped, snoozed, or nobody answered. */
+    static void rangOut(Context c) {
+        cancel(c, A_STILL, "ring");
+        putObj(c, "ringing", null);
+    }
+
+    static void stillRinging(Context c) {
+        JSONObject r = obj(c, "ringing"), a = r == null ? null : r.optJSONObject("alarm");
+        if (a == null || AlarmService.self != null) return;
+        long began = r.optLong("began");
+        if (AlarmPlan.left(began, System.currentTimeMillis(), RING_FOR) > 0) {
+            AlarmService.start(c, a, r.optInt("n"), r.optString("why"), began);
+        } else {
+            rangOut(c);
+            unanswered(c, a, r.optInt("n"));
+        }
+    }
+
+    /** After a restart, or an update of the phone app, Android has forgotten the alarm clock above. */
+    static void restoreRinging(Context c) {
+        if (obj(c, "ringing") != null && AlarmService.self == null) setClock(c, System.currentTimeMillis() + AlarmPlan.SOON, upd(c, A_STILL, "ring"));
     }
 
     /* ---------- "Are you up?" ---------- */

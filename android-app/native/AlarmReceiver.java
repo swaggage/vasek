@@ -23,11 +23,13 @@ public class AlarmReceiver extends BroadcastReceiver {
             case Intent.ACTION_LOCKED_BOOT_COMPLETED: // the phone has restarted, and nobody has unlocked it yet: only the alarms can be read
                 AlarmStore.scheduleAll(c);
                 AlarmStore.restoreCheck(c);
+                AlarmStore.restoreRinging(c);
                 break;
             case Intent.ACTION_BOOT_COMPLETED: // the first unlock after that
             case Intent.ACTION_MY_PACKAGE_REPLACED:
                 AlarmStore.scheduleAll(c);
                 AlarmStore.restoreCheck(c);
+                AlarmStore.restoreRinging(c);
                 if (!AlarmStore.unlocked(c)) break;
                 for (String m : AlarmStore.missedReminders(c)) remind(c, m, true);
                 AlarmStore.scheduleReminders(c);
@@ -63,6 +65,9 @@ public class AlarmReceiver extends BroadcastReceiver {
                 if (a != null) AlarmService.start(c, a, 0, "test");
                 break;
             }
+            case AlarmStore.A_STILL:
+                AlarmStore.stillRinging(c);
+                break;
             case AlarmStore.A_SNOOZE:
                 AlarmStore.snooze(c);
                 break;
