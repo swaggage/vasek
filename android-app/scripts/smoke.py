@@ -372,6 +372,7 @@ def check_lock():
     adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('21_recents.png'); adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
     log('locked:', ev('github.io', "(render(), new Promise(r => setTimeout(r, 600))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 200))")); time.sleep(1); shot('22_locked.png')
     log(ev('github.io', "(document.querySelector('[data-act=lk-unlock]').click(), 'tapped Open Money')")); time.sleep(4); adb('shell', 'input', 'text', '2468'); time.sleep(1); adb('shell', 'input', 'keyevent', '66'); time.sleep(3)
+    ev('github.io', "(applyLook('today'), render(), 'the look before, whose green balance the pictures are checked for')"); time.sleep(2)
     log('opened with the PIN:', ev('github.io', "/842/.test(document.querySelector('main').innerText)")); shot('23_opened.png')
     # With Money open, recent apps must show a cover instead of the amounts; a list of choices inside Dingus must not
     adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('24_recents_open.png'); log('amounts hidden in recent apps while Money is open:', not green('24_recents_open.png'), '(the check sees them on the page:', str(green('23_opened.png')) + ')')
