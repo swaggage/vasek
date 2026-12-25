@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         build: ['26', '27']
-        go: [1, 2, 3]
+        go: [1, 2]
     name: ${{ matrix.build }} try ${{ matrix.go }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -34,6 +34,4 @@ jobs:
           target: google_apis
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: bash diag/record.sh || true
-      - if: always()
-        run: python3 diag/show.py
+          script: python3 diag/fonts.py ${{ matrix.build }} || true
