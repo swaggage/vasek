@@ -1628,6 +1628,7 @@ function draw() {
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
   const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
   main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
+  svGround();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
@@ -1642,7 +1643,10 @@ function draw() {
   fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); extraAfter(); // fit after the Russian translation has run
 }
 // The title shrinks as a page scrolls. On a page that can't scroll it used to stay as the last page left it, with the line under it gone
-function headFresh() { for (const e of document.querySelectorAll('.ttl h1,.ttl p')) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } }
+function headFresh() { // two frames without it, rather than measuring the page here, which would lay it out twice
+  const L = document.querySelectorAll('.ttl h1,.ttl p'); for (const e of L) e.style.animation = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const e of L) e.style.animation = ''; }));
+}
 let rq = 0;
 function scheduleRender() {
   if (rq) return;
@@ -2508,7 +2512,7 @@ window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 /* ---------- start-up screen: the lion, a sun or moon for the time of day, your line, and a look at today ---------- */
 function bootLine() { // "Thursday 10/12, 3 things to do, alarm 07:30"
   const td = todayStr(), parts = [V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td)];
-  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? plural(k, 'thing') + ' to do' : 'all done today'); }
+  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? RUON ? 'осталось ' + k + ' ' + ruN(k, 'дело', 'дела', 'дел') : plural(k, 'thing') + ' to do' : 'all done today'); }
   const nx = S.sleep && typeof nextAlarm === 'function' ? nextAlarm() : null;
   if (nx && nx.at - Date.now() < 18 * 3600e3) parts.push('alarm ' + hhmm(nx.at));
   return parts.join(', ');
@@ -2539,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612250032'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612250401'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -7404,12 +7408,17 @@ function lgFilter(id, el) {
     `<feImage href="${lensMap(w, h, rad, Math.min(22, h / 2.4))}" x="0" y="0" width="${w}" height="${h}" result="map" preserveAspectRatio="none"/>` +
     `<feDisplacementMap in="SourceGraphic" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter>`);
 }
+// Only the page's own box uses it. As a variable on the whole document, every change had the browser work out every element again
+let UNDER = null;
+function underSet(v) {
+  if (!UNDER) { UNDER = document.createElement('style'); document.head.appendChild(UNDER); } const c = `.home,.lv,.week,.month,.year,.focusv,.day{--under:${v}px}`; if (UNDER.textContent !== c) UNDER.textContent = c;
+}
 function underSync() { // how much of the screen the bar (and the quick-add row) cover, so pages can scroll clear of them
   const app = document.getElementById('app'), tb = document.querySelector('.tabs'), qa = document.querySelector('.qa');
-  if (!app || !tb || isWide()) { document.documentElement.style.setProperty('--under', '0px'); return; }
+  if (!app || !tb || isWide()) { underSet(0); return; }
   const tops = [tb, qa].map(e => e && e.getBoundingClientRect()).filter(r => r && r.height > 0).map(r => r.top);
   const under = Math.max(0, Math.round(app.getBoundingClientRect().bottom - Math.min(...tops)));
-  document.documentElement.style.setProperty('--under', under + 'px');
+  underSet(under);
   if (LGOK) { lgFilter('lg-tabs', tb); const qt = document.getElementById('qtypes'); if (qt && !qt.hidden) lgFilter('lg-qt', qt); }
 }
 if (LGOK) document.documentElement.classList.add('lg');
@@ -8044,16 +8053,20 @@ function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMon
    The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
    so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
      data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
-       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at, af: 1 when a covers the whole day } } }
-   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast(). */
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[{ n: app, m: minutes }…], at, af: 1 when a covers the whole day } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast().
+   The database refuses a list inside a list, so apps are saved as { n, m } and turned into [app, minutes] pairs for use here. */
 Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
 const PH = { months: null, busy: false, none: new Set() }; // none: days Android had no apps for, asked again when Dingus comes back
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+const phPack = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? { n: x[0], m: x[1] } : x) }) : d[k]; return o; };
+const phOpen = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? x : [x && x.n, x && x.m]).filter(x => x[0] && x[1] > 0) }) : d[k]; return o; };
+const phPut = byM => { for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: phPack(byM[ym]) }); };
 function phoneConnect(db, uid) {
   try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
   listen(PH.months, s => {
     if (notHere(s)) return;
-    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
+    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, phOpen((x && x.d) || {})); }
     S.phist = m; S.phLoaded = true;
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.ptime && S.ptime.allowed) { phoneSave(S.ptime); phonePast(); }
@@ -8092,7 +8105,7 @@ function phoneSave(r) {
   if (!had || had.m !== now.m || had.p !== now.p || JSON.stringify(had.a) !== JSON.stringify(now.a) && Date.now() - (had.at || 0) > 600000) out[td] = Object.assign(now, { at: Date.now() });
   const byM = {};
   for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
-  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  phPut(byM);
 }
 /* The apps for days that are over. phoneTime only names today's apps, so a day Dingus wasn't opened had none and other days stopped at
    the last look. focusApps (phone build 26) answers for any stretch of up to 24 hours while Honest focus is on, for as long as Android
@@ -8120,7 +8133,7 @@ async function phonePast() {
       S.phist[d] = Object.assign({}, S.phist[d], now); (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = now;
     }
   } finally { PH.busy = false; }
-  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  phPut(byM);
   if (S.life === 'phone') scheduleRender();
 }
 function phonePastOn() {
@@ -9190,7 +9203,7 @@ async function bkRestore(d) {
   await copyKeep('before'); // if there's no room for a safety copy, go ahead anyway: importing only ever adds
   toast('Importing…');
   for (const p of P) {
-    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
@@ -13585,11 +13598,14 @@ var SVT = ''; // the colour at the very top of the page now (var: app.js asks be
 function svTop() { return SVT || svTopOf('day'); }
 function svTopOf(l) { return l === 'night' ? '#0A1030' : l === 'canyon' ? '#1F4A60' : '#16302A'; }
 const svLand = () => S.view === 'life' ? (S.life === 'sleep' ? 'night' : S.life === 'money' || S.life === 'shop' ? 'canyon' : 'day') : 'day';
-function svDress(arrived) { // called when a page has been drawn: which ground it stands on
-  if (!svOn()) return;
-  const r = document.documentElement, l = svLand(); if (r.dataset.land !== l) r.dataset.land = l;
-  const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(l); if (SVT !== t) { SVT = t; r.style.setProperty('--top', t); } barTint();
-  if (c && arrived && !reduceMo() && !document.hidden) { const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
+var SVSEEN = {}; // each landscape's layers rise the first time you see it, then it's simply there
+function svGround() { // which ground the page stands on. Every colour hangs from it, so it's set between the new page going in and the first time anything is measured: any other moment works them all out twice
+  const r = document.documentElement, l = svLand(); if (svOn() && r.dataset.land !== l) r.dataset.land = l;
+}
+function svDress(arrived) { // called when a page has been drawn: the strip at the top takes the colour of the sky under it
+  if (!svOn()) return; svGround();
+  const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(svLand()); if (SVT !== t) { SVT = t; for (const e of document.querySelectorAll('.top,#note,.qa')) e.style.setProperty('--top', t); } barTint();
+  if (c && arrived && !SVSEEN[c.dataset.sv] && !reduceMo() && !document.hidden) { SVSEEN[c.dataset.sv] = 1; const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
 }
 function lookSync() { const was = svOn(); applyLook(S.settings.look || 'savanna'); if (was !== svOn()) scheduleRender(); } // the choice made on your other device
 function lookFld() {
@@ -13620,7 +13636,7 @@ const svNap = (x, y, w) => `<g transform="translate(${n1(x)} ${n1(y)})">${napSVG
 const svMoon = (x, y, R) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${R * 1.45}" fill="#FFF0C4" opacity=".1"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${R}" fill="#FFF0C4"/>` + [[-.34, -.26, .2], [.28, .3, .26], [.36, -.34, .11]].map(([a, b, c]) => `<circle cx="${n1(x + a * R)}" cy="${n1(y + b * R)}" r="${n1(c * R)}" fill="#EBD69C"/>`).join('');
 const svSize = kind => { const wide = isWide(), w = Math.max(300, wide ? innerWidth - 96 : innerWidth); return { wide, w, h: wide ? Math.round(Math.max(270, Math.min(430, innerHeight * .46))) : kind === 'home' ? 316 : 292 }; };
 const svFlag = (x, y, h, txt, cls = '', k = 0) => `<span class="sv-flag${cls}" style="left:${n1(x)}px;top:${n1(y)}px;--h:${Math.round(h - k)}px${k ? `;padding-bottom:${Math.round(k)}px` : ''}"><b class="num">${txt}</b></span>`;
-const svPic = (kind, z, defs, body, over, say, sky) => `<div class="sv-scene s-${kind}" data-top="${sky}" style="height:${z.h}px" role="img" aria-label="${esc(say)}"><svg viewBox="0 0 ${z.w} ${z.h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${defs}</defs><rect width="${z.w}" height="${z.h}" fill="url(#svsky)"/>${body}</svg><span class="sv-over" aria-hidden="true">${over}</span></div>`;
+const svPic = (kind, z, defs, body, over, say, sky) => `<div class="sv-scene s-${kind}" data-sv="${kind}" data-top="${sky}" style="height:${z.h}px" role="img" aria-label="${esc(say)}"><svg viewBox="0 0 ${z.w} ${z.h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${defs}</defs><rect width="${z.w}" height="${z.h}" fill="url(#svsky)"/>${body}</svg><span class="sv-over" aria-hidden="true">${over}</span></div>`;
 const svSky = (...c) => `<linearGradient id="svsky" x2="0" y2="1">${c.map(([o, v]) => `<stop offset="${o}" stop-color="${v}"/>`).join('')}</linearGradient>`;
 
 /* ---------- Home: the day from getting up to lights out ----------
@@ -13772,7 +13788,7 @@ function svDen(big) {
   if (big) {
     const L = den().slice(0, X ? 7 : 3), sx = 246 + X * 1.1, sl = X ? 300 : 135; // the shelf, with a few books when nobody lives there yet
     b += `<g transform="translate(${n1(sx)} 0)"><path d="M0 98L${sl} 95L${sl + 1} 105L1 107Z" fill="#C98F5B"/><path d="M18 107v10M${sl - 17} 105v10" stroke="#8F5C3A" stroke-width="6"/>` + (L.length ? L.map((x, i) => beastSVG(beastOf(x.id)).replace('<svg ', `<svg x="${8 + i * 40}" y="59" width="38" height="39" `)).join('') : '<path d="M44 58h13v39h-13zM70 54h14v42h-14z" fill="#A9D498"/><path d="M58 65h11v32h-11z" fill="#FFB25E"/>') + '</g>';
-    b += `<g transform="translate(${X} 0)"><path d="M118 196L150 186 266 184 304 195 274 208 148 210Z" fill="#C4546F"/><path d="M138 196L160 190 258 189 282 195 262 202 160 204Z" fill="none" stroke="#F6C6CE" stroke-width="2" stroke-dasharray="3 7"/></g>`;
+    b += `<g transform="translate(${X} 0)${X ? ' translate(210 197) scale(1.6 1.15) translate(-210 -197)' : ''}"><path d="M118 196L150 186 266 184 304 195 274 208 148 210Z" fill="#C4546F"/><path d="M138 196L160 190 258 189 282 195 262 202 160 204Z" fill="none" stroke="#F6C6CE" stroke-width="2" stroke-dasharray="3 7"/></g>`;
   } else b += `<path d="M14 101L30 95 90 94 104 100 88 106 28 107Z" fill="#C4546F"/>`;
   return `<span class="sv-den${big ? ' big' : ''}" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice"><defs>${sky}</defs>${b}</svg></span>`;
 }

@@ -2996,3 +2996,5 @@ body.zen .focusv .hfoc{display:none}
 .swl small,.swl .num{color:var(--mut);font-size:14px}
 .swl .num{flex:none}
 @media (hover:hover) and (pointer:fine){ .hobdrop:hover{border-color:var(--acc)} .swl a:hover b{text-decoration:underline} }
+/* set by underSync() on the page's own box; not handed down, so a change touches one element */
+@property --under{syntax:'<length>';inherits:false;initial-value:0px}

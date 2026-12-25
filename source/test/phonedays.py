@@ -34,7 +34,7 @@ async def on(b):
     ok('it says Dingus isn’t counted', 'Time in Dingus itself' in await card(a), await card(a))
     ok('an app you also used today keeps its picture', await a.locator('.ptapps img').count() == 1)
     got = [(await saved(a, f'2026-12-{d}')).get('af') for d in range(19, 26)]; ok('all six days before are saved, today isn’t closed', got == [1] * 6 + [None], got)
-    x = await saved(a, '2026-12-24'); ok('the day keeps its total and pickups', x.get('m') == 344 and x.get('p') == 65, x)
+    x = await saved(a, '2026-12-24'); ok('saved in a way the database takes: no list inside a list', (x.get('a') or [0])[0] == {'n': 'Instagram', 'm': 96}, x.get('a')); t = await saved(a, '2026-12-25'); ok('today’s apps too', t.get('a') == [{'n': 'Instagram', 'm': 5}], t); ok('the day keeps its total and pickups', x.get('m') == 344 and x.get('p') == 65, x)
     n = len(await calls(a, 'focusApps')); await a.evaluate("phoneSync(true)"); await tick(a, 800); ok('each day is asked for once', n == 12 and len(await calls(a, 'focusApps')) == n, n)
     await a.click('[data-act=pt-day][aria-label="Day before"]'); await tick(a, 400); ok('the arrow shows the day before', 'Most used' in await card(a) and len(await rows(a)) == 7)
     await layout(a, 'past day, phone'); await small(a, '.ptapps .btn', 'button'); await a.context.close()
@@ -78,6 +78,11 @@ async def laptop(b):
     for size, n in ((PHONE, 'phone'), ((320, 640), 'small phone')):
         a = await open_app(b, size, seed(), NOW, native=True, ru=True, extra=phone(on=False)); await show(a, '2026-12-24'); await russian(a, '.ptapps', 'the offer, ' + n); await layout(a, 'the offer in Russian, ' + n)
         await a.click('[data-act=pt-past]'); await tick(a, 900); await russian(a, '.ptapps', 'the list, ' + n); await layout(a, 'the list in Russian, ' + n); await a.context.close()
+async def old(b):
+    print('A backup with the old list shape')
+    a = await open_app(b, LAPTOP, seed(), NOW); f = {'docs': {'phone/months/2026-12': {'d': {'2026-12-24': {'m': 344, 'p': 68, 'a': [['Instagram', 96], ['TikTok', 81]], 'af': 1}}}}}
+    await a.evaluate("f => bkRestore(f)", f); await tick(a, 25000); x = await saved(a, '2026-12-24'); ok('it still goes in', x.get('a') == [{'n': 'Instagram', 'm': 96}, {'n': 'TikTok', 'm': 81}], x)
+    await show(a, '2026-12-24'); ok('and shows', await rows(a) == ['Instagram 1h 36m', 'TikTok 1h 21m'], await rows(a)); await a.context.close()
 async def shots(b):
     for size, n, ru in ((PHONE, 'phone', False), (PHONE, 'phone_ru', True)):
         a = await open_app(b, size, seed(), NOW, native=True, ru=ru, scale=2, extra=phone()); await show(a, '2026-12-24'); await settle(a); await a.screenshot(path=str(OUT / f'phonedays_{n}.png'), full_page=True); await a.context.close()
@@ -86,7 +91,7 @@ async def shots(b):
 async def main():
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        for f in (on, off, partly, clocks, laptop): await f(b)
+        for f in (on, off, partly, clocks, laptop, old): await f(b)
         if SHOTS: await shots(b)
         await b.close()
     finish()

@@ -217,7 +217,6 @@ html[data-look=savanna]{
     .sv-row .gl b{font-size:30px}
     .sv-row .gl small{font-size:14px}
     .hc.harc{margin-bottom:20px}
-    .pethero.room .pet{top:40px}
   }
 
   /* ---------- places that had round corners of their own ---------- */
@@ -246,6 +245,8 @@ html[data-look=savanna]{
   .sv-kd .rvr-b small{font-size:15px;color:var(--ink);font-weight:600}
   .sv-kd .rvr-b.ok small{font:850 26px/1.05 var(--game);color:var(--sage)}
   .sv-kd .rvr-b.ok{height:52px}
+  .rvr-f:not(.sv-kd) .rvr-b{right:-10px}
+  .rvr-f:not(.sv-kd) .rvr-b small{letter-spacing:-.025em;word-spacing:-.06em}
   .rvr-g{margin:0 0 14px}
 
   /* ---------- the night sky's extras ---------- */
@@ -267,6 +268,7 @@ html[data-look=savanna]{
   .hpet:not(.pbg) .pet{margin:14px 10px 0 5px;z-index:1}
   .pethero.room{display:block;padding-top:232px}
   .pethero.room .pet{position:absolute;left:50%;top:50px;margin-left:-75px;z-index:1}
+  @media (min-width:900px){.pethero.room .pet{top:20px;margin-left:-90px}}
 }
 @keyframes sv-rise{from{transform:translateY(var(--y))}}
 @keyframes sv-in{from{opacity:0}}

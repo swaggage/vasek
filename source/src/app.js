@@ -1268,6 +1268,7 @@ function draw() {
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
   const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
   main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
+  svGround();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
@@ -1282,7 +1283,10 @@ function draw() {
   fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); extraAfter(); // fit after the Russian translation has run
 }
 // The title shrinks as a page scrolls. On a page that can't scroll it used to stay as the last page left it, with the line under it gone
-function headFresh() { for (const e of document.querySelectorAll('.ttl h1,.ttl p')) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } }
+function headFresh() { // two frames without it, rather than measuring the page here, which would lay it out twice
+  const L = document.querySelectorAll('.ttl h1,.ttl p'); for (const e of L) e.style.animation = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const e of L) e.style.animation = ''; }));
+}
 let rq = 0;
 function scheduleRender() {
   if (rq) return;
@@ -2148,7 +2152,7 @@ window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 /* ---------- start-up screen: the lion, a sun or moon for the time of day, your line, and a look at today ---------- */
 function bootLine() { // "Thursday 10/12, 3 things to do, alarm 07:30"
   const td = todayStr(), parts = [V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td)];
-  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? plural(k, 'thing') + ' to do' : 'all done today'); }
+  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? RUON ? 'осталось ' + k + ' ' + ruN(k, 'дело', 'дела', 'дел') : plural(k, 'thing') + ' to do' : 'all done today'); }
   const nx = S.sleep && typeof nextAlarm === 'function' ? nextAlarm() : null;
   if (nx && nx.at - Date.now() < 18 * 3600e3) parts.push('alarm ' + hhmm(nx.at));
   return parts.join(', ');

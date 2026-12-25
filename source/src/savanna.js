@@ -5,11 +5,14 @@ var SVT = ''; // the colour at the very top of the page now (var: app.js asks be
 function svTop() { return SVT || svTopOf('day'); }
 function svTopOf(l) { return l === 'night' ? '#0A1030' : l === 'canyon' ? '#1F4A60' : '#16302A'; }
 const svLand = () => S.view === 'life' ? (S.life === 'sleep' ? 'night' : S.life === 'money' || S.life === 'shop' ? 'canyon' : 'day') : 'day';
-function svDress(arrived) { // called when a page has been drawn: which ground it stands on
-  if (!svOn()) return;
-  const r = document.documentElement, l = svLand(); if (r.dataset.land !== l) r.dataset.land = l;
-  const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(l); if (SVT !== t) { SVT = t; r.style.setProperty('--top', t); } barTint();
-  if (c && arrived && !reduceMo() && !document.hidden) { const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
+var SVSEEN = {}; // each landscape's layers rise the first time you see it, then it's simply there
+function svGround() { // which ground the page stands on. Every colour hangs from it, so it's set between the new page going in and the first time anything is measured: any other moment works them all out twice
+  const r = document.documentElement, l = svLand(); if (svOn() && r.dataset.land !== l) r.dataset.land = l;
+}
+function svDress(arrived) { // called when a page has been drawn: the strip at the top takes the colour of the sky under it
+  if (!svOn()) return; svGround();
+  const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(svLand()); if (SVT !== t) { SVT = t; for (const e of document.querySelectorAll('.top,#note,.qa')) e.style.setProperty('--top', t); } barTint();
+  if (c && arrived && !SVSEEN[c.dataset.sv] && !reduceMo() && !document.hidden) { SVSEEN[c.dataset.sv] = 1; const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
 }
 function lookSync() { const was = svOn(); applyLook(S.settings.look || 'savanna'); if (was !== svOn()) scheduleRender(); } // the choice made on your other device
 function lookFld() {
@@ -40,7 +43,7 @@ const svNap = (x, y, w) => `<g transform="translate(${n1(x)} ${n1(y)})">${napSVG
 const svMoon = (x, y, R) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${R * 1.45}" fill="#FFF0C4" opacity=".1"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${R}" fill="#FFF0C4"/>` + [[-.34, -.26, .2], [.28, .3, .26], [.36, -.34, .11]].map(([a, b, c]) => `<circle cx="${n1(x + a * R)}" cy="${n1(y + b * R)}" r="${n1(c * R)}" fill="#EBD69C"/>`).join('');
 const svSize = kind => { const wide = isWide(), w = Math.max(300, wide ? innerWidth - 96 : innerWidth); return { wide, w, h: wide ? Math.round(Math.max(270, Math.min(430, innerHeight * .46))) : kind === 'home' ? 316 : 292 }; };
 const svFlag = (x, y, h, txt, cls = '', k = 0) => `<span class="sv-flag${cls}" style="left:${n1(x)}px;top:${n1(y)}px;--h:${Math.round(h - k)}px${k ? `;padding-bottom:${Math.round(k)}px` : ''}"><b class="num">${txt}</b></span>`;
-const svPic = (kind, z, defs, body, over, say, sky) => `<div class="sv-scene s-${kind}" data-top="${sky}" style="height:${z.h}px" role="img" aria-label="${esc(say)}"><svg viewBox="0 0 ${z.w} ${z.h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${defs}</defs><rect width="${z.w}" height="${z.h}" fill="url(#svsky)"/>${body}</svg><span class="sv-over" aria-hidden="true">${over}</span></div>`;
+const svPic = (kind, z, defs, body, over, say, sky) => `<div class="sv-scene s-${kind}" data-sv="${kind}" data-top="${sky}" style="height:${z.h}px" role="img" aria-label="${esc(say)}"><svg viewBox="0 0 ${z.w} ${z.h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${defs}</defs><rect width="${z.w}" height="${z.h}" fill="url(#svsky)"/>${body}</svg><span class="sv-over" aria-hidden="true">${over}</span></div>`;
 const svSky = (...c) => `<linearGradient id="svsky" x2="0" y2="1">${c.map(([o, v]) => `<stop offset="${o}" stop-color="${v}"/>`).join('')}</linearGradient>`;
 
 /* ---------- Home: the day from getting up to lights out ----------
@@ -192,7 +195,7 @@ function svDen(big) {
   if (big) {
     const L = den().slice(0, X ? 7 : 3), sx = 246 + X * 1.1, sl = X ? 300 : 135; // the shelf, with a few books when nobody lives there yet
     b += `<g transform="translate(${n1(sx)} 0)"><path d="M0 98L${sl} 95L${sl + 1} 105L1 107Z" fill="#C98F5B"/><path d="M18 107v10M${sl - 17} 105v10" stroke="#8F5C3A" stroke-width="6"/>` + (L.length ? L.map((x, i) => beastSVG(beastOf(x.id)).replace('<svg ', `<svg x="${8 + i * 40}" y="59" width="38" height="39" `)).join('') : '<path d="M44 58h13v39h-13zM70 54h14v42h-14z" fill="#A9D498"/><path d="M58 65h11v32h-11z" fill="#FFB25E"/>') + '</g>';
-    b += `<g transform="translate(${X} 0)"><path d="M118 196L150 186 266 184 304 195 274 208 148 210Z" fill="#C4546F"/><path d="M138 196L160 190 258 189 282 195 262 202 160 204Z" fill="none" stroke="#F6C6CE" stroke-width="2" stroke-dasharray="3 7"/></g>`;
+    b += `<g transform="translate(${X} 0)${X ? ' translate(210 197) scale(1.6 1.15) translate(-210 -197)' : ''}"><path d="M118 196L150 186 266 184 304 195 274 208 148 210Z" fill="#C4546F"/><path d="M138 196L160 190 258 189 282 195 262 202 160 204Z" fill="none" stroke="#F6C6CE" stroke-width="2" stroke-dasharray="3 7"/></g>`;
   } else b += `<path d="M14 101L30 95 90 94 104 100 88 106 28 107Z" fill="#C4546F"/>`;
   return `<span class="sv-den${big ? ' big' : ''}" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice"><defs>${sky}</defs>${b}</svg></span>`;
 }

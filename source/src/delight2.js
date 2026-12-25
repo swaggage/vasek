@@ -194,12 +194,17 @@ function lgFilter(id, el) {
     `<feImage href="${lensMap(w, h, rad, Math.min(22, h / 2.4))}" x="0" y="0" width="${w}" height="${h}" result="map" preserveAspectRatio="none"/>` +
     `<feDisplacementMap in="SourceGraphic" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter>`);
 }
+// Only the page's own box uses it. As a variable on the whole document, every change had the browser work out every element again
+let UNDER = null;
+function underSet(v) {
+  if (!UNDER) { UNDER = document.createElement('style'); document.head.appendChild(UNDER); } const c = `.home,.lv,.week,.month,.year,.focusv,.day{--under:${v}px}`; if (UNDER.textContent !== c) UNDER.textContent = c;
+}
 function underSync() { // how much of the screen the bar (and the quick-add row) cover, so pages can scroll clear of them
   const app = document.getElementById('app'), tb = document.querySelector('.tabs'), qa = document.querySelector('.qa');
-  if (!app || !tb || isWide()) { document.documentElement.style.setProperty('--under', '0px'); return; }
+  if (!app || !tb || isWide()) { underSet(0); return; }
   const tops = [tb, qa].map(e => e && e.getBoundingClientRect()).filter(r => r && r.height > 0).map(r => r.top);
   const under = Math.max(0, Math.round(app.getBoundingClientRect().bottom - Math.min(...tops)));
-  document.documentElement.style.setProperty('--under', under + 'px');
+  underSet(under);
   if (LGOK) { lgFilter('lg-tabs', tb); const qt = document.getElementById('qtypes'); if (qt && !qt.hidden) lgFilter('lg-qt', qt); }
 }
 if (LGOK) document.documentElement.classList.add('lg');
