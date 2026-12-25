@@ -11,7 +11,7 @@ Object.assign(S, { pp: null, ppSig: '', hf: null, pk: null });
 const PPAPPS = [['tiktok', 'TikTok'], ['reels', 'Reels'], ['shorts', 'Shorts']];
 function ppTake(r) {
   const sig = JSON.stringify(r); if (!r || !r.focus || sig === S.ppSig) return;
-  S.pp = r; S.ppSig = sig;
+  S.pp = r; S.ppSig = sig; phonePast(); // Phone time's past days wait for the Honest focus switch
   if (S.sheet === 'settings') renderSheet(); if (swOn()) mscDrawn(); // the song on the Music card
 }
 async function ppRead() {
@@ -61,7 +61,7 @@ function ppSetHTML() {
   const F = P.focus, C = P.scroll, M = P.spotify;
   let h = `<div class="fld ppx"><span class="lb">${T2('Extras on this phone', 'Дополнительно на этом телефоне')}</span><p class="note-s">${stNat('status') || wxNat() ? T2('All off until you switch them on. What the first three notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что замечают первые три, остаётся на этом телефоне.') : T2('All off until you switch them on. What they notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что они замечают, остаётся на этом телефоне.')}</p>`;
 
-  h += ppTog('focus', F.on, T2('Honest focus', 'Честный фокус'), T2('After a focus session, see which other apps you had open and for how long. It never blocks anything or pops up.', 'После сеанса фокуса видно, какие ещё приложения были открыты и сколько времени. Ничего не блокирует и не всплывает.'));
+  h += ppTog('focus', F.on, T2('Honest focus', 'Честный фокус'), T2('After a focus session, see which other apps you had open and for how long. It never blocks anything or pops up. It also lets Phone time show the apps for past days, which are saved with your phone time.', 'После сеанса фокуса видно, какие ещё приложения были открыты и сколько времени. Ничего не блокирует и не всплывает. А ещё «Время в телефоне» покажет приложения за прошлые дни: они сохраняются вместе с ним.'));
   if (F.on && !F.allowed) h += `<div class="ppb"><p class="note-s">${T2('It reads Android’s own record of open apps, which needs <b>Usage access</b>: tap the button, find <b>Dingus</b> and switch it on.', 'Он читает запись Android об открытых приложениях. Для этого нужен <b>доступ к истории использования</b>: нажми кнопку, найди <b>Dingus</b> и включи.')}</p>` +
     `<button class="btn" data-act="pt-allow">${T2('Open Usage access', 'Открыть доступ')}</button>${ppBlocked(T2('Then tap <b>Open Usage access</b> again.', 'Потом снова нажми <b>Открыть доступ</b>.'))}</div>`;
 

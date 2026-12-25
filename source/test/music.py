@@ -1,6 +1,6 @@
 """The Music card and its screen: off until switched on, Spotify's lists, the saved copy, signing in and renewing, and everything that
 can go wrong (Premium ended, sign-in run out, too many questions, odd names). Spotify is made up here, so nothing real is asked.
-Usage: python3 test/music.py [off normal words tokens trouble gone kept phone looks] [shots]"""
+Usage: python3 test/music.py [off normal words tokens trouble gone kept phone looks] [savanna today] [shots]"""
 import asyncio, datetime, json, sys
 from kit import *
 SHOTS = 'shots' in sys.argv
@@ -137,16 +137,16 @@ async def phone(b, go):
     P = "window.__pp = { focus: { on: false, allowed: true }, scroll: { on: false, allowed: true }, spotify: { on: true, installed: true, now: { track: 'Playing <b>now</b>', artist: 'Phone artist', playing: true } } }; { const old = Capacitor.nativePromise; Capacitor.nativePromise = async (p, m, o) => m === 'extras' ? window.__pp : old(p, m, o); }"
     for ru in (False, True):
         p = await go(b, PHONE, seed(), NOW, native=True, ru=ru, extra=start({'on': True}) + P); await wait(p); t = await p.inner_text('.msc'); ok('what’s playing on the phone' + ru * ' ru', 'Playing <b>now</b>' in t and ('Играет на телефоне' if ru else 'Playing on this phone') in t, t); ok('Spotify’s service isn’t asked', not await net(p)); await layout(p, 'phone app' + ru * ' ru'); await openit(p); await layout(p, 'phone app screen' + ru * ' ru'); ru and await russian(p, '#sheet', 'phone app'); await p.context.close()
+LOOKS = [x for x in ('savanna', 'today') if x in sys.argv] or ['savanna', 'today']
 async def looks(b, go):
     print('In Russian, small, and with motion reduced')
-    for nm, size in (('phone', PHONE), ('small phone', (320, 640)), ('laptop', LAPTOP)):
-        for ru in (True, False):
-            p = await go(b, size, seed(), NOW, ru=ru, still=True, extra=start({**SIGNED, 'at': ms(2026, 12, 24) - 170 * 86400000})); await wait(p); tag = nm + ru * ' ru'; await layout(p, tag); ru and await russian(p, '.msc', tag); await p.evaluate("document.querySelector('.msc').scrollIntoView({block:'center'})"); SHOTS and await shot(p, 'music_' + tag.replace(' ', '_'))
-            for t in ('recent', 'top'): await openit(p, t); await layout(p, f'{tag} {t}'); ru and await russian(p, '#sheet', f'{tag} {t}'); SHOTS and await shot(p, f"music_{tag.replace(' ', '_')}_{t}")
-            await p.evaluate(HOME); await p.evaluate("openSheet('hob')"); await tick(p); ru and await russian(p, '#sheet', tag + ' settings'); await layout(p, tag + ' settings'); await p.context.close()
+    for nm, size, look, ru in [(n, z, l, r) for l in LOOKS for n, z in (('phone', PHONE), ('small phone', (320, 640)), ('laptop', LAPTOP)) for r in (True, False)]:
+        p = await go(b, size, seed(look=look), NOW, ru=ru, still=True, extra=start({**SIGNED, 'at': ms(2026, 12, 24) - 170 * 86400000})); await wait(p); tag = nm + ru * ' ru' + (look == 'today') * ' before'; await layout(p, tag); ru and await russian(p, '.msc', tag); await p.evaluate("document.querySelector('.msc').scrollIntoView({block:'center'})"); SHOTS and await shot(p, 'music_' + tag.replace(' ', '_'))
+        for t in ('recent', 'top'): await openit(p, t); await layout(p, f'{tag} {t}'); ru and await russian(p, '#sheet', f'{tag} {t}'); SHOTS and await shot(p, f"music_{tag.replace(' ', '_')}_{t}")
+        await p.evaluate(HOME); await p.evaluate("openSheet('hob')"); await tick(p); ru and await russian(p, '#sheet', tag + ' settings'); await layout(p, tag + ' settings'); await p.context.close()
 async def main():
     async with async_playwright() as pw:
-        b = await pw.chromium.launch(); covers(b); go = peek('music'); only = [a for a in sys.argv[1:] if a != 'shots']
+        b = await pw.chromium.launch(); covers(b); go = peek('music'); only = [a for a in sys.argv[1:] if a not in ('shots', 'savanna', 'today')]
         for f in (off, normal, words, tokens, trouble, gone, kept, phone, looks):
             if not only or f.__name__ in only: await f(b, go)
         await b.close()

@@ -9,7 +9,7 @@ app = join(src)
 icon = 'data:image/jpeg;base64,' + base64.b64encode((root / 'assets' / 'focus.jpg').read_bytes()).decode()
 app = app.replace('__FOCUS_ICON__', icon)
 body_icon = icon
-css = (src / 'style.css').read_text()
+css = (src / 'style.css').read_text() + (src / 'savanna.css').read_text()
 lion = 'data:image/jpeg;base64,' + base64.b64encode((root / 'assets' / 'lion.jpg').read_bytes()).decode()
 lion64 = 'data:image/png;base64,' + base64.b64encode((root / 'assets' / 'lion64.png').read_bytes()).decode()
 body = (src / 'body.html').read_text().replace('__FOCUS_ICON__', body_icon).replace('__LION__', lion)
@@ -23,7 +23,7 @@ html = f"""<!DOCTYPE html>
 <link rel="icon" href="{lion64}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&family=Piazzolla:wght@700..900&family=Golos+Text:wght@400..900&display=swap" rel="stylesheet">
 <style>
 {css}
 </style>

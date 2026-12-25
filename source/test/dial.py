@@ -38,15 +38,16 @@ async def suns(b):
               const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: k, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(-h).forEach(q => p[q.type] = +q.value); let off = p.hour + p.minute / 60 - 12; if (off <= -11) off += 24; if (Math.abs(off - o / 15) > 3.2) bad.push(n + ' ' + off); } } return bad; }""", await page.evaluate('(' + re.search(r'const TOWNS = (\{.*?\n\});', (ROOT / 'src' / 'dial.js').read_text(), re.S).group(1) + ')'))
             ok('every town is in its time zone and has a Russian name', not z, z)
         await ctx.close()
-async def day(b, size, who):
-    page = await open_app(b, size, seed(), DAY); net = []; page.on('request', lambda r: net.append(r.url))
+async def day(b, size, who, look='savanna'):
+    s = seed(); s[P]['settings']['look'] = look
+    page = await open_app(b, size, s, DAY); net = []; page.on('request', lambda r: net.append(r.url))
     home = '.harc.hc'
     ok(who + 'the middle says the time and what is next', (await page.inner_text(home + ' .dl-c')).split() == '14:40 Wind down in 7h 50m'.split(), await page.inner_text(home + ' .dl-c'))
     ok(who + 'the sun is where 14:40 is', near(await at(page, '#arcOrb'), spot(880, 148)) and not await page.locator('#arcOrb.moon').count())
     ok(who + 'the 07:30 alarm sits at 07:30', near(await at(page, home + ' .dl-bell circle'), spot(450, 148)), await at(page, home + ' .dl-bell circle'))
     ok(who + 'the 09:10 one is a dot, the one that is off is not there', await page.locator(home + ' .dl-bell2').count() == 1 and near(await at(page, home + ' .dl-bell2'), spot(550, 148)))
-    ok(who + 'coffee at 14:00, two tasks', near(await at(page, home + ' .dl-caf circle'), spot(840, 121)) and await page.locator(home + ' .dl-mk').count() == 2 and await page.locator(home + ' .dl-mk.dn').count() == 1)
-    d = await page.evaluate("s => [...document.querySelectorAll(s)].map(e => { const n = e.getTotalLength(), a = e.getPointAtLength(0), b = e.getPointAtLength(n); return [[a.x, a.y], [b.x, b.y]]; })", home + ' .dl-day, ' + home + ' .dl-last')
+    ok(who + 'coffee at 14:00, two tasks', near(await at(page, home + ' .dl-caf circle'), spot(840, 121)) and await page.locator(home + ' :is(.dl-mk,.wf-mk)').count() == 2 and await page.locator(home + ' :is(.dl-mk,.wf-mk).dn').count() == 1)
+    d = await page.evaluate("s => [...document.querySelectorAll(s)].map(e => { const n = e.getTotalLength(), a = e.getPointAtLength(0), b = e.getPointAtLength(n); return [[a.x, a.y], [b.x, b.y]]; })", home + ' :is(.dl-day,.wf-d), ' + home + ' .dl-last')
     ok(who + 'daylight runs from 08:05 to 15:54', near(d[0][0], spot(485, 148)) and near(d[0][1], spot(954, 148)), d[0]); ok(who + 'last night runs from 23:52 to 07:24', near(d[1][0], spot(1432, 106)) and near(d[1][1], spot(444, 106)), d[1])
     say = await page.get_attribute(home, 'aria-label'); ok(who + 'a screen reader hears it', 'sleep 23:30–07:30' in say and 'daylight 08:05–15:54' in say and 'next alarm 07:30' in say, say)
     await layout(page, who + 'Home'); await shot(page, 'dial_home_' + who[0])
@@ -74,8 +75,9 @@ async def day(b, size, who):
     ok(who + 'only the name of the town is saved', (await data(page))[P]['settings']['sleep'].get('town') == 'Edinburgh'); await page.evaluate('closeSheet()')
     # the Sleep tab
     await page.evaluate("lifeGo('sleep'); document.querySelector('#toast').hidden = true"); await tick(page); await layout(page, who + 'Sleep'); await shot(page, 'dial_sleep_' + who[0])
-    top = await page.evaluate("[...document.querySelectorAll('.slcols .card')].filter(c => c.getBoundingClientRect().top < innerHeight).map(c => c.className)"); ok(who + 'the dial is on the first screen of Sleep', any('harc' in c for c in top), top)
-    await drag(page, 'main', 'lo', -30); ok(who + 'it drags on Sleep too', await times(page) == ('07:30', 525), await times(page))
+    n = 2 if look == 'savanna' and size[0] < 900 else 1  # the landscape stands above it on a phone
+    top = await page.evaluate(f"[...document.querySelectorAll('.slcols .card')].filter(c => c.getBoundingClientRect().top < innerHeight * {n}).map(c => c.className)"); ok(who + ('the dial is on the first screen of Sleep' if n == 1 else 'the dial is one flick down on Sleep'), any('harc' in c for c in top), top)
+    await page.locator('main .dl-fig').scroll_into_view_if_needed(); await tick(page); await settle(page); await drag(page, 'main', 'lo', -30); ok(who + 'it drags on Sleep too', await times(page) == ('07:30', 525), await times(page))
     ok(who + 'only the handles stop the page scrolling', await page.evaluate("[getComputedStyle(document.querySelector('main .dl-fig')).touchAction, getComputedStyle(document.querySelector('main .dl-svg')).touchAction, getComputedStyle(document.querySelector('main .dl-h')).touchAction]") == ['auto', 'auto', 'none'])
     ok(who + 'nothing was fetched', not [u for u in net if u.startswith('http')], net[:3]); await page.context.close()
 SPY = "window.__hid = false; Object.defineProperty(document, 'hidden', { get: () => window.__hid }); Object.defineProperty(document, 'visibilityState', { get: () => window.__hid ? 'hidden' : 'visible' }); window.__held = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.__held++; const L = []; return { addEventListener: (t, f) => L.push(f), release: async () => { window.__held--; L.forEach(f => f()); } }; } } }); window.__bat = { charging: true, level: .9 }; navigator.getBattery = async () => window.__bat;"
@@ -112,13 +114,13 @@ async def odd(b):
     page = await open_app(b, (844, 390), seed(), NIGHT); await page.evaluate('bedsideOpen()'); await tick(page); await layout(page, 'phone on its side, bedside clock'); await shot(page, 'dial_side'); r = await page.evaluate("(() => { const n = document.querySelector('#night'); return n.scrollHeight - n.clientHeight; })()"); ok('it fits on its side', r <= 0, r); await page.context.close()
     page = await open_app(b, PHONE, seed(), DAY, still=True); await page.wait_for_timeout(200); ok('reduced motion: nothing moves', await page.evaluate("!document.querySelector('.drawin') && !document.getAnimations().filter(a => a.playState === 'running').length")); await page.context.close()
     page = await open_app(b, PHONE, seed(town='Leeds'), DAY, tz='Europe/Moscow'); await page.evaluate("openSheet('energy')"); await tick(page); key = await page.inner_text('#sheet .dl-key'); ok('in another time zone the town goes with it', 'Moscow' in key and '08:58–15:59' in key, key); await page.context.close()
-    page = await open_app(b, PHONE, seed(), DAY, tz='Africa/Lagos'); await page.click('.harc'); await tick(page); key = await page.inner_text('#sheet .dl-key'); ok('a place without towns: no made-up daylight', await page.locator('.dl-day').count() == 0 and 'London' not in key, key); await page.context.close()
+    page = await open_app(b, PHONE, seed(), DAY, tz='Africa/Lagos'); await page.click('.harc'); await tick(page); key = await page.inner_text('#sheet .dl-key'); ok('a place without towns: no made-up daylight', await page.locator(':is(.dl-day,.wf-d)').count() == 0 and 'London' not in key, key); await page.context.close()
     late = seed(wake='15:00', need=450); late[U + '/sleep']['alarms'] = {}; late[U + '/sleep']['nights'] = {}
     page = await open_app(b, PHONE, late, datetime.datetime(2026, 12, 23, 9, 0)); c = await page.inner_text('.harc .dl-c'); ok('night shifts: asleep at 09:00, up at 15:00', 'Get up in' in c and '6h' in c, c); ok('no broken shapes', not await page.evaluate("/NaN|undefined|null/.test(document.querySelector('.harc').innerHTML)")); await shot(page, 'dial_shift'); await page.context.close()
     nap = seed(); nap[U + '/sleep']['nights']['2026-12-23'] = {'bed': ms(2026, 12, 23, 12, 0), 'wake': ms(2026, 12, 23, 20, 0)}
     page = await open_app(b, PHONE, nap, datetime.datetime(2026, 12, 23, 20, 30)); n = await page.evaluate("(() => { const e = document.querySelector('.harc .dl-energy'), n = e.getTotalLength(), a = e.getPointAtLength(0), b = e.getPointAtLength(n); return Math.hypot(a.x - b.x, a.y - b.y); })()"); ok('up at 20:00: the forecast stops before it meets itself', n > 15, n); await shot(page, 'dial_late'); await page.context.close()
     page = await open_app(b, PHONE, {}, DAY); ok('a brand new Dingus draws it too', await page.locator('.harc .dl-sleep').count() == 1 and not await page.evaluate("/NaN|undefined/.test(document.querySelector('.harc').innerHTML)")); await page.context.close()
-PARTS = {'suns': lambda b: [suns(b)], 'day': lambda b: [day(b, PHONE, 'phone: '), day(b, LAPTOP, 'laptop: ')], 'night': lambda b: [night(b, PHONE, 'phone: '), night(b, LAPTOP, 'laptop: ')], 'ru': lambda b: [russian_(b, PHONE, 'phone: '), russian_(b, LAPTOP, 'laptop: ')], 'odd': lambda b: [odd(b)]}
+PARTS = {'suns': lambda b: [suns(b)], 'day': lambda b: [day(b, PHONE, 'phone: '), day(b, LAPTOP, 'laptop: '), day(b, PHONE, 'the look before, phone: ', 'today'), day(b, LAPTOP, 'the look before, laptop: ', 'today')], 'night': lambda b: [night(b, PHONE, 'phone: '), night(b, LAPTOP, 'laptop: ')], 'ru': lambda b: [russian_(b, PHONE, 'phone: '), russian_(b, LAPTOP, 'laptop: ')], 'odd': lambda b: [odd(b)]}
 async def main():
     want = sys.argv[1:] or list(PARTS)
     async with async_playwright() as p:

@@ -590,7 +590,7 @@ async function connect() {
   });
   listen(store.planner, snap => {
     const x = snap.data();
-    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); recListen(); }
+    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); lookSync(); recListen(); }
     if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   });
   listen(store.habits, snap => {
@@ -1495,7 +1495,7 @@ function stripHTML() {
 function weekHTML() {
   const mon = S.week, td = todayStr(), tray = trayFor(mon), nd = noDate();
   let h = '<section class="week" data-keep>';
-  if (tray.length) h += `<div class="sec"><h2>This week, no day yet <span class="n">${tray.length}</span></h2>${tray.map(o => rowHTML(o)).join('')}</div>`;
+  if (tray.length) h += `<div class="sec"><h2>${T2('This week, no day yet', 'На неделе, день не выбран')} <span class="n">${tray.length}</span></h2>${tray.map(o => rowHTML(o)).join('')}</div>`;
   h += '<div class="wgrid">';
   for (let i = 0; i < 7; i++) {
     const d = V.addDays(mon, i), items = itemsOn(d);
@@ -1628,6 +1628,7 @@ function draw() {
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
   const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
   main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
+  svGround();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
   if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
@@ -1635,10 +1636,16 @@ function draw() {
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
   else if (S.view === 'day' && $('#tlwrap')) $('#tlwrap').scrollTop = initialScroll();
   S.lastKey = key;
+  svDress(!keep); if (!keep) headFresh();
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
   fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); extraAfter(); // fit after the Russian translation has run
+}
+// The title shrinks as a page scrolls. On a page that can't scroll it used to stay as the last page left it, with the line under it gone
+function headFresh() { // two frames without it, rather than measuring the page here, which would lay it out twice
+  const L = document.querySelectorAll('.ttl h1,.ttl p'); for (const e of L) e.style.animation = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const e of L) e.style.animation = ''; }));
 }
 let rq = 0;
 function scheduleRender() {
@@ -2033,7 +2040,7 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); if (d.settings.look) applyLook(d.settings.look); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'look', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); const at = (S.flog && S.flog.at) || {}; S.flog = { days, tags, at }; if (store.flog) mergeTo(store.flog, 'flog', { days, tags, at }); }
   lifeImport(d.life);
   if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {}, cd: d.me.cd || {} });
@@ -2099,9 +2106,21 @@ function applyTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = 'garnet';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('vasek.theme', t); } catch (_) {}
-  const m = document.querySelector('meta[name=theme-color]'), bg = THEMES.find(x => x[0] === t)[2];
-  if (m) m.setAttribute('content', bg);
+  barTint();
 }
+// Two looks: Paper savanna (savanna.js, savanna.css) and the one before it. The five colours belong to the one before.
+const LOOKS = ['savanna', 'today'];
+function applyLook(l) {
+  document.documentElement.dataset.look = l = LOOKS.includes(l) ? l : 'savanna';
+  try { localStorage.setItem('vasek.look', l); } catch (_) {}
+  barTint();
+}
+const svOn = () => document.documentElement.dataset.look === 'savanna';
+function barTint() { // the phone's own bar at the top takes the colour of the page under it
+  const m = document.querySelector('meta[name=theme-color]'), c = svOn() ? svTop() : (THEMES.find(x => x[0] === document.documentElement.dataset.theme) || THEMES[0])[2];
+  if (m && m.getAttribute('content') !== c) m.setAttribute('content', c);
+}
+try { applyLook(localStorage.getItem('vasek.look')); } catch (_) { applyLook(); }
 try { applyTheme(localStorage.getItem('vasek.theme') || 'garnet'); } catch (_) { applyTheme('garnet'); }
 
 /* ---------- settings ---------- */
@@ -2112,7 +2131,7 @@ function settingsHTML() {
   const sync = S.status === 'ready' ? (H.syncText || 'Saved to your Claude account. Your phone and laptop show the same tasks.') : (NOTE[S.status] || '');
   const th = S.settings.theme || 'garnet';
   return `<div class="sh-h"><h2 id="shTitle">Settings</h2>${xBtn}</div>` +
-    `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>` +
+    lookFld() + (svOn() ? '' : `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>`) +
     `<div class="fld"><label for="s-rev">Evening starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
     '<p class="note-s">From this time, Home switches to evening: what got done, moving what’s left, tomorrow and winding down. Anything you miss shows up the next morning.</p></div>' +
     '<div class="fld"><span class="lb">Home</span><button class="btn" data-act="h-edit">Edit Home</button><p class="note-s">Hide or reorder cards, choose the numbers at the top, turn off areas you don’t use, and name your companion.</p></div>' +
@@ -2190,6 +2209,8 @@ document.addEventListener('click', e => {
     case 'openday': go('day', b.dataset.d); break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
+    case 'look': lookPick(v); break;
+    case 'sv-focus': focusOpen(v); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
     case 'tick': if (id) toggleDone(id, hd); break;
     case 'edit': if (id && taskById(id)) openForm(taskById(id)); break;
@@ -2491,7 +2512,7 @@ window.addEventListener('pageshow', e => { if (e.persisted) cameBack(); });
 /* ---------- start-up screen: the lion, a sun or moon for the time of day, your line, and a look at today ---------- */
 function bootLine() { // "Thursday 10/12, 3 things to do, alarm 07:30"
   const td = todayStr(), parts = [V.DAY_LONG[V.weekday(td)] + ' ' + V.ddmm(td)];
-  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? plural(k, 'thing') + ' to do' : 'all done today'); }
+  if (S.loaded) { const L = itemsOn(td), k = L.filter(o => !o.done).length; parts.push(!L.length ? 'a clear day' : k ? RUON ? 'осталось ' + k + ' ' + ruN(k, 'дело', 'дела', 'дел') : plural(k, 'thing') + ' to do' : 'all done today'); }
   const nx = S.sleep && typeof nextAlarm === 'function' ? nextAlarm() : null;
   if (nx && nx.at - Date.now() < 18 * 3600e3) parts.push('alarm ' + hhmm(nx.at));
   return parts.join(', ');
@@ -2522,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612242347'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251048'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2656,7 +2677,7 @@ function lifeGo(sub, quiet) {
 function lifeHead() {
   const L = S.life;
   if (L === 'money' && mHid()) return { h1: 'Money', sub: mHead() };
-  if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + ' left today' : gbp(-sf.left) + ' over today') : 'Spending and subscriptions' }; }
+  if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + T2(' left today', ' осталось сегодня') : gbp(-sf.left) + T2(' over today', ' сверх нормы сегодня')) : 'Spending and subscriptions' }; }
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
   if (L === 'sleep') { const t = sleepTimes(), nx = nextAlarm(); return { h1: 'Sleep', sub: nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
@@ -2674,7 +2695,8 @@ function lifePlaceholder() {
 }
 function lifeHTML() {
   const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
-  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
+  const pic = S.life === 'sleep' ? svScene(svSleep) : S.life === 'money' && !mHid() ? svScene(svMoney) : '';
+  return `<section class="lv lv-${S.life || 'hub'}${pic ? ' has-sv' : ''}" data-keep>${pic}<div class="lx">${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
@@ -2683,7 +2705,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
   if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
   if (k === 'money' && mHid()) return tile('lock', '£•••', mHead(), vlMiss() ? T2('Tap to type it', 'Нажми, чтобы ввести') : T2('Tap to open', 'Нажми, чтобы открыть'));
   if (k === 'money') { const sf = safe(), wk = weekSpent();
-    return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
+    return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : T2('over today, tomorrow adjusts', 'сверх нормы, завтра пересчёт'), esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
   if (k === 'shop') { const todo = shopItems().filter(i => !i.done); return tile('cart', todo.length, todo.length === 1 ? 'thing to buy' : 'things to buy', todo.length ? esc(todo.slice(0, 3).map(i => i.n).join(', ') + (todo.length > 3 ? '…' : '')) : 'Your list is empty'); }
   if (k === 'gym') { const G = S.glive, last = workouts()[0];
@@ -2844,9 +2866,9 @@ function moneyHTML() {
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
-    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
+    h += short ? `<div class="card mhero over"><span class="mh-l">${T2(`Short before ${shortDay(sf.pay)} by`, `До ${rvDay(sf.pay)} не хватает`)}</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>${T2('Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.', 'Платежей до поступления больше, чем денег на счёте. Трать только на необходимое и проверь, верно ли указан остаток.')}</p>`
       : `<div class="card mhero${over ? ' over' : ''}"><span class="mh-l">${over ? 'Over today’s amount by' : 'Left to spend today'}</span><b class="mh-n num">${gbp(Math.abs(sf.left))}</b>` +
-      `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' Tomorrow’s amount adjusts.' : ''}</p>`;
+      `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' <span>' + T2('Tomorrow’s amount adjusts.', 'Сумма на завтра пересчитается.') + '</span>' : ''}</p>`;
     h += 
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
@@ -3100,7 +3122,7 @@ function shopHTML() {
   }
   if (list) h += `<div class="card slist">${list}</div>`;
   const tro = done.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0);
-  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
+  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">${T2('Clear', 'Убрать')}</button></h3>${done.map(shopRow).join('')}</div>` +
     `<div class="sp-f"><button class="btn pri wide" data-act="sp-done">${lico('pound')}Done shopping, log what I spent</button></div>`;
   return h;
 }
@@ -3801,7 +3823,7 @@ const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform ===
 const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
 const HCARDS = [['arc', 'Day arc and energy'], ['wx', 'Weather and what to wear'], ['inbox', 'Draft inbox'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
-  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['steps', 'Steps'], ['week', 'This week'], ['insight', 'Insight']];
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['steps', 'Steps'], ['music', 'Music'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
@@ -3984,12 +4006,12 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${svDen()}${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+  let h = `<div class="card pethero${petBgCls()}${svOn() && !petWorn('bg') ? ' room' : ''}">${svDen(true)}${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>${T2('Energy today:', 'Энергия сегодня:')} <b class="num">${P.today}</b> ${T2('of 100.', 'из 100.')} <span>${energyText(P.today)}</span></p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
@@ -4062,7 +4084,7 @@ const GLANCE = {
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k === 1 ? 'task left today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
   habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
-  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
+  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : T2('over today', 'сверх нормы сегодня'), go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
   spent: { n: 'Spent today', area: 'money', get() { if (mHid()) return mGl(); const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
   gym: { n: 'Workouts this week', area: 'gym', get() { const g = gymWeek(); return { v: g.n, l: g.n === 1 ? 'workout this week' : 'workouts this week', go: 'gym', c: COLORS.sky }; } },
   shop: { n: 'Shopping list', area: 'shop', get() { return { v: shopItems().filter(i => !i.done).length, l: 'to buy', go: 'shop', c: COLORS.peach }; } },
@@ -4123,6 +4145,7 @@ function homeCard(k) {
     case 'wx': return wxCard();
     case 'inbox': return draftsCard();
     case 'steps': return stepsTile();
+    case 'music': return mscCard('hc');
     case 'ready': return readyCard();
     case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() + eveningCard() : ''; }
     case 'glance': return glanceHTML();
@@ -4137,10 +4160,11 @@ function homeCard(k) {
   }
   return '';
 }
-const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
+const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, music: 2.6, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard() + labHome();
+  const pic = svScene(svHome);
+  let h = `<section class="home${pic ? ' has-sv' : ''}" data-keep>${pic}<div class="hx">` + (pic ? svFront(parts) : '') + remCheckHTML() + hfixCard() + labHome();
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone', 'steps'].includes(k);
     let run = 0;
@@ -4628,7 +4652,7 @@ function weekReviewHTML() {
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
-  h += '</div>' + scarfCard() + hbCard() + swCard() + awCard();
+  h += '</div>' + scarfCard() + hbCard() + mscCard('card') + awCard();
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
@@ -5488,7 +5512,30 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+Show ticked habits|Показать отмеченные привычки
+=No label|Без метки
+Put back on the list|Вернуть в список
+Save as routine|Сохранить как распорядок
+Remove step|Убрать шаг
+=Usual time|Обычное время
+You can still drag it to another time after adding it.|После добавления всё равно можно перетащить на другое время.
+Back to routines|К распорядкам
+Name, e.g. Morning routine|Название, напр. Утро
+=Routine name|Название распорядка
+Add a step, e.g. drink creatine|Шаг, напр. выпить креатин
+=Long break|Длинный перерыв
+=after every|каждые
+The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.|Точки под таймером показывают, где ты сейчас. Классический помодоро: перерыв 15 минут после 4 сеансов.
+=Daily focus goal|Цель фокуса на день
+Start the next focus automatically|Начинать следующий фокус сразу
+When a break ends, the next session begins by itself.|После перерыва сеанс начнётся сам.
+Notify me when focus or a break ends|Уведомлять о конце фокуса и перерыва
+Long break length|Длина длинного перерыва
+Sessions before a long break|Сеансов до длинного перерыва
+=No goal|Без цели
+Phone time is turned off above|Время в телефоне выключено выше
 Weather and what to wear|Погода и что надеть
+=Music|Музыка
 =Weather|Погода
 Draft inbox|Черновики
 =Steps|Шаги
@@ -6851,6 +6898,7 @@ const RUP = [
   [/^Sleep debt: (.+) this week$/, 'Недосып за неделю: $1'], [/^Morning peak (\d\d:\d\d)–(\d\d:\d\d)$/, 'Утренний пик $1–$2'],
   [/^(.+): nothing$/, '$1: ничего'], [/^(.+): no tasks$/, '$1: нет задач'], [/^(.+): (\d+) energy$/, '$1: $2 энергии'], [/^(.+): (\d+) ticked$/, '$1: отмечено $2'],
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
+  [/^(\d+) sessions$/, (m, a) => a + ' ' + ruN(+a, 'сеанс', 'сеанса', 'сеансов')], [/^(\d+) creatures?$/, (m, a) => a + ' ' + ruN(+a, 'существо', 'существа', 'существ')], [/^Ends (\d\d:\d\d)$/, 'До $1'], [/^Alarm (\d\d:\d\d) on or off$/, 'Будильник $1: вкл. или выкл.'],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
   [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
   [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + ruDu(b)],
@@ -6862,7 +6910,7 @@ const RUP = [
   [/^(.+) (less|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'], [/^(\d+) more$/, 'ещё $1'], [/^(.+) by now$/, '$1 к этому дню'],
   [/^No alarms yet\. Set one for your get-up time, (\d\d:\d\d)\.$/, 'Будильников пока нет. Поставь на время подъёма, $1.'],
   [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, (m, a) => 'Цвет: ' + ({ peri: 'сиреневый', sky: 'голубой', mint: 'мятный', sage: 'оливковый', butter: 'жёлтый', peach: 'персиковый', rose: 'розовый', lav: 'лавандовый' }[a] || a)], [/^Icon (\w+)$/, (m, a) => 'Значок: ' + ({ gym: 'зал', move: 'движение', food: 'еда', shop: 'покупки', study: 'учёба', work: 'работа', social: 'общение', home: 'дом', rest: 'отдых', health: 'здоровье', money: 'деньги', travel: 'поездки', music: 'музыка', spark: 'другое' }[a] || a)],
-  [/^Rings in (.+)$/, (m, a) => 'Зазвонит через ' + ruDu(a)], [/^in (.+)$/, (m, a) => 'через ' + ruDu(a)], [/^, in (.+)\.$/, (m, a) => ', через ' + ruDu(a) + '.'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + ruDu(c) : '')],
+  [/^Rings in (.+)$/, (m, a) => 'Зазвонит через ' + ruDu(a)], [/^in (.+)$/, (m, a) => 'через ' + ruDu(a)], [/^(\d\d:\d\d) · in (.+)$/, (m, a, b) => a + ' · через ' + ruDu(b)], [/^, in (.+)\.$/, (m, a) => ', через ' + ruDu(a) + '.'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + ruDu(c) : '')],
   [/^alarm in (.+)$/, (m, a) => 'будильник через ' + ruDu(a)], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
   [/^For (.+) of sleep before (\d\d:\d\d)\.?$/, 'Чтобы поспать $1 до $2'], [/^for (.+) of sleep\. (.*)$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b)], [/^Wind down from (\d\d:\d\d), in (.+)$/, 'Подготовка ко сну с $1, через $2'],
   [/^Wind-down time: lights out in (.+)$/, 'Время готовиться ко сну: отбой через $1'], [/^No alarm set yet\. (.*)$/, (m, a) => 'Будильник ещё не установлен. ' + ruT(a)],
@@ -7362,12 +7410,17 @@ function lgFilter(id, el) {
     `<feImage href="${lensMap(w, h, rad, Math.min(22, h / 2.4))}" x="0" y="0" width="${w}" height="${h}" result="map" preserveAspectRatio="none"/>` +
     `<feDisplacementMap in="SourceGraphic" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter>`);
 }
+// Only the page's own box uses it. As a variable on the whole document, every change had the browser work out every element again
+let UNDER = null;
+function underSet(v) {
+  if (!UNDER) { UNDER = document.createElement('style'); document.head.appendChild(UNDER); } const c = `.home,.lv,.week,.month,.year,.focusv,.day{--under:${v}px}`; if (UNDER.textContent !== c) UNDER.textContent = c;
+}
 function underSync() { // how much of the screen the bar (and the quick-add row) cover, so pages can scroll clear of them
   const app = document.getElementById('app'), tb = document.querySelector('.tabs'), qa = document.querySelector('.qa');
-  if (!app || !tb || isWide()) { document.documentElement.style.setProperty('--under', '0px'); return; }
+  if (!app || !tb || isWide()) { underSet(0); return; }
   const tops = [tb, qa].map(e => e && e.getBoundingClientRect()).filter(r => r && r.height > 0).map(r => r.top);
   const under = Math.max(0, Math.round(app.getBoundingClientRect().bottom - Math.min(...tops)));
-  document.documentElement.style.setProperty('--under', under + 'px');
+  underSet(under);
   if (LGOK) { lgFilter('lg-tabs', tb); const qt = document.getElementById('qtypes'); if (qt && !qt.hidden) lgFilter('lg-qt', qt); }
 }
 if (LGOK) document.documentElement.classList.add('lg');
@@ -8002,19 +8055,23 @@ function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMon
    The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
    so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
      data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
-       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at } } }
-   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android. */
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[{ n: app, m: minutes }…], at, af: 1 when a covers the whole day } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast().
+   The database refuses a list inside a list, so apps are saved as { n, m } and turned into [app, minutes] pairs for use here. */
 Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
-const PH = { months: null };
+const PH = { months: null, busy: false, none: new Set() }; // none: days Android had no apps for, asked again when Dingus comes back
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+const phPack = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? { n: x[0], m: x[1] } : x) }) : d[k]; return o; };
+const phOpen = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? x : [x && x.n, x && x.m]).filter(x => x[0] && x[1] > 0) }) : d[k]; return o; };
+const phPut = byM => { for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: phPack(byM[ym]) }); };
 function phoneConnect(db, uid) {
   try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
   listen(PH.months, s => {
     if (notHere(s)) return;
-    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
+    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, phOpen((x && x.d) || {})); }
     S.phist = m; S.phLoaded = true;
     if (S.view === 'home' || S.view === 'life') scheduleRender();
-    if (S.ptime && S.ptime.allowed) phoneSave(S.ptime);
+    if (S.ptime && S.ptime.allowed) { phoneSave(S.ptime); phonePast(); }
   });
 }
 const phoneHasData = () => Object.keys(S.phist).some(d => (S.phist[d] || {}).m > 0);
@@ -8026,11 +8083,11 @@ async function phoneSync(force) {
   try {
     const r = await nat('phoneTime'), T = (r && r.today) || {};
     const sig = JSON.stringify([r.allowed, Math.round((T.ms || 0) / 60000), T.pickups, T.first, (T.apps || []).map(a => a.pkg + Math.round(a.ms / 60000))]);
-    S.ptime = r; if (r.allowed) phoneSave(r);
+    S.ptime = r; if (r.allowed) { phoneSave(r); phonePast(); }
     if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
   } catch (_) {}
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneSync(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { PH.none.clear(); phoneSync(true); } });
 const ptMin = ms => Math.round((ms || 0) / 60000);
 function phToday(r) { // today's live reading in the saved shape
   const T = (r && r.today) || {}, big = T.longest >= 60000;
@@ -8050,7 +8107,40 @@ function phoneSave(r) {
   if (!had || had.m !== now.m || had.p !== now.p || JSON.stringify(had.a) !== JSON.stringify(now.a) && Date.now() - (had.at || 0) > 600000) out[td] = Object.assign(now, { at: Date.now() });
   const byM = {};
   for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
-  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  phPut(byM);
+}
+/* The apps for days that are over. phoneTime only names today's apps, so a day Dingus wasn't opened had none and other days stopped at
+   the last look. focusApps (phone build 26) answers for any stretch of up to 24 hours while Honest focus is on, for as long as Android
+   remembers, about a week. Each day is asked for once and then kept in the account. */
+const phPastOn = () => natHas('focusApps') && !!(S.pp && S.pp.focus && S.pp.focus.on);
+const phPastDays = () => S.ptime && S.ptime.allowed ? (S.ptime.days || []).filter(x => x.d && x.d < todayStr() && ptMin(x.ms) > 0).map(x => x.d).reverse() : [];
+const phOwn = a => /^(Dingus|Vasek)$/.test(a[0]); // focusApps leaves Dingus itself out, so its time comes from what was saved that day
+async function phoneApps(d) {
+  const end = atMin(V.addDays(d, 1), 0), sum = {};
+  for (let from = atMin(d, 0); from < end; from += 12 * 36e5) { // in halves: the day the clocks go back has 25 hours
+    const r = await nat('focusApps', { from, to: Math.min(end, from + 12 * 36e5), pauses: [] });
+    for (const x of (r && r.allowed && r.apps) || []) { const o = sum[x.pkg] = sum[x.pkg] || { n: String(x.n).slice(0, 40), ms: 0 }; o.ms += x.ms; }
+  }
+  return Object.values(sum).filter(x => x.ms >= 60000).map(x => [x.n, ptMin(x.ms)]);
+}
+async function phonePast() {
+  if (PH.busy || !PH.months || !S.phLoaded || !phPastOn()) return;
+  PH.busy = true; const all = L => L.reduce((t, x) => t + x[1], 0), byM = {};
+  try {
+    for (const d of phPastDays().filter(k => !(S.phist[k] || {}).af && !PH.none.has(k))) {
+      let L = []; try { L = await phoneApps(d); } catch (_) {}
+      const had = (S.phist[d] || {}).a || [], rest = had.filter(x => !phOwn(x));
+      if (!L.length || all(L) < all(rest) * .8) { PH.none.add(d); continue; } // Android has forgotten some of that day: what was saved is better
+      const now = { a: L.concat(had.filter(phOwn)).sort((x, y) => y[1] - x[1]).slice(0, 10), af: 1 };
+      S.phist[d] = Object.assign({}, S.phist[d], now); (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = now;
+    }
+  } finally { PH.busy = false; }
+  phPut(byM);
+  if (S.life === 'phone') scheduleRender();
+}
+function phonePastOn() {
+  nat('setExtra', { what: 'focus', on: true }).then(r => { PH.none.clear(); ppTake(r); scheduleRender(); })
+    .catch(() => toast(T2('Couldn’t change that. Try again.', 'Не получилось. Попробуй ещё раз.')));
 }
 // Every day we know about: saved days, with this phone's live numbers on top
 function phAll() {
@@ -8059,7 +8149,7 @@ function phAll() {
   if (P && P.allowed) {
     const td = todayStr();
     for (const d of P.days || []) if (d.d && d.d < td) H[d.d] = Object.assign({}, H[d.d], { m: ptMin(d.ms) }, H[d.d] && H[d.d].f != null ? {} : { p: d.pickups || 0 });
-    H[td] = Object.assign(phToday(P), { live: true, icons: ((P.today || {}).apps || []).map(x => x.icon || '') });
+    H[td] = Object.assign(phToday(P), { live: true });
   }
   return H;
 }
@@ -8097,6 +8187,25 @@ function phBars(H, days, lab) { // a bar per day; empty days stay as stubs
   return `<div class="ptweek${wide ? ' pt30' : ''}">${days.map(d => { const m = (H[d] || {}).m || 0;
     return `<button class="${d === td ? 'td' : ''}${d === S.phDay ? ' sel' : ''}" data-act="pt-day" data-v="${d}" aria-label="${esc(shortDay(d) + ': ' + (m ? hm(m) : '–'))}">${wide ? '' : `<em class="num">${m ? hm(m) : ''}</em>`}<i style="height:${Math.max(3, Math.round(m / mx * (wide ? 64 : 76)))}px"></i><span>${lab(d, days.indexOf(d))}</span></button>`; }).join('')}</div>`;
 }
+function phAppsHTML(x, d, td) { // which apps took the time on the day you're looking at
+  const past = d < td, A = x.a || [], amx = Math.max(1, ...A.map(a => a[1])), T = (S.ptime && S.ptime.today) || {}, icons = {};
+  for (const a of T.apps || []) if (a.icon) icons[a.n] = a.icon;
+  if (!past && !x.a) return '';
+  let h = `<div class="card ptapps"><h2 class="ch">${past ? T2('Most used', 'Больше всего') : 'Most used today'}</h2>` + A.map(a => { const ic = icons[a[0]];
+    return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('');
+  if (!past) return h + (A.length ? '' : '<p class="muted">No app has had more than a minute yet today.</p>') + '</div>';
+  const note = t => `<p class="note-s ptpast">${t}</p>`;
+  if (x.af) return h + (A.some(phOwn) ? '' : note(T2('Time in Dingus itself isn’t in this list.', 'Времени в самом Dingus в этом списке нет.'))) + '</div>';
+  if (A.length && x.at && x.at < atMin(V.addDays(d, 1), 0) - 600000) h += note(T2(`Counted until ${hhmm(x.at)}, when Dingus was last open that day.`, `Посчитано до ${hhmm(x.at)}: тогда Dingus был открыт в последний раз за день.`));
+  const recent = d >= V.addDays(td, -6), can = inApp() && phPastDays().includes(d);
+  if (can && phPastOn()) h += PH.none.has(d) ? (A.length ? '' : note(T2('Android no longer has the apps for this day.', 'Android уже не помнит приложения за этот день.'))) : `<p class="muted ldrow">${LOADER}${T2('Looking up the apps…', 'Ищу приложения…')}</p>`;
+  else if (can && natHas('focusApps') && S.pp) h += `<p class="ptpast">${T2('Your phone still remembers which apps you used in the last few days. Dingus can look them up and keep them.', 'Телефон ещё помнит, какие приложения были открыты в последние дни. Dingus может их найти и сохранить.')}</p>` +
+    `<button class="btn pri" data-act="pt-past">${T2('Show apps for past days', 'Показать приложения за прошлые дни')}</button>` +
+    note(T2('This switches on <b>Honest focus</b>, which lets Dingus ask your phone. It also shows which other apps were open after a focus session. You can turn it off in Settings.', 'Это включит <b>Честный фокус</b>: с ним Dingus может спросить телефон. После сеанса фокуса он также показывает, какие ещё приложения были открыты. Выключить можно в настройках.'));
+  else if (can && !natHas('focusApps')) h += note(T2('Seeing the apps for past days needs the newest phone app.', 'Чтобы видеть приложения за прошлые дни, нужна новая версия приложения на телефоне.'));
+  else if (!A.length) h += note(recent && !inApp() ? T2('The apps for this day aren’t saved yet. Open Phone time on your phone and it can look them up.', 'Приложения за этот день ещё не сохранены. Открой «Время в телефоне» на телефоне, и Dingus их найдёт.') : T2('The apps for this day weren’t saved, and Android only remembers them for about a week.', 'Приложения за этот день не сохранились, а Android помнит их только около недели.'));
+  return h + '</div>';
+}
 function phoneHTML() {
   const P = S.ptime, H = phAll(), dates = phDates(H), td = todayStr();
   if (inApp() && !P && !dates.length) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
@@ -8113,9 +8222,7 @@ function phoneHTML() {
   if (x.h && x.h.length) { const mx = Math.max(10, ...x.h), nowH = d === td ? n.getHours() : 24;
     h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour">${x.h.map((v, k) => `<i class="${k === nowH ? 'ph-now' : k > nowH ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(v / mx * 64))}px" title="${V.pad(k)}:00 · ${hm(v)}"></i>`).join('')}</div>` +
       '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>'; }
-  if (x.a) { const A = x.a, amx = Math.max(1, ...A.map(a => a[1]));
-    h += `<div class="card"><h2 class="ch">${d === td ? 'Most used today' : T2('Most used', 'Больше всего')}</h2>${A.length ? A.map((a, k) => { const ic = x.icons && x.icons[k];
-      return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`; }
+  h += phAppsHTML(x, d, td);
   const L7 = Array.from({ length: 7 }, (_, k) => V.addDays(td, k - 6)), a7 = phAvg(H, V.addDays(td, 1));
   h += `<div class="card"><h2 class="ch">Last 7 days${a7 != null ? `<span class="cn">${T2(hm(a7) + ' a day on average', 'в среднем ' + hm(a7) + ' в день')}</span>` : ''}</h2>${phBars(H, L7, k => V.DAY_SHORT[V.weekday(k)].slice(0, 2))}</div>`;
   if (dates[0] < L7[0]) { // more than a week saved: the last 30 days, and week by week
@@ -8140,6 +8247,7 @@ function extraAct(act, b, v) {
     case 'ss-no': subSpotNo(v); break;
     case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-day': if (v) { S.phDay = v; render(); } break;
+    case 'pt-past': phonePastOn(); break;
     case 'pt-info': nat('openSettings', { what: 'app' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
     default: return foodAct(act, b, v);
@@ -8173,8 +8281,8 @@ Object.assign(S, { pp: null, ppSig: '', hf: null, pk: null });
 const PPAPPS = [['tiktok', 'TikTok'], ['reels', 'Reels'], ['shorts', 'Shorts']];
 function ppTake(r) {
   const sig = JSON.stringify(r); if (!r || !r.focus || sig === S.ppSig) return;
-  S.pp = r; S.ppSig = sig;
-  if (S.sheet === 'settings') renderSheet();
+  S.pp = r; S.ppSig = sig; phonePast(); // Phone time's past days wait for the Honest focus switch
+  if (S.sheet === 'settings') renderSheet(); if (swOn()) mscDrawn(); // the song on the Music card
 }
 async function ppRead() {
   if (!natHas('extras')) return;
@@ -8223,7 +8331,7 @@ function ppSetHTML() {
   const F = P.focus, C = P.scroll, M = P.spotify;
   let h = `<div class="fld ppx"><span class="lb">${T2('Extras on this phone', 'Дополнительно на этом телефоне')}</span><p class="note-s">${stNat('status') || wxNat() ? T2('All off until you switch them on. What the first three notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что замечают первые три, остаётся на этом телефоне.') : T2('All off until you switch them on. What they notice stays on this phone.', 'Всё выключено, пока ты не включишь. То, что они замечают, остаётся на этом телефоне.')}</p>`;
 
-  h += ppTog('focus', F.on, T2('Honest focus', 'Честный фокус'), T2('After a focus session, see which other apps you had open and for how long. It never blocks anything or pops up.', 'После сеанса фокуса видно, какие ещё приложения были открыты и сколько времени. Ничего не блокирует и не всплывает.'));
+  h += ppTog('focus', F.on, T2('Honest focus', 'Честный фокус'), T2('After a focus session, see which other apps you had open and for how long. It never blocks anything or pops up. It also lets Phone time show the apps for past days, which are saved with your phone time.', 'После сеанса фокуса видно, какие ещё приложения были открыты и сколько времени. Ничего не блокирует и не всплывает. А ещё «Время в телефоне» покажет приложения за прошлые дни: они сохраняются вместе с ним.'));
   if (F.on && !F.allowed) h += `<div class="ppb"><p class="note-s">${T2('It reads Android’s own record of open apps, which needs <b>Usage access</b>: tap the button, find <b>Dingus</b> and switch it on.', 'Он читает запись Android об открытых приложениях. Для этого нужен <b>доступ к истории использования</b>: нажми кнопку, найди <b>Dingus</b> и включи.')}</p>` +
     `<button class="btn" data-act="pt-allow">${T2('Open Usage access', 'Открыть доступ')}</button>${ppBlocked(T2('Then tap <b>Open Usage access</b> again.', 'Потом снова нажми <b>Открыть доступ</b>.'))}</div>`;
 
@@ -9097,7 +9205,7 @@ async function bkRestore(d) {
   await copyKeep('before'); // if there's no room for a safety copy, go ahead anyway: importing only ever adds
   toast('Importing…');
   for (const p of P) {
-    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
@@ -9689,11 +9797,13 @@ const DGL = { bell: 'M-3.6 2.4h7.2M-2.8 2.2V-.6a2.8 2.8 0 0 1 5.6 0v2.8M-.8 4.2h
   moon: 'M4.4 1.3A4.6 4.6 0 0 1-1.3-4.4a4.6 4.6 0 1 0 5.7 5.7z' };
 const dlDot = (m, r, size, cls, g) => { const [x, y] = dlPt(m, r); return `<g class="${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${size}"/><path d="${DGL[g]}"/></g>`; };
 function dialSVG(D, o = {}) {
-  const { t, E, sun } = D, id = o.id || 'h', slept = dlLen(t.lo, t.w), mid = t.lo + slept / 2, asleep = dialAsleep(D);
+  const { t, E, sun } = D, id = o.id || 'h', slept = dlLen(t.lo, t.w), mid = t.lo + slept / 2, asleep = dialAsleep(D), watch = !o.night && svOn(); // Paper savanna gives it a watch's face (savanna.js)
   let h = `<svg class="dl-svg" viewBox="0 0 320 320" aria-hidden="true"><defs><radialGradient id="dlg-${id}" gradientUnits="userSpaceOnUse" cx="160" cy="160" r="${DL.E0 + DL.E1}"><stop offset="${(DL.E0 / (DL.E0 + DL.E1)).toFixed(2)}" stop-color="#5CE1C0" stop-opacity=".06"/><stop offset="1" stop-color="#5CE1C0" stop-opacity=".62"/></radialGradient></defs>`;
   // daylight
-  h += `<circle class="dl-dark" cx="160" cy="160" r="${DL.SUN}"/>`;
-  if (sun && sun.up) h += `<circle class="dl-day" cx="160" cy="160" r="${DL.SUN}"/>`;
+  if (watch) h += svBezel(D);
+  else h += `<circle class="dl-dark" cx="160" cy="160" r="${DL.SUN}"/>`;
+  if (watch) ;
+  else if (sun && sun.up) h += `<circle class="dl-day" cx="160" cy="160" r="${DL.SUN}"/>`;
   else if (sun && !sun.down) {
     if (sun.dawn != null) h += `<path class="dl-twi" d="${dlArc(sun.dawn, sun.rise, DL.SUN)}"/><path class="dl-twi" d="${dlArc(sun.set, sun.dusk, DL.SUN)}"/>`;
     h += `<path class="dl-day" d="${dlArc(sun.rise, sun.set, DL.SUN)}"/>`;
@@ -9706,13 +9816,13 @@ function dialSVG(D, o = {}) {
   if (o.night && asleep) h += `<path class="dl-left" d="${dlCap(D.n, t.w, DL.BAND, DL.BW)}" stroke-width="${DL.BW}"/>`; // how much of the night is left
   // 0, 6, 12 and 18 are engraved on the band, unless something sits there
   const busy = (o.night ? [] : [D.caf]).concat(o.grab ? [t.lo, t.w, mid] : [mid]), near = (a, b, d) => Math.min(dlLen(a, b), dlLen(b, a)) < d;
-  for (const m of [0, 360, 720, 1080]) {
+  if (!watch) for (const m of [0, 360, 720, 1080]) {
     if (busy.some(x => near(m, x, 62)) || near(m, t.lo, 34) || near(m, t.w, 34)) continue;
     const [x, y] = dlPt(m, DL.BAND); h += `<text class="dl-num${within(m, t.lo, t.w) ? ' on' : ''}" x="${x.toFixed(1)}" y="${(y + 4.2).toFixed(1)}" text-anchor="middle">${V.pad(m / 60)}</text>`;
   }
   if (!o.grab) h += dlDot(mid, DL.BAND, 0, 'dl-moon', 'moon');
   let tk = ''; for (let k = 0; k < 24; k++) { if (!o.night && D.last && within(k * 60, D.last[0] - 20, D.last[1] + 20)) continue; tk += `M${dlXY(k * 60, 104)}L${dlXY(k * 60, k % 6 ? 101 : 98)}`; }
-  h += `<path class="dl-ticks" d="${tk}"/>`;
+  h += watch ? svBatons(D) : `<path class="dl-ticks" d="${tk}"/>`;
   if (!o.night) {
     if (D.last) h += `<path class="dl-last" d="${dlArc(D.last[0], D.last[1], DL.LAST)}"/>`;
     // energy: how far the curve stands off the inner circle
@@ -9720,11 +9830,11 @@ function dialSVG(D, o = {}) {
       top += (i ? 'L' : 'M') + dlXY(m, DL.E0 + DL.E1 * energyAt(E, m)); }
     h += `<path d="${top}L${dlXY(end, DL.E0)}A${DL.E0} ${DL.E0} 0 ${span > 720 ? 1 : 0} 0 ${dlXY(E.W, DL.E0)}Z" fill="url(#dlg-${id})"/><path class="dl-energy" d="${top}"/>`;
     const nn = arcNow(E); if (nn >= E.W && nn <= end) { const [x, y] = dlPt(nn, DL.E0 + DL.E1 * energyAt(E, nn)); h += `<circle class="dl-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4"/>`; }
-    for (const k of D.marks) h += `<path class="dl-mk${k.done ? ' dn' : ''}" d="M${dlXY(k.m, DL.MK - 3)}L${dlXY(k.m, DL.MK + 3)}" stroke="${k.c}"/>`;
+    if (watch) h += svGems(D.marks); else for (const k of D.marks) h += `<path class="dl-mk${k.done ? ' dn' : ''}" d="M${dlXY(k.m, DL.MK - 3)}L${dlXY(k.m, DL.MK + 3)}" stroke="${k.c}"/>`;
     h += dlDot(D.caf, DL.BAND, 8.5, 'dl-caf', 'cup');
   }
   for (const a of D.alarms.slice(0, 4).reverse()) h += a === D.alarms[0] ? dlDot(a.m, DL.SUN, 9.5, 'dl-bell', 'bell') : `<circle class="dl-bell2" cx="${dlPt(a.m, DL.SUN)[0].toFixed(1)}" cy="${dlPt(a.m, DL.SUN)[1].toFixed(1)}" r="4"/>`;
-  return h + `<path class="dl-now" d="M${dlXY(D.n, DL.BAND - DL.BW / 2 - 3)}L${dlXY(D.n, DL.SUN - 6)}"/></svg>`;
+  return h + (watch ? svHand(D.n) : `<path class="dl-now" d="M${dlXY(D.n, DL.BAND - DL.BW / 2 - 3)}L${dlXY(D.n, DL.SUN - 6)}"/>`) + '</svg>';
 }
 /* The lion and the cat, asleep on each other. The cat is your own companion's colours; the lion keeps the tongue
    from its photo. */
@@ -11222,26 +11332,27 @@ function nightSkyCard() {
   let lo = Math.min(goal, ...L.map(n => n.b)) - 25, hi = Math.max(goal, ...L.map(n => n.b)) + 25; const pad = Math.max(0, 200 - (hi - lo)) / 2; lo -= pad; hi += pad;
   const X = i => +(46 + i * (NSW - 64) / (NSN - 1)).toFixed(1), Y = b => +(16 + (b - lo) / (hi - lo) * 126).toFixed(1), R = t => +(2.6 + 5 * clamp01((t - 240) / 300)).toFixed(1);
   const step = hi - lo > 420 ? 120 : 60, hours = []; for (let h = Math.ceil(lo / step) * step; h <= hi; h += step) hours.push(h);
-  if (!L.some(n => n.d === S.nsd)) S.nsd = L[L.length - 1].d;
-  const k = L.findIndex(n => n.d === S.nsd), n = L[k], at = S.nsAt || (S.nsAt = Date.now()), grow = Date.now() - at < 1500, near = i => L.reduce((a, b) => Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a);
-  const S1 = L.map(x => x.b).sort((a, b) => a - b), med = S1[Math.floor(S1.length / 2)], close = L.filter(x => Math.abs(x.b - med) <= 30).length, cw = (NSW - 64) / (NSN - 1);
-  let link = ''; L.forEach((x, j) => { const p = L[j - 1]; if (p && x.i - p.i === 1) link += `M${X(p.i)} ${Y(p.b)}L${X(x.i)} ${Y(x.b)}`; });
+  const F = L.filter(nsIn), Q = F.length ? F : L; // the nights the choice above the picture leaves (Paper savanna)
+  if (!Q.some(n => n.d === S.nsd)) S.nsd = Q[Q.length - 1].d;
+  const k = Q.findIndex(n => n.d === S.nsd), n = Q[k], at = S.nsAt || (S.nsAt = Date.now()), grow = Date.now() - at < 1500, near = i => Q.reduce((a, b) => Math.abs(b.i - i) < Math.abs(a.i - i) ? b : a);
+  const S1 = Q.map(x => x.b).sort((a, b) => a - b), med = S1[Math.floor(S1.length / 2)], close = Q.filter(x => Math.abs(x.b - med) <= 30).length, cw = (NSW - 64) / (NSN - 1);
+  let link = ''; L.forEach((x, j) => { const p = L[j - 1]; if (Q.length === L.length && p && x.i - p.i === 1) link += `M${X(p.i)} ${Y(p.b)}L${X(x.i)} ${Y(x.b)}`; });
   const dust = Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 97 + 13) % 340}" cy="${(i * 53 + 7) % 160}" r="${i % 4 ? .5 : .8}"/>`).join('');
-  const say = T2(`${close} of ${L.length} bedtimes were within half an hour of ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`, `${close} из ${L.length} раз отбой был в пределах получаса от ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`);
-  return `<section class="card nsk"><h2 class="ch">${T2('Your night sky', 'Твоё ночное небо')}<span class="cn">${T2('Last 4 weeks', 'Последние 4 недели')}</span></h2>` +
+  const say = T2(`${close} of ${Q.length} bedtimes were within half an hour of ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`, `${close} из ${Q.length} раз отбой был в пределах получаса от ${V.fromMin(Math.round(med / 5) * 5 % 1440)}.`);
+  return `<section class="card nsk"><h2 class="ch">${T2('Your night sky', 'Твоё ночное небо')}<span class="cn">${T2('Last 4 weeks', 'Последние 4 недели')}</span></h2>` + nsSeg(L) +
     `<div class="ns-w"><svg viewBox="0 0 ${NSW} ${NSH}" class="${grow ? 'nsg' : ''}" style="--rd:-${Date.now() - at}ms" role="img" aria-label="${esc(T2('Each star is a night. ', 'Каждая звезда — ночь. ') + say)}"><defs><linearGradient id="nsbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12163D"/><stop offset=".7" stop-color="#2C2A66"/><stop offset="1" stop-color="#5B4487"/></linearGradient><radialGradient id="nsgl"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>` +
     `<rect width="${NSW}" height="${NSH}" fill="url(#nsbg)"/><g fill="#fff" opacity=".45">${dust}</g>${hours.map(h => `<path d="M42 ${Y(h)}H340" stroke="#fff" stroke-opacity=".09"/>`).join('')}<path d="M42 ${Y(goal)}H340" stroke="#fff" stroke-opacity=".6" stroke-width="1.200" stroke-dasharray=".1 5" stroke-linecap="round"/>${NSHILL}` +
     `<path d="${link}" fill="none" stroke="#fff" stroke-opacity=".28"/><circle cx="${X(n.i)}" cy="${Y(n.b)}" r="13" fill="none" stroke="#fff" stroke-width="1.300"/>` +
-    L.map((x, j) => `<g class="nss" style="--i:${j}">${R(x.tst) > 6 ? `<circle cx="${X(x.i)}" cy="${Y(x.b)}" r="${(R(x.tst) * 1.7).toFixed(1)}" fill="url(#nsgl)"/>` : ''}${nsStar(X(x.i), Y(x.b), R(x.tst), NSC[x.r ? x.r.band : 'none'])}</g>`).join('') +
+    L.map((x, j) => `<g class="nss${Q.includes(x) ? '' : ' off'}" style="--i:${j}">${R(x.tst) > 6 ? `<circle cx="${X(x.i)}" cy="${Y(x.b)}" r="${(R(x.tst) * 1.7).toFixed(1)}" fill="url(#nsgl)"/>` : ''}${nsStar(X(x.i), Y(x.b), R(x.tst), NSC[x.r ? x.r.band : 'none'])}</g>`).join('') +
     `<g class="nsh">${Array.from({ length: NSN }, (_, i) => `<rect x="${(X(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${NSH}" fill="transparent" data-act="ns-pick" data-v="${near(i).d}"/>`).join('')}</g></svg>` +
     hours.map(h => `<span class="ns-h num" style="top:${(Y(h) / NSH * 100).toFixed(1)}%">${V.fromMin(h % 1440)}</span>`).join('') + '</div>' +
-    `<div class="ns-d"><button class="ib" data-act="ns-pick" data-v="${k ? L[k - 1].d : ''}" aria-label="${T2('Night before', 'Предыдущая ночь')}"${k ? '' : ' disabled'}>${I.left}</button>` +
+    `<div class="ns-d"><button class="ib" data-act="ns-pick" data-v="${k ? Q[k - 1].d : ''}" aria-label="${T2('Night before', 'Предыдущая ночь')}"${k ? '' : ' disabled'}>${I.left}</button>` +
     `<button class="ns-n" data-act="ck-open" data-v="${n.d}"><b>${esc(V.DAY_SHORT[V.weekday(n.d)])} ${esc(V.ddmm(n.d))}</b><small>${T2(`Bed ${hhmm(n.bed)}, ${hm(n.tst)} asleep`, `Отбой ${hhmm(n.bed)}, сон ${hm(n.tst)}`)}</small><small>${n.r ? T2('Readiness ' + n.r.score + ' of 100', 'Готовность ' + n.r.score + ' из 100') : T2('No readiness that morning', 'Без оценки готовности')}</small></button>` +
-    `<button class="ib" data-act="ns-pick" data-v="${k < L.length - 1 ? L[k + 1].d : ''}" aria-label="${T2('Night after', 'Следующая ночь')}"${k < L.length - 1 ? '' : ' disabled'}>${I.chev}</button></div>` +
+    `<button class="ib" data-act="ns-pick" data-v="${k < Q.length - 1 ? Q[k + 1].d : ''}" aria-label="${T2('Night after', 'Следующая ночь')}"${k < Q.length - 1 ? '' : ' disabled'}>${I.chev}</button></div>` + nsMore(n, med) +
     `<p class="ns-s">${say}</p><ul class="ns-k">${[['hi', T2('Ready for a big day', 'День для больших дел')], ['mid', T2('An ordinary day', 'Обычный день')], ['low', T2('Go gently', 'Поспокойнее')]].map(([c, l]) => `<li><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="5" fill="#1B1D4B"/>${nsStar(8, 8, 6, NSC[c])}</svg>${l}</li>`).join('')}</ul>` +
     `<p class="note-s">${T2('Higher is an earlier night, bigger is more sleep, and the colour is how ready you were the next morning. The dotted line is your usual lights out.', 'Чем выше, тем раньше отбой. Чем крупнее, тем дольше сон. Цвет — готовность на следующее утро. Пунктир — твой обычный отбой.')}</p></section>`;
 }
-function nightSkyAct(act, b) { if (act !== 'ns-pick') return false; if (b.dataset.v) { S.nsd = b.dataset.v; const c = $('.nsk'); if (c) c.outerHTML = nightSkyCard(); } return true; }
+function nightSkyAct(act, b) { if (act === 'ns-f') { S.nsf = b.dataset.v; const c = $('.nsk'); if (c) c.outerHTML = nightSkyCard(); return true; } if (act !== 'ns-pick') return false; if (b.dataset.v) { S.nsd = b.dataset.v; const c = $('.nsk'); if (c) c.outerHTML = nightSkyCard(); } return true; }
 
 /* =====================================================================================================
    THE RECOVERY MAP: which muscles are ready, on the lion
@@ -11499,7 +11610,9 @@ function riverFig(R) {
 function riverCard() {
   const R = riverData(); if (!R) return ''; const F = riverFig(R), all = S.rvAll || R.L.length <= 9, rows = all ? R.L : R.L.slice(0, 8), amt = x => x.unk ? T2('not set', 'не указано') : (x.p > 0 ? '+' : '−') + gbp(Math.abs(x.p));
   const act = x => x.pay ? 'data-act="m-setup"' : x.bid ? `data-act="buy-edit" data-v="${esc(x.bid)}"` : `data-act="sub-edit" data-sid="${esc(x.sid)}"`, nm = x => x.pay ? x.n : `<span translate="no">${esc(x.n)}</span>`;
-  return `<section class="card rvr"><h2 class="ch">${T2('Money river', 'Река денег')}<span class="cn">${T2('Next ' + R.days + ' days', 'Следующие ' + plural(R.days, 'day'))}</span></h2>` +
+  const seg = svRvSeg(), kinds = seg && S.rvKind === 'kind';
+  if (kinds) return `<section class="card rvr"><h2 class="ch">${T2('Money river', 'Река денег')}<span class="cn">${T2('Until money comes in', 'До поступления')}</span></h2>${seg}${svKinds()}</section>`;
+  return `<section class="card rvr"><h2 class="ch">${T2('Money river', 'Река денег')}<span class="cn">${T2('Next ' + R.days + ' days', 'Следующие ' + plural(R.days, 'day'))}</span></h2>` + seg +
     (R.long ? `<div class="seg rvr-g" role="group" aria-label="${T2('How far ahead', 'На сколько вперёд')}"><button data-act="rv-long" data-v="0" aria-pressed="${!S.rvLong}">${T2('5 weeks', '5 недель')}</button><button data-act="rv-long" data-v="1" aria-pressed="${!!S.rvLong}">${T2('Until money comes in', 'До поступления')}</button></div>` : '') +
     `<p class="rvr-s">${riverSay(R)}</p><div class="rvr-x"><div><div class="rvr-f" style="height:${Math.ceil(F.H)}px;--rw:${F.W}px" aria-hidden="true">${F.svg}${F.E.map(e => `<span class="rvr-b${e.pay ? ' in' : ''}" ${act(e)} style="top:${(e.ly - 20).toFixed(1)}px"><b>${nm(e)}</b><small class="num">${amt(e)} · ${rvDay(e.d)}</small></span>`).join('')}</div>` +
     (R.weak && [R.start, ...R.L.map(x => x.left)].some(b => b > 0 && b < R.weak) ? `<p class="rvr-k"><i></i>${T2(`Low water: under ${gbp(R.weak)}, a week of your usual spending`, `Мелко: меньше ${gbp(R.weak)}, это неделя обычных трат`)}</p>` : '') + (R.L.some(x => x.bid) ? `<p class="rvr-k"><i class="buy"></i>${T2('Dashed: something you plan to buy', 'Пунктир: планируемая покупка')}</p>` : '') + (F.over ? `<p class="rvr-k">${T2('Once money comes in, the river is wider than fits here.', 'После поступления река шире, чем помещается.')}</p>` : '') + '</div>' +
@@ -11511,6 +11624,7 @@ function riverCard() {
 }
 function riverAct(act, v) {
   if (act === 'rv-long') { S.rvLong = v === '1'; S.rvAll = false; render(); return true; }
+  if (act === 'rv-kind') { S.rvKind = v; render(); return true; }
   if (act === 'rv-all') { S.rvAll = true; render(); return true; }
   return false;
 }
@@ -12977,13 +13091,43 @@ const HB = (() => {
     query: [`afk = flood(query_bucket("${P.afk}"));`, `win = flood(query_bucket("${P.win}"));`, 'win = filter_period_intersect(win, filter_keyvals(afk, "status", ["not-afk"]));', `win = merge_events_by_keys(win, ["app"${titles ? ', "title"' : ''}]);`, 'RETURN = sort_by_duration(win);'] });
   const awApps = (j, titles) => !Array.isArray(j) ? null : j.map(L => { const apps = list(L).map(e => { const d = obj(e) && obj(e.data) ? e.data : {}, s = len(obj(e) && e.duration); return s ? [text(d.app, 60).replace(/\.exe$/i, '') || '?', s, titles ? text(d.title) : ''] : null; }).filter(x => x && !/^(LockApp|LogonUI|ScreenSaver)$/i.test(x[0])); return { sec: apps.reduce((a, x) => a + x[1], 0), apps }; });
 
-  /* ---------- Spotify's web service: a list of recent songs to look at, and nothing else (its rules forbid working anything out from it) ---------- */
-  const spRecent = (j, now) => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.map(x => { const k = obj(x) && obj(x.track) ? x.track : {}, t = obj(x) ? secs(x.played_at) : 0, u = obj(k.external_urls) ? k.external_urls.spotify : ''; return okT(t, now) && text(k.name) ? { t, a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '' } : null; }).filter(Boolean); };
-  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played', code_challenge_method: 'S256', code_challenge: chal, state });
+  /* ---------- Spotify's web service: lists to look at, never to count (its rules forbid working anything out from them) ---------- */
+  const spUrl = u => typeof u === 'string' && /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '', spImg = u => typeof u === 'string' && /^https:\/\/[a-z\d-]+\.(scdn\.co|spotifycdn\.com)\/[\w./-]+$/.test(u) ? u : '';
+  function spSong(k) { // only what's shown. Every other field may be missing: Spotify has been removing them
+    k = obj(k) ? k : {}; const im = list(obj(k.album) && k.album.images).filter(x => obj(x) && spImg(x.url)).sort((a, b) => (a.width || 0) - (b.width || 0)), i = im.find(x => x.width >= 200) || im[im.length - 1];
+    return text(k.name) ? { a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: spUrl(obj(k.external_urls) && k.external_urls.spotify), i: i ? i.url : '' } : null;
+  }
+  const spItems = j => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.slice(0, 50); };
+  const spRecent = (j, now) => spItems(j).map(x => { const k = obj(x) && spSong(x.track), t = obj(x) ? secs(x.played_at) : 0; return k && okT(t, now) ? { t, ...k } : null; }).filter(Boolean);
+  const spTop = j => spItems(j).map(spSong).filter(Boolean);
+  const spWhy = (status, j) => { // what a refusal means
+    const e = obj(j) && obj(j.error) ? j.error : {}, m = text(e.message);
+    if (status === 429) return e.reason === 'QUOTA_EXCEEDED' ? 'quota' : 'slow';
+    if (status === 403) return /scope/i.test(m) ? 'scope' : /not registered/i.test(m) ? 'who' : 'prem';
+    return status >= 500 ? 'down' : 'odd';
+  };
+  function spBack(loc) { // the address Spotify sends you back to: https, or http on 127.0.0.1 or [::1] with a port. It refuses "localhost"
+    const path = loc.pathname.replace(/index\.html$/, ''), at = h => `${loc.protocol}//${h}${path}`;
+    if (loc.protocol === 'https:') return { ok: true, uri: at(loc.host) };
+    if (loc.protocol !== 'http:' || !loc.port) return { ok: false, uri: '' };
+    return /^(127\.0\.0\.1|\[::1\])$/.test(loc.hostname) ? { ok: true, uri: at(loc.host) } : { ok: false, uri: loc.hostname === 'localhost' ? at('127.0.0.1:' + loc.port) : '' };
+  }
+  const SPL = ['recent', 'short_term', 'medium_term', 'long_term'];
+  function spSnap(txt, who, now) { // the last lists, as kept in this browser. Checked again, like anything that comes in
+    let x; try { x = JSON.parse(txt); } catch (_) {} if (!obj(x) || !who || x.who !== who || !obj(x.d)) return {};
+    const out = {}; for (const k of SPL) { const e = x.d[k]; if (!obj(e) || !Number.isInteger(e.at) || e.at < 1.6e12 || e.at > now + 6e4) continue;
+      out[k] = { at: e.at, L: list(e.L).slice(0, 50).map(s => obj(s) && text(s.n) && (k !== 'recent' || okT(s.t, now)) ? { ...(k === 'recent' ? { t: s.t } : {}), a: text(s.a, 500), n: text(s.n), u: spUrl(s.u), i: spImg(s.i) } : null).filter(Boolean) }; }
+    return out;
+  }
+  function songs(L, n) { // the most played songs in your own history (a file or ListenBrainz, never Spotify's web service)
+    const m = new Map(); for (const x of L) { const k = x.a + '\n' + x.n, e = m.get(k) || { a: x.a, n: x.n, k: 0 }; e.k++; m.set(k, e); } return [...m.values()].sort((a, b) => b.k - a.k).slice(0, n);
+  }
+  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played user-top-read', code_challenge_method: 'S256', code_challenge: chal, state });
   const spId = v => { v = String(v || '').trim().toLowerCase(); return /^[\da-f]{32}$/.test(v) ? v : ''; };
   const spEnds = t => t + 180 * 864e5; // a sign-in stops working 180 days after you gave it, however often it's used
+  const spSoon = (t, now) => t > 0 && spEnds(t) - now < 14 * 864e5;
 
-  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spAsk, spId, spEnds, text, okD };
+  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spTop, spWhy, spBack, spSnap, spSoon, SPL, songs, spAsk, spId, spEnds, text, okD };
 })();
 
 /* =====================================================================================================
@@ -13284,7 +13428,7 @@ for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev
 });
 
 /* ---------- clicks and typing ---------- */
-const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : undefined;
+const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : k === 'music' ? mscHTML() : undefined;
 function hobbyAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined;
   switch (act) {
@@ -13295,7 +13439,7 @@ function hobbyAct(act, b) {
     case 'hob-imp': hbImpOpen(v); break;
     case 'hob-add': hbAdd(); break;
     case 'hob-wipe': hbWipe(v); break;
-    default: return awAct(act, v) || swAct(act, v);
+    default: return awAct(act, v) || swAct(act, v) || mscAct(act, v);
   }
   return true;
 }
@@ -13411,73 +13555,454 @@ function awChange(t) {
 }
 
 /* =====================================================================================================
-   SPOTIFY'S WEB SERVICE: "Recently played", a private list to look at. Off until it's switched on, in a browser only.
-   It needs Premium and a free Spotify developer app of your own (docs/integrations-wave2.md has the steps).
-   - Spotify's rules don't let an app work anything out from what this service says, or keep it. So the songs are only held while
-     this page is open, are never saved or mixed into the numbers, and always link back to Spotify. Your history file is the way
-     to have statistics.
-   - The sign-in stays in this browser (dingus.sp). It isn't in your account or in backups. It can only read recent songs.
+   SPOTIFY'S WEB SERVICE: your last songs and your top tracks, as lists to look at (music.js draws them). Off until it's switched
+   on, and in a browser only: its sign-in can't come back to the phone app. It needs Premium and a free Spotify developer app of
+   your own (docs/integrations-wave2.md has the steps, and what Spotify's rules say).
+   - Nothing is ever worked out from these lists, and they're never mixed into the numbers. Your history file is for that.
+   - The sign-in (dingus.sp) stays in this browser. It isn't in your account or in backups, and can only read those two lists.
+   - The lists are only held while the page is open. One copy of the last answer (dingus.sp.last) is kept only if `keep` is true. It's off
+     unless the owner switches it on, because Spotify's terms allow only short-lived copies. Once Premium ends, your history file takes over.
+   - Asks only when somebody is here: when a screen with music opens or is touched, and never on a timer.
+   dingus.sp = { on, id, who: account, re, ac, exp, at: when you signed in, dead: the sign-in ran out, keep,
+                 until + why: Spotify said to wait, hold: { why, at }: it said no, so it's asked once a day }
    ===================================================================================================== */
-const SW = { c: {}, L: null, at: 0, st: '', busy: false }, SPTOK = 'https://accounts.spotify.com/api/token';
+const SW = { c: {}, d: {}, who: null, tried: {}, st: '', top: '', busy: false, next: '', bad: false }, SPTOK = 'https://accounts.spotify.com/api/token', SPLAST = 'dingus.sp.last';
+const SPGAP = { recent: 5 * 60000, top: 6 * 36e5 }; // top tracks change about once a day
 function swRead() { try { const c = JSON.parse(localStorage.getItem('dingus.sp') || '{}'); SW.c = isObj(c) ? c : {}; } catch (_) { SW.c = {}; } return SW.c; } swRead();
 function swSave(p) { SW.c = Object.assign({}, swRead(), p); try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} }
-const swOn = () => !NATIVE && SW.c.on === true, swIn = () => swOn() && !!SW.c.re, swBack = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const swMine = () => !SW.c.who || SW.c.who === store.uid; // someone else signed in to Dingus in this browser
+const swOn = () => SW.c.on === true && swMine(), swIn = () => !NATIVE && swOn() && !!SW.c.re, swBack = () => HB.spBack(location);
 const swB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), swRand = () => swB64(crypto.getRandomValues(new Uint8Array(48)));
-async function swGo(id) { // off to Spotify's own sign-in page, and back here with a code only this browser can use
+
+/* ---------- the lists, and the copy of them ---------- */
+function swLists() { // { recent, short_term, medium_term, long_term }, each { at, L }
+  if (SW.who !== store.uid) { SW.who = store.uid; let t = null; try { t = SW.c.keep === true ? localStorage.getItem(SPLAST) : null; } catch (_) {} SW.d = HB.spSnap(t, store.uid, Date.now()); }
+  return SW.d;
+}
+const swKept = () => { try { return Object.keys(HB.spSnap(localStorage.getItem(SPLAST), store.uid, Date.now())).length > 0; } catch (_) { return false; } };
+function swKeep() { if (SW.c.keep !== true || !store.uid) return; try { localStorage.setItem(SPLAST, JSON.stringify({ v: 1, who: store.uid, d: SW.d })); } catch (_) {} }
+function swDrop() { try { localStorage.removeItem(SPLAST); } catch (_) {} }
+function swForget() { // the sign-in and everything it brought in
+  const { on, id, keep } = swRead(); SW.c = { on, id, keep }; try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} swDrop(); Object.assign(SW, { d: {}, tried: {}, st: '', top: '', next: '' });
+}
+
+/* ---------- signing in: a code only this browser can use (PKCE), so there's no secret anywhere ---------- */
+async function swGo(id) {
+  const back = swBack(); if (!back.ok) { renderSheet(); return; }
   const v = swRand(), state = 'dsp.' + swRand(), chal = swB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-  sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id })); swLeave(HB.spAsk(id, swBack(), chal, state));
+  sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id, who: store.uid })); swLeave(HB.spAsk(id, back.uri, chal, state));
 }
 function swLeave(u) { location.assign(u); }
 async function swToken(body) {
-  let r, j; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); j = await r.json(); } catch (_) { throw hbErr('net'); }
-  if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');
-  return Object.assign({ ac: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 60000 }, typeof j.refresh_token === 'string' ? { re: j.refresh_token } : {});
+  let r, j = null; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (_) { throw hbErr('net'); } try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : r.status >= 500 ? 'down' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');
+  return Object.assign({ ac: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 60000 }, typeof j.refresh_token === 'string' && j.refresh_token ? { re: j.refresh_token } : {}); // none sent: the old one goes on working
 }
 (async () => { // back from Spotify?
   const q = new URLSearchParams(location.search), state = q.get('state') || ''; if (!state.startsWith('dsp.')) return;
   let w = null; try { w = JSON.parse(sessionStorage.getItem('dingus.spv')); sessionStorage.removeItem('dingus.spv'); } catch (_) {} try { history.replaceState(null, '', location.pathname); } catch (_) {}
-  if (!w || w.state !== state || !SW.c.on) return; const code = q.get('code');
-  if (!code) SW.st = 'no'; else try { const t = await swToken({ grant_type: 'authorization_code', code, redirect_uri: swBack(), client_id: w.id, code_verifier: w.v }); swSave(Object.assign(t, { id: w.id, at: Date.now() })); SW.st = ''; } catch (e) { SW.st = e.hb || 'odd'; }
-  setTimeout(() => openSheet('hob'), 1500);
+  if (!w || w.state !== state || !SW.c.on) return; const code = q.get('code'); let ok = false;
+  if (!code) SW.st = 'no'; else try { // `at` is when you signed in: renewing the pass never moves it, and neither does Spotify's 180 days
+    swSave(Object.assign({ dead: false, hold: null, until: 0 }, await swToken({ grant_type: 'authorization_code', code, redirect_uri: swBack().uri, client_id: w.id, code_verifier: w.v }), { id: w.id, who: w.who, at: Date.now() })); Object.assign(SW, { st: '', top: '', tried: {} }); ok = true;
+  } catch (e) { SW.st = e.hb || 'odd'; }
+  setTimeout(() => ok ? mscOpen() : openSheet('hob'), 1500);
 })();
 async function swKey() { // a working pass, renewed when it runs out. One tab at a time: each renewal can replace the one before
   const go = async () => {
     const c = swRead(); if (!c.re) throw hbErr('again'); if (c.ac && c.exp > Date.now()) return c.ac;
-    try { const t = await swToken({ grant_type: 'refresh_token', refresh_token: c.re, client_id: c.id }); if (swRead().re !== c.re) throw hbErr('again'); swSave(t); return t.ac; } // disconnected while waiting
-    catch (e) { if (e.hb === 'again') swSave({ ac: '', re: '' }); throw e; }
+    try { const t = await swToken({ grant_type: 'refresh_token', refresh_token: c.re, client_id: c.id }); if (swRead().re !== c.re) throw hbErr('off'); swSave(t); return t.ac; } // disconnected while waiting
+    catch (e) { if (e.hb === 'again') swSave({ ac: '', re: '', dead: true }); throw e; } // run out or taken back: trying again can't help
   };
   return navigator.locks ? navigator.locks.request('dingus-spotify', go) : go();
 }
-async function swLook() { // only while Review is open, at most every five minutes
-  if (!swIn() || SW.busy || document.hidden || navigator.onLine === false || Date.now() - SW.at < Math.max(SW.wait || 0, 5 * 60000)) return; SW.busy = true; SW.at = Date.now();
-  try {
-    const ask = async () => { try { return await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=50', { headers: { Authorization: 'Bearer ' + await swKey() }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); } catch (e) { throw e.hb ? e : hbErr('net'); } };
-    let r = await ask(); if (r.status === 401) { swSave({ exp: 0 }); r = await ask(); }
-    SW.wait = 0; if (r.status === 429) { SW.wait = Math.min(864e5, Math.max(36e5, (+r.headers.get('Retry-After') || 0) * 1000)); throw hbErr('slow'); } if (!r.ok) throw hbErr(r.status === 403 ? 'no' : 'odd');
-    const L = HB.spRecent(await r.json(), Date.now()); if (swIn()) { SW.L = L; SW.st = 'ok'; }
-  } catch (e) { SW.st = e.hb || 'odd'; if (e.hb !== 'net') SW.L = null; }
-  finally { SW.busy = false; if (S.view === 'life') scheduleRender(); if (S.sheet === 'hob') renderSheet(); }
+
+/* ---------- asking ---------- */
+async function swAsk(path) {
+  for (let slow = 0, fresh = false; ;) {
+    const key = await swKey(); let r, j = null;
+    try { r = await fetch('https://api.spotify.com/v1/me/' + path, { headers: { Authorization: 'Bearer ' + key }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); } catch (_) { throw hbErr('net'); }
+    try { j = await r.json(); } catch (_) {}
+    if (r.ok) return j; if (r.status === 401 && !fresh) { fresh = true; swSave({ exp: 0 }); continue; }
+    const why = HB.spWhy(r.status, j), left = Math.max(0, +r.headers.get('Retry-After') || 0);
+    if (why === 'slow' && left > 0 && left <= 10 && slow++ < 2) { await sleep(left * 1000 + 250); if (!swIn() || document.hidden) throw hbErr('off'); continue; } // a short wait: three goes at most
+    if (why === 'slow' || why === 'quota') swSave({ why, until: Date.now() + (left ? Math.min(left, 30 * 86400) : why === 'quota' ? 12 * 3600 : 3600) * 1000 }); // browsers may hide how long it asked for
+    if (why === 'prem' || why === 'who') { swSave({ hold: { why, at: Date.now() } }); if (SW.c.keep !== true) SW.d = {}; } throw hbErr(why);
+  }
 }
-function swCard() {
-  if (!swIn()) return ''; setTimeout(swLook, 0); const L = SW.L; if (!L || !L.length) return '';
-  return `<section class="card swc"><h2 class="ch">${T2('Recently played', 'Недавно играло')}<span class="cn" translate="no">Spotify</span></h2><ul class="swl">${L.slice(0, 8).map(x => { const t = `<b>${esc(x.n)}</b><small>${esc(x.a)}</small>`; return `<li translate="no">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<span>${t}</span>`}<span class="num">${hbDay(x.t) === todayStr() ? '' : V.ddmm(hbDay(x.t)) + ' '}${hhmm(x.t * 1000)}</span></li>`; }).join('')}</ul>` +
-    `<p class="note-s">${T2('Tap a song to open it in Spotify. This list isn’t saved.', 'Нажми на песню, чтобы открыть её в <span translate="no">Spotify</span>. Список не сохраняется.')}</p></section>`;
+function swIssue() { // what's in the way, or ''
+  const c = SW.c; if (NATIVE) return ''; if (c.dead) return 'again'; if (!c.re) return SW.st || 'setup';
+  return c.until > Date.now() ? (c.why === 'quota' ? 'quota' : 'slow') : isObj(c.hold) ? c.hold.why : SW.st;
+}
+async function swLook(which, force) { // which: the lists being looked at. force: somebody pressed Refresh
+  if (!swIn() || document.hidden || navigator.onLine === false) return; if (SW.busy) { SW.next = which; return; }
+  const c = swRead(), now = Date.now(), D = swLists(); if (!swIn() || c.until > now) return;
+  if (!force && (now - USED > 60000 || (isObj(c.hold) && now - c.hold.at < 864e5))) return; // nobody has touched Dingus for a minute, or it said no today
+  const L = which.filter(k => force || (now - ((D[k] || {}).at || 0) >= (k === 'recent' ? SPGAP.recent : SPGAP.top) && now - (SW.tried[k] || 0) >= SPGAP.recent && !(k !== 'recent' && SW.top))); if (!L.length) return;
+  SW.busy = true; if (S.sheet === 'music') renderSheet();
+  for (const k of L) try {
+    SW.tried[k] = Date.now(); const j = await swAsk(k === 'recent' ? 'player/recently-played?limit=50' : 'top/tracks?limit=50&time_range=' + k), got = k === 'recent' ? HB.spRecent(j, Date.now()) : HB.spTop(j);
+    if (!swIn()) break; SW.d = Object.assign({}, swLists(), { [k]: { at: Date.now(), L: got } }); swKeep(); if (SW.c.hold || SW.c.until) swSave({ hold: null, until: 0 }); SW.st = ''; if (k !== 'recent') SW.top = '';
+  } catch (e) { if (!e.hb) console.warn('Dingus music', e); if (e.hb === 'scope' && k !== 'recent') SW.top = 'scope'; else { SW.st = e.hb === 'off' ? '' : e.hb || 'odd'; break; } }
+  SW.busy = false; mscDrawn(); const n = SW.next; SW.next = ''; if (n) swLook(n);
+}
+
+/* ---------- Settings ---------- */
+const SWDAY = t => { const d = V.ymd(new Date(t)); return V.ddmm(d) + '/' + d.slice(0, 4); };
+function swSay(code) { // one plain sentence for each thing that can be in the way
+  const t = SW.c.until ? clockAt(SW.c.until) : '';
+  return ({ no: T2('Spotify said no. Check that you pressed Agree and that the Client ID and Redirect URI are right.', '<span translate="no">Spotify</span> отказал. Проверь, что доступ разрешён и что <span translate="no">Client ID</span> и <span translate="no">Redirect URI</span> верные.'),
+    again: T2('Your Spotify sign-in has run out. They last six months.', 'Вход в <span translate="no">Spotify</span> больше не действует. Его хватает на полгода.'),
+    slow: T2(`Spotify asked Dingus to wait. It can try again after ${t}.`, `<span translate="no">Spotify</span> просит подождать. Можно будет спросить снова после ${t}.`),
+    quota: T2(`You’ve reached Spotify’s limit for your app, so Dingus has stopped asking until ${t}.`, `Лимит <span translate="no">Spotify</span> для твоего приложения исчерпан. Dingus не будет спрашивать до ${t}.`),
+    who: T2('Spotify doesn’t have this account on your app’s list. In the developer dashboard, open your app, then User Management, and add it.', '<span translate="no">Spotify</span> не видит этот аккаунт в списке твоего приложения. Открой его в панели разработчика, затем <span translate="no">User Management</span>, и добавь.'),
+    prem: T2('Spotify Premium required for live sync', 'Для обновления нужен <span translate="no">Spotify Premium</span>'),
+    scope: T2('Sign in again to let Dingus see your top tracks.', 'Войди ещё раз, чтобы Dingus видел твои любимые песни.'),
+    net: T2('Couldn’t reach Spotify.', '<span translate="no">Spotify</span> не отвечает.'), down: T2('Spotify is having trouble. Try again later.', 'У <span translate="no">Spotify</span> неполадки. Попробуй позже.'), odd: T2('Spotify sent something Dingus doesn’t understand.', '<span translate="no">Spotify</span> прислал непонятный ответ.') })[code] || '';
 }
 function swSetHTML() {
-  if (NATIVE) return ''; const on = swOn(), id = SW.c.id || '', d = SW.c.at ? V.ymd(new Date(HB.spEnds(SW.c.at))) : '', back = swBack();
-  const say = ({ no: T2('Spotify said no. Check that you pressed Agree, that the Client ID is right and that you have Premium.', '<span translate="no">Spotify</span> отказал. Проверь, что ты согласился(ась), что <span translate="no">Client ID</span> верный и что есть <span translate="no">Premium</span>.'), again: T2('That sign-in has run out. Sign in again.', 'Вход больше не действует. Войди ещё раз.'), slow: T2('Spotify is asking Dingus to slow down. It will try again later.', '<span translate="no">Spotify</span> просит спрашивать реже. Dingus попробует позже.'), net: T2('Couldn’t reach Spotify. Dingus will try again.', '<span translate="no">Spotify</span> не отвечает. Dingus попробует ещё раз.'), odd: T2('It sent something Dingus doesn’t understand.', 'Пришёл непонятный ответ.') })[SW.st] || '';
-  return hbTog('sw-on', on, T2('Recently played, from Spotify', 'Недавно играло в <span translate="no">Spotify</span>'), T2('Your last songs, privately. Needs Premium and about 5 minutes to set up.', 'Последние песни, приватно. Нужен <span translate="no">Premium</span> и около 5 минут на настройку.')) + (!on ? '' : `<div class="ppb"><p class="note-s">${T2('Spotify’s rules only let Dingus show this list, not keep it or count it. For statistics, use your history file above.', 'Правила <span translate="no">Spotify</span> разрешают только показывать этот список, а не хранить и считать. Для статистики используй файл с историей выше.')}</p>` +
-    (swIn() ? `<p class="note-s" role="status">${T2('Signed in. Spotify will ask you to sign in again by ', 'Вход выполнен. Войти снова нужно будет до ')}<span class="num">${V.ddmm(d)}/${d.slice(0, 4)}</span>.</p><button class="btn" data-act="sw-off">${T2('Disconnect and delete the sign-in', 'Отключить и удалить вход')}</button>`
-      : hbOl([T2('Open ', 'Открой ') + hbLink('https://developer.spotify.com/dashboard', 'developer.spotify.com/dashboard') + T2(', sign in and press <b>Create app</b>. Any name will do.', ', войди и нажми <b translate="no">Create app</b>. Название любое.'), T2('For Redirect URI, paste exactly:', 'В поле <span translate="no">Redirect URI</span> вставь точно:') + `<br><code translate="no">${esc(back)}</code>`, T2('Tick <b>Web API</b> and save.', 'Отметь <b translate="no">Web API</b> и сохрани.'), T2('Copy the <b>Client ID</b> and paste it here. Leave the Client secret where it is: Dingus never needs it.', 'Скопируй <b translate="no">Client ID</b> и вставь сюда. <span translate="no">Client secret</span> никому не нужен, и Dingus тоже.')]) +
-        `<label class="lb" for="sw-id" translate="no">Client ID</label><div class="hobu"><input class="tin tsm" id="sw-id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="${esc(id)}"><button class="btn pri" data-act="sw-go">${T2('Sign in', 'Войти')}</button></div>${SW.bad ? `<p class="lkerr" role="alert">${T2('A Client ID is 32 letters and numbers. Copy it again.', '<span translate="no">Client ID</span> состоит из 32 букв и цифр. Скопируй его ещё раз.')}</p>` : ''}`) + (say ? `<p class="note-s" role="status">${say}</p>` : '') + '</div>');
+  const on = swOn(), tog = hbTog('sw-on', on, T2('Music card', 'Карточка с музыкой'), NATIVE ? T2('On Home and in Review: what’s playing on this phone, and songs from your own history.', 'На главной и в обзоре: что играет на этом телефоне и песни из твоей истории.') : T2('On Home and in Review: your last songs and top tracks from Spotify. Private. Needs Premium and about 5 minutes to set up.', 'На главной и в обзоре: последние и любимые песни из <span translate="no">Spotify</span>. Приватно. Нужен <span translate="no">Premium</span> и около 5 минут на настройку.'));
+  if (!on) return tog;
+  if (NATIVE) return tog + `<div class="ppb"><p class="note-s">${T2('Spotify’s sign-in can’t come back to the phone app yet, so its own lists only show in a browser. Here the card can show these:', 'Вход в <span translate="no">Spotify</span> пока не умеет возвращаться в приложение, поэтому списки самого сервиса видны только в браузере. Здесь карточка может показать это:')}</p>${mscWays()}</div>`;
+  const id = SW.c.id || '', back = swBack(), say = swIssue() === 'setup' ? '' : swSay(swIssue());
+  const keep = hbTog('sw-keep', SW.c.keep === true, T2('Keep a copy of the last lists', 'Хранить копию последних списков'), T2('Off is best: Spotify’s terms allow only short-lived copies. If you switch it on, one copy stays in this browser for when Spotify stops answering.', 'Лучше не включать: правила <span translate="no">Spotify</span> разрешают только недолгие копии. Если включить, одна копия останется в этом браузере на случай, если <span translate="no">Spotify</span> перестанет отвечать.')) + (swKept() ? `<button class="lnk" data-act="sw-clear">${T2('Delete the saved copy', 'Удалить копию')}</button>` : '');
+  return tog + `<div class="ppb"><p class="note-s">${T2('Dingus shows these lists but never counts them, because Spotify’s rules don’t allow it. For statistics, use your history file above.', 'Dingus показывает эти списки, но не считает: правила <span translate="no">Spotify</span> это запрещают. Для статистики используй файл с историей выше.')}</p>` +
+    (swIn() ? `<p class="note-s" role="status">${T2('Signed in. Spotify will ask you to sign in again by ', 'Вход выполнен. Войти снова нужно будет до ')}<span class="num">${SWDAY(HB.spEnds(SW.c.at))}</span>.</p>` + (say ? `<p class="note-s" role="status">${say}</p>` : '') + `<div class="row2"><button class="btn" data-act="sw-re">${T2('Sign in again', 'Войти ещё раз')}</button><button class="btn" data-act="sw-off">${T2('Disconnect and delete', 'Отключить и удалить')}</button></div>`
+      : !back.ok ? `<div class="ptrs"><b>${T2('Spotify can’t send you back to this address', '<span translate="no">Spotify</span> не сможет вернуть тебя на этот адрес')}</b><p>${back.uri ? T2('It refuses “localhost”. Open Dingus here instead: ', 'Он не принимает <span translate="no">localhost</span>. Открой Dingus здесь: ') + hbLink(esc(back.uri), esc(back.uri)) : T2('Open Dingus here instead: ', 'Открой Dingus здесь: ') + hbLink('https://swaggage.github.io/vasek/', 'swaggage.github.io/vasek')}</p></div>`
+      : (say ? `<p class="note-s" role="status">${say}</p>` : '') + hbOl([T2('Open ', 'Открой ') + hbLink('https://developer.spotify.com/dashboard', 'developer.spotify.com/dashboard') + T2(', sign in and press <b>Create app</b>. Any name will do.', ', войди и нажми <b translate="no">Create app</b>. Название любое.'), T2('For <b>Redirect URI</b>, paste exactly this, with the / at the end, and press Add:', 'В поле <b translate="no">Redirect URI</b> вставь точно это, с / на конце, и нажми <span translate="no">Add</span>:') + `<br><code translate="no">${esc(back.uri)}</code>`, T2('Tick <b>Web API</b> and save.', 'Отметь <b translate="no">Web API</b> и сохрани.'), T2('Copy the <b>Client ID</b> and paste it here. Leave the Client secret where it is: Dingus never needs it.', 'Скопируй <b translate="no">Client ID</b> и вставь сюда. <span translate="no">Client secret</span> никому не нужен, и Dingus тоже.')]) +
+        `<label class="lb" for="sw-id" translate="no">Client ID</label><div class="hobu"><input class="tin tsm" id="sw-id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="${esc(id)}"><button class="btn pri" data-act="sw-go">${T2('Sign in', 'Войти')}</button></div>${SW.bad ? `<p class="lkerr" role="alert">${T2('A Client ID is 32 letters and numbers. Copy it again.', '<span translate="no">Client ID</span> состоит из 32 букв и цифр. Скопируй его ещё раз.')}</p>` : ''}`) +
+    keep + `<p class="note-s">${T2('When your Premium ends, Spotify stops answering. The card then says so and shows songs from your history file, which works without Premium. The file can take up to 30 days to arrive, so ask for it early.', 'Когда <span translate="no">Premium</span> закончится, <span translate="no">Spotify</span> перестанет отвечать. Карточка скажет об этом и покажет песни из файла с историей: он работает и без <span translate="no">Premium</span>. Файл может идти до 30 дней, поэтому запроси его заранее.')}</p>` +
+    `<p class="note-s">${T2('Spotify’s “Personal” tier is for your own, non-commercial use: you and up to 5 people you add. Its new ', 'Уровень <span translate="no">Personal</span> только для личного, некоммерческого использования: ты и до 5 добавленных людей. Новые ')}${hbLink('https://developer.spotify.com/terms', T2('terms', 'условия'))}${T2(' and ', ' и ')}${hbLink('https://developer.spotify.com/policy', T2('policy', 'правила'))}${T2(' apply from 07/01/2027.', ' действуют с 07/01/2027.')}</p></div>`;
 }
+const swFail = () => toast(T2('This browser can’t do that', 'Этот браузер так не умеет'));
 function swAct(act) {
-  if (act === 'sw-go') { const id = HB.spId(($('#sw-id') || {}).value); SW.bad = !id; if (!id) renderSheet(); else { swSave({ id }); swGo(id).catch(() => toast(T2('This browser can’t do that', 'Этот браузер так не умеет'))); } }
-  else if (act === 'sw-off') { swForget(); renderSheet(); if (S.view === 'life') scheduleRender(); toast(T2('Disconnected and deleted from this browser', 'Отключено и удалено из браузера')); }
+  if (act === 'sw-go') { const id = HB.spId(($('#sw-id') || {}).value); SW.bad = !id; if (!id) renderSheet(); else { swSave({ id }); swGo(id).catch(swFail); } }
+  else if (act === 'sw-re') { if (HB.spId(SW.c.id) && swBack().ok) swGo(SW.c.id).catch(swFail); else openSheet('hob'); }
+  else if (act === 'sw-off') { swForget(); renderSheet(); mscDrawn(); toast(T2('Disconnected and deleted from this browser', 'Отключено и удалено из браузера')); }
+  else if (act === 'sw-clear') { swDrop(); if (swIssue()) SW.d = {}; renderSheet(); mscDrawn(); toast(T2('Saved copy deleted', 'Копия удалена')); }
   else return false; return true;
 }
-function swForget() { const { on, id } = swRead(); SW.c = { on, id }; try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} Object.assign(SW, { L: null, at: 0, wait: 0, st: '' }); }
-function swChange(t) { if (t.id !== 'sw-on') return false; if (!t.checked) swForget(); swSave({ on: t.checked }); SW.bad = false; renderSheet(); if (S.view === 'life') scheduleRender(); return true; }
+function swChange(t) {
+  if (t.id === 'sw-keep') { swSave({ keep: t.checked }); if (t.checked) { if (Object.keys(swLists()).length) swKeep(); } else swDrop(); renderSheet(); return true; }
+  if (t.id !== 'sw-on') return false; if (!t.checked) swForget(); swSave({ on: t.checked, who: store.uid }); SW.bad = false; renderSheet(); mscDrawn(); return true;
+}
+
+/* =====================================================================================================
+   THE MUSIC CARD, on Home and in Review, and its screen: Recent and Top tracks. Off until it's switched on (spotify.js, swOn).
+   Where the songs come from, best first:
+     live   Spotify's web service, in a browser
+     saved  its last answer, when it can't be asked just now. It's gone when the page closes or Premium ends, unless `keep` is on (spotify.js)
+     own    your own history: Spotify's file or ListenBrainz (hobby.js). It works without Premium, and on the phone
+     and in the phone app, what's playing now (phoneplus.js).
+   The two kinds are never mixed in one list. Spotify's rules: say where it came from, link every song back to Spotify, show covers
+   whole with nothing on top, and count nothing. Names come from outside, so they're only ever drawn as text.
+   ===================================================================================================== */
+S.msc = { tab: 'recent', p: 'medium_term' };
+const MSCP = { short_term: ['4 weeks', '4 недели', 'the last 4 weeks or so', 'примерно за 4 недели'], medium_term: ['6 months', '6 месяцев', 'the last 6 months or so', 'примерно за полгода'], long_term: ['1 year', '1 год', 'about the last year', 'примерно за год'] };
+const mscBad = new Set(); // covers that didn't load, so they aren't tried again on every redraw
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest('.msart')) { mscBad.add(t.getAttribute('src')); t.remove(); } }, true);
+const mscNow = () => { const M = NATIVE && S.pp && S.pp.spotify; return M && M.on && M.now && M.now.track ? M.now : null; };
+const mscOwn = () => hbOn('lb') || hbOn('sp') ? hbMusic() : [];
+function mscFrom(k) { // { L, src, at } for one list, or null when there's nothing to show
+  const d = NATIVE ? null : swLists()[k], has = d && d.L.length; if (d && !swIssue()) return Object.assign({ src: 'live' }, d);
+  if (k !== 'recent') { if (has) return Object.assign({ src: 'saved' }, d); const L = HB.songs(mscOwn(), 50); return L.length ? { L, src: 'own' } : null; }
+  const L = mscOwn().slice(-50).reverse(); // newer than the saved copy, once Spotify has stopped answering? Then that's more useful
+  return has && !(L.length && L[0].t > d.L[0].t) ? Object.assign({ src: 'saved' }, d) : L.length ? { L, src: 'own' } : null;
+}
+function mscAgo(t) {
+  const m = Math.max(0, Math.floor(Date.now() / 60000 - t / 60)), d = hbDay(t), td = todayStr();
+  return m < 1 ? T2('just now', 'только что') : m < 60 ? T2(`${m} min ago`, `${m} мин назад`) : m < 720 || d === td ? T2(`${Math.floor(m / 60)} h ago`, `${Math.floor(m / 60)} ч назад`) : d === V.addDays(td, -1) ? T2('yesterday', 'вчера') : SWDAY(t * 1000);
+}
+const mscArt = (x, big) => `<span class="msart${big ? ' big' : ''}" aria-hidden="true">${ico('music')}${x.i && !mscBad.has(x.i) ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+const mscName = x => `<b>${esc(x.n)}</b>${x.a ? `<small>${esc(x.a)}</small>` : ''}`;
+const OUTI = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg>';
+const mscOut = x => x.u ? `<a class="ib" data-act="msc-out" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" aria-label="${T2('Open in Spotify: ', 'Открыть в Spotify: ')}${esc(x.n)}">${OUTI}</a>` : '';
+const mscSrc = f => f.src === 'own' ? T2('Your history', 'Твоя история') : '<span translate="no">Spotify</span>';
+
+/* ---------- what's in the way, and what still works ---------- */
+const mscBtn = (act, t, pri, v) => `<button class="btn${pri ? ' pri' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${t}</button>`;
+function mscWays() { // songs without Spotify's web service, each only while it isn't on yet
+  const file = !hbMeta('sp').to || !hbOn('sp'), ext = natHas('extras'), now = ext && !(S.pp && S.pp.spotify && S.pp.spotify.on);
+  return (file ? mscBtn('msc-file', T2('Add your Spotify history file', 'Добавить файл с историей')) : `<p class="note-s">${T2('Your history file is added.', 'Файл с историей добавлен.')}</p>`) +
+    (now ? mscBtn('msc-phone', T2('Show what’s playing on this phone', 'Показывать, что играет на телефоне')) : ext ? `<p class="note-s">${T2('What’s playing on this phone is on.', 'Песня с этого телефона показывается.')}</p>` : '');
+}
+function mscNote(k, f) { // { t: one line, b: its button, more: the rest, on the screen only }
+  const c = NATIVE ? '' : k !== 'recent' && !swIssue() && SW.top ? SW.top : swIssue(), saved = f && f.src === 'saved', re = mscBtn('sw-re', T2('Reconnect Spotify', 'Подключить <span translate="no">Spotify</span> снова'), true);
+  if (c === 'prem') return { t: saved ? T2('Spotify Premium required for live sync — showing saved tracks', 'Для обновления нужен <span translate="no">Spotify Premium</span>. Показываю сохранённые песни') : swSay('prem'),
+    more: `<p>${T2('Spotify only answers apps whose owner has Premium. These still work without it:', '<span translate="no">Spotify</span> отвечает только приложениям, у владельца которых есть <span translate="no">Premium</span>. Без него работает вот что:')}</p>${mscWays()}${natHas('extras') ? '' : `<p>${T2('In the phone app, the card can also show what’s playing on the phone.', 'В приложении на телефоне карточка может показывать и то, что на нём играет.')}</p>`}<p>${T2('Dingus looks again once a day. Have you still got Premium? Press Refresh, or check that your app in Spotify’s dashboard belongs to that account.', 'Dingus проверяет раз в день. <span translate="no">Premium</span> ещё есть? Нажми «Обновить» или проверь, что приложение в панели <span translate="no">Spotify</span> создано с этого аккаунта.')}</p>` };
+  if (c === 'again' || c === 'scope') return { t: swSay(c), b: re };
+  if (c === 'setup') return f ? null : { t: T2('Connect Spotify to see your songs here.', 'Подключи <span translate="no">Spotify</span>, чтобы увидеть здесь свои песни.'), b: mscBtn('hob-open', T2('Set it up', 'Настроить'), true) };
+  if (c) return { t: swSay(c) + (saved ? ' ' + T2('Showing saved tracks.', 'Показываю сохранённые песни.') : ''), b: c === 'no' ? mscBtn('hob-open', T2('Check the settings', 'Проверить настройки')) : '' };
+  if (swIn() && HB.spSoon(SW.c.at, Date.now())) return { t: T2(`Spotify will ask you to sign in again by ${SWDAY(HB.spEnds(SW.c.at))}. Doing it now takes a moment.`, `До ${SWDAY(HB.spEnds(SW.c.at))} нужно будет снова войти в <span translate="no">Spotify</span>. Это недолго.`), b: mscBtn('sw-re', T2('Sign in again', 'Войти ещё раз')) };
+  if (swIn() && !f && navigator.onLine === false) return { t: T2('You’re offline. Your songs show up once you’re connected.', 'Нет интернета. Песни появятся, когда он будет.') };
+  if (NATIVE && !f && !mscNow()) return { t: T2('Nothing to show on this phone yet.', 'На этом телефоне пока нечего показать.'), b: mscWays() };
+  return null;
+}
+
+/* ---------- the card ---------- */
+function mscCard(cls) {
+  if (!swOn()) return ''; setTimeout(() => swLook(['recent', 'medium_term']), 0);
+  const f = mscFrom('recent'), t = mscFrom('medium_term'), now = mscNow(), x = now ? { n: now.track, a: now.artist || now.album || '' } : f && f.L[0], N = mscNote('recent', f), T = t ? t.L.slice(0, 3) : [];
+  const when = now ? (now.playing ? T2('Playing on this phone', 'Играет на телефоне') : now.playing === false ? T2('Paused on this phone', 'На паузе на телефоне') : T2('Last heard on this phone', 'Последнее на телефоне')) : x ? T2('Played ', 'Играло ') + mscAgo(x.t) : '';
+  return `<section class="${cls} msc" data-act="msc-open"><div class="hc-h"><h2>${T2('Music', 'Музыка')}</h2><span class="cn">${f || t ? mscSrc(f || t) : ''}</span><button class="lnk" data-act="msc-open">${T2('Open', 'Открыть')}</button></div>` +
+    (x ? `<div class="msh"><button class="msb" data-act="msc-open" data-v="recent">${mscArt(x, true)}<span class="mst"><em>${when}</em><span translate="no">${mscName(x)}</span></span></button>${mscOut(x)}</div>` : N ? '' : `<p class="hc-e">${SW.busy || !f ? T2('Asking Spotify for your songs…', 'Спрашиваю <span translate="no">Spotify</span> о твоих песнях…') : T2('Nothing played yet. Your songs show up here.', 'Пока ничего не играло. Песни появятся здесь.')}</p>`) +
+    (T.length ? `<h3>${t.src === 'own' ? T2('Most played lately', 'Чаще всего в последнее время') : T2('Top tracks, 6 months', 'Любимые песни за полгода')}</h3><ol class="swl">${T.map((x, i) => `<li><button class="msb" data-act="msc-open" data-v="top"><span class="msn num">${i + 1}</span>${mscArt(x)}<span class="mst" translate="no">${mscName(x)}</span></button>${mscOut(x)}</li>`).join('')}</ol>` : '') +
+    (N ? `<div class="msnote" role="status"><p>${N.t}</p>${N.b || ''}</div>` : '') + '</section>';
+}
+function mscDrawn() { if (S.view === 'home' || S.view === 'life') scheduleRender(); if (S.sheet === 'music') renderSheet(); }
+
+/* ---------- its screen ---------- */
+function mscOpen(tab) { if (tab === 'top' || tab === 'recent') S.msc.tab = tab; openSheet('music'); }
+const mscKey = () => S.msc.tab === 'top' ? S.msc.p : 'recent';
+function mscRow(x, i, top) {
+  const own = x.k ? `<small class="num">${T2(x.k + '×', x.k + '×')}</small>` : '', body = (top ? `<span class="msn num">${i + 1}</span>` : '') + mscArt(x) + `<span class="mst" translate="no">${mscName(x)}</span>` + (top ? own : `<span class="num mstm">${hhmm(x.t * 1000)}</span>`);
+  return `<li>${x.u ? `<a class="msb" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${body}${OUTI}</a>` : `<span class="msb">${body}</span>`}</li>`;
+}
+function mscHTML() {
+  setTimeout(() => swLook([mscKey()]), 0);
+  const M = S.msc, top = M.tab === 'top', k = mscKey(), f = mscFrom(k), N = mscNote(k, f), now = !top && mscNow(), L = f ? f.L : [], seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">${T2('Music', 'Музыка')}</h2>${xBtn}</div><div class="seg mstab" role="group" aria-label="${T2('What to show', 'Что показать')}">${seg('msc-tab', 'recent', T2('Recent', 'Недавние'), !top)}${seg('msc-tab', 'top', T2('Top tracks', 'Любимые'), top)}</div>`;
+  if (top && !(f && f.src === 'own') && !NATIVE) h += `<div class="seg msper" role="group" aria-label="${T2('Over how long', 'За какое время')}">${Object.keys(MSCP).map(p => seg('msc-per', p, T2(MSCP[p][0], MSCP[p][1]), p === M.p)).join('')}</div>`;
+  if (N) h += `<div class="ptrs msnote" role="status"><b>${N.t}</b>${N.more || ''}${N.b || ''}</div>`;
+  if (now) h += `<div class="ppnow"><small>${now.playing ? T2('Playing on this phone', 'Играет на телефоне') : now.playing === false ? T2('Paused on this phone', 'На паузе на телефоне') : T2('Last heard on this phone', 'Последнее на телефоне')}</small><b translate="no">${esc(now.track)}</b>${now.artist || now.album ? `<span translate="no">${esc(now.artist || now.album)}</span>` : ''}</div>`;
+  const what = !f ? '' : f.src === 'own' ? (top ? T2('Your most played songs in the last four months, from your own history.', 'Самые частые песни за последние четыре месяца, из твоей истории.') : T2('From your own history.', 'Из твоей истории.'))
+    : (top ? T2(`Spotify’s own list for ${MSCP[k][2]}.`, `Список самого <span translate="no">Spotify</span> ${MSCP[k][3]}.`) : T2('From Spotify.', 'Из <span translate="no">Spotify</span>.')) + ' ' + (f.src === 'saved' ? T2('Saved ', 'Сохранено ') : T2('Checked ', 'Проверено ')) + `<span class="num">${clockAt(f.at)}</span>.`;
+  if (what || swIn()) h += `<div class="msbar"><p class="note-s">${what}</p>${swIn() ? `<button class="btn" data-act="msc-now"${SW.busy ? ' disabled' : ''}>${SW.busy ? T2('Asking…', 'Спрашиваю…') : T2('Refresh', 'Обновить')}</button>` : ''}</div>`;
+  if (L.length && top) h += `<ol class="swl">${L.map((x, i) => mscRow(x, i, true)).join('')}</ol>`;
+  else if (L.length) { let d = ''; const td = todayStr(); h += L.map((x, i) => { const y = hbDay(x.t), head = y === d ? '' : `${d ? '</ul>' : ''}<h3 class="sh-3">${y === td ? T2('Today', 'Сегодня') : y === V.addDays(td, -1) ? T2('Yesterday', 'Вчера') : V.DAY_LONG[V.weekday(y)] + ' <span class="num">' + SWDAY(x.t * 1000) + '</span>'}</h3><ul class="swl">`; d = y; return head + mscRow(x, i); }).join('') + '</ul>'; }
+  else if (SW.busy) h += `<p class="muted ldrow">${LOADER}${T2('Asking Spotify…', 'Спрашиваю <span translate="no">Spotify</span>…')}</p>`;
+  else if (NATIVE && !N) h += `<p class="note-s">${T2('With your own history here too, this becomes a list.', 'Добавь свою историю, и здесь появится список.')}</p>${hbMeta('sp').to && hbOn('sp') ? '' : `<div class="row2">${mscWays()}</div>`}`;
+  else if (!N || f) h += `<div class="msnone"><span class="mscat" aria-hidden="true">${mscCat()}</span><b>${T2('Nothing here yet', 'Пока пусто')}</b><p>${top ? T2('Spotify makes this list once you’ve listened for a while.', '<span translate="no">Spotify</span> составит этот список, когда ты послушаешь побольше.') : T2('Play a song, then come back and press Refresh.', 'Включи песню, вернись и нажми «Обновить».')}</p></div>`;
+  if (f && f.src !== 'own' && L.length) h += `<p class="note-s">${top ? T2('Tap a song to open it in Spotify.', 'Нажми на песню, чтобы открыть её в <span translate="no">Spotify</span>.') : (L.length < 50 ? T2(`That’s everything Spotify gave: ${plural(L.length, 'song')}. It never gives more than the last 50.`, `Это всё, что дал <span translate="no">Spotify</span>: ${ruN(L.length, ...HBWORD.song)}. Больше 50 последних он не показывает.`) : T2('Spotify only gives the last 50 songs.', '<span translate="no">Spotify</span> показывает только 50 последних песен.')) + ' ' + T2('Podcasts aren’t included.', 'Подкасты сюда не входят.')}</p>`;
+  return h + `<div class="sh-f"><button class="btn" data-act="hob-open">${T2('Music settings', 'Настройки музыки')}</button></div>`;
+}
+const mscCat = () => beastSVG(petBeast()).replace(/<\/g><\/svg>$/, HBPHONES + '</g></svg>'); // wearing headphones, as in Review
+function mscAct(act, v) {
+  switch (act) {
+    case 'msc-open': mscOpen(v); break;
+    case 'msc-out': break; // a link on the card: it opens Spotify and nothing else
+    case 'msc-tab': S.msc.tab = v === 'top' ? 'top' : 'recent'; renderSheet(); $('#sheet').scrollTop = 0; break;
+    case 'msc-per': if (MSCP[v]) S.msc.p = v; renderSheet(); break;
+    case 'msc-now': if (navigator.onLine === false) toast(T2('You need to be online for that', 'Для этого нужен интернет')); else if (SW.c.until > Date.now()) toast(T2('Spotify asked Dingus to wait until ', 'Spotify просит подождать до ') + clockAt(SW.c.until)); else swLook([mscKey()], true); break;
+    case 'msc-file': if (!hbOn('sp')) hbSet('sp', { on: true }); hobbyWake(); hbImpOpen('sp'); break;
+    case 'msc-phone': openSheet('settings'); setTimeout(() => { const e = $('#sheet .ppx'); if (e) e.scrollIntoView({ block: 'start' }); }, 80); break;
+    default: return false;
+  }
+  return true;
+}
+
+/* =====================================================================================================
+   PAPER SAVANNA: the landscapes, the front sheet on Home, the watch dial, and Settings, Look
+   ===================================================================================================== */
+var SVT = ''; // the colour at the very top of the page now (var: app.js asks before this line runs)
+function svTop() { return SVT || svTopOf('day'); }
+function svTopOf(l) { return l === 'night' ? '#0A1030' : l === 'canyon' ? '#1F4A60' : '#16302A'; }
+const svLand = () => S.view === 'life' ? (S.life === 'sleep' ? 'night' : S.life === 'money' || S.life === 'shop' ? 'canyon' : 'day') : 'day';
+var SVSEEN = {}; // each landscape's layers rise the first time you see it, then it's simply there
+function svGround() { // which ground the page stands on. Every colour hangs from it, so it's set between the new page going in and the first time anything is measured: any other moment works them all out twice
+  const r = document.documentElement, l = svLand(); if (svOn() && r.dataset.land !== l) r.dataset.land = l;
+}
+function svDress(arrived) { // called when a page has been drawn: the strip at the top takes the colour of the sky under it
+  if (!svOn()) return; svGround();
+  const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(svLand()); if (SVT !== t) { SVT = t; for (const e of document.querySelectorAll('.top,#note,.qa')) e.style.setProperty('--top', t); } barTint();
+  if (c && arrived && !SVSEEN[c.dataset.sv] && !reduceMo() && !document.hidden) { SVSEEN[c.dataset.sv] = 1; const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
+}
+function lookSync() { const was = svOn(); applyLook(S.settings.look || 'savanna'); if (was !== svOn()) scheduleRender(); } // the choice made on your other device
+function lookFld() {
+  const now = svOn() ? 'savanna' : 'today';
+  return `<div class="fld"><span class="lb">${T2('Look', 'Оформление')}</span><div class="themes looks">` + [['savanna', T2('Paper savanna', 'Бумажная саванна'), '#26385C', '#FFB25E'], ['today', T2('The look before', 'Прежний вид'), '#2B111C', '#FFC23D']]
+    .map(([k, n, bg, ac]) => `<button class="thm" data-act="look" data-v="${k}" aria-pressed="${now === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('') +
+    `</div><p class="note-s">${svOn() ? T2('Switch back whenever you like. Nothing you saved changes.', 'Вернуться можно в любой момент. Твои данные не меняются.') : T2('Its five colours are just below.', 'Пять его цветов — чуть ниже.')}</p></div>`;
+}
+function lookPick(v) { S.settings.look = v; applyLook(v); saveSettings(); render(); renderSheet(); }
+
+/* ---------- cutting paper ----------
+   A layer is a filled shape, a lighter rim where the light catches the cut, and six faint wide lines behind it for the
+   shadow it throws on the layer behind. No filters: a filter this wide is slow to draw on a phone. */
+const n1 = v => v.toFixed(1), svRise = k => `class="pp" style="--y:${26 + k * 24}px;--k:${k}"`;
+function svLay(w, h, d, c, k, extra = '') {
+  return `<g ${svRise(k)}><g fill="none" stroke="#070A14" stroke-opacity=".052" transform="translate(0 -1)"><path d="${d}" stroke-width="26"/><path d="${d}" stroke-width="21"/><path d="${d}" stroke-width="16"/><path d="${d}" stroke-width="11.500"/><path d="${d}" stroke-width="7.500"/><path d="${d}" stroke-width="4"/></g>` +
+    `<path d="${d}L${w + 20} ${h + 90}L-20 ${h + 90}Z" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".17" stroke-width="1.500"/>${extra}</g>`;
+}
+function svCut(w, f, step) { let d = ''; for (let x = -20; ; x += step) { const e = Math.min(x, w + 20); d += (d ? 'L' : 'M') + n1(e) + ' ' + n1(f(e)); if (e === w + 20) return d; } } // straight snips, like scissors
+const svTree = (x, y, s, c) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})" fill="${c}"><path d="M-3 4L-2-26-15-44-12-46 0-32 9-48 12-46 4-26 5 4Z"/><path d="M-40-44L-33-53-12-60 14-60 35-54 42-45 20-41-14-40Z"/><path d="M-22-60L-10-68 12-69 24-61Z"/></g>`;
+// The two of them, cut out of card and walking. The cat wears your companion's own colours
+const svLion = (x, y, s) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})"><path d="M-40-26Q-58-34-56-52" fill="none" stroke="#D98B3C" stroke-width="4.500" stroke-linecap="round"/><path d="M-61-51l4-11 7 7-3 9z" fill="#7B3F1B"/><path d="M-42-34Q-40-46-22-46L12-48 22-22 18-20 19 0H9L6-17-19-16-21 0H-31L-30-17Q-43-22-42-34Z" fill="#E9A650"/><path d="M-6-17L-3 0H-13L-14-16ZM27-16L31 0H21L15-18Z" fill="#CF8A3A"/><path d="M24-82L38-78 48-66 50-51 44-36 31-26 14-26 3-35-1-50 3-66 12-78Z" fill="#8E4A20"/><path d="M27-75L38-68 42-54 38-41 27-34 15-38 9-50 12-65Z" fill="#B4642C"/><path d="M16-60L31-64 42-56 43-46 32-39 20-41 14-49Z" fill="#F0B25C"/><path d="M34-52L47-50 47-44 37-41 30-45Z" fill="#FFE3BC"/><path d="M43-52L49-51 46-47Z" fill="#5A2A1C"/><path d="M39-42l3 7 4-6z" fill="#F28C9A"/><circle cx="33" cy="-56" r="2.300" fill="#3A1E16"/><circle cx="17" cy="-68" r="5" fill="#E9A650"/></g>`;
+function svCat(x, y, s) {
+  const [, c, st, belly] = petBeast().fur, leg = `color-mix(in srgb,${c} 70%,${st})`;
+  return `<g transform="translate(${n1(x)} ${n1(y)}) scale(${s})"><path d="M-20-16Q-34-24-27-42" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M-23-20Q-20-31-8-30L10-30 16-14 15 0H8L6-12-10-11-12 0H-19L-19-12Q-24-14-23-20Z" fill="${c}"/><path d="M-3-12L-1 0H-8L-8-11ZM20-12L22 0H15L12-13Z" style="fill:${leg}"/><path d="M5-30L7-49 15-42 23-43 30-50 31-32 25-23 13-22Z" fill="${c}"/><path d="M-9-30l3 7M-1-30l2 7M16-42l1 5M21-43v5" stroke="${st}" stroke-width="2.400" stroke-linecap="round"/><path d="M17-30L29-31 26-25 18-24Z" fill="${belly}"/><circle cx="15" cy="-33" r="1.900" fill="#3A1E16"/><circle cx="25" cy="-34" r="1.900" fill="#3A1E16"/></g>`;
+}
+const svNap = (x, y, w) => `<g transform="translate(${n1(x)} ${n1(y)})">${napSVG().replace('<svg ', `<svg width="${w}" height="${n1(w * .64)}" `)}</g>`;
+const svMoon = (x, y, R) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${R * 1.45}" fill="#FFF0C4" opacity=".1"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${R}" fill="#FFF0C4"/>` + [[-.34, -.26, .2], [.28, .3, .26], [.36, -.34, .11]].map(([a, b, c]) => `<circle cx="${n1(x + a * R)}" cy="${n1(y + b * R)}" r="${n1(c * R)}" fill="#EBD69C"/>`).join('');
+const svSize = kind => { const wide = isWide(), w = Math.max(300, wide ? innerWidth - 96 : innerWidth); return { wide, w, h: wide ? Math.round(Math.max(270, Math.min(430, innerHeight * .46))) : kind === 'home' ? 316 : 292 }; };
+const svFlag = (x, y, h, txt, cls = '', k = 0) => `<span class="sv-flag${cls}" style="left:${n1(x)}px;top:${n1(y)}px;--h:${Math.round(h - k)}px${k ? `;padding-bottom:${Math.round(k)}px` : ''}"><b class="num">${txt}</b></span>`;
+const svPic = (kind, z, defs, body, over, say, sky) => `<div class="sv-scene s-${kind}" data-sv="${kind}" data-top="${sky}" style="height:${z.h}px" role="img" aria-label="${esc(say)}"><svg viewBox="0 0 ${z.w} ${z.h}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${defs}</defs><rect width="${z.w}" height="${z.h}" fill="url(#svsky)"/>${body}</svg><span class="sv-over" aria-hidden="true">${over}</span></div>`;
+const svSky = (...c) => `<linearGradient id="svsky" x2="0" y2="1">${c.map(([o, v]) => `<stop offset="${o}" stop-color="${v}"/>`).join('')}</linearGradient>`;
+
+/* ---------- Home: the day from getting up to lights out ----------
+   The front hill is the energy forecast, the flags are today's things with a time, and the lion and the cat are now. */
+const SVDAY = { // the sky at the four times of day, then the three hills behind
+  dawn: [[0, '#2F3F6B'], [.4, '#9A6480'], [.66, '#EE9A72'], [.84, '#FFD79A'], '#B8716A', '#7C5164', '#3B4A54'],
+  day: [[0, '#235868'], [.4, '#4F9A98'], [.68, '#B7D6A9'], [.86, '#FBE3A6'], '#C9995D', '#8A8450', '#3D6149'],
+  dusk: [[0, '#26385C'], [.38, '#7C5470'], [.62, '#E07F5E'], [.8, '#FFC071'], '#A65D5E', '#6B4459', '#34434E'],
+  night: [[0, '#0C1733'], [.42, '#1F3157'], [.72, '#3E4D78'], [.9, '#66668F'], '#3F4A70', '#2C3A5C', '#1D3045'] };
+function svHome() {
+  const z = svSize('home'), { w, h, wide } = z, D = dialNow(), E = D.E, n = arcNow(E), P = SVDAY[dialSky(D.n, D.sun)], end = Math.min(E.LO, E.W + 1380), out = n < E.W || n >= end;
+  const pad = wide ? 40 : 20, X = m => pad + (m - E.W) / (end - E.W) * (w - pad * 2), M = x => E.W + (x - pad) / (w - pad * 2) * (end - E.W);
+  const base = h - (wide ? 104 : 70), amp = wide ? 112 : 84, Y = m => base - amp * clamp01(energyAt(E, Math.max(E.W, Math.min(end, m)))), ridge = x => Y(M(x)), a = i => P[4 + i];
+  let b = '';
+  if (sunUp(D.n, D.sun)) { // the sun crosses the sky at its own pace, from sunrise on the left to sunset on the right
+    const s = D.sun, f = s && s.rise != null ? clamp01((D.n - s.rise) / (s.set - s.rise)) : .5, x = w * (.12 + .76 * f), y = h * (.56 - .4 * Math.sin(Math.PI * f)), R = wide ? 52 : 36;
+    b += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${R * 1.45}" fill="#FFE3A4" opacity=".3"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${R}" fill="#FFE7B0"/>`;
+  } else {
+    const s = D.sun, long = s && s.rise != null ? dlLen(s.set, s.rise) : 720, f = s && s.rise != null ? clamp01(dlLen(s.set, D.n) / long) : .5;
+    if (P === SVDAY.night) b += `<g fill="#fff" opacity=".6">${Array.from({ length: wide ? 46 : 26 }, (_, i) => `<circle cx="${(i * 197 + 31) % Math.round(w)}" cy="${(i * 71 + 9) % Math.round(h * .5)}" r="${i % 4 ? .8 : 1.4}"/>`).join('')}</g>`;
+    b += svMoon(w * (.16 + .68 * f), h * (.42 - .24 * Math.sin(Math.PI * f)), wide ? 34 : 24);
+  }
+  const g1 = x => h * .53 + 15 * Math.sin(x / 83) + 8 * Math.sin(x / 31), g2 = x => h * .6 + 18 * Math.sin(x / 97 + 2) + 7 * Math.sin(x / 27), g3 = x => h * .68 + 15 * Math.sin(x / 71 + 4) - 6 * Math.sin(x / 23);
+  b += svLay(w, h, svCut(w, g1, 34), a(0), 0) + svLay(w, h, svCut(w, g2, 27), a(1), 1, svTree(w * .11, g2(w * .11) + 6, wide ? .8 : .52, a(1)) + svTree(w * .8, g2(w * .8) + 6, wide ? .7 : .46, a(1))) + svLay(w, h, svCut(w, g3, 23), a(2), 2, svTree(w * .93, g3(w * .93) + 8, wide ? 1.3 : .9, a(2)));
+  const s = wide ? 1.05 : .7, lx = Math.max(112 * s, Math.min(w - 54 * s, X(n))), nw = wide ? 150 : 112;
+  b += svLay(w, h, svCut(w, ridge, wide ? 24 : 14), '#1D4038', 3, out ? svNap(n < E.W ? pad : w - pad - nw, Math.max(ridge(n < E.W ? pad + nw / 2 : w - pad - nw / 2), 0) - nw * .56, nw) : svCat(lx - 74 * s, ridge(lx - 74 * s) + 4, s) + svLion(lx, ridge(lx) + 4, s));
+  b += svLay(w, h, svCut(w, x => h - (wide ? 86 : 56) - 4 * Math.sin(x / 41), 31), 'var(--bg)', 4);
+  // the flags: the next three things say when, what's done has a small tick. No flag stands across another, its pole or a face; with no room left there's only a pennant
+  const T = D.marks.filter(k => k.m >= E.W - 5 && k.m <= end).sort((p, q) => p.m - q.m), R = [], poles = [], FH = wide ? 33 : 31, soon = T.filter(k => !k.done && k.m > n - 1440 && k.m + 60 > n).slice(0, 3);
+  const zoo = out ? (n < E.W ? [pad, pad + nw] : [w - pad - nw, w - pad]) : [lx - 112 * s, lx + 56 * s], zh = out ? nw * .58 : 92 * s, F = [];
+  for (const k of [...soon, ...T.filter(k => k.done).reverse(), ...T.filter(k => !k.done && !soon.includes(k))]) {
+    const x = X(k.m), top = Y(k.m) + 5, says = k.done || soon.includes(k), fw = !says ? 14 : k.done ? 36 : wide ? 76 : 68, fh = says ? FH : 11;
+    let flip = x + fw > w - 4, lift = 12, ok = false;
+    for (const way of says ? [flip, !flip] : []) {
+      const l = way ? x - fw : x, r = l + fw, over = l < zoo[1] && r > zoo[0]; if (l < 4 || r > w - 4) continue;
+      for (lift = over ? (!out && r < lx - 58 * s ? 58 * s : zh) : 20; lift < h * .5 && top - lift - fh > 4; lift += 12) { const t = top - lift - fh, u = top - lift; if (!R.some(q => q[0] < r + 3 && q[2] > l - 3 && q[1] < u + 3 && q[3] > t - 3) && !R.some(q => x > q[0] - 5 && x < q[2] + 5 && q[3] > t && q[1] < top) && !poles.some(q => q[0] > l - 4 && q[0] < r + 4 && q[1] < u && q[2] > t)) { ok = true; break; } }
+      if (ok) { flip = way; R.push([l, top - lift - fh, r, top - lift]); poles.push([x, top - lift, top]); break; }
+    }
+    const at = (x - lx) / s, back = !ok ? 0 : out ? (x > zoo[0] + 8 && x < zoo[1] - 8 ? nw * .36 : 0) : at > 0 && at < 50 ? 62 * s : at > -44 && at <= 0 ? 40 * s : at > -100 && at < -52 ? 30 * s : 0; // a pole behind the lion or the cat stops at their back
+    F.push([ok ? 1 : 0, k.m, svFlag(x, top, ok ? lift : 12, !ok ? '' : k.done ? CHECK : V.fromMin(k.m), (k.done ? ' dn' : '') + (flip ? ' fl' : '') + (ok ? '' : ' sm'), back)]);
+  }
+  const fl = F.sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(q => q[2]).join('');
+  let hrs = ''; for (let m = Math.ceil((E.W + 30) / 180) * 180; m <= end - 20; m += 180) hrs += `<i style="left:${n1(X(m))}px">${V.pad(Math.floor(m / 60) % 24)}</i>`;
+  const left = T.filter(k => !k.done).length, now = energyNow(E);
+  return svPic('home', z, svSky(...P.slice(0, 4)), b, fl + `<span class="sv-hrs num">${hrs}</span>`, T2(`Your day as a landscape. The hill is your energy: ${now.name}. ${left} still to come with a time.`, `Твой день как пейзаж. Холм — это энергия: ${trS(now.name)}. Впереди дел со временем: ${left}.`), P[0][1]);
+}
+/* The front sheet: the one thing to look at now */
+function svNext() {
+  const td = todayStr(), n = nowMin(), E = energyDay(), an = arcNow(E), L = itemsOn(td), open = L.filter(o => !o.done), min = o => V.toMin(o.start);
+  const T = open.filter(o => o.start && min(o) + (o.dur || 30) > n).map(o => ({ m: min(o), e: min(o) + (o.dur || 0), t: o.t.title, id: o.t.id })).concat(extOn(td).filter(e => !e.all && e.e > n).map(e => ({ m: e.s, e: e.e, t: e.t, x: e.id, d: e.d }))).sort((a, b) => a.m - b.m), x = T[0];
+  const wrap = (l, t, p, b, id = '') => `<section class="hc sv-next"${id ? ` data-id="${esc(id)}"` : ''}><p class="sv-l">${l}</p><h2 class="sv-t"${id ? ' translate="no"' : ''}>${t}</h2>${p ? `<p class="sv-p">${p}</p>` : ''}${b ? `<div class="row2">${b}</div>` : ''}</section>`;
+  const two = (id, d) => `<button class="btn pri" data-act="sv-focus" data-v="${esc(id)}">${S.focus ? T2('See the timer', 'К таймеру') : T2('Start focus', 'Начать фокус')}</button><button class="btn" data-act="edit"${d ? ` data-date="${d}"` : ''}>${T2('Open', 'Открыть')}</button>`;
+  const bed = () => wrap(T2('Past lights out', 'Время отбоя прошло'), T2('Time to sleep', 'Пора спать'), T2(`Up at ${SLP().wake}`, `Подъём в ${SLP().wake}`), `<button class="btn pri" data-act="gs-open">${T2('Going to sleep', 'Иду спать')}</button>`);
+  if (an >= E.LO && areaOn('sleep') && !inBed() && !(x && x.m - n < 60)) return bed();
+  if (x) {
+    const l = x.m <= n ? T2(`Now, until ${V.fromMin(Math.max(x.e, x.m + 1))}`, `Сейчас, до ${V.fromMin(Math.max(x.e, x.m + 1))}`) : T2('Next, in ' + hm(x.m - n), 'Дальше, через ' + hm(x.m - n)), p = `<span class="num">${V.fromMin(x.m)}${x.e > x.m ? '–' + V.fromMin(x.e % 1440) : ''}</span>`;
+    return x.x ? wrap(l, esc(x.t), p, `<button class="btn" data-act="ext-open" data-v="${esc(x.x)}" data-date="${x.d}">${T2('Open', 'Открыть')}</button>`, 'x').replace(' data-id="x"', '') : wrap(l, esc(x.t), p, two(x.id), x.id);
+  }
+  if (open.length) return wrap(open.length > 1 ? T2(`${open.length} left today`, `Осталось на сегодня: ${open.length}`) : T2('One left today', 'Осталось одно'), esc(open[0].t.title), '', two(open[0].t.id), open[0].t.id);
+  if (L.length) return wrap(T2(`${L.length} of ${L.length} done`, `Готово ${L.length} из ${L.length}`), T2('All done for today', 'На сегодня всё'), areaOn('sleep') ? T2(`Lights out at ${V.fromMin(sleepTimes().lo)}`, `Отбой в ${V.fromMin(sleepTimes().lo)}`) : '', '');
+  return wrap(T2('Today', 'Сегодня'), T2('Nothing planned', 'Планов нет'), T2('The whole hill is yours.', 'Весь холм твой.'), `<button class="btn pri" data-act="plus">${T2('Add something', 'Добавить')}</button>`);
+}
+
+function svFront(parts) { // on a laptop the numbers at a glance stand beside it
+  const f = svScene(svNext), i = isWide() ? parts.findIndex(x => x[0] === 'glance') : -1; if (i < 0) return f;
+  return `<div class="sv-row">${f}${parts.splice(i, 1)[0][1]}</div>`;
+}
+
+/* ---------- Sleep: the last seven nights hang from strings ----------
+   A longer string is a later bedtime, a bigger star is more sleep, and the colour is how ready you were the next morning. */
+function svSleep() {
+  const z = svSize('sleep'), { w, h, wide } = z, L = skyNights().filter(n => n.i >= NSN - 7), B = L.map(n => n.b), lo = Math.min(...B, 1410) - 15, hi = Math.max(...B, 1500) + 15;
+  const x0 = wide ? w * .42 : 28, x1 = w - (wide ? 70 : 28), X = i => x0 + (x1 - x0) * i / 6, C = { hi: '#FFD978', mid: '#C9B4FF', low: '#7CC8F5', none: '#E9ECFF' };
+  const star = (x, y, r, c) => { let d = ''; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .48 : r; d += (i ? 'L' : 'M') + n1(x + q * Math.cos(a)) + ' ' + n1(y + q * Math.sin(a)); } return `<path d="${d}Z" transform="translate(1 3)" fill="#050818" opacity=".45"/><path d="${d}Z" fill="${c}"/><path d="M${n1(x)} ${n1(y - r)}L${n1(x)} ${n1(y)}L${n1(x + r * .95)} ${n1(y - r * .31)}Z" fill="#fff" opacity=".28"/>`; };
+  let b = svMoon(wide ? w * .24 : w * .82, h * (wide ? .42 : .52), wide ? 48 : 34);
+  b += `<g fill="#fff" opacity=".45">${Array.from({ length: wide ? 40 : 22 }, (_, i) => `<circle cx="${(i * 173 + 47) % Math.round(w)}" cy="${(i * 67 + 19) % Math.round(h * .6)}" r="${i % 5 ? .7 : 1.2}"/>`).join('')}</g>`;
+  b += '<g class="sv-stars">' + L.map(n => { const i = n.i - NSN + 7, x = X(i), y = 26 + (n.b - lo) / Math.max(1, hi - lo) * h * .36, r = (wide ? 9 : 7) + 9 * clamp01((n.tst - 300) / 200); return `<path d="M${n1(x)} 0V${n1(y - r + 2)}" stroke="#C9CFF2" stroke-opacity=".5" stroke-width="1.200"/>${star(x, y, r, C[n.r ? n.r.band : 'none'])}`; }).join('') + '</g>';
+  const g = x => h * .72 + 14 * Math.sin(x / 70 + 3), nw = wide ? 210 : 158, nx = wide ? w * .58 : w * .3;
+  b += svLay(w, h, svCut(w, x => h * .63 + 17 * Math.sin(x / 88 + 1) + 6 * Math.sin(x / 29), 32), '#474A86', 0) + svLay(w, h, svCut(w, g, 27), '#2E3568', 1, svTree(w * .12, g(w * .12) + 8, wide ? 1.3 : .95, '#2E3568')) +
+    svLay(w, h, svCut(w, x => h * .84 + 8 * Math.sin(x / 90 + 2.6), 25), '#1A2350', 2, svNap(nx, h * .85 - nw * .57, nw)) + svLay(w, h, svCut(w, x => h - (wide ? 54 : 34) + 5 * Math.sin(x / 47), 29), 'var(--bg)', 3);
+  return svPic('sleep', z, svSky([0, '#0A1030'], [.6, '#2C356E'], [1, '#6A5E9E']), b, '', L.length ? T2(`Your last ${L.length} nights as stars on strings. Bedtimes from ${V.fromMin(Math.min(...B) % 1440)} to ${V.fromMin(Math.max(...B) % 1440)}.`, `Последние ночи (${L.length}) как звёзды на нитях. Отбой от ${V.fromMin(Math.min(...B) % 1440)} до ${V.fromMin(Math.max(...B) % 1440)}.`) : T2('A night sky with no nights logged yet', 'Ночное небо, пока без записанных ночей'), '#0A1030');
+}
+
+/* ---------- Money: a canyon with the river running through it ----------
+   The signposts are your next payments, nearest first. The river is wide when most of what's in the bank is safe to spend. */
+function svMoney() {
+  const z = svSize('money'), { w, h, wide } = z, cx = w * (wide ? .6 : .54), sf = safe(), td = todayStr();
+  const share = sf && sf.pay && sf.bal > 0 ? clamp01((sf.bal - sf.bills - sf.buys) / sf.bal) : .55; let k = .55 + .6 * share;
+  let b = `<circle cx="${n1(cx)}" cy="${n1(h * .34)}" r="${wide ? 40 : 28}" fill="#FFE9B8"/>` + svLay(w, h, svCut(w, x => h * .45 + Math.min(1, Math.abs(x - cx) / 170) * -30 + 9 * Math.sin(x / 37), 29), '#D08E66', 0);
+  b += svLay(w, h, svCut(w, x => { const d = clamp01((Math.abs(x - cx - 14) - (wide ? 74 : 44)) / (wide ? 150 : 84)); return h * .59 - h * .2 * Math.min(1, Math.floor(d * 4 + .4) / 4) + 6 * Math.sin(x / 19 + 1); }, 21), '#AE6550', 1); // stepped, like rock
+  const kx = k; k *= wide ? 1.9 : 1; const a = 130 * k, tip = (wide ? 200 : 80) * kx;
+  b += `<path d="M${n1(cx - 6)} ${n1(h * .575)}L${n1(cx + 14)} ${n1(h * .575)}Q${n1(cx + 20 + 42 * k)} ${n1(h * .66)} ${n1(cx + 8 * k)} ${n1(h * .73)}T${n1(cx + a)} ${h + 10}H${n1(cx - a * 1.15)}Q${n1(cx - 88 * k)} ${n1(h * .83)} ${n1(cx - 34 * k)} ${n1(h * .73)}T${n1(cx - 6)} ${n1(h * .575)}Z" fill="url(#svriv)"/><path d="M${n1(cx + 4)} ${n1(h * .64)}h18M${n1(cx - 18 * k)} ${n1(h * .735)}h${n1(26 * k)}M${n1(cx - 56 * k)} ${n1(h * .85)}h${n1(40 * k)}M${n1(cx + 28 * k)} ${n1(h * .88)}h${n1(44 * k)}" stroke="#fff" stroke-opacity=".6" stroke-width="2.400" stroke-linecap="round"/>`;
+  const bank = (s, c) => { const e = cx + s * tip, j = s < 0 ? -1 : 1, q = [[.52, .02], [.8, .11], [.97, .2], [.7, .32], [.5, .5]], O = s < 0 ? 0 : w, W = Math.abs(e - O), y0 = s < 0 ? .57 : .53; let d = `M${O + j * 20} ${n1(h * y0)}`; q.forEach(([f, y]) => { d += `L${n1(O - j * W * f)} ${n1(h * (y0 + y))}`; }); d += `L${n1(O - j * W * .4)} ${h + 30}L${O + j * 20} ${h + 30}Z`;
+    return `<g ${svRise(2)}><g fill="none" stroke="#070A14" transform="translate(${-j * 2} -1)"><path d="${d}" stroke-opacity=".08" stroke-width="18"/><path d="${d}" stroke-opacity=".12" stroke-width="9"/></g><path d="${d}" fill="${c}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="1.500"/></g>`; };
+  b += bank(-1, '#6C3F45') + bank(1, '#7A4748'); const s = wide ? 1.35 : 1.05, by = h * .82;
+  b += `<g transform="translate(${n1(cx - 12)} ${n1(by)}) scale(${s})">${beastSVG(petBeast(), 'sv-bc').replace('<svg ', '<svg x="-17" y="-43" width="35" height="35" ')}<path d="M-30-14L30-14 18 7H-18Z" fill="#FFF6E6"/><path d="M-30-14L0-14-6 7H-18Z" fill="#E4CFAE"/></g>` + svLion(w * (wide ? .9 : .88), h * (wide ? .575 : .565), wide ? .85 : .56).replace('scale(', 'scale(-1 1) scale(') + svLay(w, h, svCut(w, x => h - (wide ? 58 : 36) + 5 * Math.sin(x / 43), 31), 'var(--bg)', 4);
+  const N = subsDue(V.addDays(td, 1), V.addDays(td, 36)).map(x => ({ d: x.d, n: x.s.n })).concat(buyList().filter(x => x.d >= td).map(x => ({ d: x.d, n: x.n }))).sort((p, q) => p.d.localeCompare(q.d)), Q = (wide ? [[.3, .82, 28], [.2, .745, 28], [.105, .675, 26], [.02, .63, 24]] : [[.18, .81, 18], [.03, .7, 18]]).slice(0, N.length);
+  return svPic('money', z, svSky([0, '#1F4A60'], [.5, '#6FA3A0'], [.7, '#F3CF97']) + '<linearGradient id="svriv" x2="0" y2="1"><stop offset="0" stop-color="#CFEDE8"/><stop offset=".35" stop-color="#6CC5DA"/><stop offset="1" stop-color="#2F8DAE"/></linearGradient>', b, Q.map(([x, y, l], i) => svFlag(w * x, h * y, l, V.ddmm(N[i].d))).join(''),
+    N.length ? T2(`A river through a canyon. Next payments: ${N.slice(0, Q.length).map(x => x.n + ' ' + V.ddmm(x.d)).join(', ')}.`, `Река в каньоне. Ближайшие платежи: ${N.slice(0, Q.length).map(x => x.n + ' ' + V.ddmm(x.d)).join(', ')}.`) : T2('A river through a canyon', 'Река в каньоне'), '#1F4A60');
+}
+/* ---------- the Day Dial's watch face ----------
+   The daylight line becomes an enamel ring with the hours on it: ivory while the sun is up, dark at night. Today's things are
+   small gems inside it, and a hand points at now. Every radius is the one dial.js uses, so the handles still fit. */
+const WGOLD = '#D9A75F';
+function svBezel(D) {
+  const sun = D.sun, R = DL.SUN, w = 21, hid = [D.n, ...D.alarms.slice(0, 4).map(a => a.m)], ring = 'cx="160" cy="160" class="wf"', up = sun && sun.up, some = sun && !sun.down && !sun.up; let h = `<circle ${ring} r="${R}" stroke="${WGOLD}" stroke-width="26"/><path d="M319 152h8v16h-8z" fill="${WGOLD}"/><circle ${ring} r="${R}" stroke="${up ? '#F1E7CF' : '#14283A'}" stroke-width="${w}"/>`;
+  if (some) h += `<path class="wf wf-d" d="${dlArc(sun.rise, sun.set, R)}" stroke="#F1E7CF" stroke-width="${w}"/>`;
+  for (let i = 0; i < 24; i++) {
+    const m = i * 60; if (hid.some(x => Math.min(dlLen(m, x), dlLen(x, m)) < 34)) continue; // the sun or an alarm stands there
+    const day = up || (some && within(m, sun.rise + 14, sun.set - 14)), edge = some && !day && within(m, sun.rise - 14, sun.set + 14), [x, y] = dlPt(m, R), at = n1(x) + ' ' + n1(y), c = day ? '#14283A' : '#F1E7CF';
+    h += i % 2 ? `<path d="M${dlXY(m, R - 4)}L${dlXY(m, R + 4)}" stroke="${c}" stroke-width="2"${edge ? ' opacity="0"' : ''}/>` : `${edge ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="9.500" fill="#14283A"/>` : ''}<text class="wf-n" x="${n1(x)}" y="${n1(y)}" transform="rotate(${i * 15 + (i > 6 && i < 18 ? 180 : 0)} ${at})" text-anchor="middle" dominant-baseline="central" fill="${c}">${i}</text>`;
+  }
+  return h;
+}
+const svBatons = D => { let d = '', b = ''; for (let k = 0; k < 24; k++) { if (D.last && within(k * 60, D.last[0] - 20, D.last[1] + 20)) continue; if (k % 3) d += `M${dlXY(k * 60, 104)}L${dlXY(k * 60, 100)}`; else b += `M${dlXY(k * 60, 104)}L${dlXY(k * 60, 96)}`; } return `<path class="dl-ticks" d="${d}"/><path class="dl-ticks wf-b" d="${b}"/>`; };
+const svGems = L => L.map(k => `<path class="wf-mk${k.done ? ' dn' : ''}" transform="rotate(${n1(k.m / 4)} 160 160)" d="M160 296l-4.500-5.500 4.500-3.500 4.500 3.500z" fill="${k.done ? '#A9D498' : k.c}"${k.done ? ' opacity=".6"' : ''}/>`).join('');
+const svHand = n => `<g transform="rotate(${n1(n / 4)} 160 160)"><path d="M158.600 236L156.200 272 160 297 163.800 272 161.400 236Z" fill="#070A14" opacity=".35" transform="translate(1.500 1.500)"/><path d="M158.600 236L156.200 272 160 297 163.800 272 161.400 236Z" fill="#F8F0DC"/><path d="M156.500 268L156.200 272 160 297 163.800 272 163.500 268Z" fill="#FF7A45"/></g>`;
+
+/* ---------- Money river, by kind: where what's in the bank goes before money next comes in ----------
+   Everything to the same scale. The figures are safe()'s own, so they can't disagree with the big number. The shopping list
+   is only marked inside the safe part: it isn't taken off, here or anywhere. */
+function svKinds() {
+  const sf = safe(); if (!sf || !sf.pay || sf.bal <= 0) return '';
+  const left = sf.bal - sf.bills - sf.buys, shop = shopItems().filter(x => !x.done).reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0), W = isWide() ? 300 : 178, k = (W - 54) / sf.bal, x0 = 14;
+  const G = [['bills', T2('Payments', 'Платежи'), sf.bills], ['buys', T2('Planned buys', 'Планы'), sf.buys]].filter(g => g[2] > 0), step = 84, y0 = 26, yL = y0 + 34 + G.length * step, H = yL + 82, xl = y => x0 + 5 * Math.sin(y / 34);
+  let y = y0 + 30, out = '', w = sf.bal, R = [], lab = [[y0 - 2, T2('In the bank', 'На счёте'), sf.bal, '']];
+  for (const [c, l, p] of G) { const T = Math.max(3, Math.min(p, w) * k), a = xl(y) + w * k - 1, b = xl(y + T) + Math.max(0, w - p) * k - 1, m = Math.max(a, b) + (W - Math.max(a, b)) * .5, ly = y + T / 2 + 14, h = Math.max(3, Math.min(15, T)) / 2;
+    out += `<path class="rvr-out${c === 'buys' ? ' buy' : ''}" d="M${n1(a)} ${n1(y)}C${n1(m)} ${n1(y)} ${n1(m)} ${n1(ly - h)} ${W} ${n1(ly - h)}V${n1(ly + h)}C${n1(m)} ${n1(ly + h)} ${n1(m)} ${n1(y + T)} ${n1(b)} ${n1(y + T)}Z"/>`; lab.push([ly - 20, l, -p, '']); R.push([y, T, w, Math.max(0, w - p)]); w = Math.max(0, w - p); y += step; }
+  const wd = q => { let v = sf.bal; for (const [a, T, f, t] of R) if (q >= a + T) v = t; else if (q > a) v = f - (f - t) * (q - a) / T; return Math.max(0, v * k); };
+  let l = '', r = ''; for (let q = 4; q <= yL + 10; q += 3) { l += (l ? 'L' : 'M') + n1(xl(q)) + ' ' + q; r = 'L' + n1(xl(q) + Math.max(left > 0 ? 3 : 0, wd(q))) + ' ' + q + r; }
+  let lake = '';
+  if (left > 0) { const lw = Math.max(64, left * k + 26), sw = shop ? Math.max(7, Math.min(1, shop / left) * (lw - 12)) : 0; lake = `<path d="M4 ${yL + 6}L${n1(lw * .4)} ${yL}L${n1(lw)} ${yL + 5}L${n1(lw - 3)} ${yL + 60}L${n1(lw * .55)} ${yL + 66}L6 ${yL + 61}Z" fill="var(--sage)"/>` + (sw ? `<path d="M${n1(lw - sw - 6)} ${yL + 12}H${n1(lw - 7)}V${yL + 53}H${n1(lw - sw - 6)}Z" fill="#17301C" fill-opacity=".16" stroke="#17301C" stroke-width="1.600" stroke-dasharray="4 3"/>` : ''); }
+  lab.push([yL + 12, left >= 0 ? T2('Safe to spend', 'Можно тратить') : T2('Short by', 'Не хватает'), Math.abs(left), left >= 0 ? ' ok' : '']);
+  return `<p class="rvr-s">${left >= 0 ? `<b class="num">${gbp(sf.perDay)}</b> ` + T2(`a day until money comes in on ${rvDay(sf.pay)}.`, `в день до поступления ${rvDay(sf.pay)}.`) : T2(`Payments before ${rvDay(sf.pay)} are more than you have.`, `Платежей до ${rvDay(sf.pay)} больше, чем денег.`)}</p>` +
+    `<div class="rvr-f sv-kd" style="height:${H}px;--rw:${W}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="rvr-ok" d="${l}${r}Z"/>${out}${lake}</svg>${lab.map(([t, n, p, c]) => `<span class="rvr-b${c}" style="top:${n1(t)}px"><b>${n}</b><small class="num">${p < 0 ? '−' : ''}${gbp(Math.abs(p))}</small></span>`).join('')}</div>` +
+    (shop && left > 0 ? `<p class="rvr-k"><i class="buy"></i>${T2(`Dashed: your shopping list, about ${gbp(shop)}. It isn’t taken off.`, `Пунктир: список покупок, около ${gbp(shop)}. Он не вычтен.`)}</p>` : '');
+}
+const svRvSeg = () => svOn() && svKinds() ? `<div class="seg rvr-g" role="group" aria-label="${T2('Show the river', 'Вид реки')}">${[['', T2('By date', 'По датам')], ['kind', T2('By kind', 'По видам')]].map(([k, l]) => `<button data-act="rv-kind" data-v="${k}" aria-pressed="${(S.rvKind || '') === k}">${l}</button>`).join('')}</div>` : '';
+
+/* ---------- the companion's room ----------
+   The window has the real sky, and the newest creatures from your focus sessions sit on the shelf. A background from the shop replaces the room. */
+function svDen(big) {
+  if (!svOn() || petWorn('bg')) return '';
+  const w = big ? (isWide() ? 960 : 420) : 116, X = big ? (w - 420) / 2 : 0, h = big ? 218 : 112, D = { n: nowMin(), sun: sunToday() }, k = dialSky(D.n, D.sun), P = SVDAY[k], fl = h * (big ? .74 : .78), wx = big ? 46 + X * .55 : 14, wy = big ? 34 : 12, ww = big ? 92 : 40, wh = big ? 88 : 46;
+  const sky = `<linearGradient id="dn${big ? 1 : 0}" x2="0" y2="1">${P.slice(0, 4).map(([o, v]) => `<stop offset="${o}" stop-color="${v}"/>`).join('')}</linearGradient>`;
+  let b = `<rect width="${w}" height="${h}" fill="#6E3F49"/>` + Array.from({ length: Math.ceil(w / 34) }, (_, i) => `<path d="M${i * 34 + 8} 0V${n1(fl)}" stroke="#7B4A53" stroke-width="13"/>`).join('');
+  b += `<path d="M0 ${n1(fl)}L${w * .4} ${n1(fl - 3)}L${w} ${n1(fl + 1)}V${h}H0Z" fill="#4C2A30"/><path d="M0 ${n1(fl)}L${w * .4} ${n1(fl - 3)}L${w} ${n1(fl + 1)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.500"/>`;
+  b += `<path d="M${wx - 5} ${wy - 4}L${wx + ww + 4} ${wy - 6}L${wx + ww + 6} ${wy + wh + 5}L${wx - 4} ${wy + wh + 4}Z" fill="#F1E0C2"/><g><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#dn${big ? 1 : 0})"/>${sunUp(D.n, D.sun) ? `<circle cx="${wx + ww * .66}" cy="${wy + wh * .42}" r="${ww * .15}" fill="#FFE7B0"/>` : svMoon(wx + ww * .66, wy + wh * .34, ww * .12)}<path d="M${wx} ${wy + wh}V${wy + wh * .78}L${wx + ww * .35} ${wy + wh * .7}L${wx + ww * .7} ${wy + wh * .82}L${wx + ww} ${wy + wh * .74}V${wy + wh}Z" fill="${P[6]}"/></g><path d="M${wx + ww / 2} ${wy}V${wy + wh}M${wx} ${wy + wh / 2}H${wx + ww}" stroke="#F1E0C2" stroke-width="${big ? 5 : 3}"/>`;
+  if (big) {
+    const L = den().slice(0, X ? 7 : 3), sx = 246 + X * 1.1, sl = X ? 300 : 135; // the shelf, with a few books when nobody lives there yet
+    b += `<g transform="translate(${n1(sx)} 0)"><path d="M0 98L${sl} 95L${sl + 1} 105L1 107Z" fill="#C98F5B"/><path d="M18 107v10M${sl - 17} 105v10" stroke="#8F5C3A" stroke-width="6"/>` + (L.length ? L.map((x, i) => beastSVG(beastOf(x.id)).replace('<svg ', `<svg x="${8 + i * 40}" y="59" width="38" height="39" `)).join('') : '<path d="M44 58h13v39h-13zM70 54h14v42h-14z" fill="#A9D498"/><path d="M58 65h11v32h-11z" fill="#FFB25E"/>') + '</g>';
+    b += `<g transform="translate(${X} 0)${X ? ' translate(210 197) scale(1.6 1.15) translate(-210 -197)' : ''}"><path d="M118 196L150 186 266 184 304 195 274 208 148 210Z" fill="#C4546F"/><path d="M138 196L160 190 258 189 282 195 262 202 160 204Z" fill="none" stroke="#F6C6CE" stroke-width="2" stroke-dasharray="3 7"/></g>`;
+  } else b += `<path d="M14 101L30 95 90 94 104 100 88 106 28 107Z" fill="#C4546F"/>`;
+  return `<span class="sv-den${big ? ' big' : ''}" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax slice"><defs>${sky}</defs>${b}</svg></span>`;
+}
+
+/* ---------- the night sky: weekdays and weekends on their own, and more about the night picked ---------- */
+const nsWe = n => V.weekday(n.d) >= 6; // the nights before Saturday and Sunday
+const nsIn = n => !svOn() || !S.nsf || (S.nsf === 'we') === nsWe(n);
+const nsSeg = L => svOn() && L.some(nsWe) && L.some(n => !nsWe(n)) ? `<div class="seg ns-g" role="group" aria-label="${T2('Which nights', 'Какие ночи')}">${[['', T2('Every night', 'Все ночи')], ['wk', T2('Weekdays', 'Будни')], ['we', T2('Weekends', 'Выходные')]].map(([k, l]) => `<button data-act="ns-f" data-v="${k}" aria-pressed="${(S.nsf || '') === k}">${l}</button>`).join('')}</div>` : '';
+function nsMore(n, med) {
+  if (!svOn()) return ''; const late = Math.round((n.b - med) / 5) * 5, r = n.r, owe = r ? Math.round(r.debt / 15) * 15 : 0;
+  return `<ul class="ns-m"><li><span>${T2('Asleep', 'Сон')}</span><b class="num">${hm(n.tst)}</b></li>` + (r ? `<li><span>${T2('Sleep owed that week', 'Недосып за неделю')}</span><b class="num">${owe ? hm(owe) : T2('none', 'нет')}</b></li>` : '') +
+    `<li><span>${T2('Against your usual bedtime', 'Относительно обычного отбоя')}</span><b class="num">${Math.abs(late) < 10 ? T2('on time', 'вовремя') : hm(Math.abs(late)) + (late > 0 ? T2(' later', ' позже') : T2(' earlier', ' раньше'))}</b></li></ul>`;
+}
+
+const svScene = f => { try { return svOn() ? f() : ''; } catch (e) { oopsLog(e, 'savanna'); return ''; } }; // a picture that can't be drawn never takes the page with it
 
 /* =====================================================================================================
    SLEEP & ALARMS
@@ -13721,7 +14246,7 @@ function goSleepHTML() {
     : `<b>No alarm for ${tm === todayStr() ? 'this morning' : 'tomorrow'}</b><small>Get up at the same time each day, even after a bad night</small></div><button class="btn sm" data-act="gs-alarm">Set ${esc(s.wake)}</button>`) + '</div>';
   h += `<div class="fld"><label for="gs-todo">Anything on your mind for tomorrow?</label><textarea id="gs-todo" class="tin" rows="3" placeholder="One per line. They go on tomorrow’s list, so you can stop holding them in your head.">${esc(G.todo)}</textarea>` +
     '<p class="note-s">Writing tomorrow’s to-do list at bedtime helped people fall asleep faster in a sleep-lab study.</p></div>';
-  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Dingus open'}</small></span></label>`;
+  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : T2(' · keep Dingus open', ' · не закрывай Dingus')}</small></span></label>`;
   return h + `<div class="sh-f"><span class="sp"></span><button class="btn pri big" data-act="gs-go">${I.moon}Good night</button></div>`;
 }
 function goSleep() {
@@ -13801,7 +14326,7 @@ function tonightCard() {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
   }
   return `<div class="card slhero${windState() !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
+    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText().replace(/\.?$/, '.'))}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
     `<div class="row2"><button class="btn pri" data-act="gs-open">${I.moon}Going to sleep</button><button class="btn" data-act="sl-set">Change times</button></div>` +
     (morning && !(ln && ln.d === todayStr()) ? '<button class="lnk hlnk" data-act="sl-up">Just woke up? Log it</button>' : '') + '</div>';
 }

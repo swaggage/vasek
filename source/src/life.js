@@ -96,7 +96,7 @@ function lifeGo(sub, quiet) {
 function lifeHead() {
   const L = S.life;
   if (L === 'money' && mHid()) return { h1: 'Money', sub: mHead() };
-  if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + ' left today' : gbp(-sf.left) + ' over today') : 'Spending and subscriptions' }; }
+  if (L === 'money') { const sf = safe(); return { h1: 'Money', sub: sf && sf.pay ? (sf.left >= 0 ? gbp(sf.left) + T2(' left today', ' осталось сегодня') : gbp(-sf.left) + T2(' over today', ' сверх нормы сегодня')) : 'Spending and subscriptions' }; }
   if (L === 'shop') { const n = shopItems().filter(i => !i.done).length; return { h1: 'Shopping', sub: n ? plural(n, 'thing') + ' to buy' : 'Shopping list' }; }
   if (L === 'gym') return { h1: 'Gym', sub: S.glive ? 'Workout in progress' : gymWeekText() };
   if (L === 'sleep') { const t = sleepTimes(), nx = nextAlarm(); return { h1: 'Sleep', sub: nx ? 'Alarm ' + hhmm(nx.at) + ' · ' + untilText(nx.at) : 'Lights out ' + V.fromMin(t.lo) + ' · up ' + V.fromMin(t.w) }; }
@@ -114,7 +114,8 @@ function lifePlaceholder() {
 }
 function lifeHTML() {
   const body = S.life === 'review' ? reviewPageHTML() : S.life === 'pet' ? petHTML() : S.life === 'money' ? moneyHTML() : S.life === 'shop' ? shopHTML() : S.life === 'gym' ? gymHTML() : S.life === 'sleep' ? sleepHome() : S.life === 'food' ? foodHTML() : S.life === 'phone' ? phoneHTML() : hubHTML();
-  return `<section class="lv lv-${S.life || 'hub'}" data-keep><div class="lx">${body}</div></section>`;
+  const pic = S.life === 'sleep' ? svScene(svSleep) : S.life === 'money' && !mHid() ? svScene(svMoney) : '';
+  return `<section class="lv lv-${S.life || 'hub'}${pic ? ' has-sv' : ''}" data-keep>${pic}<div class="lx">${body}</div></section>`;
 }
 function areaTile(k, cls = '') { // a live tile for one area, used on the Life hub and on Home
   const tile = (icon, big, label, sub, extra = '') => `<button class="${cls ? cls + ' ' : ''}ht" data-act="life-go" data-v="${k}" style="${tone(COLORS[LCOL[k]])}">` +
@@ -123,7 +124,7 @@ function areaTile(k, cls = '') { // a live tile for one area, used on the Life h
   if (k === 'food' || k === 'phone') return (k === 'food' ? foodTile : phoneTile)(tile);
   if (k === 'money' && mHid()) return tile('lock', '£•••', mHead(), vlMiss() ? T2('Tap to type it', 'Нажми, чтобы ввести') : T2('Tap to open', 'Нажми, чтобы открыть'));
   if (k === 'money') { const sf = safe(), wk = weekSpent();
-    return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : 'over today, tomorrow adjusts', esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
+    return sf && sf.pay ? tile('pound', gbp(Math.abs(sf.left), true), sf.left >= 0 ? 'left to spend today' : T2('over today, tomorrow adjusts', 'сверх нормы, завтра пересчёт'), esc(gbp(sf.perDay, true) + ' a day until ' + shortDay(sf.pay)))
       : tile('pound', gbp(wk, true), 'spent this week', S.money && S.money.bal ? 'Add your payday for a daily budget' : 'Set up your balance for a daily budget'); }
   if (k === 'shop') { const todo = shopItems().filter(i => !i.done); return tile('cart', todo.length, todo.length === 1 ? 'thing to buy' : 'things to buy', todo.length ? esc(todo.slice(0, 3).map(i => i.n).join(', ') + (todo.length > 3 ? '…' : '')) : 'Your list is empty'); }
   if (k === 'gym') { const G = S.glive, last = workouts()[0];
@@ -284,9 +285,9 @@ function moneyHTML() {
     `<div class="row2"><button class="btn pri" data-act="m-setup">Add next payment</button><button class="btn" data-act="m-new">Log spending</button></div></div>`;
   else {
     const over = sf.left < 0, short = sf.perDay < 0;
-    h += short ? `<div class="card mhero over"><span class="mh-l">Short before ${shortDay(sf.pay)} by</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.</p>`
+    h += short ? `<div class="card mhero over"><span class="mh-l">${T2(`Short before ${shortDay(sf.pay)} by`, `До ${rvDay(sf.pay)} не хватает`)}</span><b class="mh-n num">${gbp(sf.bills + sf.buys - sf.bal)}</b><p>${T2('Your payments before money comes in add up to more than you have. Spend only what you must, and check your balance is right.', 'Платежей до поступления больше, чем денег на счёте. Трать только на необходимое и проверь, верно ли указан остаток.')}</p>`
       : `<div class="card mhero${over ? ' over' : ''}"><span class="mh-l">${over ? 'Over today’s amount by' : 'Left to spend today'}</span><b class="mh-n num">${gbp(Math.abs(sf.left))}</b>` +
-      `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' Tomorrow’s amount adjusts.' : ''}</p>`;
+      `<p>${gbp(sf.perDay)} a day for ${plural(sf.days, 'day')}, until money comes in on ${shortDay(sf.pay)}.${over ? ' <span>' + T2('Tomorrow’s amount adjusts.', 'Сумма на завтра пересчитается.') + '</span>' : ''}</p>`;
     h += 
       `<div class="mh-f"><span>${gbp(sf.bal)} in the bank${sf.bills ? ' · ' + gbp(sf.bills) + ' of payments before then' : ''}</span><button class="lnk" data-act="m-setup">Update</button></div>` + (sf.buys ? `<p class="mh-b">${T2(`${gbp(sf.buys)} set aside for what you plan to buy`, `${gbp(sf.buys)} отложено на покупки`)}</p>` : '') +
       `<div class="row2"><button class="btn pri" data-act="m-new">Log spending</button><button class="btn" data-act="m-new" data-v="in">Money in</button></div></div>`;
@@ -540,7 +541,7 @@ function shopHTML() {
   }
   if (list) h += `<div class="card slist">${list}</div>`;
   const tro = done.reduce((a, x) => a + (x.p || 0) * (x.q || 1), 0);
-  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">Clear</button></h3>${done.map(shopRow).join('')}</div>` +
+  if (done.length) h += `<div class="card slist trolley"><h3 class="aisle">In the trolley<span class="n">${done.length}${tro ? ' · ' + gbpX(tro) : ''}</span><button class="lnk" data-act="sp-clear">${T2('Clear', 'Убрать')}</button></h3>${done.map(shopRow).join('')}</div>` +
     `<div class="sp-f"><button class="btn pri wide" data-act="sp-done">${lico('pound')}Done shopping, log what I spent</button></div>`;
   return h;
 }

@@ -28,11 +28,12 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
 | `steps/days/<yyyy-mm-dd>` | `date`, `count`, `source`, `updatedAt` | `stepsPull` (steps.js), and the phone app itself (`StepsCloud.java`) if switched on | whole document |
 | `recall/decks/<countdown id>` | `cards`: `title` (the question), `notes` (the answer) and when it's next due | `recall.js`, only while switched on | merge |
-| `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
+| `phone/months/<yyyy-mm>` | `d`: phone time each day, with its apps in `a` (`af`: the list covers the whole day) | `phoneSave`, `phonePast` (extra.js) | merge |
 | `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |
 | `hobby/months/<yyyy-mm>` | One packed text for each service | `hbPut` (hobby.js) | merge |
 
 - In merged documents a deleted entry becomes `null`, because a merge can't remove a key. Read lists through `kept()`.
+- The database refuses a list directly inside a list, and then the whole write is lost. Use a list of objects, or text. The stand-ins in `source/test/` refuse it too.
 - Money is in whole pence. Dates are `yyyy-mm-dd`, times `HH:MM`, moments in milliseconds.
 - A new document or collection must be added to `BK` in `backup.js`, or it is left out of backups.
 - One document can hold at most 1 MiB. `focuslog` is the one that grows; days and labels older than about 3 years are dropped.

@@ -19,6 +19,28 @@ const FMTDUR = V.fmtDur;
 
 // "English|Русский". A leading = means: only when it's the whole text (short words that would be wrong inside sentences).
 const RUTXT = `Home|Главная
+Show ticked habits|Показать отмеченные привычки
+=No label|Без метки
+Put back on the list|Вернуть в список
+Save as routine|Сохранить как распорядок
+Remove step|Убрать шаг
+=Usual time|Обычное время
+You can still drag it to another time after adding it.|После добавления всё равно можно перетащить на другое время.
+Back to routines|К распорядкам
+Name, e.g. Morning routine|Название, напр. Утро
+=Routine name|Название распорядка
+Add a step, e.g. drink creatine|Шаг, напр. выпить креатин
+=Long break|Длинный перерыв
+=after every|каждые
+The dots under the timer show where you are. Classic Pomodoro is a 15-minute break after 4 sessions.|Точки под таймером показывают, где ты сейчас. Классический помодоро: перерыв 15 минут после 4 сеансов.
+=Daily focus goal|Цель фокуса на день
+Start the next focus automatically|Начинать следующий фокус сразу
+When a break ends, the next session begins by itself.|После перерыва сеанс начнётся сам.
+Notify me when focus or a break ends|Уведомлять о конце фокуса и перерыва
+Long break length|Длина длинного перерыва
+Sessions before a long break|Сеансов до длинного перерыва
+=No goal|Без цели
+Phone time is turned off above|Время в телефоне выключено выше
 Weather and what to wear|Погода и что надеть
 =Music|Музыка
 =Weather|Погода
@@ -1383,6 +1405,7 @@ const RUP = [
   [/^Sleep debt: (.+) this week$/, 'Недосып за неделю: $1'], [/^Morning peak (\d\d:\d\d)–(\d\d:\d\d)$/, 'Утренний пик $1–$2'],
   [/^(.+): nothing$/, '$1: ничего'], [/^(.+): no tasks$/, '$1: нет задач'], [/^(.+): (\d+) energy$/, '$1: $2 энергии'], [/^(.+): (\d+) ticked$/, '$1: отмечено $2'],
   [/^Open (.+)$/, (m, a) => 'Открыть ' + a], [/^Move (.+) (up|down)$/, (m, a, b) => 'Переместить «' + ruT(a) + '» ' + (b === 'up' ? 'выше' : 'ниже')],
+  [/^(\d+) sessions$/, (m, a) => a + ' ' + ruN(+a, 'сеанс', 'сеанса', 'сеансов')], [/^(\d+) creatures?$/, (m, a) => a + ' ' + ruN(+a, 'существо', 'существа', 'существ')], [/^Ends (\d\d:\d\d)$/, 'До $1'], [/^Alarm (\d\d:\d\d) on or off$/, 'Будильник $1: вкл. или выкл.'],
   [/^Options for (.+)$/, (m, a) => 'Настройки: ' + ruT(a)], [/^Tick (.+)$/, 'Отметить $1'], [/^Untick (.+)$/, 'Снять отметку: $1'],
   [/^(Reps|Weight|Secs), set (\d+)$/, (m, a, b) => ({ Reps: 'Повторы', Weight: 'Вес', Secs: 'Секунды' })[a] + ', подход ' + b], [/^Rest (\d\d:\d\d)$/, 'Отдых $1'],
   [/^Rings (today|tomorrow|.+?), in (.+)$/, (m, a, b) => 'Зазвонит ' + (a === 'today' ? 'сегодня' : a === 'tomorrow' ? 'завтра' : a) + ', через ' + ruDu(b)],
@@ -1394,7 +1417,7 @@ const RUP = [
   [/^(.+) (less|more) than the week before$/, (m, a, b) => a + (b === 'more' ? ' больше' : ' меньше') + ', чем неделей раньше'], [/^(\d+) more$/, 'ещё $1'], [/^(.+) by now$/, '$1 к этому дню'],
   [/^No alarms yet\. Set one for your get-up time, (\d\d:\d\d)\.$/, 'Будильников пока нет. Поставь на время подъёма, $1.'],
   [/^(.*?) ?Awake (.+) so far\.$/, (m, a, b) => (a ? ruT(a) + ' ' : '') + 'Уже не спал ' + b + '.'], [/^Colour (\w+)$/, (m, a) => 'Цвет: ' + ({ peri: 'сиреневый', sky: 'голубой', mint: 'мятный', sage: 'оливковый', butter: 'жёлтый', peach: 'персиковый', rose: 'розовый', lav: 'лавандовый' }[a] || a)], [/^Icon (\w+)$/, (m, a) => 'Значок: ' + ({ gym: 'зал', move: 'движение', food: 'еда', shop: 'покупки', study: 'учёба', work: 'работа', social: 'общение', home: 'дом', rest: 'отдых', health: 'здоровье', money: 'деньги', travel: 'поездки', music: 'музыка', spark: 'другое' }[a] || a)],
-  [/^Rings in (.+)$/, (m, a) => 'Зазвонит через ' + ruDu(a)], [/^in (.+)$/, (m, a) => 'через ' + ruDu(a)], [/^, in (.+)\.$/, (m, a) => ', через ' + ruDu(a) + '.'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + ruDu(c) : '')],
+  [/^Rings in (.+)$/, (m, a) => 'Зазвонит через ' + ruDu(a)], [/^in (.+)$/, (m, a) => 'через ' + ruDu(a)], [/^(\d\d:\d\d) · in (.+)$/, (m, a, b) => a + ' · через ' + ruDu(b)], [/^, in (.+)\.$/, (m, a) => ', через ' + ruDu(a) + '.'], [/^Alarm (\d\d:\d\d)( · in (.+))?$/, (m, a, b, c) => 'Будильник ' + a + (c ? ' · через ' + ruDu(c) : '')],
   [/^alarm in (.+)$/, (m, a) => 'будильник через ' + ruDu(a)], [/^Lights out (\d\d:\d\d) · up (\d\d:\d\d)$/, 'Отбой $1 · подъём $2'], [/^Lights out (\d\d:\d\d) tonight$/, 'Отбой сегодня в $1'],
   [/^For (.+) of sleep before (\d\d:\d\d)\.?$/, 'Чтобы поспать $1 до $2'], [/^for (.+) of sleep\. (.*)$/, (m, a, b) => 'для ' + a + ' сна. ' + ruT(b)], [/^Wind down from (\d\d:\d\d), in (.+)$/, 'Подготовка ко сну с $1, через $2'],
   [/^Wind-down time: lights out in (.+)$/, 'Время готовиться ко сну: отбой через $1'], [/^No alarm set yet\. (.*)$/, (m, a) => 'Будильник ещё не установлен. ' + ruT(a)],

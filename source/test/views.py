@@ -33,6 +33,7 @@ async def shots(b, tag, w, h, touch):
     await page.screenshot(path=str(OUT / f'v_{tag}_search.png'))
     await page.click('[data-act=close]'); await page.click('[data-act=settings]:visible'); await page.wait_for_timeout(200)
     await page.screenshot(path=str(OUT / f'v_{tag}_settings.png'))
+    await page.click('[data-act=look][data-v=today]'); await page.wait_for_timeout(200)  # the five colours belong to the look before
     await page.click('[data-act=theme][data-v=grape]'); await page.wait_for_timeout(200); await page.click('[data-act=close]'); await page.wait_for_timeout(200)
     await page.screenshot(path=str(OUT / f'v_{tag}_grape.png'))
     await page.locator('.blk', has_text='spaghetti').locator('.bt').click(); await page.wait_for_timeout(200)
