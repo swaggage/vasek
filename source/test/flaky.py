@@ -53,17 +53,17 @@ async def good(b):
     k = await c.page.evaluate("caches.keys().then(async ks => (await Promise.all(ks.map(async k => (await (await caches.open(k)).keys()).map(r => r.url)))).flat())"); ok('sw.js never saves itself', not [u for u in k if 'sw.js' in u], k)
     c.seen.clear(); await c.open(); again = [p for p in c.seen if 'app.js' in p or 'shell.js' in p]; ok('nothing is fetched twice for one opening', len(again) == len(set(again)), again); ok('every script address carries a version', all('?v=' in p or 'sw.js' in p for p in c.seen if p.endswith('.js') or '.js?' in p), [p for p in c.seen if p.endswith('.js')], 'C3')
 async def app_drops(b):
-    c = await Case().start(b); c.put(NEW); c.drop |= {'app.js', 'sw.js'}; v = await c.open(); ok('the new page arrives and app.js doesn’t: still one version', one(v), say(v), 'C1')
-    c.drop |= set(FILES); v = await c.open(); ok('and offline straight after: still one version', one(v), say(v), 'C1')
+    c = await Case().start(b); c.put(NEW); c.drop |= {'app.js', 'sw.js'}; v = await c.open(); ok('the new page arrives and app.js doesn’t: still one version', one(v), say(v))
+    c.drop |= set(FILES); v = await c.open(); ok('and offline straight after: still one version', one(v), say(v))
     c.drop.clear(); await c.open(); v = await c.open(); ok('the next good connection mends it', one(v) and v['app'] == NEW, say(v))
 async def shell_drops(b):
-    c = await Case().start(b); c.put(NEW); c.drop |= {'shell.js', 'sw.js'}; v = await c.open(); ok('the new page arrives and shell.js doesn’t: still one version', one(v), say(v), 'C1')
+    c = await Case().start(b); c.put(NEW); c.drop |= {'shell.js', 'sw.js'}; v = await c.open(); ok('the new page arrives and shell.js doesn’t: still one version', one(v), say(v))
 async def app_hangs(b):
-    c = await Case().start(b); c.put(NEW); c.hang |= {'app.js', 'sw.js'}; v = await c.open(15); ok('app.js starts and never finishes: open within 15 s, there’s a whole old copy', v['open'], say(v), 'C2'); c.hang.clear()
+    c = await Case().start(b); c.put(NEW); c.hang |= {'app.js', 'sw.js'}; v = await c.open(15); ok('app.js starts and never finishes: open within 15 s, there’s a whole old copy', v['open'], say(v)); c.hang.clear()
 async def page_hangs(b):
     c = await Case().start(b); c.put(NEW); c.hang |= {'', 'index.html'}; t = time.time(); v = await c.open(9); ok('the page itself never answers: the saved one opens after 4 s', v['open'], f"{time.time() - t:.0f} s, {say(v)}"); c.hang.clear()
 async def edge(b):  # GitHub's servers don't all change at the same moment, and they ignore what's after the ?
-    c = await Case().start(b); c.put(NEW, ('index.html', 'shell.js', 'sw.js')); await c.open(); v = await c.open(); ok('app.js?v=new still answers with the old file: still one version', one(v), say(v), 'C1'); c.put(NEW); await c.open(); v = await c.open(); ok('and it mends itself once the file is there', one(v) and v['app'] == NEW, say(v))
+    c = await Case().start(b); c.put(NEW, ('index.html', 'shell.js', 'sw.js')); await c.open(); v = await c.open(); ok('app.js?v=new still answers with the old file: still one version', one(v), say(v)); c.put(NEW); await c.open(); v = await c.open(); ok('and it mends itself once the file is there', one(v) and v['app'] == NEW, say(v))
 
 async def main():
     async with async_playwright() as p:

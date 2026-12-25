@@ -8,7 +8,7 @@ more than it saves here (see the end).
 
 ## In this order
 
-- [ ] **1. Stop losing a half-written task (U5), S.** Three places call `closeSheet()` where `sheet.js:55` `shClose()` already checks for changes and
+- [x] **1. Done 25/12/2026. Stop losing a half-written task (U5), S.** Three places call `closeSheet()` where `sheet.js:55` `shClose()` already checks for changes and
   offers "Go back": `app.js:1911` (Escape), `app.js:1872` (× and Cancel), and `sleep.js:482` (the phone's **Back** button, not in the earlier audit).
   `shClose` covers only the task form; spending, bills, plans and alarms still close silently.
 - [ ] **2. Keep Tab inside the sheet, and give focus back (U1, U2), S.** `app.js:1412` `openSheet`: remember `document.activeElement`, set `inert` on

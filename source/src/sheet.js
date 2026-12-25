@@ -52,17 +52,17 @@ function shLet(cancel, at) {
   const G = SHDRAG; SHDRAG = null; if (!G || !G.on) return;
   S.noClick = Date.now() + 350;
   const a = G.tr[0], z = G.tr[G.tr.length - 1], v = a && z && z[0] > a[0] && !(at - z[0] > 100) ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // px per ms over the last moment; a finger that stopped first wasn't flicking
-  if (!cancel && ((v > 0.11 && G.dy > 24) || (G.dy > G.h * 0.35 && v > -0.05))) return shClose();
+  if (!cancel && ((v > 0.11 && G.dy > 24) || (G.dy > G.h * 0.35 && v > -0.05))) { haptic('light'); return shClose(); }
   const s = $('#sheet'), c = $('#scrim'), from = s.style.transform, bg = c.style.background;
   s.style.transform = c.style.background = ''; if (reduceMo() || !s.animate) return;
   s.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE.drawer }); c.animate([{ background: bg }, {}], { duration: 200 });
 }
-function shClose() {
-  haptic('light');
+function shClose() { // every way out that isn't Save: the cross, Back, Escape and pulling down
   if (S.sheet !== 'form' || !F) return closeSheet();
-  const keep = F, was = JSON.stringify(F); closeSheet();
-  if (SHF0 !== was) toast(T2('Closed without saving', 'Закрыто без сохранения'), () => { F = keep; openSheet('form'); SHF0 = null; }, T2('Go back', 'Вернуться'));
+  const keep = F, was = JSON.stringify(F), step = ($('#f-sub') || {}).value || ''; closeSheet();
+  if (SHF0 !== was || step.trim()) shBack(() => { F = keep; openSheet('form'); SHF0 = null; const n = $('#f-sub'); if (n) n.value = step; });
 }
+function shBack(fn) { toast(T2('Closed without saving', 'Закрыто без сохранения'), fn, T2('Go back', 'Вернуться')); }
 let SHF0 = null; // the task form as it was when it opened, to know if anything was changed
 document.addEventListener('touchstart', shDown, { passive: true });
 document.addEventListener('touchmove', shMove, { passive: false });

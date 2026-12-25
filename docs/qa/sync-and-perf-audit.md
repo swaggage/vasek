@@ -5,7 +5,7 @@ can still be found once Paper savanna moves some lines. Files without a folder a
 
 **How it was checked.** Two real browsers (a laptop and a phone) ran the built website with the real Firebase 10.14.1 code against Google's
 Firestore emulator, went offline, edited, and came back: `source/test/sync-lab/two_devices.py`. Of 30 checks, 10 kept everything and 20 lost
-something. "Seen" below means it was seen lost there. `mock.js` and `fakefb/` can't show these: they never answer from an old copy or refuse a write.
+something. "Seen" below means it was seen lost there. **Fixes 1 to 4 were made on 25/12/2026** (marked done), so that S1, the alarm part of S5, C1 and C2 no longer happen. `mock.js` and `fakefb/` can't show these: they never answer from an old copy or refuse a write.
 
 ## Top 10 fixes, in order
 
@@ -13,10 +13,10 @@ Impact is what goes wrong for the owner. Effort: S is under 10 lines, M is under
 
 | # | Fix | Where | Impact | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | **Money acts on an old copy when it opens.** It can wipe a payday just typed on the other device, log a bill at its old price, or bring back a deleted bill. Run `moneyCatchUp` only once neither Money snapshot is `fromCache` (offline, bills then wait for the connection) | `lock.js:140` `vlShown`, `life.js:253-274` | High, automatic | S |
-| 2 | **A half-arrived update can leave Dingus unable to open.** Don't save the new page into the old version's copy, don't answer a new file's address with an old file, and give up on a hanging file after 8 s | `pwa_src/sw.js:30`, `:37`, `:38` | High | S |
-| 3 | **Switching an alarm off and on puts back its old time.** Save only `{ on }` | `sleep.js:582` in `sleepChange`, `:107` `saveAlarm` | High: wrong wake-up time | S |
-| 4 | **Back, Escape and × throw away a half-written task.** Call `shClose()`, which already offers "Go back", instead of `closeSheet()` | `sleep.js:482`, `app.js:1911`, `:1872` | High, easy to do by accident | S |
+| 1, done | **Money acts on an old copy when it opens.** It can wipe a payday just typed on the other device, log a bill at its old price, or bring back a deleted bill. Run `moneyCatchUp` only once neither Money snapshot is `fromCache` (offline, bills then wait for the connection) | `lock.js:140` `vlShown`, `life.js:253-274` | High, automatic | S |
+| 2, done | **A half-arrived update can leave Dingus unable to open.** Don't save the new page into the old version's copy, don't answer a new file's address with an old file, and give up on a hanging file after 8 s | `pwa_src/sw.js:30`, `:37`, `:38` | High | S |
+| 3, done | **Switching an alarm off and on puts back its old time.** Save only `{ on }` | `sleep.js:582` in `sleepChange`, `:107` `saveAlarm` | High: wrong wake-up time | S |
+| 4, done | **Back, Escape and × throw away a half-written task.** Call `shClose()`, which already offers "Go back", instead of `closeSheet()` | `sleep.js:482`, `app.js:1911`, `:1872` | High, easy to do by accident | S |
 | 5 | **The alarm's wake-up time overwrites a morning check-in** made on the other device. Wait for a snapshot that isn't `fromCache`; write only `wake`, `snz`, `src` | `sleep.js:51`, `:152-162` `logWake`, `:163-181` `nativeEvents` | Medium, automatic | S |
 | 6 | **"Move all" moves nothing** if one of the tasks was deleted elsewhere. On `not_found`, retry the tasks one by one | `app.js:309-315` `putTasks` | Medium | S |
 | 7 | **Saving a form puts back details another device changed.** Save only what differs from the form as it opened (`SHF0`) | `app.js:1531-1548` `saveForm`; same in `life.js:366`, `:427` | Medium | M |
@@ -24,7 +24,7 @@ Impact is what goes wrong for the owner. Effort: S is under 10 lines, M is under
 | 9 | **Keyboard focus escapes and gets lost in pop-ups** | `app.js:1412`, `:1417`, `:1425`; details in [keyboard-a11y-checklist.md](keyboard-a11y-checklist.md) | Medium on the laptop | M |
 | 10 | **Every task ever made is read again** after 30 minutes closed. Listen to open and recent tasks only, fetch older ones when asked | `app.js:221` | Low now, breaks the free limit in about 3 years | L |
 
-Not in the list because it's already being fixed: Phone time never reached the account, since Firestore refuses a list inside a list (S12, `extra.js:346`
+Not in the list because it's already fixed: Phone time never reached the account, since Firestore refuses a list inside a list (S12, `extra.js:346`
 and `:374`). Pull request 41 fixes it, and its commit `b297991` was rechecked here: it saves.
 
 ## 1. What two devices lose

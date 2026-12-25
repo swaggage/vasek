@@ -72,7 +72,8 @@ The shell reports a write as done straight away. If the server refuses it later,
 ## Offline and updates
 
 - The version (`YYYYmmddHHMM`) is stamped by `build_pwa.py` into `sw.js`, `shell.js`, `app.js` and the page.
-- The page is asked for from the internet first (4 seconds), then from the saved copy. Other files come from the saved copy first and refresh behind the scenes.
+- The page is asked for from the internet first (4 seconds). A new page is only shown once its own `app.js` and `shell.js` are here too (6.5 seconds in all, and each must hold the page's version number, because GitHub ignores what's after the `?`). Until then the whole saved version opens. `sw.js`, `newest()`.
+- Files with `?v=` are saved for good. Other files come from the saved copy first and refresh behind the scenes.
 - An update is downloaded completely before it replaces the old one. If a file fails, the old version stays. Fonts and Firebase files move across to the new copy. `source/test/offline.py` checks this.
 - If the page and code come from different versions, `freshen()` in `app.js` clears the saved copies and reloads once, only with a connection.
 

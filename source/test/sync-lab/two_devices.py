@@ -158,10 +158,10 @@ async def _(p):
 async def _(p):
     await p.same('S.fdLoaded'); add = "saveDay(todayStr(), { w: fWater(todayStr()) + 250 })"
     await p.apart(add, add); m = p.db('food/months'); w = [d['w'] for x in m.values() for d in x['d'].values()]; return w == [500], w
-@case('alarm: new time on the laptop, switched off and on again on the phone', 'S5')
+@case('alarm: new time on the laptop, switched off and on again on the phone')
 async def _(p):
     await p.seed({'sleep': {'alarms': {'a1': {'t': '07:30', 'days': [1, 2, 3, 4, 5], 'on': True, 'at': 1}}, 'nights': {}}}); await p.same("S.sleep.alarms.a1")
-    flip = lambda on: f"{{ const a = alarmList()[0]; a.on = {on}; saveAlarm(a, true); }}"  # exactly what sleepChange does
+    flip = lambda on: f"sleepChange({{ target: {{ dataset: {{ alarm: 'a1' }}, checked: {on} }} }});"  # the switch itself
     await p.apart("const a = alarmList()[0]; a.t = '05:45'; saveAlarm(a, true)", flip('false') + flip('true')); a = p.db('sleep')['alarms']['a1']; return a['t'] == '05:45', a
 @case('night: check-in on the laptop, then the phone opens with an old copy and the alarm’s wake-up time', 'S2')
 async def _(p):
@@ -203,21 +203,21 @@ async def _(p):
     await p.apart(t(1), t(2)); d = [x for m in p.db('money/months').values() for x in m['tx']]; return len(d) == 2, d
 OLDER = {'money/months/2026-01': {'tx': {'x0': {'k': 'out', 'p': 450, 'c': 'eat', 'n': 'Lunch', 'd': '2026-01-03', 'at': 1}}}}  # an ordinary payment from before: without any, the phone waits for the database
 async def quiet(p): await p.same("S.mtx['2026-01']")
-@case('money: next payday typed on the laptop, then the phone opens with an old copy', 'S1')
+@case('money: next payday typed on the laptop, then the phone opens with an old copy')
 async def _(p):
     td, soon = await p.laptop.js("return [todayStr(), V.addDays(todayStr(), 20)]")
     await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {}, 'pay': {'d': V1(td, 1), 'p': 300000}}}); await p.same("S.money && S.money.pay"); await quiet(p); await p.phone.shut()
     await p.laptop.js("saveMoney({ pay: { d: A, p: 120000 } })", soon); await p.laptop.sent()
     await p.phone.ctx.add_init_script(LATER(2)); await p.phone.open(); await asyncio.sleep(1.5); await p.phone.sent()  # two days later
     d = p.db('money')['pay']; return bool(d) and d['d'] == soon, {'typed': soon, 'saved': d}
-@case('money: a bill’s price put right on the laptop, then the phone opens with an old copy', 'S1')
+@case('money: a bill’s price put right on the laptop, then the phone opens with an old copy')
 async def _(p):
     td = await p.laptop.js("return todayStr()"); due = V1(td, 1)
     await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {'s1': dict(SUB, next=due, day=int(due[8:]))}, 'pay': None}}); await p.same("S.money && S.money.subs.s1"); await quiet(p); await p.phone.shut()
     await p.laptop.js("saveMoney({ subs: { s1: { p: 1300, next: nextCycle(A, M().subs.s1) } } }); putTx('ss1' + A.replace(/-/g, ''), { k: 'out', p: 1300, c: 'subs', n: 'Netflix', d: A, at: Date.now(), s: 's1' })", due); await p.laptop.sent()  # the laptop logged it at the new price
     await p.phone.ctx.add_init_script(LATER(2)); await p.phone.open(); await asyncio.sleep(1.5); await p.phone.sent()
     t = [x for m in p.db('money/months').values() for x in m['tx'].values()]; t = [x for x in t if x.get('s')]; return [x['p'] for x in t] == [1300], t
-@case('money: encrypted, a bill deleted on the laptop, then the phone opens with an old copy', 'S1')
+@case('money: encrypted, a bill deleted on the laptop, then the phone opens with an old copy')
 async def _(p):
     td = await p.laptop.js("return todayStr()"); due = V1(td, 1)
     await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {'s1': dict(SUB, next=due, day=int(due[8:]))}, 'pay': None}}); await p.same("S.money && S.money.subs.s1")
@@ -225,6 +225,29 @@ async def _(p):
     await p.same("vlOn()"); await p.phone.js("await keyKeep(await lockTry(VL.L, A)); vlTake(VL.raw)", code); await p.same("S.money && S.money.subs.s1"); await quiet(p); await p.phone.shut()
     await p.laptop.js("saveMoney({ subs: { s1: null } })"); await p.laptop.sent(); await p.phone.ctx.add_init_script(LATER(2)); await p.phone.open(); await asyncio.sleep(2); await p.phone.sent(); await asyncio.sleep(.5)
     s = await p.laptop.js("return S.money.subs"); return not [x for x in s.values() if x], s
+@case('money: next payday typed on the laptop, then the phone comes back from two days in the background with its old copy')
+async def _(p):
+    td, soon = await p.laptop.js("return [todayStr(), V.addDays(todayStr(), 20)]")
+    await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {}, 'pay': {'d': V1(td, 1), 'p': 300000}}}); await p.same("S.money && S.money.pay && !VL.kept"); await quiet(p)
+    await p.phone.js("LS.money.onSnapshot = null; const t = vlTake; vlTake = () => {}")  # asleep: it hears nothing, and still believes its copy is the newest
+    await p.laptop.js("saveMoney({ pay: { d: A, p: 120000 } })", soon); await p.laptop.sent(); await p.phone.js(LATER(2)); await p.phone.js("moneyCatchUp()"); await asyncio.sleep(1.5); await p.phone.sent()
+    d = p.db('money')['pay']; return bool(d) and d['d'] == soon, {'typed': soon, 'saved': d}
+@case('money: a bill due and a payday that has come are still written down')
+async def _(p):
+    td = await p.laptop.js("return todayStr()"); due = V1(td, 1)
+    await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {'s1': dict(SUB, next=due, day=int(due[8:]))}, 'pay': {'d': due, 'p': 300000}}}); await p.same("S.money && S.money.pay"); await quiet(p); await p.phone.shut()
+    await p.phone.ctx.add_init_script(LATER(2)); await p.phone.open(); await asyncio.sleep(1.5); await p.phone.sent()
+    t = sorted(x['p'] for m in p.db('money/months').values() for x in m['tx'].values()); m = p.db('money'); return t == [450, 1000, 300000] and m['pay'] is None and m['subs']['s1']['next'] > due, [t, m]
+@case('money: a bill due while offline comes off the balance at once, and is saved when the connection is back')
+async def _(p):
+    td = await p.laptop.js("return todayStr()"); due = V1(td, 1)
+    await p.seed({**OLDER, 'money': {'bal': {'p': 50000, 'd': '2026-01-01', 'at': 1}, 'subs': {'s1': dict(SUB, next=due, day=int(due[8:]))}, 'pay': None}}); await p.same("S.money && S.money.subs.s1"); await quiet(p); had = await p.phone.js("return balanceNow()")
+    await p.phone.net(False); await asyncio.sleep(1); await p.phone.js(LATER(2)); await p.phone.js("moneyCatchUp()"); left = await p.phone.js("return balanceNow()"); await p.phone.net(True); await asyncio.sleep(1)
+    for _ in range(40):
+        t = [x['p'] for m in p.db('money/months').values() for x in m['tx'].values()]
+        if 1000 in t: break
+        await asyncio.sleep(1)
+    now = await p.phone.js("return balanceNow()"); return left == had - 1000 and now == left and 1000 in t, [had, left, now, t]
 @case('money: the same card statement imported on both devices', 'S10')
 async def _(p):
     imp = "S.stm = { step: 'check', on: {}, cat: {}, rows: [{ rv: 'r1', k: 'out', p: 450, n: 'Pret', c: 'eat', d: todayStr(), at: Date.now(), own: false }], skip: { cur: {} }, bal: null, setBal: false }; stMatch(S.stm.rows); await stSave()"
@@ -257,7 +280,7 @@ async def _(p):
 def V1(d, n): return str(datetime.date.fromisoformat(d) + datetime.timedelta(days=n))
 def LATER(days): return "{ const D = Date, by = %d * 864e5; class L extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + by); } static now() { return D.now() + by; } } window.Date = L; }" % days
 
-@case('phone time: today’s apps reach the account', 'S12')
+@case('phone time: today’s apps reach the account')
 async def _(p):
     await p.phone.js("S.phLoaded = true; window.__toast = ''; phoneSave({ allowed: true, days: [], today: { ms: 36e5, pickups: 20, first: Date.now() - 36e5, longest: 9e5, longFrom: Date.now() - 36e5, longTo: Date.now() - 27e5, hours: Array(24).fill(0), apps: [{ n: 'Browser', pkg: 'b', ms: 18e5 }, { n: 'Video', pkg: 'v', ms: 9e5 }] } })"); await p.phone.sent()
     d = p.db('phone/months'); said = await p.phone.page.inner_text('#toastMsg'); return bool(d), {'saved': d, 'the screen says': said}
