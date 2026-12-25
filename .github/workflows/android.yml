@@ -1,11 +1,26 @@
 # Builds the Dingus phone app (called Vasek before) (Android) and publishes it as vasek.apk on the Releases page.
-# Runs whenever the phone-app files change. The website itself updates without a new app.
+# Runs when the app's own files change, not its tests or notes, and not this file. The website itself updates without a new app.
+# By hand: Actions, Phone app, Run workflow. That tries the app on an emulator, and releases it only if you tick the box.
 name: Phone app
 on:
   push:
     branches: [main]
-    paths: ['android-app/**', '.github/workflows/android.yml']
+    paths:
+      - 'android-app/**'
+      - '!android-app/test/**'
+      - '!android-app/tests/**'
+      - '!android-app/**/*.md'
+      - '!android-app/scripts/smoke.py'
   workflow_dispatch:
+    inputs:
+      check:
+        description: Try it on an emulator (up to 35 minutes)
+        type: boolean
+        default: true
+      release:
+        description: Release it as the newest phone app
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -56,11 +71,13 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-debug.apk"
           ls -l "$GITHUB_WORKSPACE/vasek.apk"
       - uses: actions/upload-artifact@v4
+        if: inputs.check
         with:
           name: test-apk
           path: app-debug.apk
-          retention-days: 3
+          retention-days: 1
       - name: Publish
+        if: github.event_name == 'push' || inputs.release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-${{ github.run_number }}
@@ -73,8 +90,9 @@ jobs:
             and install it. It installs over an older version and keeps everything.
 
   # Tries the app on an Android emulator: alarms ring, the alarm screen works, wake-ups are recorded, no crashes.
-  # Screenshots and a report go to the app-check branch.
+  # Screenshots and a report go to the app-check branch. Only when started by hand: it is most of the cost of a run.
   check:
+    if: inputs.check
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35

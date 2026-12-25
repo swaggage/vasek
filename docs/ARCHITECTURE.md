@@ -32,7 +32,7 @@ There is no server of our own and no framework: plain JavaScript that draws HTML
 | Phone app | `android-app/native/` | What a website can't do. Java, and Kotlin for steps. Called through `nat('name', …)` in `sleep.js`; the draft inbox, steps and location have plugins of their own |
 | Alarm screen | `android-app/www/ring.html` | Bundled in the phone app, so it works without a connection |
 | Test page | `source/build.py`, `source/test/` | One page with a stand-in database; browser tests in Python and Playwright |
-| Phone build | `.github/workflows/android.yml` | Builds, signs and releases the APK, then tries it on an emulator |
+| Phone build | `.github/workflows/android.yml` | Builds, signs and releases the APK. Started by hand, it tries it on an emulator |
 
 Published files (`index.html`, `app.js`, `shell.js`, `sw.js`, the manifest and pictures at the repo root) are build output. Never edit them by hand.
 
@@ -90,4 +90,4 @@ The shell reports a write as done straight away. If the server refuses it later,
 ## Publishing
 
 - **Website:** build, copy `source/pwa/` to the repo root, merge to `main`. GitHub Pages updates in about a minute.
-- **Phone app:** any push to `main` that touches `android-app/**` or `.github/workflows/android.yml` builds and releases an APK. So does starting the workflow by hand.
+- **Phone app:** any push to `main` that touches `android-app/**` builds and releases an APK, except its tests, `.md` files and `scripts/smoke.py`. Starting the workflow by hand tries the app on an emulator, and releases it only if that box is ticked.

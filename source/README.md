@@ -18,7 +18,7 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 | `source/test/` | Browser tests (Python + Playwright) with a fake Firebase in `test/fakefb/`, plus tests that need only Node: `parse.test.js` for the parser, `drafts.test.js`, `outfit.test.js` and `gmail.test.js` |
 | `android-app/` | The Android app (Capacitor 8, Android 8 or newer): code in `native/`, the alarm screen in `www/ring.html`, resources in `res/`, scripts in `scripts/`, tests that need only Java in `test/` and `tests/`. The step counter's files are Kotlin (`.kt`), the rest is Java |
 | `docs/gmail-drafts/` | A Google Apps Script the owner can set up by hand, and its guide. Not connected to anything here |
-| `.github/workflows/android.yml` | Builds the phone app on every change to `android-app/`, publishes it as the latest release (vasek.apk), then tests it on an Android emulator and saves the report to the `app-check` branch |
+| `.github/workflows/android.yml` | Builds the phone app when its own files in `android-app/` change (not tests, notes or `smoke.py`) and publishes it as the latest release (vasek.apk). Started by hand, it tests it on an Android emulator and saves the report to the `app-check` branch |
 
 ## Build, test, publish
 
