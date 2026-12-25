@@ -84,6 +84,7 @@ The shell reports a write as done straight away. If the server refuses it later,
   21 days ahead, at most 300. `natKeep()` sends a list again if the phone didn't take it, and nothing is sent before the data has loaded.
 - What happens while Dingus is closed (alarm stopped, reminder ticked off, payment logged) waits on the phone and is collected by `nativeEvents()` and `bankSync()`.
 - Alarms also ring after a restart, before the phone is unlocked. The website can't run then, so `PlainRing.java` draws a simple alarm screen.
+- Android may close Dingus while an alarm rings. `AlarmService` therefore keeps an alarm clock (`A_STILL`) set 20 seconds ahead, which starts the ringing again if it died. Stop and Snooze go through `AlarmService.stop()`, which clears it.
 - Steps are the one thing the phone app saves to Firestore by itself, once an hour, if the owner switches it on (`StepsWorker.kt`).
 - An older phone app meets a newer website, so check `natHas('name')` before using a new call.
 
