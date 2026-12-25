@@ -27,7 +27,7 @@ function mscAgo(t) {
 const mscArt = (x, big) => `<span class="msart${big ? ' big' : ''}" aria-hidden="true">${ico('music')}${x.i && !mscBad.has(x.i) ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
 const mscName = x => `<b>${esc(x.n)}</b>${x.a ? `<small>${esc(x.a)}</small>` : ''}`;
 const OUTI = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg>';
-const mscOut = x => x.u ? `<a class="ib" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" aria-label="${T2('Open in Spotify: ', 'Открыть в Spotify: ')}${esc(x.n)}">${OUTI}</a>` : '';
+const mscOut = x => x.u ? `<a class="ib" data-act="msc-out" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" aria-label="${T2('Open in Spotify: ', 'Открыть в Spotify: ')}${esc(x.n)}">${OUTI}</a>` : '';
 const mscSrc = f => f.src === 'own' ? T2('Your history', 'Твоя история') : '<span translate="no">Spotify</span>';
 
 /* ---------- what's in the way, and what still works ---------- */
@@ -55,7 +55,7 @@ function mscCard(cls) {
   if (!swOn()) return ''; setTimeout(() => swLook(['recent', 'medium_term']), 0);
   const f = mscFrom('recent'), t = mscFrom('medium_term'), now = mscNow(), x = now ? { n: now.track, a: now.artist || now.album || '' } : f && f.L[0], N = mscNote('recent', f), T = t ? t.L.slice(0, 3) : [];
   const when = now ? (now.playing ? T2('Playing on this phone', 'Играет на телефоне') : now.playing === false ? T2('Paused on this phone', 'На паузе на телефоне') : T2('Last heard on this phone', 'Последнее на телефоне')) : x ? T2('Played ', 'Играло ') + mscAgo(x.t) : '';
-  return `<section class="${cls} msc"><div class="hc-h"><h2>${T2('Music', 'Музыка')}</h2><span class="cn">${f || t ? mscSrc(f || t) : ''}</span><button class="lnk" data-act="msc-open">${T2('Open', 'Открыть')}</button></div>` +
+  return `<section class="${cls} msc" data-act="msc-open"><div class="hc-h"><h2>${T2('Music', 'Музыка')}</h2><span class="cn">${f || t ? mscSrc(f || t) : ''}</span><button class="lnk" data-act="msc-open">${T2('Open', 'Открыть')}</button></div>` +
     (x ? `<div class="msh"><button class="msb" data-act="msc-open" data-v="recent">${mscArt(x, true)}<span class="mst"><em>${when}</em><span translate="no">${mscName(x)}</span></span></button>${mscOut(x)}</div>` : N ? '' : `<p class="hc-e">${SW.busy || !f ? T2('Asking Spotify for your songs…', 'Спрашиваю <span translate="no">Spotify</span> о твоих песнях…') : T2('Nothing played yet. Your songs show up here.', 'Пока ничего не играло. Песни появятся здесь.')}</p>`) +
     (T.length ? `<h3>${t.src === 'own' ? T2('Most played lately', 'Чаще всего в последнее время') : T2('Top tracks, 6 months', 'Любимые песни за полгода')}</h3><ol class="swl">${T.map((x, i) => `<li><button class="msb" data-act="msc-open" data-v="top"><span class="msn num">${i + 1}</span>${mscArt(x)}<span class="mst" translate="no">${mscName(x)}</span></button>${mscOut(x)}</li>`).join('')}</ol>` : '') +
     (N ? `<div class="msnote" role="status"><p>${N.t}</p>${N.b || ''}</div>` : '') + '</section>';
@@ -82,6 +82,7 @@ function mscHTML() {
   if (L.length && top) h += `<ol class="swl">${L.map((x, i) => mscRow(x, i, true)).join('')}</ol>`;
   else if (L.length) { let d = ''; const td = todayStr(); h += L.map((x, i) => { const y = hbDay(x.t), head = y === d ? '' : `${d ? '</ul>' : ''}<h3 class="sh-3">${y === td ? T2('Today', 'Сегодня') : y === V.addDays(td, -1) ? T2('Yesterday', 'Вчера') : V.DAY_LONG[V.weekday(y)] + ' <span class="num">' + SWDAY(x.t * 1000) + '</span>'}</h3><ul class="swl">`; d = y; return head + mscRow(x, i); }).join('') + '</ul>'; }
   else if (SW.busy) h += `<p class="muted ldrow">${LOADER}${T2('Asking Spotify…', 'Спрашиваю <span translate="no">Spotify</span>…')}</p>`;
+  else if (NATIVE && !N) h += `<p class="note-s">${T2('With your own history here too, this becomes a list.', 'Добавь свою историю, и здесь появится список.')}</p>${hbMeta('sp').to && hbOn('sp') ? '' : `<div class="row2">${mscWays()}</div>`}`;
   else if (!N || f) h += `<div class="msnone"><span class="mscat" aria-hidden="true">${mscCat()}</span><b>${T2('Nothing here yet', 'Пока пусто')}</b><p>${top ? T2('Spotify makes this list once you’ve listened for a while.', '<span translate="no">Spotify</span> составит этот список, когда ты послушаешь побольше.') : T2('Play a song, then come back and press Refresh.', 'Включи песню, вернись и нажми «Обновить».')}</p></div>`;
   if (f && f.src !== 'own' && L.length) h += `<p class="note-s">${top ? T2('Tap a song to open it in Spotify.', 'Нажми на песню, чтобы открыть её в <span translate="no">Spotify</span>.') : (L.length < 50 ? T2(`That’s everything Spotify gave: ${plural(L.length, 'song')}. It never gives more than the last 50.`, `Это всё, что дал <span translate="no">Spotify</span>: ${ruN(L.length, ...HBWORD.song)}. Больше 50 последних он не показывает.`) : T2('Spotify only gives the last 50 songs.', '<span translate="no">Spotify</span> показывает только 50 последних песен.')) + ' ' + T2('Podcasts aren’t included.', 'Подкасты сюда не входят.')}</p>`;
   return h + `<div class="sh-f"><button class="btn" data-act="hob-open">${T2('Music settings', 'Настройки музыки')}</button></div>`;
@@ -90,6 +91,7 @@ const mscCat = () => beastSVG(petBeast()).replace(/<\/g><\/svg>$/, HBPHONES + '<
 function mscAct(act, v) {
   switch (act) {
     case 'msc-open': mscOpen(v); break;
+    case 'msc-out': break; // a link on the card: it opens Spotify and nothing else
     case 'msc-tab': S.msc.tab = v === 'top' ? 'top' : 'recent'; renderSheet(); $('#sheet').scrollTop = 0; break;
     case 'msc-per': if (MSCP[v]) S.msc.p = v; renderSheet(); break;
     case 'msc-now': if (navigator.onLine === false) toast(T2('You need to be online for that', 'Для этого нужен интернет')); else if (SW.c.until > Date.now()) toast(T2('Spotify asked Dingus to wait until ', 'Spotify просит подождать до ') + clockAt(SW.c.until)); else swLook([mscKey()], true); break;

@@ -52,10 +52,10 @@ SCREENS = {'home': "go('home')", 'day': "(S.dayList = false, go('day', todayStr(
     'evening': "(closeSheet(), evHours = () => true, lifeGo('sleep'))", 'sh_cd': "(closeSheet(), openCd('a'))", 'sh_trip': "(openTrip(), S.sheet || openSheet('ready'))",
     'sh_drafts': "(closeSheet(), openSheet('drafts'))", 'sh_wx': "(closeSheet(), openSheet('wx'))", 'sh_steps': "(closeSheet(), openSheet('steps'))",
     'sh_rec': "(closeSheet(), S.rec = { id: 'a', show: true, n: 0, last: null }, recCd('a') && openSheet('recgo'))", 'sh_reclist': "(closeSheet(), S.rec = { id: 'a', text: '' }, recCd('a') && openSheet('reclist'))", 'sh_tpkeys': "(closeSheet(), S.tpDemo = true, openSheet('tpkeys'))", 'patterns': "(closeSheet(), S.rvt = 'patterns', S.xpDemo = 'link', insightsHTML = () => '', lifeGo('review'))",
-    'rv_hob': "(closeSheet(), lifeGo('review'), S.rvt = 'week', render(), (document.querySelector('.hoblife') || {}).open = true)", 'sh_hob': "openSheet('hob')", 'sh_hobimp': "(closeSheet(), hbImpOpen('sp'))"}
+    'rv_hob': "(closeSheet(), lifeGo('review'), S.rvt = 'week', render(), (document.querySelector('.hoblife') || {}).open = true)", 'sh_hob': "openSheet('hob')", 'sh_hobimp': "(closeSheet(), hbImpOpen('sp'))", 'sh_music': "(closeSheet(), swSave({ on: true }), mscOpen('recent'))", 'sh_mustop': "mscOpen('top')", 'home_music': "(closeSheet(), go('home'))"}
 SCREENS.update({'transit': TRANSIT, 'sh_tplink': "(tpNext() && tpOpen(tpNext().f))"}) # not in the list above: lockround.py reads that as plain text
-# Shortened on purpose, with the whole text one tap away: habit names in the strip, tiles that quote a task, chart labels, the workout's plan line
-MAY = r'\.hbt|\.hgl|\.nnb|\.due|\.blk|\.ht-s|\.pt >|\.gp-b|\.rvr|\.mbl|\.hb\.|tr >|\.grv'
+# Shortened on purpose, with the whole text one tap away: habit names in the strip, tiles that quote a task, chart labels, the workout's plan line, songs on the Music card
+MAY = r'\.hbt|\.hgl|\.nnb|\.due|\.blk|\.ht-s|\.pt >|\.gp-b|\.rvr|\.mbl|\.hb\.|tr >|\.grv|\.mst'
 PROBE = """(may) => { const cut = [], junk = [], off = []; may = new RegExp(may);
   const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
   const at = e => { const c = []; for (let a = e, i = 0; a && i < 3; a = a.parentElement, i++) c.unshift(a.tagName.toLowerCase() + (typeof a.className === 'string' && a.className.trim() ? '.' + a.className.trim().split(/\\s+/).join('.') : '')); return c.join(' > '); };

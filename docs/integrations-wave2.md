@@ -12,7 +12,7 @@ made-up answers (`source/test/hobby.test.js` and `source/test/hobby.py`). See "W
 | --- | --- | --- | --- | --- |
 | Spotify history file | Everything you've ever played, once | Only you | Phone and laptop | Free |
 | ListenBrainz | New songs, even with Dingus closed | **Everyone** | Phone and laptop | Free |
-| Spotify's web service | A list of your last songs, no statistics | Only you | Browser only | Needs Premium |
+| Spotify's web service | The Music card: your last songs and top tracks, no statistics | Only you | Browser only | Needs Premium |
 | ActivityWatch | Apps you really used on the laptop | Only you, only that laptop | Laptop | Free |
 | Chess.com, OpenDota, Codeforces | Games, results, ratings | Already public | Phone and laptop | Free |
 | Letterboxd | Films from your diary | Already public | Your phone asks, the laptop shows it | Free |
@@ -47,18 +47,65 @@ a newer file later never counts anything twice. The short one-year "Account data
 
 With both music sources on, each day is counted from whichever heard more, so nothing counts twice.
 
-### Spotify's web service (optional)
+### Spotify's web service: the Music card
 
-It needs Premium and a free developer app of your own. Do it in a browser, not in the phone app.
+Your last 50 songs and your top tracks, on Home and in Review. It needs Premium and a free developer app of your own. Takes about 5 minutes,
+in a browser (laptop or phone), not in the phone app.
 
-1. Open <https://developer.spotify.com/dashboard>, sign in and press **Create app**. Any name will do.
-2. For **Redirect URI** paste exactly `https://swaggage.github.io/vasek/`
-3. Tick **Web API** and save.
-4. Copy the **Client ID** into Dingus and press **Sign in**. Dingus never needs the Client secret, so don't paste it anywhere.
+**What to register**
 
-**Why it only shows a list.** Spotify's developer rules forbid analysing what this service returns, working out listening figures from
-it, or keeping it. So Dingus holds the songs only while the page is open, never saves or counts them, and links each one to Spotify.
-It can't fill in history either: it knows your last 50 plays and no podcasts.
+| Box at developer.spotify.com | What to put there |
+| --- | --- |
+| App name, App description | Anything, for example `Dingus` and `My own planner` |
+| Website | Leave it empty |
+| Redirect URI | `https://swaggage.github.io/vasek/` exactly, with the `/` at the end |
+| Which API/SDKs are you planning to use? | Tick **Web API** only |
+| Android packages, iOS app bundles | Leave them empty |
+
+**Click by click**
+
+1. In Dingus press the cog, then **Choose what to show** under Music, hobbies and laptop, and switch on **Music card**.
+2. Open <https://developer.spotify.com/dashboard> and sign in with the Spotify account that has Premium.
+3. Press **Create app** and fill in the boxes as above. After pasting the Redirect URI press **Add** beside it.
+4. Tick the box to accept the terms and press **Save**.
+5. On the app's page, copy the **Client ID**: 32 letters and numbers. **Don't copy the Client secret.** Dingus never needs it.
+6. Back in Dingus, paste it under **Client ID** and press **Sign in**.
+7. Spotify lists two permissions, your recently played songs and your top content. Press **Agree**. You come back to Dingus with your songs.
+
+**If Spotify says "Invalid redirect URI"**, the address isn't exactly the same. Copy it from the box in Dingus again.
+
+**About addresses.** Spotify accepts `https://` addresses. The only `http://` ones it takes are `http://127.0.0.1:<port>/…` and `http://[::1]:<port>/…`,
+for trying Dingus on your own computer. It refuses `localhost`, so Dingus says so and gives the right address instead.
+
+**The phone app** can't do this sign-in yet, because Spotify's page opens in the phone's browser and can't come back. There the card shows what's
+playing on the phone (Build 26 or newer) and your own history. A later build could add an address of its own such as `com.vasek.app.spotify://callback`
+as a second Redirect URI. **Don't register that now**: nothing answers it yet. The phone's `vasek://` address is for the Google sign-in and
+mustn't be shared with this.
+
+**What it shows**
+
+- **Recent:** at most 50 songs, in UK time. That's Spotify's limit. Podcasts aren't in it.
+- **Top tracks:** 4 weeks, 6 months (first shown) or 1 year. Spotify's longest list covers about the last year. It's not "all time".
+- Every song opens in Spotify, because its rules ask for that link.
+
+**When something is in the way**
+
+| What happened | What Dingus does |
+| --- | --- |
+| Six months are nearly up | Spotify ends every sign-in 180 days after you gave it, however often it's used. For the last 14 days the card shows the date and **Sign in again** |
+| The sign-in ran out or was taken back | Deletes it, stops asking and shows **Reconnect Spotify** |
+| Premium ended | Says "Spotify Premium required for live sync — showing saved tracks", with the saved lists and the way to the history file. Looks again once a day |
+| Too many questions | Waits as long as Spotify says. Up to 10 seconds it waits by itself, three goes at most |
+| Spotify's limit reached (`QUOTA_EXCEEDED`) | Stops at once and says until when |
+
+**Before Premium ends:** ask for your history file early (above). It can take up to 30 days, and it's the lasting way to keep your songs.
+
+**The saved copy, and Spotify's terms.** For when Spotify stops answering, Dingus keeps one copy of the last lists in that browser. Each
+answer replaces the one before. **This goes further than Spotify's terms allow.** They say apps may store its content only temporarily, as far as the app
+needs it to work right then, and not indefinitely. To follow them to the letter, switch off **Keep a copy of the last lists**.
+**Delete the saved copy** and **Disconnect and delete** clear it at once. Your own history file isn't covered by this: it's your data, sent to you.
+
+**Why there are no statistics.** Spotify's rules forbid analysing what this service returns. Dingus never counts these songs or mixes them with your own history.
 
 ### ActivityWatch (laptop)
 
@@ -98,7 +145,7 @@ of each other. A "late rabbit hole" is five or more of them, with at least 30 mi
 | | Kept | Not kept |
 | --- | --- | --- |
 | Songs (file, ListenBrainz) | Song, artist, when it started, how long | Place, devices, internet address, album, account name |
-| Spotify's web service | Nothing | Everything |
+| Spotify's web service | In that browser only: one copy of the last lists (song, artist, link, cover address, when), if its switch is on | Everything else |
 | ActivityWatch | Nothing: only on screen while the page is open | Apps, window titles |
 | Chess.com | When, result, your rating, whether it's days per move | Opponents, moves |
 | OpenDota | When, how long, won or lost | Heroes, players |
@@ -108,7 +155,7 @@ of each other. A "late rabbit hole" is five or more of them, with at least 30 mi
 
 - It's in your own account, `data/users/<uid>/hobby` and `hobby/months/<yyyy-mm>`, which the database rules open only to you. It's in
   Export and the weekly copies.
-- The Spotify sign-in (`dingus.sp`) and the ActivityWatch switch and key (`dingus.aw`) stay in that one browser. They're never in your
+- The Spotify sign-in (`dingus.sp`), the copy of its last lists (`dingus.sp.last`) and the ActivityWatch switch and key (`dingus.aw`) stay in that one browser. They're never in your
   account or a backup.
 - Each part has **Delete what's saved**, with Undo. Switching off stops the asking but keeps what's there. Changing a name deletes
   what the old name brought in.
@@ -134,7 +181,7 @@ many", Dingus waits as long as it asks (15 minutes if it doesn't say), even if y
 | OpenDota | 60 a minute and 3,000 a day without a key | Every 6 hours, one question for 3 months |
 | Codeforces | 1 every 2 seconds | 2 questions, 2.1 seconds apart, every 6 hours |
 | Letterboxd | Not published; about 50 newest entries | Every 12 hours from the phone; films add up over time |
-| Spotify | Not published, shared by all your apps | While Review is open, at most every 5 minutes |
+| Spotify | Not published, shared by all your apps | Only when you open or touch a screen with music: recent songs every 5 minutes at most, top tracks every 6 hours, or **Refresh** |
 | ActivityWatch | None, it's your own laptop | While Review is open, at most every 5 minutes |
 
 - Browsers hide ListenBrainz's and OpenDota's limit headers from web pages, so there Dingus relies on its own waiting times. If a
@@ -142,9 +189,11 @@ many", Dingus waits as long as it asks (15 minutes if it doesn't say), even if y
 - **Offline, or a service is down:** what was saved stays on screen, and the settings page says what went wrong. Dingus tries again after 30
   minutes. ActivityWatch says nothing in Review when it isn't running.
 
-**Spotify's Personal tier, December 2026.** It replaced Development Mode on 08/12/2026. The app's owner needs Premium, and up to 5 other
-people can use it. Audio features, audio analysis and recommendations aren't used. A sign-in stops working after 180 days however
-often it's used, so Dingus shows the date and asks you to sign in again. **Disconnect** deletes the sign-in at once.
+**Spotify's Personal tier, December 2026.** It replaced Development Mode on 08/12/2026, and is for personal, non-commercial use: the app's owner, who
+needs Premium, and up to 5 other people. The updated [Developer Terms](https://developer.spotify.com/terms) and
+[Policy](https://developer.spotify.com/policy) apply to existing apps from **07/01/2027**, and going on using the service counts as accepting them. Spotify
+doesn't document what it answers once the owner's Premium has ended. Dingus treats any "not allowed" (403) that isn't about permissions or the
+list of people as that. It doesn't use anything Spotify has taken away: popularity, previews, genres, or your email, country or plan.
 
 ## How the comparisons work
 
@@ -161,21 +210,22 @@ often it's used, so Dingus shows the date and asks you to sign in again. **Disco
    Codeforces is the least certain, because it doesn't document whether web pages may ask.
 2. Letterboxd on the phone.
 3. ActivityWatch's steps, and the browser's question.
-4. The Spotify sign-in, which has never been through the real page.
+4. The Spotify sign-in, which has never been through the real page, and then the Music card.
 5. A real history file. Very large ones (over 300 MB) have to be opened first and the .json files chosen.
 
 ## For whoever works on this next
 
 - `hobby-core.js` holds the rules and reading, with no page or internet; `hobby.js` the asking, saving, Review and settings;
-  `laptop.js` ActivityWatch; `spotify.js` the web service. The connection points are listed in `source/README.md`.
+  `laptop.js` ActivityWatch; `spotify.js` the web service; `music.js` its card and screen. The connection points are listed in `source/README.md`.
 - A backup put back **joins** the months (`hbMend`), it doesn't replace them.
 - `hbSure` reads from the account, not the device's copy, before adding anything. Don't remove it: an old copy would wipe newer songs.
-- Don't save, count or mix in anything from `spotify.js`. That's Spotify's rule, not a missing feature.
+- Don't count or mix in anything from `spotify.js`, or save it anywhere but its one copy. That's Spotify's rule, not a missing feature.
+- A Samsung home-screen widget (outside the app) is left for a phone build after Build 27.
 - No phone build is needed: the phone parts use `fetchText`, which the app has already.
 
 ## Sources
 
 - ListenBrainz: [API](https://listenbrainz.readthedocs.io/en/latest/users/api/index.html), [listens](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html), [adding data](https://listenbrainz.org/add-data)
-- Spotify: [December 2026 changes](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers), [access tiers](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers), [recently played](https://developer.spotify.com/documentation/web-api/reference/get-recently-played), [sign-in](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow), [refresh tokens](https://developer.spotify.com/personal/documentation/web-api/concepts/refresh-tokens), [policy](https://developer.spotify.com/policy), [terms](https://developer.spotify.com/terms), [the history file](https://support.spotify.com/uk/article/understanding-my-data/)
+- Spotify: [December 2026 changes](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers), [access tiers](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers), [recently played](https://developer.spotify.com/documentation/web-api/reference/get-recently-played), [top tracks](https://developer.spotify.com/personal/documentation/web-api/reference/get-users-top-artists-and-tracks), [limits](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal), [redirect addresses](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri), [sign-in](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow), [refresh tokens](https://developer.spotify.com/personal/documentation/web-api/concepts/refresh-tokens), [policy](https://developer.spotify.com/policy), [terms](https://developer.spotify.com/terms), [the history file](https://support.spotify.com/uk/article/understanding-my-data/)
 - ActivityWatch: [API](https://docs.activitywatch.net/en/latest/api/rest.html), [settings](https://docs.activitywatch.net/en/latest/configuration.html), [folders](https://docs.activitywatch.net/en/latest/directories.html), [security](https://docs.activitywatch.net/en/latest/security.html); [the browser's question](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 - [Chess.com PubAPI](https://www.chess.com/announcements/view/published-data-api), [OpenDota](https://docs.opendota.com/), [Codeforces](https://codeforces.com/apiHelp)

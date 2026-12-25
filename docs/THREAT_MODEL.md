@@ -54,7 +54,7 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 7. **The key-store password is written in `.github/workflows/android.yml`.** On its own it opens nothing: the signing key is made from
    a phrase in a private draft release. That phrase is the real secret. Losing it means updates can't install over the current app.
 8. **The Spotify sign-in and the ActivityWatch key are readable in `localStorage`** once those are switched on, like anything else there, by any
-   page on `swaggage.github.io`. The sign-in can only read recent songs, and Disconnect deletes it. Details: `docs/integrations-wave2.md`.
+   page on `swaggage.github.io`. The sign-in can only read recent songs and top tracks, and Disconnect deletes it along with the saved copy of those lists. Details: `docs/integrations-wave2.md`.
 
 ## What leaves the device
 
@@ -70,7 +70,8 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 | Rail Data Marketplace (`api1.raildata.org.uk`) | Two station codes and your key, in a header | The same |
 | Bus Open Data Service (`data.bus-data.dft.gov.uk`) | A bus company, a line and your key, in the address | The same |
 | ListenBrainz, Chess.com, OpenDota, Codeforces, Letterboxd | The name typed there, and a contact if one was typed (phone app only) | Only when switched on, every few hours while Dingus is open |
-| `accounts.spotify.com`, `api.spotify.com` | The Spotify sign-in, in a browser | Only when switched on, while Review is open |
+| `accounts.spotify.com`, `api.spotify.com` | The Spotify sign-in, in a browser | Only when switched on, while the Music card or its screen is being used |
+| `i.scdn.co` and Spotify's other picture addresses | Ordinary requests for album covers, without saying which page asked | The same |
 | `localhost:5600` (ActivityWatch, on the same laptop) | Questions about app use, and its key if there is one | Only when switched on. Nothing leaves the laptop |
 | The calendar's own address | A request for the .ics file | About every 3 hours in the phone app |
 

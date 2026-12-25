@@ -98,7 +98,8 @@ The fingerprint or Windows Hello lock is separate. It hides Money on screen on o
 | `dingus-lock` (IndexedDB) | The Money keys | Can't be exported |
 | `dingus-copies` (IndexedDB) | Weekly and "before a big change" copies, last 4 of each | AES-GCM, with a key that can't be exported |
 | Firebase sign-in (IndexedDB) | The Google session | The browser |
-| `localStorage`, `dingus.sp` | Spotify sign-in, only if switched on. Can only read recent songs | Nothing |
+| `localStorage`, `dingus.sp` | Spotify sign-in, only if switched on. Can only read recent songs and top tracks | Nothing |
+| `localStorage`, `dingus.sp.last` | One copy of the last Spotify lists, tied to the account. Has its own switch | Nothing |
 | `localStorage`, `dingus.aw` | ActivityWatch switch and optional key | Nothing |
 | `localStorage`, `vasek.*` | Small choices for this device | Nothing; holds no Money figures |
 | Phone: `AlarmStore` | Alarms, reminders, widget text | The app's private storage |
