@@ -1,6 +1,6 @@
 # Dingus design system (draft)
 
-Status: **proposal, 24/12/2026.** Nothing here is in the app yet. boss picks look A, B or C, and then the other two sections and this line are deleted.
+Status: **look A, Paper savanna, was picked on 24/12/2026** and is the app's look, with the watch from B on the Day Dial. The app's own colours and shapes are in `source/src/savanna.css`; that file wins where it differs from here. B and C are kept as a record of what was tried.
 
 See them moving: `docs/prototypes/index.html`. The colour tables below are checked against the mock-ups by `docs/prototypes/test/check.py`, so they cannot drift apart.
 
@@ -148,25 +148,17 @@ Sentence case. Say the thing itself ("Wrap presents", not "Next task: Wrap prese
 
 Not drawn yet for any look: text boxes, date boxes, the bottom sheet, charts with axes, and the empty, loading and error versions of each screen. They come right after the pick, before any screen is changed.
 
-## 7. How it would go into the app
+## 7. How it went into the app
 
-1. Turn today's values into these names, with today's look unchanged. No visible difference.
-2. Switch Home, Sleep and Money to the new look behind a "New look" switch in Settings, off to begin with.
-3. Move the other screens over, a few at a time.
-4. Turn it on for good when boss says so, and delete the old rules.
+- Everything about the look is in two files, `source/src/savanna.css` and `source/src/savanna.js`. Every rule sits under `html[data-look=savanna]`, so the look before is untouched.
+- It keeps the variable names of `style.css` (`--bg`, `--s1` to `--s3`, `--ink`, `--mut`, `--dim`, `--acc`, `--hi`...) and gives them new values. A new card that uses those names fits both looks without extra rules.
+- The ground follows the page, in `data-land`: `day` (green hills), `night` (Sleep), `canyon` (Money and Shopping).
+- Settings, Look switches between the two. The choice is saved, and reaches the other device.
+- It is all website, so it reaches the phone and the laptop by itself. No new phone build.
 
-| Today in `style.css` | Becomes |
-|---|---|
-| `--bg` | `--bg` |
-| `--s1`, `--s2`, `--s3` | A: `--s1`, `--s2`. B: `--plate`, `--deep`. C: `--s1`, `--paper` |
-| `--ink` | `--ink` |
-| `--mut`, `--dim` | `--mut` |
-| `--acc` | A: `--acc`. B: `--hand`. C: `--paper` |
-| `--hi` | to decide: a warning colour is not drawn yet |
+## 8. Settled, and still to decide
 
-All of it is the website part of Dingus, so it reaches the phone and the laptop by itself. No new phone build.
-
-## 8. Still to decide
-
-- What happens to the five colour themes (garnet, ginger, arc, grape, forest). A new look would start with one.
-- Whether there should be a light version. All three are drawn dark first, as asked.
+- The five colours (garnet, ginger, arc, grape, forest) belong to the look before. Paper savanna has one set, so the choice of colour only shows with the look before.
+- Money River v2 in the mock-up took the shopping list off "safe to spend". The app doesn't: the river marks it inside the safe part, and the number is the same in both looks.
+- Still open: whether there should be a light version.
+- Still open: when to delete the look before. Not until boss says so.

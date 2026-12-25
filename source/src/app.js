@@ -230,7 +230,7 @@ async function connect() {
   });
   listen(store.planner, snap => {
     const x = snap.data();
-    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); recListen(); }
+    if (x && isObj(x.settings)) { S.settings = Object.assign({}, SDEF, x.settings); SWAS = clone(S.settings); if (S.settings.theme) applyTheme(S.settings.theme); lookSync(); recListen(); }
     if (!snap.metadata.fromCache || x) { setTimeout(stopWatch, 0); if (!S.settingsLoaded) { S.settingsLoaded = true; setTimeout(maybeHabits, 400); } }
   });
   listen(store.habits, snap => {
@@ -1135,7 +1135,7 @@ function stripHTML() {
 function weekHTML() {
   const mon = S.week, td = todayStr(), tray = trayFor(mon), nd = noDate();
   let h = '<section class="week" data-keep>';
-  if (tray.length) h += `<div class="sec"><h2>This week, no day yet <span class="n">${tray.length}</span></h2>${tray.map(o => rowHTML(o)).join('')}</div>`;
+  if (tray.length) h += `<div class="sec"><h2>${T2('This week, no day yet', 'На неделе, день не выбран')} <span class="n">${tray.length}</span></h2>${tray.map(o => rowHTML(o)).join('')}</div>`;
   h += '<div class="wgrid">';
   for (let i = 0; i < 7; i++) {
     const d = V.addDays(mon, i), items = itemsOn(d);
@@ -1275,11 +1275,14 @@ function draw() {
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
   else if (S.view === 'day' && $('#tlwrap')) $('#tlwrap').scrollTop = initialScroll();
   S.lastKey = key;
+  svDress(!keep); if (!keep) headFresh();
   const nd = main.querySelector('details.nd:not(.hd)');
   if (nd && !nd.classList.contains('hd')) nd.addEventListener('toggle', () => { S.ndOpen = nd.open; try { localStorage.setItem('vasek.nd', nd.open ? '1' : '0'); } catch (_) {} });
   const hd = main.querySelector('details.hd'); if (hd) hd.addEventListener('toggle', () => { S.hdOpen = hd.open; });
   fUpdate(); remindSync(); rollAfter(); requestAnimationFrame(fitText); navNote(); extraAfter(); // fit after the Russian translation has run
 }
+// The title shrinks as a page scrolls. On a page that can't scroll it used to stay as the last page left it, with the line under it gone
+function headFresh() { for (const e of document.querySelectorAll('.ttl h1,.ttl p')) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } }
 let rq = 0;
 function scheduleRender() {
   if (rq) return;
@@ -1673,7 +1676,7 @@ async function importGo() {
   }
   for (const x of habits) putHabit(Object.assign({}, x, { id: okId(x.id), name: String(x.name || 'Habit') }));
   for (const x of (Array.isArray(d.routines) ? d.routines : []).filter(x => x && typeof x === 'object')) putRoutine(Object.assign({}, x, { id: okId(x.id) }));
-  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
+  if (d.settings) { if (d.settings.theme) applyTheme(d.settings.theme); if (d.settings.look) applyLook(d.settings.look); for (const k of ['reviewTime', 'focusWork', 'focusBreak', 'remindLead', 'dayStart', 'dayEnd', 'theme', 'look', 'focusLong', 'focusEvery', 'focusAuto', 'focusAwake', 'focusGoal', 'focusSound', 'focusVol', 'focusMode', 'sleep', 'home', 'areas', 'comp', 'remDay']) if (d.settings[k] != null) S.settings[k] = d.settings[k]; saveSettings(); }
   if (d.focusLog && typeof d.focusLog === 'object') { const days = Object.assign({}, d.focusLog, (S.flog && S.flog.days) || {}), tags = Object.assign({}, d.focusTags || {}, (S.flog && S.flog.tags) || {}); const at = (S.flog && S.flog.at) || {}; S.flog = { days, tags, at }; if (store.flog) mergeTo(store.flog, 'flog', { days, tags, at }); }
   lifeImport(d.life);
   if (d.me && typeof d.me === 'object') saveMe({ days: d.me.days || {}, weeks: d.me.weeks || {}, cd: d.me.cd || {} });
@@ -1739,9 +1742,21 @@ function applyTheme(t) {
   if (!THEMES.some(x => x[0] === t)) t = 'garnet';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('vasek.theme', t); } catch (_) {}
-  const m = document.querySelector('meta[name=theme-color]'), bg = THEMES.find(x => x[0] === t)[2];
-  if (m) m.setAttribute('content', bg);
+  barTint();
 }
+// Two looks: Paper savanna (savanna.js, savanna.css) and the one before it. The five colours belong to the one before.
+const LOOKS = ['savanna', 'today'];
+function applyLook(l) {
+  document.documentElement.dataset.look = l = LOOKS.includes(l) ? l : 'savanna';
+  try { localStorage.setItem('vasek.look', l); } catch (_) {}
+  barTint();
+}
+const svOn = () => document.documentElement.dataset.look === 'savanna';
+function barTint() { // the phone's own bar at the top takes the colour of the page under it
+  const m = document.querySelector('meta[name=theme-color]'), c = svOn() ? svTop() : (THEMES.find(x => x[0] === document.documentElement.dataset.theme) || THEMES[0])[2];
+  if (m && m.getAttribute('content') !== c) m.setAttribute('content', c);
+}
+try { applyLook(localStorage.getItem('vasek.look')); } catch (_) { applyLook(); }
 try { applyTheme(localStorage.getItem('vasek.theme') || 'garnet'); } catch (_) { applyTheme('garnet'); }
 
 /* ---------- settings ---------- */
@@ -1752,7 +1767,7 @@ function settingsHTML() {
   const sync = S.status === 'ready' ? (H.syncText || 'Saved to your Claude account. Your phone and laptop show the same tasks.') : (NOTE[S.status] || '');
   const th = S.settings.theme || 'garnet';
   return `<div class="sh-h"><h2 id="shTitle">Settings</h2>${xBtn}</div>` +
-    `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>` +
+    lookFld() + (svOn() ? '' : `<div class="fld"><span class="lb">Colours</span><div class="themes">${THEMES.map(([k, n, bg, ac]) => `<button class="thm" data-act="theme" data-v="${k}" aria-pressed="${th === k}" style="--tbg:${bg};--tac:${ac}"><i></i>${n}</button>`).join('')}</div></div>`) +
     `<div class="fld"><label for="s-rev">Evening starts at</label><select class="sel num" id="s-rev">${opts.map(o => `<option${o === S.settings.reviewTime ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
     '<p class="note-s">From this time, Home switches to evening: what got done, moving what’s left, tomorrow and winding down. Anything you miss shows up the next morning.</p></div>' +
     '<div class="fld"><span class="lb">Home</span><button class="btn" data-act="h-edit">Edit Home</button><p class="note-s">Hide or reorder cards, choose the numbers at the top, turn off areas you don’t use, and name your companion.</p></div>' +
@@ -1830,6 +1845,8 @@ document.addEventListener('click', e => {
     case 'openday': go('day', b.dataset.d); break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
+    case 'look': lookPick(v); break;
+    case 'sv-focus': focusOpen(v); break;
     case 'theme': S.settings.theme = v; applyTheme(v); saveSettings(); renderSheet(); break;
     case 'tick': if (id) toggleDone(id, hd); break;
     case 'edit': if (id && taskById(id)) openForm(taskById(id)); break;
