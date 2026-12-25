@@ -284,7 +284,7 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
+  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt', 'postcard'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);

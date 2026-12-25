@@ -10,7 +10,7 @@ function svGround() { // which ground the page stands on. Every colour hangs fro
   const r = document.documentElement, l = svLand(); if (svOn() && r.dataset.land !== l) r.dataset.land = l;
 }
 function svDress(arrived) { // called when a page has been drawn: the strip at the top takes the colour of the sky under it
-  if (!svOn()) return; svGround();
+  xryDrawn(); if (!svOn()) return; svGround();
   const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(svLand()); if (SVT !== t) { SVT = t; for (const e of document.querySelectorAll('.top,#note,.qa')) e.style.setProperty('--top', t); } barTint();
   if (c && arrived && !SVSEEN[c.dataset.sv] && !reduceMo() && !document.hidden) { SVSEEN[c.dataset.sv] = 1; const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
 }
@@ -72,7 +72,7 @@ function svHome() {
   b += svLay(w, h, svCut(w, ridge, wide ? 24 : 14), '#1D4038', 3, out ? svNap(n < E.W ? pad : w - pad - nw, Math.max(ridge(n < E.W ? pad + nw / 2 : w - pad - nw / 2), 0) - nw * .56, nw) : svCat(lx - 74 * s, ridge(lx - 74 * s) + 4, s) + svLion(lx, ridge(lx) + 4, s));
   b += svLay(w, h, svCut(w, x => h - (wide ? 86 : 56) - 4 * Math.sin(x / 41), 31), 'var(--bg)', 4);
   // the flags: the next three things say when, what's done has a small tick. No flag stands across another, its pole or a face; with no room left there's only a pennant
-  const T = D.marks.filter(k => k.m >= E.W - 5 && k.m <= end).sort((p, q) => p.m - q.m), R = [], poles = [], FH = wide ? 33 : 31, soon = T.filter(k => !k.done && k.m > n - 1440 && k.m + 60 > n).slice(0, 3);
+  const T = D.marks.filter(k => k.m >= E.W - 5 && k.m <= end).sort((p, q) => p.m - q.m), R = [[w - 56, 0, w, 56]] /* the layers button */, poles = [], FH = wide ? 33 : 31, soon = T.filter(k => !k.done && k.m > n - 1440 && k.m + 60 > n).slice(0, 3);
   const zoo = out ? (n < E.W ? [pad, pad + nw] : [w - pad - nw, w - pad]) : [lx - 112 * s, lx + 56 * s], zh = out ? nw * .58 : 92 * s, F = [];
   for (const k of [...soon, ...T.filter(k => k.done).reverse(), ...T.filter(k => !k.done && !soon.includes(k))]) {
     const x = X(k.m), top = Y(k.m) + 5, says = k.done || soon.includes(k), fw = !says ? 14 : k.done ? 36 : wide ? 76 : 68, fh = says ? FH : 11;
@@ -88,7 +88,7 @@ function svHome() {
   const fl = F.sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(q => q[2]).join('');
   let hrs = ''; for (let m = Math.ceil((E.W + 30) / 180) * 180; m <= end - 20; m += 180) hrs += `<i style="left:${n1(X(m))}px">${V.pad(Math.floor(m / 60) % 24)}</i>`;
   const left = T.filter(k => !k.done).length, now = energyNow(E);
-  return svPic('home', z, svSky(...P.slice(0, 4)), b, fl + `<span class="sv-hrs num">${hrs}</span>`, T2(`Your day as a landscape. The hill is your energy: ${now.name}. ${left} still to come with a time.`, `Твой день как пейзаж. Холм — это энергия: ${trS(now.name)}. Впереди дел со временем: ${left}.`), P[0][1]);
+  return svPic('home', z, svSky(...P.slice(0, 4)), b, fl + `<span class="sv-hrs num">${hrs}</span>`, T2(`Your day as a landscape. The hill is your energy: ${now.name}. ${left} still to come with a time.`, `Твой день как пейзаж. Холм — это энергия: ${trS(now.name)}. Впереди дел со временем: ${left}.`), P[0][1]) + xryBtn(h);
 }
 /* The front sheet: the one thing to look at now */
 function svNext() {

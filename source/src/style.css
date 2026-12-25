@@ -881,6 +881,14 @@ body{background:var(--bg)}
 .fsnd .seg{flex-wrap:wrap;justify-content:center}
 .fsnd .seg button{min-height:38px;padding:0 13px;font-size:14px}
 .fsnd input[type=range]{width:min(260px,80%);margin-top:var(--f2);accent-color:var(--acc)}
+/* the Focus desk (mixer.js) */
+.dsk{text-align:left;padding:14px 16px;background:var(--s1);border-radius:var(--r2)}
+.dsk-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.dsk-h b{font-size:17px}
+.dsk-h .btn{flex:none;min-height:46px;display:inline-flex;align-items:center;gap:8px}
+.dsk-r{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr);align-items:center;gap:12px;min-height:46px;font-size:15px}
+.dsk.fsnd input[type=range]{width:100%;height:44px;margin:0}
+.dsk .note-s{margin:6px 0 0}
 .muted{color:var(--dim);font-size:13px;font-weight:400}
 .fgoal{width:100%;max-width:560px;margin:var(--f2) auto 0;background:var(--s1);border-radius:var(--r2);padding:12px 16px}
 .fg-h{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut)}
@@ -2810,6 +2818,9 @@ p.sub .lnk,.rec-end .lnk{min-height:0;padding:6px 2px}
 .rec-l .rec-la{font-size:14px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 /* the cat's scarf */
+/* the weekly postcard (postcard.js) */
+.wpc-p{aspect-ratio:3/2;margin:4px 0 14px;border-radius:4px;background:var(--s2);overflow:hidden}
+.wpc-p canvas{display:block;width:100%;height:auto}
 .scf-g{padding-left:56px;padding-top:30px;position:relative;max-width:620px}
 .scf-w{position:relative}
 .scf-w svg{display:block;width:100%;height:auto;overflow:visible}
