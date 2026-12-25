@@ -3,14 +3,13 @@
 25/12/2026, `main` at `8e069f7`, extended the same night with the GitHub Pro checks. Read only: nothing in the app, tests, workflow or history was changed.
 **Personal values are never written here, only the kind and the place.** Line numbers for `app.js` move with every build.
 
-**Update, later on 25/12/2026.** Three drafts now carry out parts of this report. Merge order:
+**Update, later on 25/12/2026.** Three pull requests carry out parts of this report, and all three went in before it:
 
-1. **#44**, the one publishing file. Checked on `main` at `490f0e7`: 426 files on the website become 24.
-2. **#47**, invented examples instead of the real details in part 1.
-3. **#45**, fewer phone builds. After Build 28 is out.
-4. **This report, #40, last.** Not before #44 is live: `docs/THREAT_MODEL.html` on the website must say 404 first.
+1. **#44**, the one publishing file. Live, and checked: every docs, source and audit address on the website says 404, and the 23 app files load.
+2. **#47**, invented examples instead of the real details in part 1. It also deleted `vasek-app.zip`.
+3. **#45**, fewer phone builds and an emulator check started by hand.
 
-The lists below show how things were at `8e069f7`, before those drafts.
+The lists below show how things were at `8e069f7`, before those changes. **What is left for the owner is part 4**, from step 1; step 5 is done.
 
 ## In short
 
@@ -188,7 +187,7 @@ The released `vasek.apk` files are downloads, not kept files, and aren't in this
 
 ### Trims, best first
 
-**Draft #45 does trims 1, 2 (the stricter half) and 3.** It also takes `android.yml` off its own list, so merging it starts no build.
+**#45 does trims 1, 2 (the stricter half) and 3.** It also takes `android.yml` off its own list, so changing that file starts no build.
 With about 4 emulator checks a month by hand, that comes to about $1.40.
 
 | # | Change | Saves |
@@ -221,7 +220,7 @@ With about 4 emulator checks a month by hand, that comes to about $1.40.
    - The newest `vasek.apk` from **Releases**.
    - `phrase.txt` from the draft release "Private: app signing key". Put it in a password manager and never send it to anyone. Without it,
      updates can't install over the current app. Don't delete or publish that draft.
-5. **Merge #44** (`_config.yml`, part 2). After two minutes, `docs/THREAT_MODEL.html` on the site must say 404, and Dingus must still open. Then merge the others in the order at the top.
+5. **Done:** the publishing file (`_config.yml`, part 2) is live. Quick look: `docs/THREAT_MODEL.html` on the site says 404, and Dingus opens.
 6. **Check the Actions budget. Don't set it to $0.00 without looking.** On the billing page, open **Budgets and alerts**.
    - In October to December 2026 some people with a hand-made `$0.00` Actions budget and no card saw **"Usage blocked"** on the billing page, even with most of their
      included allowance unused. They were on Free accounts, nobody from GitHub answered, and none said whether a run really failed. So the only proof is a run (step 9).
@@ -245,8 +244,8 @@ With about 4 emulator checks a month by hand, that comes to about $1.40.
 
 ### Straight after
 
-9. **Prove that Actions still runs.** With #45 merged: **Actions**, **Phone app**, **Run workflow**, **untick both boxes**, **Run workflow**. It builds the app in about 3 minutes,
-   costs about 2 cents of the allowance and releases nothing. Without #45, don't: a run by hand releases a new phone app.
+9. **Prove that Actions still runs.** **Actions**, **Phone app**, **Run workflow**, **untick both boxes**, **Run workflow**. It builds the app in about 3 minutes,
+   costs about 2 cents of the allowance and releases nothing.
    - **Green tick:** done.
    - **Stops at once, with a message about billing, a spending limit or "Usage blocked":** go back to step 6 and raise or delete the $0.00 budget, then run it again.
    - Still blocked: <https://support.github.com>. The installed app keeps working meanwhile. Only new phone builds wait.
