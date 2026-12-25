@@ -28,6 +28,7 @@ def full():
         U + '/phone/months/2026-12': {'d': {'2026-12-22': {'m': 143, 'p': 61, 'f': '07:41'}}},
     }
 def same(a, b): return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+def bare(p, x): return {k: v for k, v in x.items() if k != 'updatedAt'} if '/planner/tasks/' in p else x # a task put back counts as changed now, so the other device asks for it again (light() in shell.js)
 async def export(page):
     await page.evaluate("window.__saved = null; openSheet('settings')"); await tick(page); await page.click('[data-act=export]')
     for _ in range(12):
@@ -41,7 +42,8 @@ async def bring_in(page, text):
     return s
 def compare(name, want, got):
     miss = [p for p in want if p not in got]; ok(name + ': every document is there', not miss, miss)
-    diff = [p for p in want if p in got and p != U + '/planner' and not same(want[p], got[p])]
+    diff = [p for p in want if p in got and p != U + '/planner' and not same(bare(p, want[p]), bare(p, got[p]))]
+    late = [p for p in want if '/planner/tasks/' in p and p in got and not got[p]['updatedAt'] > want[p]['updatedAt']]; ok(name + ': tasks put back count as changed now', not late, late)
     ok(name + ': every document matches', not diff, [(p, want[p], got[p]) for p in diff][:2])
     a, b = want[U + '/planner']['settings'], got[U + '/planner']['settings'] # Dingus fills in its usual settings around yours
     ok(name + ': your settings are back', all(same(a[k], b.get(k)) for k in a if k != 'habitsPrompted'), b)
@@ -65,7 +67,7 @@ async def main():
         ok('both payments there', set(got[U + '/money/months/2026-12']['tx']) == {'x2', 'x9'}, got[U + '/money/months/2026-12'])
         cp = await n.evaluate("(async () => { const db = await cpDB(), L = await cpReq(db, 'copy', 'readonly', s => s.getAll()); return L.map(x => [x.why, x.n, x.data.byteLength]); })()")
         ok('a copy was saved before importing', len(cp) == 1 and cp[0][0] == 'before' and cp[0][1] == 1, cp)
-        before = copy.deepcopy(got); await bring_in(n, text); ok('importing twice changes nothing', same(before, await data(n)))
+        before = copy.deepcopy(got); await bring_in(n, text); ok('importing twice changes nothing', same(*({p: bare(p, x) for p, x in d.items()} for d in (before, await data(n)))))
         print('A file from an older Dingus')
         old = {k: v for k, v in d.items() if k != 'docs'}; old['version'] = 1
         o = await open_app(b, PHONE, {}, NOW); await bring_in(o, json.dumps(old)); got = await data(o)

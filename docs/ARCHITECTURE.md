@@ -63,8 +63,13 @@ Published files (`index.html`, `app.js`, `shell.js`, `sw.js`, the manifest and p
 
 `queue(key, fn)` in `app.js` runs writes for one thing in order. Only what changed is written, so two devices don't undo each other:
 tasks and habits through `saveDiff`, settings through `saveSettings`, the life areas through `mergeTo` (`life.js`). Only something
-new, a routine or the running focus session is written whole. Changes that belong together (`putTasks`, `txMove`) go in one `db.batch`. Firestore puts a write in the device's own copy at
+new, a routine or the running focus session is written whole. Payments moved between months (`txMove`), and new
+or deleted tasks in `putTasks`, go in one `db.batch`; tasks that only changed are saved one by one, because a batch is refused whole if one of them
+was deleted elsewhere. A form saves only what was changed since it opened (`shWas()` in `sheet.js`). Firestore puts a write in the device's own copy at
 once and sends it when there is a connection, so nothing waits. The other device hears about it through its listeners.
+
+Tasks are listened to through `light()` in `shell.js`: the whole list once a week, in between the device's own copy plus two small listeners (still to do,
+and changed lately). So every write to a task must set `updatedAt`, or the other device hears about it a week late.
 
 The shell reports a write as done straight away. If the server refuses it later, the page gets a `dingus-refused` event and says so.
 `db.settled()` waits for the server's answers, for the few places that must know: importing a backup, and payments logged on the phone.

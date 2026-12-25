@@ -6,7 +6,7 @@ const meta = { fromCache: false, hasPendingWrites: false };
 export const doc = (base, ...segs) => { const pre = base && base.root ? '' : base.path + '/'; const id = segs.length ? segs.join('/') : Math.random().toString(36).slice(2); const path = norm(pre + id); return { type: 'doc', path, id: path.split('/').pop() }; };
 export const collection = (base, ...segs) => { const pre = base && base.root ? '' : base.path + '/'; const path = norm(pre + segs.join('/')); return { type: 'col', path, id: path.split('/').pop() }; };
 const dsnap = r => ({ id: r.id, exists: () => data.has(r.path), data: () => data.has(r.path) ? JSON.parse(JSON.stringify(data.get(r.path))) : undefined, metadata: meta });
-const qsnap = c => { const docs = [...data.keys()].filter(k => k.startsWith(c.path + '/') && !k.slice(c.path.length + 1).includes('/')).sort().filter(k => !c.w || (data.get(k) || {})[c.w.k] >= c.w.v).map(k => dsnap({ path: k, id: k.split('/').pop() })); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; };
+const qsnap = c => { const docs = [...data.keys()].filter(k => k.startsWith(c.path + '/') && !k.slice(c.path.length + 1).includes('/')).sort().filter(k => !c.w || (c.w.op === '==' ? (data.get(k) || {})[c.w.k] === c.w.v : (data.get(k) || {})[c.w.k] >= c.w.v)).map(k => dsnap({ path: k, id: k.split('/').pop() })); return { docs, size: docs.length, empty: !docs.length, metadata: meta }; };
 export const where = (k, op, v) => ({ k, op, v }); export const query = (c, w) => ({ ...c, w });
 const ping = () => setTimeout(() => subs.forEach(f => f()), 5);
 // window.__lose(path): the server stops answering whoever listens there (a listener that fails is over, like the real one)

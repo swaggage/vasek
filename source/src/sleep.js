@@ -47,7 +47,7 @@ function sleepConnect(db, uid) {
     const x = s.data() || {};
     S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null, pay: x.pay || null };
     if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
-    S.sleepLoaded = true; XPC = null;
+    S.sleepLoaded = true; S.sleepOld = !!(s.metadata && s.metadata.fromCache); XPC = null;
     alarmSync(); nativeEvents();
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.sheet === 'slchk' || S.sheet === 'gosleep') renderSheet();
@@ -118,6 +118,7 @@ function quickAlarm(t) { // one-off alarm at a time, reusing a matching one if i
 }
 const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0, skip: null });
 function openAlarm(a) { S.aed = Object.assign(blankAlarm(), a ? Object.assign({ stop: null }, clone(a)) : {}); openSheet('alarm'); }
+const alarmMine = A => { const was = A.id && S.sleep.alarms[A.id] && shWas(); if (!was) return A; const o = { id: A.id, on: true }; for (const k in A) if (!sameAs(A[k], was[k])) o[k] = A[k]; return o; }; // only what was changed in the form
 function alarmHTML() {
   const A = S.aed, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`, rep = (A.days || []).length;
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
@@ -154,7 +155,7 @@ function logWake(at, x = {}) {
   if (ex && ex.wake && Math.abs(ex.wake - at) < 3 * 3600e3 && x.src !== 'manual') return d;
   const cur = S.sleep.cur, bed = cur && cur.bed && at > cur.bed && at - cur.bed < 18 * 3600e3 ? cur.bed : (ex && ex.bed) || null;
   const aw = (cur && Array.isArray(cur.aw) ? cur.aw : []).filter(p => p && p.s);
-  const night = Object.assign({}, ex || {}, { wake: at, bed, src: x.src || 'manual', snz: x.snz || 0, chk: !!(ex && ex.chk), at: Date.now() });
+  const night = { wake: at, src: x.src || 'manual', snz: x.snz || 0, at: Date.now() }; if (bed && bed !== (ex && ex.bed)) night.bed = bed; // only what's known here: a check-in made on your other device may not have arrived yet
   if (aw.length) { night.awn = aw.length; night.awm = Math.round(aw.reduce((s, p) => s + ((p.e || at) - p.s), 0) / 60000); }
   saveSleep({ nights: { [d]: night }, cur: null });
   S.chkDue = d;
@@ -162,6 +163,7 @@ function logWake(at, x = {}) {
 }
 async function nativeEvents() {
   if (!NATIVE || !S.sleepLoaded || S.evBusy) return;
+  const soon = 8000 - (Date.now() - (S.conAt || 0)); if (S.sleepOld && navigator.onLine !== false && soon > 0) { clearTimeout(S.evT); S.evT = setTimeout(nativeEvents, soon); return; } // the newest nights are on their way
   S.evBusy = true;
   try {
     const r = await nat('getEvents'), ev = (r && r.events) || [];
@@ -538,7 +540,7 @@ function sleepAct(act, b) {
     case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Dingus app on your phone'); break; }
       nat('pickSound', { uri: A.snd || '' }).then(r => { if (r && r.uri !== undefined && S.aed) { S.aed.snd = r.uri || ''; S.aed.sndName = r.uri ? r.name || 'Phone sound' : ''; renderSheet(); } }).catch(() => {}); break;
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
-    case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }
+    case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } saveAlarm(alarmMine(Object.assign(A, { on: true }))); S.aed = null; closeSheet(); break; }
     case 'al-del': { const id = A.id, old = S.sleep.alarms[id]; saveSleep({ alarms: { [id]: null } }); S.aed = null; closeSheet(); toast('Alarm deleted', () => saveSleep({ alarms: { [id]: old } })); break; }
     case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, chk: 0, ru: RUON ? 1 : 0, ...stopForPhone(Object.assign({}, a, { on: true })) } })
       .then(() => toast('Test alarm in 8 seconds. Lock your phone to see it properly.')).catch(e => toast('Couldn’t start a test: ' + (e && e.message || 'error'))); break; }
@@ -593,7 +595,7 @@ function sleepChange(e) {
 }
 function sleepSheet(k) {
   return k === 'alarm' ? alarmHTML() : k === 'slchk' ? checkinHTML() : k === 'gosleep' ? goSleepHTML() : k === 'cantsleep' ? cantSleepHTML() : k === 'sldiary' ? sleepLogHTML()
-    : k === 'brain' ? `<div class="sh-h"><h2 id="shTitle">Tomorrow’s list</h2>${xBtn}</div><p class="sub">Write down whatever’s on your mind, one thing per line. It goes on tomorrow’s list, so you can let go of it for tonight.</p><textarea id="bd-todo" class="tin" rows="6" placeholder="e.g. email tutor about the essay"></textarea><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="bd-save">Add to tomorrow</button></div>` : null;
+    : k === 'brain' ? `<div class="sh-h"><h2 id="shTitle">Tomorrow’s list</h2>${xBtn}</div><p class="sub">Write down whatever’s on your mind, one thing per line. It goes on tomorrow’s list, so you can let go of it for tonight.</p><textarea id="bd-todo" aria-label="${T2('Tomorrow’s list', 'Список на завтра')}" class="tin" rows="6" placeholder="e.g. email tutor about the essay"></textarea><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="bd-save">Add to tomorrow</button></div>` : null;
 }
 
 startApp();

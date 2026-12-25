@@ -83,6 +83,7 @@ Work on a branch and open a pull request. Merge only when the owner has said yes
 - A refused write is only heard about later, as a `dingus-refused` event. Use `store.db.settled()` where you must know.
 - Listen through `listen()`, never `onSnapshot` directly. Change several things at once with `putTasks` or `txMove`, not one by one.
 - `putTask` and `putHabit` save the difference from the copy in `S`, so pass a changed `clone()`, never the object from `S` itself.
+- Every write to a task sets `updatedAt`: the other device only listens for open and recently changed tasks (`light()` in `shell.js`).
 - In merged documents a deletion is `null`. Read lists through `kept()`.
 - New documents go into `BK` in `backup.js`. A new top-level field in `sleep` must be read in `sleepConnect`.
 - An older phone app loads the newest website. Check `natHas('name')` first.

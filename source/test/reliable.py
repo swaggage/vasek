@@ -28,7 +28,7 @@ async def saving(b):
     T = {P + '/tasks/m%d' % i: task('Job %d' % i, '2026-12-2%d' % i) for i in (1, 2, 3)}
     p = await open_app(b, PHONE, {P: planner(), **T}, NOW); n0 = await p.evaluate("window.__batches || 0")
     await p.evaluate("() => moveAll(leftovers(), '2026-12-24', 'Moved')"); await tick(p); D = await data(p)
-    ok('Move all is one save', all(D[k]['date'] == '2026-12-24' for k in T) and await p.evaluate("window.__batches") == n0 + 1, [D[k]['date'] for k in T])
+    ok('Move all moves all of them', all(D[k]['date'] == '2026-12-24' for k in T) and await p.evaluate("window.__batches || 0") == n0, [D[k]['date'] for k in T])  # each by itself: in one save, a task deleted elsewhere would stop them all
     await p.click('#toast button'); await tick(p); D = await data(p); ok('and Undo puts them all back', [D[k]['date'] for k in sorted(T)] == ['2026-12-21', '2026-12-22', '2026-12-23'], [D[k]['date'] for k in T])
     await p.context.close()
 
@@ -117,7 +117,7 @@ async def cals(b):
 async def gym(b):
     print('A workout on two devices'); live = {'id': 'w', 'n': 'Push', 's': ms(2026, 12, 24, 11), 'ex': [], 're': None, 'rt': 0, 'u': 5}
     p = await open_app(b, PHONE, {P: planner(), U + '/gym': {'plans': {}, 'live': live}}, NOW); await tick(p, 5000); await put(p, U + '/gym', {'plans': {}, 'live': {**live, 'n': 'Push day', 'u': 9}}); ok('the newer copy wins', await p.evaluate("S.glive.n") == 'Push day')
-    await p.evaluate("() => { S.glive.n = 'Mine'; saveLive(); }"); await tick(p); await put(p, U + '/gym', {'plans': {}, 'live': {**live, 'n': 'Old', 'u': 8}}); ok('an older one doesn’t', await p.evaluate("S.glive.n") == 'Mine'); await p.context.close()
+    await p.evaluate("() => { S.glive.n = 'Mine'; saveLive(true); }"); await put(p, U + '/gym', {'plans': {}, 'live': {**live, 'n': 'Push day', 'rt': 90, 'u': 12}}); ok('a name typed a moment ago stays when the other device saves something else', await p.evaluate("S.glive.n + S.glive.rt") == 'Mine90'); await tick(p, 1000); ok('and is saved', (await data(p))[U + '/gym']['live']['n'] == 'Mine'); await p.context.close()
 
 async def small_(b):
     print('Small things noticed on the way')

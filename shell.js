@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, runTransaction, writeBatch, waitForPendingWrites, FieldPath, deleteField, query, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-const APP_VERSION = '202612251132';
+const APP_VERSION = '202612251331';
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 let fs;
@@ -42,11 +42,38 @@ function dref(r) {
     collection: c => cref(collection(r, c)),
   };
 }
+/* Tasks pile up, and the database counts every one it hands over: after half an hour closed, a plain listener is handed all of them again.
+   So the whole list is asked for once a week. In between, the list comes from this device's own copy, which two small listeners keep right:
+   what's still to do, and what has changed since that week's list (with a week to spare, for changes made offline). Nothing is missing from
+   the list, so history, search and energy are the same. The one thing that waits for the weekly list: a finished task deleted on your other
+   device stays in the history here until then. */
+const WEEK = 7 * 864e5;
+const wrapAll = (s, fromCache) => ({ docs: s.docs.map(wrapDoc), size: s.size, empty: s.empty, metadata: { fromCache, hasPendingWrites: s.metadata.hasPendingWrites }, docChanges: () => [] });
+function light(c) {
+  const key = 'vasek.full.' + c.path, get = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (_) { return {}; } }, put = x => { try { localStorage.setItem(key, JSON.stringify(x)); } catch (_) {} };
+  return { path: c.path, onSnapshot: (next, bad) => {
+    let off = [], over = false, last = null; const stop = () => { over = true; off.forEach(f => f()); off = []; }, fail = e => { if (over) return; stop(); if (bad) bad(err(e)); }, had = get();
+    const all = () => { // the whole list, as before
+      off.push(onSnapshot(c, { includeMetadataChanges: true }, s => { if (over) return; if (!s.metadata.fromCache) put({ at: had.now || (had.now = Date.now()), n: s.size }); next(wrapAll(s, s.metadata.fromCache)); }, fail));
+    };
+    const age = Date.now() - had.at; if (!(age >= 0 && age < WEEK)) { all(); return stop; }
+    const live = [false, false], say = () => { if (over || !last) return; const on = live[0] && live[1]; if (on) put({ at: had.at, n: last.size }); next(wrapAll(last, !on)); };
+    off.push(onSnapshot(c, { includeMetadataChanges: true, source: 'cache' }, s => {
+      if (over) return; const first = !last; last = s;
+      if (first && s.size < had.n) { off.forEach(f => f()); off = []; put({}); return all(); } // this device has lost some of its copy
+      say(); if (first) [where('done', '==', false), where('updatedAt', '>=', had.at - WEEK)].forEach((w, i) => off.push(onSnapshot(query(c, w), { includeMetadataChanges: true }, q => {
+        if (!over && live[i] !== !q.metadata.fromCache) { live[i] = !live[i]; setTimeout(say, 0); }
+      }, fail)));
+    }, fail));
+    return stop;
+  } };
+}
 function cref(c) {
   return {
     path: c.path,
     doc: id => dref(id ? doc(c, id) : doc(c)),
     since: (k, v) => cref(query(c, where(k, '>=', v))), // only the newer ones, to listen to
+    light: () => light(c),
     onSnapshot: (next, bad) => onSnapshot(c, { includeMetadataChanges: true }, s => next({ docs: s.docs.map(wrapDoc), size: s.size, empty: s.empty, metadata: s.metadata, docChanges: () => [] }), e => bad && bad(err(e))),
   };
 }

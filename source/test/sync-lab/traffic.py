@@ -1,23 +1,23 @@
 """How much the database is asked for: 180 made-up days, the real Firebase code and the emulator. Counts every write, and every time a
 listener is called with how many documents it got, for a first opening, an ordinary opening, a minute of nothing, and one tap.
 Same setting up as two_devices.py, in this folder.   python3 test/sync-lab/traffic.py [--slow]   --slow: processor slowed 4 times"""
-import asyncio, os, pathlib, sys
+import asyncio, os, pathlib, sys, time
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1] / 'seed-180d')]
 import two_devices as lab
 from two_devices import *
 from generate import build, U
 lab.STORE += """import { onSnapshot as on0, setDoc as set0, updateDoc as up0, writeBatch as wb0 } from './real-firestore.js';
 const C = window.__T = { n: {}, writes: [] }, name = r => (r.path || (r._query && r._query.path && r._query.path.toString()) || '?').split('/').slice(3).join('/') || '?';
-export const onSnapshot = (r, o, next, bad) => on0(r, o, s => { const k = name(r), c = C.n[k] = C.n[k] || { calls: 0, docs: 0, cache: 0, ms: 0 }, t = performance.now(); next(s); c.ms += performance.now() - t; c.calls++; c.docs += s.docs ? s.docs.length : 1; if (s.metadata.fromCache) c.cache++; }, bad);
+export const onSnapshot = (r, o, next, bad) => on0(r, o, s => { const k = name(r) + (o.source === 'cache' ? ' (this device’s copy)' : r.path ? '' : ' (only some)'), c = C.n[k] = C.n[k] || { calls: 0, docs: 0, cache: 0, ms: 0 }, t = performance.now(); next(s); c.ms += performance.now() - t; c.calls++; c.docs += s.docs ? s.docs.length : 1; if (s.metadata.fromCache) c.cache++; }, bad);
 export const setDoc = (r, ...a) => { C.writes.push('set ' + name(r)); return set0(r, ...a); };
 export const updateDoc = (r, ...a) => { C.writes.push('update ' + name(r)); return up0(r, ...a); };
 export const writeBatch = f => { const b = wb0(f), c = b.commit.bind(b); b.commit = () => { C.writes.push('batch'); return c(); }; return b; };"""
 async def take(d):
     t = await d.page.evaluate("(() => { const x = JSON.parse(JSON.stringify(window.__T)); window.__T.n = {}; window.__T.writes.length = 0; for (const k in window.__T.n) delete window.__T.n[k]; return x; })()"); n = t['n']
-    big = sorted(n.items(), key=lambda x: -x[1]['docs'])[:4]; return f"{sum(c['calls'] for c in n.values())} listener calls, {sum(c['docs'] for c in n.values())} documents handed over, {sum(c['ms'] for c in n.values()):.0f} ms in the app; writes: {t['writes'] or 'none'}\n        " + ', '.join(f"{k}: {c['calls']} × {c['docs'] // c['calls']} ({c['ms']:.0f} ms)" for k, c in big)
+    big = sorted(n.items(), key=lambda x: -x[1]['docs'])[:5]; return f"{sum(c['calls'] for c in n.values())} listener calls, {sum(c['docs'] for c in n.values())} documents handed over, {sum(c['ms'] for c in n.values()):.0f} ms in the app; writes: {t['writes'] or 'none'}\n        " + ', '.join(f"{k}: {c['calls']} × {c['docs'] // c['calls']} ({c['ms']:.0f} ms)" for k, c in big)
 async def run():
     D, now = build('spring'); uid = f'traffic{os.getpid()}'; at = int(now.timestamp() * 1000)
-    clock = "(() => { const D = Date, off = %d - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; })();" % at
+    clock = "(() => { const D = Date, off = %d; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; })();" % (at - int(time.time() * 1000))  # it goes on from one opening to the next
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=['--disable-features=LocalNetworkAccessChecks']); L = []
         for size, m in (((1366, 768), False), ((390, 844), True)):

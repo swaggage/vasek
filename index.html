@@ -226,6 +226,11 @@ select.sel{height:44px;border-radius:var(--f3);border:0;background:var(--bg);pad
 @media (hover:hover) and (pointer:fine){.x:hover{color:var(--ink);background:var(--s2)}}
 .sh-f{display:flex;gap:var(--f2);align-items:center;margin-top:var(--f4);position:sticky;bottom:calc(-1 * var(--f4));background:var(--s1);padding:var(--f3) 0 var(--f1)}
 .sh-f .sp{flex:1}
+/* keys: what you move to is never left behind the buttons that stay in place */
+.sheet:focus{outline:none}
+.sheet:has(.sh-f){scroll-padding-bottom:92px}
+.lv:has(.glh){scroll-padding-top:124px}
+.lv:has(.sp-f){scroll-padding-bottom:84px}
 .btn{min-height:48px;padding:0 var(--f4);border-radius:24px;background:var(--s2);font-weight:800}
 @media (hover:hover) and (pointer:fine){.btn:hover{background:var(--s3)}}
 .btn.pri{background:var(--acc);color:var(--on)}
@@ -736,7 +741,7 @@ body{background:var(--bg)}
 .ysum{margin:0 0 var(--f3);color:var(--mut)}
 .ysum b{font:800 28px/1 var(--disp);color:var(--acc);margin-right:4px}
 .ygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--f3) var(--f4)}
-.ymh{font:700 15px/1.2 var(--disp);color:var(--mut);padding:2px 0 5px;text-align:left}
+.ymh{font:700 15px/1.2 var(--disp);color:var(--mut);padding:2px 0 5px;min-height:24px;text-align:left}
 @media (hover:hover) and (pointer:fine){.ymh:hover{color:var(--acc)}}
 .ymg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .yd{aspect-ratio:1;border-radius:4px;background:var(--s1);display:block;min-width:0;padding:0}
@@ -3321,7 +3326,7 @@ html[data-look=savanna]{
 @keyframes sv-rise{from{transform:translateY(var(--y))}}
 @keyframes sv-in{from{opacity:0}}
 
-:root{--build:"202612251132"}
+:root{--build:"202612251331"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -3382,10 +3387,10 @@ try { const d = document.documentElement.dataset; d.look = localStorage.getItem(
     <button data-act="tab" data-v="life"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="3.5"/></svg>Life</button>
   </nav>
 </div>
-<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div></div>
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="shTitle"></div></div>
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612251132"></script>
+<script type="module" src="shell.js?v=202612251331"></script>
 </body>
 </html>

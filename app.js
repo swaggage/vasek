@@ -578,7 +578,7 @@ async function connect() {
   renderPreview();
   const timer = setTimeout(() => { if (!S.confirmed) setStatus(S.loaded ? 'stale' : 'slow'); }, 10000);
   S.conAt = Date.now(); setTimeout(keepStorage, 6000);
-  listen(store.tasks, snap => {
+  listen(store.tasks.light ? store.tasks.light() : store.tasks, snap => {
     const m = new Map();
     const ev = new Map(); // your own events live beside your tasks, but are kept apart here: they are never ticked or overdue
     for (const d of snap.docs) { const x = d.data(); if (x) (x.kind === 'event' ? ev : m).set(d.id, Object.assign(tidyTask(x), { id: d.id })); }
@@ -665,13 +665,14 @@ function queueAll(keys, fn) { // one save that waits its turn behind everything 
   const before = Promise.all(keys.map(k => queues.get(k))), p = queue('all', async () => { await before; await fn(); });
   for (const k of keys) queues.set(k, p);
 }
-// Many tasks at once (Move all, study time): on this device straight away, and saved online together or not at all
+// Many tasks at once (Move all, study time). New and deleted ones are saved together or not at all. A change goes by itself: in one save, a single
+// task that your other device has deleted would make the database refuse all of them
 function putTasks(list, gone = []) {
-  const ops = [], at = store.tasks && store.tasks.path + '/';
+  const ops = [], fresh = [], at = store.tasks && store.tasks.path + '/';
   for (const id of gone) { S.tasks.delete(id); S.evs.delete(id); ops.push([at + id, 'delete']); }
-  for (const t of list) { const b = body(t), was = S.tasks.get(t.id); S.tasks.set(t.id, Object.assign({}, b, { id: t.id })); ops.push(was ? [at + t.id, 'change', changesIn(was, b)] : [at + t.id, 'set', b]); }
+  for (const t of list) { const b = body(t), was = S.tasks.get(t.id); S.tasks.set(t.id, Object.assign({}, b, { id: t.id })); if (!was) { ops.push([at + t.id, 'set', b]); fresh.push(t.id); } else if (store.tasks) queue(t.id, () => saveDiff(store.tasks.doc(t.id), was, b)); }
   scheduleRender(); if (!store.tasks || !ops.length) return;
-  queueAll([...gone, ...list.map(t => t.id)], async () => { for (let i = 0; i < ops.length; i += 400) await store.db.batch(ops.slice(i, i + 400)); }); // the database takes at most 500 in one go
+  queueAll([...gone, ...fresh], async () => { for (let i = 0; i < ops.length; i += 400) await store.db.batch(ops.slice(i, i + 400)); }); // the database takes at most 500 in one go
 }
 function removeTask(id) {
   S.tasks.delete(id); S.evs.delete(id);
@@ -1626,12 +1627,12 @@ function draw() {
   renderHeader();
   const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'life' ? (S.life || '') : S.view === 'home' ? '' : S.view === 'year' ? S.year + S.ymet : S.month);
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
-  const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
+  const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : '', fat = !fid && keep ? focusAt(main) : null; // keep focus across redraws
   main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
   svGround();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
-  if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
+  if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } } else if (fat) focusTo(main, fat);
   const els = [...main.querySelectorAll('[data-keep]')];
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
   else if (S.view === 'day' && $('#tlwrap')) $('#tlwrap').scrollTop = initialScroll();
@@ -1777,23 +1778,23 @@ function newTask(fields) {
 
 /* ---------- sheets ---------- */
 function openSheet(kind) {
-  sheetHi(); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
+  sheetHi(); shEnter(kind); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
   if (kind === 'form' && F && !F.title) setTimeout(() => { const el = $('#f-title'); if (el) el.focus(); }, 60);
-  if (kind === 'form') SHF0 = JSON.stringify(F);
 }
 function closeSheet() {
   const was = S.sheet;
   S.sheet = null; F = null; R = null; S.rvPick = null; lifeClose(was);
-  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = '';
+  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = ''; shLeave();
   fUpdate();
   if (was !== 'review') setTimeout(maybeReview, 300);
   setTimeout(maybeHabits, 350);
 }
 function renderSheet() {
-  const sh = $('#sheet'), top = sh.scrollTop;
+  const sh = $('#sheet'), top = sh.scrollTop, at = focusAt(sh);
   try { homeFresh(); sh.innerHTML = sheetHTML(); }
   catch (e) { oopsLog(e, 'sheet ' + S.sheet); sh.innerHTML = brokenHTML(true); }
-  sh.scrollTop = top;
+  const h = sh.querySelector('.sh-h h2'); if (h && !$('#shTitle')) h.id = 'shTitle'; // the sheet's name, for a screen reader
+  sh.scrollTop = top; if (at && !focusTo(sh, at)) sh.focus({ preventScroll: true });
 }
 function sheetHTML() {
   return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
@@ -1898,24 +1899,28 @@ function addSub() {
 function saveForm() {
   const f = F, title = f.title.trim();
   if (!title) { const el = $('#f-title'); el.focus(); el.placeholder = 'Give the task a name first'; return; }
-  const old = f.id && taskById(f.id), ev = f.kind === 'event';
+  const old = f.id && taskById(f.id);
   const t = old ? clone(old) : newTask({});
   if (f.id) t.id = f.id;
-  let rep = null;
-  rep = formRepeat(f);
-  Object.assign(t, {
-    title, notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks, kind: ev ? 'event' : null, nq: f.nq || null,
-    date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
-    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || (ev && f.timed ? 60 : null), repeat: rep,
-    color: f.color || null, icon: f.icon || null,
-    deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
-  });
-  putTask(t); if (f.draft) draftSaved(f.draft); // it came from the draft inbox
+  const now = formBody(f), was = old && shWas();
+  if (was) { const b = formBody(was); for (const g of FGROUPS) if (g.every(k => sameAs(b[k], now[k]))) for (const k of g) delete now[k]; } // only what you changed here: your other device may have changed the rest while this was open
+  putTask(Object.assign(t, now)); if (f.draft) draftSaved(f.draft); // it came from the draft inbox
   const wasQA = f.fromQA;
   closeSheet();
   if (wasQA) clearQA();
   if (nqAsk(t)) return; // its reminder falls in your sleep hours: ask what to do
   if (old) toast('Saved'); else addedToast(t);
+}
+const FGROUPS = [['title'], ['notes'], ['priority'], ['subtasks'], ['kind'], ['nq'], ['date', 'week'], ['start', 'evening'], ['duration'], ['repeat'], ['color'], ['icon'], ['deadline']]; // what belongs together
+function formBody(f) { // the form as a task
+  const ev = f.kind === 'event';
+  return {
+    title: f.title.trim(), notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks, kind: ev ? 'event' : null, nq: f.nq || null,
+    date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
+    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || (ev && f.timed ? 60 : null), repeat: formRepeat(f),
+    color: f.color || null, icon: f.icon || null,
+    deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
+  };
 }
 
 function formRepeat(f) {
@@ -1975,7 +1980,7 @@ function textHTML() {
   const o = S.textOut || {};
   return `<div class="sh-h"><h2 id="shTitle">${esc(o.label || 'Copy')}</h2>${xBtn}</div>` +
     `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Dingus on your laptop to download ${esc(o.filename || 'it')}.</p>` +
-    `<textarea class="tin mono" id="t-out" rows="10" readonly>${esc(o.data || '')}</textarea>` +
+    `<textarea class="tin mono" id="t-out" aria-label="${T2('Text to copy', 'Текст для копирования')}" rows="10" readonly>${esc(o.data || '')}</textarea>` +
     '<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Close</button><button class="btn pri" data-act="t-copy">Copy</button></div>';
 }
 
@@ -2146,7 +2151,7 @@ function settingsHTML() {
     remSetHTML() + plusSetHTML() + labSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
-    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
+    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here" aria-label="' + T2('Backup text', 'Текст копии') + '"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
     '<p class="note-s">Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.' + (vlOn() ? T2(' Money stays encrypted in it, and opens with your recovery code.', ' «Деньги» в нём остаются зашифрованными и открываются твоим кодом восстановления.') : '') + '</p>' + copiesHTML() + '</div>' +
     (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }
@@ -2543,7 +2548,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612251132'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251331'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -2658,10 +2663,12 @@ function lifeConnect(db, uid) {
   listen(LS.shop, s => { if (notHere(s)) return; const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); });
   listen(LS.gym, s => {
     if (notHere(s)) return;
-    const x = s.data() || {}, R = x.live || null, Lc = S.glive;
+    const x = s.data() || {}, R = gOpen(x.live), Lc = S.glive, off = x.gone;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
-    if (R && Lc && Lc.id === R.id) { if ((R.u || 0) > (Lc.u || 0)) S.glive = clone(R); } // the same workout on two devices: whichever changed last
-    else if (Date.now() - S.gliveAt > 4000) S.glive = R ? clone(R) : null; // started or finished on the other device (our own recent edits win)
+    if (R && Lc && Lc.id === R.id) { // the same workout on two devices: every set by itself, and what's typed here but not saved yet stays
+      const mine = GSENT && GSENT.id === R.id ? gDiff(GSENT, Lc) : null, N = mine ? gOpen(Object.assign({}, R, mine)) : R; GSENT = clone(R); if (canon(N) !== canon(Lc)) S.glive = N;
+    } else if (!R && Lc && off && off.id === Lc.id && (Lc.u || 0) > (off.u || 0)) { GSENT = null; saveLive(); } // thrown away on the other device, which didn't know you were still doing it here
+    else if (Date.now() - S.gliveAt > 4000) { S.glive = R; GSENT = R && clone(R); } // started or finished on the other device (our own recent edits win)
     redraw();
   });
   listen(LS.gmonths, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); });
@@ -2972,15 +2979,16 @@ function spendHTML() {
 }
 function spendSave() {
   if (vlStop()) return;
-  const L = S.lsh, p = pence(L.amt);
+  const L = S.lsh, p = pence(L.amt), now = L.id && allTx().find(t => t.id === L.id); if (now) L.m = now.m; // your other device may have moved it to another month
   if (!p || p < 0) { toast('Type an amount, like 4.50'); const el = $('#m-amt'); if (el) el.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(L.d || '')) L.d = todayStr();
   const c = L.k === 'in' ? 'in' : (L.c || guessCat(L.note)), id = L.id || newId();
   const old = L.id && S.mtx[L.m] && S.mtx[L.m][L.id];
   const t = { k: L.k, p, c, n: cap(L.note.trim()).slice(0, 80), d: L.d, at: old ? old.at : Date.now() };
   if (L.s) t.s = L.s;
+  const w0 = old && shWas(); if (w0) for (const [k, f] of [['k', 'k'], ['p', 'amt'], ['c', 'c'], ['n', 'note'], ['d', 'd']]) if (sameAs(w0[f], L[f]) && (k !== 'c' || w0.k === L.k)) t[k] = old[k]; // only what you changed here
   if (old) for (const k of ['rv', 'im', 'rm', 'sp']) if (old[k]) t[k] = old[k]; // still the same line of the statement
-  if (old && L.m !== ymOf(L.d)) txMove([[L.m, L.id, null], [ymOf(L.d), id, t]]); else putTx(id, t);
+  if (old && L.m !== ymOf(t.d)) txMove([[L.m, L.id, null], [ymOf(t.d), id, t]]); else putTx(id, t);
   const w = noteWords(L.note)[0];
   if (L.k === 'out' && L.c && w && L.c !== guessCat(L.note)) saveMoney({ learn: { [w]: L.c } }); // remember "pret" = Eating out
   closeSheet();
@@ -3034,7 +3042,9 @@ function subSave() {
   if (!p || p < 0) { toast(T2('Type about how much that is in pounds', 'Укажи, сколько это примерно в фунтах')); return; }
   if (!L.next || L.next < td) { toast(L.trial ? 'Pick the day the trial ends' : 'Pick the next payment date (today or later)'); return; }
   const id = L.id || newId(), old = L.id && M().subs[L.id];
-  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() } } });
+  const now = { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() };
+  const was = old && shWas(); if (was) for (const [f, k] of [[['n'], ['n']], [['amt', 'cur', 'gbp'], ['p', 'cur', 'cp']], [['cyc'], ['cyc']], [['next'], ['day', 'next']], [['trial'], ['trial']], [['warn'], ['warn']], [[], ['c', 'at']]]) if (f.every(x => sameAs(was[x], L[x]))) for (const x of k) delete now[x]; // only what you changed here
+  if (Object.keys(now).length) saveMoney({ subs: { [id]: now } });
   const t0 = L.task && S.tasks.get(L.task); if (t0) removeTask(t0.id); if (L.from) { clearQA(); S.addCtx = null; qaSync(); }
   closeSheet(); moneyCatchUp();
   if (L.id) toast('Saved');
@@ -3196,9 +3206,31 @@ function gymWeek() { const mon = atMin(V.mondayOf(todayStr()), 0), L = workouts(
 const gymWeekText = () => { const g = gymWeek(); return g.n ? plural(g.n, 'workout') + ' this week · ' + hm(g.mins) : 'No workouts yet this week'; };
 const planList = () => kept(S.gym && S.gym.plans).map(([id, p]) => Object.assign({}, p, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
 function saveGym(part) { S.gym = deep(S.gym || { plans: {}, custom: {} }, part); mergeTo(LS.gym, 'gym', part); scheduleRender(); }
-function saveLive(soon) {
+/* A workout in progress is saved set by set, so two devices can tick at once: gym.live holds the workout as it started, and `st` holds
+   { exercise's key: { set: { w, r, ok, pr } } } for every set changed since. The list itself is only sent when exercises or sets are added,
+   taken out or moved. gym.gone { id, u } says which workout was thrown away, and how new the copy was that you threw away. */
+let GSENT = null; // the workout as the account has it
+function gOpen(R) { // from the account
+  if (!R || !R.id || !Array.isArray(R.ex)) return null; // the last sets of a workout that has ended elsewhere
+  const L = clone(R), T = L.st || {}; delete L.st;
+  L.ex = L.ex.map((e, i) => { const k = e.k || e.x + '-' + i, t = T[k] || {}; return Object.assign({}, e, { k, sets: (e.sets || []).map((z, j) => t[j] ? Object.assign({}, z, t[j]) : z) }); });
+  return L;
+}
+function gDiff(a, b) { // what to send, or null when nothing changed
+  const out = {}, form = L => L.ex.map(e => [e.k, e.x, e.rest, e.sets.length]), st = {};
+  for (const k of ['n', 'plan', 's', 're', 'rt', 'u']) if (!sameAs(a[k] ?? null, b[k] ?? null)) out[k] = b[k] ?? null;
+  if (!sameAs(form(a), form(b))) out.ex = clone(b.ex);
+  for (const e of b.ex) { const o = a.ex.find(x => x.k === e.k); if (o) for (let j = 0; j < Math.max(o.sets.length, e.sets.length); j++) if (!sameAs(o.sets[j], e.sets[j])) (st[e.k] = st[e.k] || {})[j] = e.sets[j] ? clone(e.sets[j]) : null; }
+  if (Object.keys(st).length) out.st = st;
+  return Object.keys(out).length ? Object.assign(out, { id: b.id }) : null;
+}
+function saveLive(soon, gone) {
+  if (S.glive) for (const e of S.glive.ex) if (!e.k) e.k = newId();
   S.gliveAt = Date.now(); clearTimeout(S.glT); if (S.glive) S.glive.u = Math.max(Date.now(), (S.glive.u || 0) + 1); // u: when it last changed
-  const go = () => mergeTo(LS.gym, 'glive', { live: S.glive ? clone(S.glive) : null });
+  const go = () => {
+    const now = S.glive && clone(S.glive), was = GSENT; GSENT = now; if (!now) return mergeTo(LS.gym, 'glive', { live: null, gone: gone || null });
+    const part = was && was.id === now.id ? gDiff(was, now) : now; if (part) mergeTo(LS.gym, 'glive', { live: part });
+  };
   if (soon) S.glT = setTimeout(go, 700); else go();
   restSync();
 }
@@ -3359,7 +3391,7 @@ function pickList() {
 function pickHTML() {
   const P = S.lpick;
   return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>${P.to === 'swap' ? T2('Swap for', 'Заменить на') : 'Add exercise'}</h2>${xBtn}</div>` +
-    `<input id="ex-q" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
+    `<input id="ex-q" aria-label="${T2('Search exercises', 'Поиск упражнений')}" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
     `<div class="seg sm gsel">${['All'].concat(GROUPS).map(g => `<button data-act="ex-g" data-v="${g}" aria-pressed="${(P.g || 'All') === g}">${g}</button>`).join('')}</div>` +
     `<div class="exlist" id="ex-list">${pickList()}</div>`;
 }
@@ -3661,7 +3693,7 @@ function lifeAct(act, b) {
     case 'pl-rm': S.lplan.ex.splice(num(b.dataset.i), 1); renderSheet(); break;
     case 'pl-up': { const i = num(b.dataset.i), E = S.lplan.ex; [E[i - 1], E[i]] = [E[i], E[i - 1]]; renderSheet(); break; }
     case 'pl-add': openPick('plan'); break;
-    case 'pl-save': { const P = S.lplan; if (!P.n.trim()) { toast('Give the workout a name'); const el = $('#pl-n'); if (el) el.focus(); break; } const id = P.id || newId(), old = P.id && S.gym.plans[P.id]; saveGym({ plans: { [id]: { n: P.n.trim(), ex: P.ex, at: old ? old.at || Date.now() : Date.now() } } }); closeSheet(); toast(P.id ? 'Saved' : P.n.trim() + ' saved'); break; }
+    case 'pl-save': { const P = S.lplan; if (!P.n.trim()) { toast('Give the workout a name'); const el = $('#pl-n'); if (el) el.focus(); break; } const id = P.id || newId(), old = P.id && S.gym.plans[P.id]; const was = old && shWas(), part = { n: P.n.trim(), ex: P.ex, at: old ? old.at || Date.now() : Date.now() }; if (was) { if (was.n === P.n) delete part.n; if (sameAs(was.ex, P.ex)) delete part.ex; } saveGym({ plans: { [id]: part } }); closeSheet(); toast(P.id ? 'Saved' : P.n.trim() + ' saved'); break; }
     case 'pl-del': { const id = S.lplan.id, p0 = S.gym.plans[id]; closeSheet(); if (p0) { saveGym({ plans: { [id]: null } }); toast(p0.n + ' deleted', () => saveGym({ plans: { [id]: p0 } })); } break; }
     case 'ex-g': S.lpick.g = v === 'All' ? null : v; renderSheet(); break;
     case 'ex-pick': pickDone(b.dataset.x); break;
@@ -3678,7 +3710,7 @@ function lifeAct(act, b) {
     case 'g-rest': { const G = S.glive; if (!G) break; if (v === 'skip') G.re = null; else if (G.re) { G.re = Math.max(Date.now() + 1000, G.re + num(v) * 1000); G.rt = Math.max(G.rt, Math.round((G.re - Date.now()) / 1000)); } saveLive(); render(); break; }
     case 'g-finish': S.lsh = { saveAs: !S.glive.plan && S.glive.ex.length > 0, name: S.glive.n && S.glive.n !== 'Workout' ? S.glive.n : '' }; openSheet('gdone'); break;
     case 'gd-save': gSave(); break;
-    case 'g-discard': { const g0 = S.glive; S.glive = null; saveLive(); render(); toast('Workout discarded', () => { S.glive = g0; saveLive(); lifeGo('gym'); }); break; }
+    case 'g-discard': { const g0 = S.glive; S.glive = null; saveLive(false, { id: g0.id, u: g0.u || 0 }); render(); toast('Workout discarded', () => { S.glive = g0; saveLive(); lifeGo('gym'); }); break; }
     case 'g-view': S.lsh = { wid: b.dataset.wid, m: b.dataset.m }; openSheet('wview'); break;
     case 'wv-del': { const { wid, m } = L, w0 = S.gwk[m] && S.gwk[m][wid]; closeSheet(); if (w0) { S.gwk[m] = Object.assign({}, S.gwk[m], { [wid]: null }); mergeTo(LS.gmonths.doc(m), 'gm' + m, { w: { [wid]: null } }); scheduleRender(); toast('Workout deleted', () => { S.gwk[m] = Object.assign({}, S.gwk[m], { [wid]: w0 }); mergeTo(LS.gmonths.doc(m), 'gm' + m, { w: { [wid]: w0 } }); scheduleRender(); }); } break; }
     // sleep
@@ -4725,7 +4757,8 @@ function cdSuggest() {
   for (const t of S.tasks.values()) if (t.deadline && t.deadline >= td && !t.done && !have.has(t.title + t.deadline)) out.push({ n: t.title, d: t.deadline, t: '' });
   const seen = new Set(); return out.filter(x => { const k = x.n + x.d; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
 }
-function openCd(id) { const c = id && S.me.cd && S.me.cd[id]; S.pcd = c ? { id, n: c.n, d: c.d, t: c.t || '', h: c.h ? String(Math.round(c.h / 6) / 10) : '', len: c.len, max: c.max, from: c.from } : { n: '', d: '', t: '', h: '' }; openSheet('cd'); if (!c) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
+const cdOf = id => { const c = id && S.me.cd && S.me.cd[id]; return c ? { id, n: c.n, d: c.d, t: c.t || '', h: c.h ? String(Math.round(c.h / 6) / 10) : '', len: c.len, max: c.max, from: c.from } : null; };
+function openCd(id) { S.pcd = cdOf(id) || { n: '', d: '', t: '', h: '' }; openSheet('cd'); if (!S.pcd.id) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
 function cdHTML() {
   const C = S.pcd, sg = C.id ? [] : cdSuggest();
   return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
@@ -4820,6 +4853,7 @@ function plusAct(act, b) {
     case 'cd-edit': openCd(v); break;
     case 'cd-sg': { const x = cdSuggest()[+v]; if (x) { Object.assign(S.pcd, x); renderSheet(); } break; }
     case 'cd-save': { const C = S.pcd; if (!C.n.trim()) { toast('Give it a name'); break; } if (!/^\d{4}-\d\d-\d\d$/.test(C.d)) { toast('Pick a date'); break; }
+      const was = C.id && shWas(), cur = was && cdOf(C.id); if (cur) for (const k in cur) if (sameAs(was[k], C[k])) C[k] = cur[k]; // only what you changed here
       closeSheet(); rwSave(C.id || newId(), { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' }); break; }
     case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id], r = rwSpread(id, { n: old.n, d: old.d, h: 0 }, true); saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => { saveMe({ cd: { [id]: old } }); r.undo(); }); break; }
     case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;
@@ -4920,7 +4954,7 @@ function goalHTML() {
   const G = S.pgl, g = G.id && M().goals[G.id];
   return `<div class="sh-h"><h2 id="shTitle">${G.id ? esc(g.n) : 'Add a savings goal'}</h2>${xBtn}</div>` +
     (G.id ? `<p class="sub">${gbp(g.saved || 0)} saved of ${gbp(g.target)}.</p><div class="fld"><span class="lb">Put money aside</span><div class="chips">${[500, 1000, 2500, 5000].map(p => `<button class="chip" data-act="gl-add" data-v="${p}">+${gbp(p, true)}</button>`).join('')}</div>` +
-      `<div class="amt-in sm"><span>£</span><input id="gl-add" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
+      `<div class="amt-in sm"><span>£</span><input id="gl-add" aria-label="${T2('Other amount, in pounds', 'Другая сумма, в фунтах')}" class="tin tsm" inputmode="decimal" placeholder="Other amount" value="${esc(G.add)}"><button class="btn" data-act="gl-addx">Add</button><button class="btn" data-act="gl-take">Take out</button></div></div>` : '') +
     `<div class="fld"><label for="gl-n">Name</label><input id="gl-n" class="tin tsm" maxlength="40" placeholder="e.g. Summer trip" value="${esc(G.n)}"></div>` +
     `<div class="fld"><label for="gl-t">Target</label><div class="amt-in"><span>£</span><input id="gl-t" class="tin" inputmode="decimal" placeholder="0.00" value="${esc(G.t)}"></div></div>` +
     `<div class="fld"><label for="gl-by">By <span class="muted">Optional</span></label>${dateBox('gl-by', G.by, { min: V.addDays(todayStr(), 1), label: T2('By', 'К какому дню') })}<p class="hint2">Dingus works out how much a week that is. Savings goals don’t change your balance: they’re a record of what you’ve put aside.</p></div>` +
@@ -7770,12 +7804,42 @@ function shLet(cancel, at) {
   s.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE.drawer }); c.animate([{ background: bg }, {}], { duration: 200 });
 }
 function shClose() { // every way out that isn't Save: the cross, Back, Escape and pulling down
-  if (S.sheet !== 'form' || !F) return closeSheet();
-  const keep = F, was = JSON.stringify(F), step = ($('#f-sub') || {}).value || ''; closeSheet();
-  if (SHF0 !== was || step.trim()) shBack(() => { F = keep; openSheet('form'); SHF0 = null; const n = $('#f-sub'); if (n) n.value = step; });
+  const kind = S.sheet === 'expick' && S.lplan ? 'plan' : S.sheet, f = SHFORM[kind], keep = f && f[0](), as = SHF; if (!keep) return closeSheet();
+  const now = JSON.stringify(keep), step = (kind === 'form' && $('#f-sub') || {}).value || ''; closeSheet();
+  if (as && as.of === keep && (as.was !== now || step.trim())) shBack(() => { f[1](keep); SHF = as; openSheet(kind); const n = $('#f-sub'); if (n) n.value = step; });
 }
 function shBack(fn) { toast(T2('Closed without saving', 'Закрыто без сохранения'), fn, T2('Go back', 'Вернуться')); }
-let SHF0 = null; // the task form as it was when it opened, to know if anything was changed
+// The forms, and where each keeps what you've typed. SHF is the open one: what it's about, and how it was when it opened
+const SHOF = k => [() => S[k], x => { S[k] = x; }], SHFORM = { form: [() => F, x => { F = x; }], spend: SHOF('lsh'), msetup: SHOF('lsh'), sub: SHOF('lsh'), item: SHOF('lsh'), plan: SHOF('lplan'), goal: SHOF('pgl'), cd: SHOF('pcd'), alarm: SHOF('aed') };
+let SHF = null;
+function shKeep(kind) { const x = SHFORM[kind] && SHFORM[kind][0](); if (x) SHF = { of: x, was: JSON.stringify(x) }; }
+const shWas = () => { const f = SHFORM[S.sheet], x = f && f[0](); return x && SHF && SHF.of === x ? JSON.parse(SHF.was) : null; };
+/* ---------- the keyboard ----------
+   While a sheet is open Tab stays in it (and in the message or reminder above it), and closing it goes back to the button that
+   opened it. A redraw makes every button anew, so the one you were on is found again by its name. */
+let SHFROM = null;
+const whichOne = (e, box) => { const L = [e.tagName]; for (let a = e; a && a !== box && L.length < 5; a = a.parentElement) L.push(a.dataset); return JSON.stringify(L); }; // a row's tick only says which task it's for on the row itself
+function focusAt(box) {
+  const e = document.activeElement; if (!e || e === box || !box.contains(e) || e.classList.contains('dtx')) return null; // dates and times look after themselves (datebox.js)
+  const a = e.dataset.act || '', same = a ? [...box.querySelectorAll(`[data-act="${a}"]`)] : [];
+  return { id: e.id, a, d: whichOne(e, box), i: same.indexOf(e), s: e.selectionStart ?? null, z: e.selectionEnd ?? null, typed: /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button)$/.test(e.type) };
+}
+function focusTo(box, K) {
+  const same = K.a ? [...box.querySelectorAll(`[data-act="${K.a}"]`)] : [], n = (K.id && box.querySelector('#' + CSS.escape(K.id))) || same.find(e => whichOne(e, box) === K.d) || same[K.i];
+  if (!n || n.disabled) return false; n.focus({ preventScroll: true }); if (K.s != null) try { n.setSelectionRange(K.s, K.z); } catch (_) {} // not every kind of box has a place in it
+  return document.activeElement === n;
+}
+function shEnter(kind) {
+  const x = SHFORM[kind] && SHFORM[kind][0](); if (x && !(SHF && SHF.of === x)) shKeep(kind); // coming back to the same one (from the exercise list, or "Go back") isn't a new start
+  if ($('#scrim').hidden) SHFROM = focusAt(document.body); $('#scrim').hidden = false; $('#sheet').focus({ preventScroll: true });
+}
+function shLeave() { const K = SHFROM; SHFROM = null; if (K && !K.typed) focusTo($('#app'), K); else if (document.activeElement) document.activeElement.blur(); } // never back into a box: that would bring up the phone's keyboard
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !S.sheet) return;
+  const L = ['#sheet', '#toast', '#remind'].flatMap(q => $(q).hidden ? [] : [...$(q).querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex="0"]')]).filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  const at = L.indexOf(document.activeElement), last = L.length - 1; if (last < 0) return e.preventDefault();
+  if (at < 0 || (e.shiftKey ? at === 0 : at === last)) { e.preventDefault(); L[e.shiftKey ? (at < 0 || at === 0 ? last : at - 1) : 0].focus(); }
+});
 document.addEventListener('touchstart', shDown, { passive: true });
 document.addEventListener('touchmove', shMove, { passive: false });
 document.addEventListener('touchend', e => shLet(false, e.timeStamp)); document.addEventListener('touchcancel', () => shLet(true));
@@ -8805,10 +8869,10 @@ function faddHTML() {
   if (A.quick) return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle">Quick add</h2>${xBtn}</div>${seg}` +
     `<div class="fld"><label for="fq-n">What was it? <span class="muted">Optional</span></label><input id="fq-n" class="tin tsm" maxlength="60" placeholder="e.g. Mum’s curry" value="${esc(A.qn)}"></div>` +
     `<div class="fld"><label for="fq-k">Calories</label><div class="amt-in"><input id="fq-k" class="tin" inputmode="numeric" placeholder="0" value="${esc(A.qk)}"><span>kcal</span></div></div>` +
-    `<div class="fld"><span class="lb">Protein, carbs and fat <span class="muted">Optional, in grams</span></span><div class="fq-m"><input id="fq-p" class="tin tsm" inputmode="decimal" placeholder="Protein" value="${esc(A.qp)}"><input id="fq-c" class="tin tsm" inputmode="decimal" placeholder="Carbs" value="${esc(A.qc)}"><input id="fq-f" class="tin tsm" inputmode="decimal" placeholder="Fat" value="${esc(A.qf)}"></div></div>` +
+    `<div class="fld"><span class="lb">Protein, carbs and fat <span class="muted">Optional, in grams</span></span><div class="fq-m"><input id="fq-p" aria-label="${T2('Protein, grams', 'Белки, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Protein" value="${esc(A.qp)}"><input id="fq-c" aria-label="${T2('Carbs, grams', 'Углеводы, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Carbs" value="${esc(A.qc)}"><input id="fq-f" aria-label="${T2('Fat, grams', 'Жиры, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Fat" value="${esc(A.qf)}"></div></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fq-save">${addTo(A.m)}</button></div>`;
   return `<div class="sh-h"><h2 id="shTitle">Add food</h2>${xBtn}</div>${seg}` +
-    `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
+    `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" aria-label="${T2('Search foods', 'Поиск продуктов')}" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
     scBar(A) + `<button class="lnk fa-qk" data-act="fa-quickform">Quick add calories</button><div id="fa-res" class="fa-res">${fResultsHTML()}</div>`;
 }
 function fPickHTML(seg) {
@@ -9203,7 +9267,7 @@ async function bkGather() { // { docs, part }: part is true when some of it came
   const docs = {}; let part = false;
   await Promise.all(BK.docs.map(async p => { const s = await bkRef(p).get().catch(e => { if (navigator.onLine === false) { part = true; return { exists: false }; } throw e; }), x = s.exists ? s.data() : null; if (x) docs[p] = x; }));
   await Promise.all(BK.cols.map(async c => { const r = await bkCol(c); part = part || r.part; for (const [id, x] of r.docs) if (x) docs[c + '/' + id] = x; }));
-  if (docs.gym && docs.gym.live) { docs.gym = Object.assign({}, docs.gym); delete docs.gym.live; } // a workout in progress isn't part of a backup
+  if (docs.gym && docs.gym.live) { docs.gym = Object.assign({}, docs.gym); delete docs.gym.live; delete docs.gym.gone; } // a workout in progress isn't part of a backup
   return { docs, part };
 }
 async function exportAll() {
@@ -9229,7 +9293,7 @@ async function bkRestore(d) {
   for (const p of P) {
     const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
-      if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
+      if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(p.startsWith('planner/tasks/') ? Object.assign({}, x, { updatedAt: Date.now() }) : x); // changed now, so your other device looks at it again (light() in shell.js)
       else {
         const cur = await ref.get(), y = p === 'planner' ? { schema: 1, settings: Object.assign({}, x.settings) } : x;
         if (p === 'planner' && y.settings) delete y.settings.habitsPrompted;
@@ -9947,9 +10011,10 @@ function arcTick() {
 }
 // The sun or moon glides to its new place with a transform, so nothing is laid out again on the way
 function orbMove(f, orb, left, top) {
-  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)], w = f.clientWidth, h = f.clientHeight;
-  orb.style.left = left; orb.style.top = top;
-  if (DLG || reduceMo() || !w || (a[0] === b[0] && a[1] === b[1])) return;
+  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)];
+  if (DLG || reduceMo()) { orb.style.left = left; orb.style.top = top; return; }
+  const w = f.clientWidth, h = f.clientHeight; orb.style.left = left; orb.style.top = top;
+  if (!w || (a[0] === b[0] && a[1] === b[1])) return;
   orb.animate([{ transform: `translate(${(a[0] - b[0]) / 100 * w}px,${(a[1] - b[1]) / 100 * h}px)` }, { transform: 'none' }], { duration: 600, easing: EASE.out });
 }
 function dialRedraw(f, D, plan) {
@@ -9968,7 +10033,8 @@ function dialPlan(k, w, need, by) { // by: minutes to move, in steps of 5
   const n = Math.max(SLMIN, Math.min(SLMAX, need + (k === 'lo' ? -by : by)));
   return { wake: V.fromMin(((w + (k === 'w' ? n - need : 0)) % 1440 + 1440) % 1440), need: n };
 }
-function dialAt(f, e) { const r = f.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; return ((a - 90 + 360) % 360) * 4; }
+// While you drag, the dial is measured once, not on every step: measuring makes the browser lay the page out at once
+function dialAt(f, e) { const r = DLG ? DLG.r || (DLG.r = f.getBoundingClientRect()) : f.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; return ((a - 90 + 360) % 360) * 4; }
 document.addEventListener('pointerdown', e => {
   const f = !e.button && e.target.closest && e.target.closest('.dl-fig.grab'); if (!f || DLG) return;
   const h = e.target.closest('.dl-h'), k = h ? h.dataset.k : e.pointerType === 'mouse' && e.target.closest('.dl-grab') ? 'both' : null; if (!k) return;
@@ -9984,6 +10050,7 @@ document.addEventListener('pointermove', e => {
   if (G.p && G.p.wake === p.wake && G.p.need === p.need) return;
   if (G.p) haptic('light'); G.p = p; dialRedraw(G.f, dialNow(p), p);
 }, true);
+document.addEventListener('scroll', () => { if (DLG) DLG.r = null; }, { capture: true, passive: true });
 function dialEnd(save) {
   const G = DLG; if (!G) return; DLG = null; S.dragging = false; S.noClick = Date.now() + 250; G.f.classList.remove('drag');
   if (save && G.p) dialSave(G.p, G); else if (G.f.isConnected) dialRedraw(G.f, dialNow());
@@ -12026,7 +12093,7 @@ function draftYes(id) {
   const t = newTask(draftTask(x)); putTask(t); draftDrop(id); draftGone(id, true); buzz(10); renderSheet(); draftsDraw();
   toast(T2('Added to ', 'Добавлено: ') + dmy(x.d), () => { removeTask(t.id); draftGone(id, false); draftPut(Object.assign(x, { at: Date.now() })); renderSheet(); draftsDraw(); });
 }
-function draftEdit(id) { const x = S.drafts.get(id); if (!x) return; openForm(draftTask(x)); if (F) { F.draft = id; if (!x.st) F.timed = false; renderSheet(); SHF0 = JSON.stringify(F); } }
+function draftEdit(id) { const x = S.drafts.get(id); if (!x) return; openForm(draftTask(x)); if (F) { F.draft = id; if (!x.st) F.timed = false; renderSheet(); shKeep('form'); } }
 function draftSaved(id) { if (S.drafts.has(id)) { draftDrop(id); draftGone(id, true); draftsDraw(); } } // from saveForm
 function draftNo(id) {
   const x = S.drafts.get(id); if (!x) return; draftDrop(id); draftGone(id, true); renderSheet(); draftsDraw();
@@ -14075,7 +14142,7 @@ function sleepConnect(db, uid) {
     const x = s.data() || {};
     S.sleep = { alarms: x.alarms || {}, nights: x.nights || {}, cur: x.cur || null, pay: x.pay || null };
     if (!S.sleepLoaded) setTimeout(sleepFix12, 1500);
-    S.sleepLoaded = true; XPC = null;
+    S.sleepLoaded = true; S.sleepOld = !!(s.metadata && s.metadata.fromCache); XPC = null;
     alarmSync(); nativeEvents();
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.sheet === 'slchk' || S.sheet === 'gosleep') renderSheet();
@@ -14146,6 +14213,7 @@ function quickAlarm(t) { // one-off alarm at a time, reusing a matching one if i
 }
 const blankAlarm = () => ({ t: SLP().wake, days: [1, 2, 3, 4, 5], on: true, label: '', snd: '', sndName: '', vib: true, ramp: true, snz: 10, snzMax: 3, stop: 'usual', task: 'none', lvl: 'normal', chk: 0, skip: null });
 function openAlarm(a) { S.aed = Object.assign(blankAlarm(), a ? Object.assign({ stop: null }, clone(a)) : {}); openSheet('alarm'); }
+const alarmMine = A => { const was = A.id && S.sleep.alarms[A.id] && shWas(); if (!was) return A; const o = { id: A.id, on: true }; for (const k in A) if (!sameAs(A[k], was[k])) o[k] = A[k]; return o; }; // only what was changed in the form
 function alarmHTML() {
   const A = S.aed, seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`, rep = (A.days || []).length;
   let h = `<div class="sh-h"><h2 id="shTitle">${A.id ? 'Edit alarm' : 'New alarm'}</h2>${xBtn}</div>`;
@@ -14182,7 +14250,7 @@ function logWake(at, x = {}) {
   if (ex && ex.wake && Math.abs(ex.wake - at) < 3 * 3600e3 && x.src !== 'manual') return d;
   const cur = S.sleep.cur, bed = cur && cur.bed && at > cur.bed && at - cur.bed < 18 * 3600e3 ? cur.bed : (ex && ex.bed) || null;
   const aw = (cur && Array.isArray(cur.aw) ? cur.aw : []).filter(p => p && p.s);
-  const night = Object.assign({}, ex || {}, { wake: at, bed, src: x.src || 'manual', snz: x.snz || 0, chk: !!(ex && ex.chk), at: Date.now() });
+  const night = { wake: at, src: x.src || 'manual', snz: x.snz || 0, at: Date.now() }; if (bed && bed !== (ex && ex.bed)) night.bed = bed; // only what's known here: a check-in made on your other device may not have arrived yet
   if (aw.length) { night.awn = aw.length; night.awm = Math.round(aw.reduce((s, p) => s + ((p.e || at) - p.s), 0) / 60000); }
   saveSleep({ nights: { [d]: night }, cur: null });
   S.chkDue = d;
@@ -14190,6 +14258,7 @@ function logWake(at, x = {}) {
 }
 async function nativeEvents() {
   if (!NATIVE || !S.sleepLoaded || S.evBusy) return;
+  const soon = 8000 - (Date.now() - (S.conAt || 0)); if (S.sleepOld && navigator.onLine !== false && soon > 0) { clearTimeout(S.evT); S.evT = setTimeout(nativeEvents, soon); return; } // the newest nights are on their way
   S.evBusy = true;
   try {
     const r = await nat('getEvents'), ev = (r && r.events) || [];
@@ -14566,7 +14635,7 @@ function sleepAct(act, b) {
     case 'al-sound': if (!NATIVE) { toast('Choose a sound in the Dingus app on your phone'); break; }
       nat('pickSound', { uri: A.snd || '' }).then(r => { if (r && r.uri !== undefined && S.aed) { S.aed.snd = r.uri || ''; S.aed.sndName = r.uri ? r.name || 'Phone sound' : ''; renderSheet(); } }).catch(() => {}); break;
     case 'al-sound-reset': A.snd = ''; A.sndName = ''; renderSheet(); break;
-    case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } A.on = true; saveAlarm(A); S.aed = null; closeSheet(); break; }
+    case 'al-save': { if (!/^\d\d:\d\d$/.test(A.t || '')) { toast('Pick a time'); break; } saveAlarm(alarmMine(Object.assign(A, { on: true }))); S.aed = null; closeSheet(); break; }
     case 'al-del': { const id = A.id, old = S.sleep.alarms[id]; saveSleep({ alarms: { [id]: null } }); S.aed = null; closeSheet(); toast('Alarm deleted', () => saveSleep({ alarms: { [id]: old } })); break; }
     case 'al-test': { const a = Object.assign({}, A, { label: A.label || 'Test alarm' }); nat('testRing', { inSeconds: 8, alarm: { id: 'test', label: a.label, snd: a.snd || '', vib: a.vib !== false, ramp: false, snz: a.snz ?? 10, snzMax: a.snzMax ?? 3, chk: 0, ru: RUON ? 1 : 0, ...stopForPhone(Object.assign({}, a, { on: true })) } })
       .then(() => toast('Test alarm in 8 seconds. Lock your phone to see it properly.')).catch(e => toast('Couldn’t start a test: ' + (e && e.message || 'error'))); break; }
@@ -14621,7 +14690,7 @@ function sleepChange(e) {
 }
 function sleepSheet(k) {
   return k === 'alarm' ? alarmHTML() : k === 'slchk' ? checkinHTML() : k === 'gosleep' ? goSleepHTML() : k === 'cantsleep' ? cantSleepHTML() : k === 'sldiary' ? sleepLogHTML()
-    : k === 'brain' ? `<div class="sh-h"><h2 id="shTitle">Tomorrow’s list</h2>${xBtn}</div><p class="sub">Write down whatever’s on your mind, one thing per line. It goes on tomorrow’s list, so you can let go of it for tonight.</p><textarea id="bd-todo" class="tin" rows="6" placeholder="e.g. email tutor about the essay"></textarea><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="bd-save">Add to tomorrow</button></div>` : null;
+    : k === 'brain' ? `<div class="sh-h"><h2 id="shTitle">Tomorrow’s list</h2>${xBtn}</div><p class="sub">Write down whatever’s on your mind, one thing per line. It goes on tomorrow’s list, so you can let go of it for tonight.</p><textarea id="bd-todo" aria-label="${T2('Tomorrow’s list', 'Список на завтра')}" class="tin" rows="6" placeholder="e.g. email tutor about the essay"></textarea><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="bd-save">Add to tomorrow</button></div>` : null;
 }
 
 startApp();

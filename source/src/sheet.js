@@ -58,12 +58,42 @@ function shLet(cancel, at) {
   s.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: 260, easing: EASE.drawer }); c.animate([{ background: bg }, {}], { duration: 200 });
 }
 function shClose() { // every way out that isn't Save: the cross, Back, Escape and pulling down
-  if (S.sheet !== 'form' || !F) return closeSheet();
-  const keep = F, was = JSON.stringify(F), step = ($('#f-sub') || {}).value || ''; closeSheet();
-  if (SHF0 !== was || step.trim()) shBack(() => { F = keep; openSheet('form'); SHF0 = null; const n = $('#f-sub'); if (n) n.value = step; });
+  const kind = S.sheet === 'expick' && S.lplan ? 'plan' : S.sheet, f = SHFORM[kind], keep = f && f[0](), as = SHF; if (!keep) return closeSheet();
+  const now = JSON.stringify(keep), step = (kind === 'form' && $('#f-sub') || {}).value || ''; closeSheet();
+  if (as && as.of === keep && (as.was !== now || step.trim())) shBack(() => { f[1](keep); SHF = as; openSheet(kind); const n = $('#f-sub'); if (n) n.value = step; });
 }
 function shBack(fn) { toast(T2('Closed without saving', 'Закрыто без сохранения'), fn, T2('Go back', 'Вернуться')); }
-let SHF0 = null; // the task form as it was when it opened, to know if anything was changed
+// The forms, and where each keeps what you've typed. SHF is the open one: what it's about, and how it was when it opened
+const SHOF = k => [() => S[k], x => { S[k] = x; }], SHFORM = { form: [() => F, x => { F = x; }], spend: SHOF('lsh'), msetup: SHOF('lsh'), sub: SHOF('lsh'), item: SHOF('lsh'), plan: SHOF('lplan'), goal: SHOF('pgl'), cd: SHOF('pcd'), alarm: SHOF('aed') };
+let SHF = null;
+function shKeep(kind) { const x = SHFORM[kind] && SHFORM[kind][0](); if (x) SHF = { of: x, was: JSON.stringify(x) }; }
+const shWas = () => { const f = SHFORM[S.sheet], x = f && f[0](); return x && SHF && SHF.of === x ? JSON.parse(SHF.was) : null; };
+/* ---------- the keyboard ----------
+   While a sheet is open Tab stays in it (and in the message or reminder above it), and closing it goes back to the button that
+   opened it. A redraw makes every button anew, so the one you were on is found again by its name. */
+let SHFROM = null;
+const whichOne = (e, box) => { const L = [e.tagName]; for (let a = e; a && a !== box && L.length < 5; a = a.parentElement) L.push(a.dataset); return JSON.stringify(L); }; // a row's tick only says which task it's for on the row itself
+function focusAt(box) {
+  const e = document.activeElement; if (!e || e === box || !box.contains(e) || e.classList.contains('dtx')) return null; // dates and times look after themselves (datebox.js)
+  const a = e.dataset.act || '', same = a ? [...box.querySelectorAll(`[data-act="${a}"]`)] : [];
+  return { id: e.id, a, d: whichOne(e, box), i: same.indexOf(e), s: e.selectionStart ?? null, z: e.selectionEnd ?? null, typed: /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button)$/.test(e.type) };
+}
+function focusTo(box, K) {
+  const same = K.a ? [...box.querySelectorAll(`[data-act="${K.a}"]`)] : [], n = (K.id && box.querySelector('#' + CSS.escape(K.id))) || same.find(e => whichOne(e, box) === K.d) || same[K.i];
+  if (!n || n.disabled) return false; n.focus({ preventScroll: true }); if (K.s != null) try { n.setSelectionRange(K.s, K.z); } catch (_) {} // not every kind of box has a place in it
+  return document.activeElement === n;
+}
+function shEnter(kind) {
+  const x = SHFORM[kind] && SHFORM[kind][0](); if (x && !(SHF && SHF.of === x)) shKeep(kind); // coming back to the same one (from the exercise list, or "Go back") isn't a new start
+  if ($('#scrim').hidden) SHFROM = focusAt(document.body); $('#scrim').hidden = false; $('#sheet').focus({ preventScroll: true });
+}
+function shLeave() { const K = SHFROM; SHFROM = null; if (K && !K.typed) focusTo($('#app'), K); else if (document.activeElement) document.activeElement.blur(); } // never back into a box: that would bring up the phone's keyboard
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !S.sheet) return;
+  const L = ['#sheet', '#toast', '#remind'].flatMap(q => $(q).hidden ? [] : [...$(q).querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex="0"]')]).filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  const at = L.indexOf(document.activeElement), last = L.length - 1; if (last < 0) return e.preventDefault();
+  if (at < 0 || (e.shiftKey ? at === 0 : at === last)) { e.preventDefault(); L[e.shiftKey ? (at < 0 || at === 0 ? last : at - 1) : 0].focus(); }
+});
 document.addEventListener('touchstart', shDown, { passive: true });
 document.addEventListener('touchmove', shMove, { passive: false });
 document.addEventListener('touchend', e => shLet(false, e.timeStamp)); document.addEventListener('touchcancel', () => shLet(true));
