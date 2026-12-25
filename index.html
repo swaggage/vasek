@@ -3321,7 +3321,7 @@ html[data-look=savanna]{
 @keyframes sv-rise{from{transform:translateY(var(--y))}}
 @keyframes sv-in{from{opacity:0}}
 
-:root{--build:"202612251132"}
+:root{--build:"202612251314"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -3334,7 +3334,7 @@ a.gbtn{text-decoration:none}
 
 </style>
 <script>/* the start-up and sign-in screens show before the app has loaded, so the saved look goes on here first */
-try { const d = document.documentElement.dataset; d.look = localStorage.getItem('vasek.look') === 'today' ? 'today' : 'savanna'; d.theme = localStorage.getItem('vasek.theme') || 'garnet'; if (d.look === 'savanna') document.querySelector('meta[name=theme-color]').content = '#10231F'; } catch (e) { document.documentElement.dataset.look = 'savanna'; }
+try { const d = document.documentElement.dataset, q = new URLSearchParams(location.search); d.look = (q.has('demo') && q.get('look') || localStorage.getItem('vasek.look')) === 'today' ? 'today' : 'savanna'; d.theme = localStorage.getItem('vasek.theme') || 'garnet'; if (d.look === 'savanna') document.querySelector('meta[name=theme-color]').content = '#10231F'; } catch (e) { document.documentElement.dataset.look = 'savanna'; }
 </script>
 </head>
 <body>
@@ -3386,6 +3386,8 @@ try { const d = document.documentElement.dataset; d.look = localStorage.getItem(
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612251132"></script>
+<script>/* the sign-in and the real app, or the demo: never both on one page. The demo is only ever fetched for ?demo= */
+{ const s = document.createElement('script'); if (new URLSearchParams(location.search).has('demo')) { s.src = 'demo.js?v=202612251314'; s.onerror = () => location.replace(location.pathname); } else { s.type = 'module'; s.src = 'shell.js?v=202612251314'; } document.body.appendChild(s); }
+</script>
 </body>
 </html>

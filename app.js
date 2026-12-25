@@ -2543,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612251132'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251314'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -12930,7 +12930,7 @@ const labOn = k => (S.settings.lab || {})[k] === true;
 const labSave = part => { S.settings.lab = Object.assign({}, S.settings.lab, part); saveSettings(); };
 function labConnect(db, uid) { recConnect(db, uid); }
 const labSheet = k => expSheet(k) ?? tpSheet(k) ?? recSheet(k);
-const labAct = (act, b) => expAct(act, b) || tpAct(act, b) || recAct(act, b);
+const labAct = (act, b) => expAct(act, b) || tpAct(act, b) || recAct(act, b) || demoAct(act);
 const labInput = t => tpInput(t) || recInput(t);
 const labHome = () => { const L = [tpCard(), expAsk()].filter(Boolean); return L.length ? `<div class="labh">${L.join('')}</div>` : ''; }; // only when there's something to do right now
 function labChange(t) {
@@ -12942,7 +12942,7 @@ function labSetHTML() {
   return `<div class="fld labs" id="lab-set"><span class="lb">${T2('Try-outs', 'На пробу')}</span><p class="note-s">${T2('Off until you switch them on. Switching one off again hides it and deletes nothing.', 'Выключено, пока ты не включишь. Если выключить снова, всё спрячется, но ничего не удалится.')}</p>` +
     row('exp', T2('Two-week experiments', 'Эксперименты на две недели'), T2('Change one habit and see whether your nights go with it.', 'Меняешь одну привычку и смотришь, меняется ли с ней сон.'), `<button class="btn" data-act="xp-open">${T2('Open experiments', 'Открыть эксперименты')}</button>`) +
     row('tp', T2('Live buses and trains', 'Автобусы и поезда вживую'), T2('“Leave by” follows the real bus or train. Needs a free key of your own.', '«Выйти до» подстраивается под настоящий автобус или поезд. Нужен твой бесплатный ключ.'), `<button class="btn" data-act="tp-keys">${T2('Keys and an example', 'Ключи и пример')}</button>`) +
-    row('srs', T2('Questions for an exam', 'Вопросы к экзамену'), T2('In a countdown with study hours: add questions, and Dingus brings each one back just before you’d forget it.', 'В обратном отсчёте с часами подготовки: добавь вопросы, и Dingus вернёт каждый незадолго до того, как ты его забудешь.')) + '</div>';
+    row('srs', T2('Questions for an exam', 'Вопросы к экзамену'), T2('In a countdown with study hours: add questions, and Dingus brings each one back just before you’d forget it.', 'В обратном отсчёте с часами подготовки: добавь вопросы, и Dingus вернёт каждый незадолго до того, как ты его забудешь.')) + '</div>' + demoSetHTML();
 }
 
 /* =====================================================================================================
@@ -13614,7 +13614,7 @@ async function swGo(id) {
   const v = swRand(), state = 'dsp.' + swRand(), chal = swB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id, who: store.uid })); swLeave(HB.spAsk(id, back.uri, chal, state));
 }
-function swLeave(u) { location.assign(u); }
+function swLeave(u) { if (inDemo()) window.DINGUS_DEMO.say(); else location.assign(u); }
 async function swToken(body) {
   let r, j = null; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (_) { throw hbErr('net'); } try { j = await r.json(); } catch (_) {}
   if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : r.status >= 500 ? 'down' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');
@@ -14025,6 +14025,38 @@ function nsMore(n, med) {
 }
 
 const svScene = f => { try { return svOn() ? f() : ''; } catch (e) { oopsLog(e, 'savanna'); return ''; } }; // a picture that can't be drawn never takes the page with it
+
+/* =====================================================================================================
+   DEMO MODE, the app's side of it. The demo itself is a file of its own, demo.js on the website, made from source/demo_src/ and
+   only fetched after a tap on Try demo. It opens this same app on a page of its own (?demo=) with made-up data in memory.
+   window.DINGUS_DEMO is only there on that page.
+   ===================================================================================================== */
+const inDemo = () => !!window.DINGUS_DEMO;
+if (inDemo()) { // the made-up town takes the place of the real ones, at a place where the sun fits this clock
+  const { n, ru, la, lo } = window.DINGUS_DEMO.town; let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) {} z = TZOLD[z] || z;
+  const near = String(TOWNS[z] || '').split(';')[0].split('|'); for (const k in TOWNS) delete TOWNS[k]; TOWNS[z] = [n, ru, near[2] || la, near[3] || lo].join('|');
+}
+if (location.hash === '#back') { // just left the demo: straight back in, without the start-up show
+  try { history.replaceState(null, '', location.pathname); } catch (_) {}
+  const t0 = Date.now(), t = setInterval(() => { const el = $('#boot'); if (el && S.loaded && S.settingsLoaded) el.click(); if (!el || S.loaded || Date.now() - t0 > 4000) clearInterval(t); }, 50);
+}
+function demoSetHTML() { // in Settings, on the website and in the phone app
+  const H = window.VASEK_HOST; if (!H || !H.demo) return '';
+  return `<div class="fld" id="demo-set"><span class="lb">${T2('Demo mode', 'Демо-режим')}</span>` + (inDemo()
+    ? `<div class="line"><button class="btn" data-act="demo-go">${T2('Shuffle', 'Перемешать')}</button><button class="btn pri" data-act="demo-off">${T2('Exit demo', 'Выйти из демо')}</button></div><p class="note-s">${T2('Everything you see is made up. Change whatever you like: it all goes when you leave.', 'Всё, что ты видишь, выдумано. Меняй что угодно: при выходе всё исчезнет.')}</p>`
+    : `<button class="btn" data-act="demo-go">${T2('Try demo', 'Открыть демо')}</button><p class="note-s">${T2('See every screen filled with a made-up life. You stay signed in, and your own data isn’t shown, changed or sent anywhere.', 'Все экраны, заполненные выдуманной жизнью. Ты остаёшься в аккаунте, а твои данные не показываются, не меняются и никуда не отправляются.')}</p>`) + '</div>';
+}
+function demoAct(act) {
+  if (act === 'demo-off') window.VASEK_HOST.leave(); else if (act === 'demo-go') demoGo(); else return false; return true;
+}
+async function demoGo() {
+  if (S.demoBusy) return; S.demoBusy = true;
+  try {
+    if (!inDemo()) await Promise.race([Promise.all(queues.values()), sleep(1500)]); // a change made a moment ago is on this device before the page goes
+    await window.VASEK_HOST.demo();
+  } catch (_) { toast(T2('The demo couldn’t be loaded. Check your connection and try again.', 'Не удалось загрузить демо. Проверь подключение и попробуй ещё раз.')); }
+  S.demoBusy = false;
+}
 
 /* =====================================================================================================
    SLEEP & ALARMS

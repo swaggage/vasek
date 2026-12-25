@@ -4,7 +4,7 @@
    - A page and its two scripts only ever change together. A new page is shown once its scripts are here too, and until then the
      version already saved opens, all of it. GitHub answers app.js?v=new with yesterday's file for a while, so what's inside is checked.
    - Fonts and the Firebase code: the saved copy is shown at once and refreshed in the background. */
-const VERSION = '202612251132', CACHE = 'vasek-202612251132';
+const VERSION = '202612251314', CACHE = 'vasek-202612251314';
 const PARTS = v => ['app.js?v=' + v, 'shell.js?v=' + v];
 const SHELL = ['./', 'index.html', ...PARTS(VERSION), 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const whole = async (r, v) => { if (!r.ok || !(await r.clone().text()).includes(v)) throw new Error('not that version'); return r; }; // each of the page, app.js and shell.js holds its version number
