@@ -28,7 +28,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `food/months/<yyyy-mm>` | `d`: what was eaten each day | `food.js` | merge |
 | `steps/days/<yyyy-mm-dd>` | `date`, `count`, `source`, `updatedAt` | `stepsPull` (steps.js), and the phone app itself (`StepsCloud.java`) if switched on | whole document |
 | `recall/decks/<countdown id>` | `cards`: `title` (the question), `notes` (the answer) and when it's next due | `recall.js`, only while switched on | merge |
-| `phone/months/<yyyy-mm>` | `d`: phone time each day | `phoneSave` (extra.js) | merge |
+| `phone/months/<yyyy-mm>` | `d`: phone time each day, with its apps in `a` (`af`: the list covers the whole day) | `phoneSave`, `phonePast` (extra.js) | merge |
 | `hobby` | `s` (last answer from each service), `life` (all music, added up) | `hbNote`, `hbLifeSet` (hobby.js) | merge |
 | `hobby/months/<yyyy-mm>` | One packed text for each service | `hbPut` (hobby.js) | merge |
 
