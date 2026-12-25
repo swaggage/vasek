@@ -1,4 +1,4 @@
-"""Importing a Revolut statement: reading Excel and CSV files, what's left out, matching what's already logged, nothing twice, undo,
+"""Importing a bank statement: reading Excel and CSV files, what's left out, matching what's already logged, nothing twice, undo,
 bank details kept out, and with Money encrypted or locked. The files are made here, so no real statement is in the repository.
 Usage: python3 test/statement.py [read|flow|more]   (all three without a word; they can run side by side)"""
 import asyncio, datetime, io, json, sys, zipfile
@@ -94,7 +94,7 @@ async def part_flow(b):
     tx = {'a1': {'k': 'out', 'p': 840, 'c': 'groc', 'n': 'Tesco', 'd': '2026-12-02', 'at': ms(2026, 12, 2, 12, 30)}, 'cp9': {'k': 'out', 'p': 650, 'c': 'eat', 'n': 'Pret', 'd': '2026-12-03', 'at': ms(2026, 12, 3, 18, 1)}, 'z1': {'k': 'out', 'p': 500, 'c': 'other', 'n': 'Cash', 'd': '2026-12-10', 'at': 5},
           'sn120261204': {'k': 'out', 'p': 1199, 'c': 'subs', 'n': 'Spotify', 'd': '2026-12-04', 'at': 6, 's': 'n1'}}
     p = await open_app(b, PHONE, seed(tx, subs={'n1': {'n': 'Spotify', 'p': 1199, 'cyc': 'm', 'next': '2027-01-04'}}), NOW, native=True)
-    await start(p); t = await p.inner_text('#sheet'); ok('it says where to find it in Revolut', all(x in t for x in ('More (…)', 'Statement', 'Excel', 'Generate'))); await shot(p, 'stmt_pick_p'); await layout(p, 'where to find it, phone')
+    await start(p); t = await p.inner_text('#sheet'); ok('it says where to find it in the bank’s app', all(x in t for x in ('More (…)', 'Statement', 'Excel', 'Generate'))); await shot(p, 'stmt_pick_p'); await layout(p, 'where to find it, phone')
     ok('any file can be picked, so Samsung doesn’t grey it out', await p.get_attribute('#rx-file', 'accept') is None)
     await give(p, xlsx(ROWS)); t = await p.inner_text('#sheet'); await shot(p, 'stmt_check_p'); await layout(p, 'the check, phone'); await small(p, '#sheet button, #sheet select, #sheet label.tog, #sheet summary', 'the check')
     ok('three are already in Dingus', await p.evaluate("S.stm.rows.filter(r => r.st === 'had').map(r => r.n)") == ['Tesco', 'Pret A Manger', 'Spotify'], await p.evaluate("S.stm.rows.map(r => [r.n, r.st])"))

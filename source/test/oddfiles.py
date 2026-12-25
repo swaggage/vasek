@@ -1,10 +1,10 @@
-"""Revolut files that aren't tidy: refunds, several currencies, the same payment twice, payments still waiting, and broken headings,
+"""Bank files that aren't tidy: refunds, several currencies, the same payment twice, payments still waiting, and broken headings,
 dates and quotes. The rule: a line is added once, or it's counted under "Left out", or the file is refused. Never quietly lost.
 The ordinary route (Excel, undo, privacy) is in statement.py.
-Usage: python3 test/revolut.py"""
+Usage: python3 test/oddfiles.py"""
 import asyncio, datetime, json
 from kit import *
-open_app = peek('revolut'); NOW = datetime.datetime(2026, 12, 24, 12, 0); M12 = U + '/money/months/2026-12'
+open_app = peek('oddfiles'); NOW = datetime.datetime(2026, 12, 24, 12, 0); M12 = U + '/money/months/2026-12'
 HEAD = ['Type', 'Product', 'Started Date', 'Completed Date', 'Description', 'Amount', 'Fee', 'Currency', 'State', 'Balance']
 def row(when, what, amt, bal=100, type='Card Payment', product='Current', fee='0.00', cur='GBP', state='COMPLETED', done=None): return [type, product, when, ('' if state == 'PENDING' else when) if done is None else done, what, f'{amt:.2f}' if isinstance(amt, (int, float)) else amt, fee, cur, state, bal]
 def csv(rows, head=HEAD, sep=',', nl='\r\n', top=()): q = lambda x: '"' + str(x).replace('"', '""') + '"' if sep in str(x) or '"' in str(x) or '\n' in str(x) else str(x); return nl.join([*top] + [sep.join(q(x) for x in r) for r in ([head] if head else []) + rows]) + nl
@@ -44,7 +44,7 @@ async def reading(b):
 
 async def adding(b):
     print('Through the sheet'); L1 = [row('2026-12-01 09:00:00', 'Tesco', -8.4, 91.6), row('2026-12-04 08:00:00', 'TfL', -1.75, 89.85), row('2026-12-04 08:00:00', 'TfL', -1.75, 88.1), row('2026-12-09 19:30:00', 'Uniqlo', -29.9, 58.2), row('2026-12-11 19:30:00', 'Uniqlo', 29.9, 88.1, type='Card Refund'), row('2026-12-12 09:00:00', 'Zara', -20, 480, cur='EUR'), row('2026-12-23 20:00:00', 'Odeon', -9, state='PENDING')]
-    p = await open_app(b, PHONE, seed({'hand': {'k': 'out', 'p': 175, 'c': 'trans', 'n': 'TfL', 'd': '2026-12-04', 'at': ms(2026, 12, 4, 8)}}), NOW, native=True); t = await give(p, csv(L1)); ok('says what is left out', 'Left out: 1 not finished yet, or returned, 1 in EUR' in t, t[-400:]); ok('one of two taps was already logged by hand: one is new', 'Already in Dingus' in t, t); await shot(p, 'revolut_p'); await layout(p, 'the import, phone'); await add(p); T = await p.evaluate(TX)
+    p = await open_app(b, PHONE, seed({'hand': {'k': 'out', 'p': 175, 'c': 'trans', 'n': 'TfL', 'd': '2026-12-04', 'at': ms(2026, 12, 4, 8)}}), NOW, native=True); t = await give(p, csv(L1)); ok('says what is left out', 'Left out: 1 not finished yet, or returned, 1 in EUR' in t, t[-400:]); ok('one of two taps was already logged by hand: one is new', 'Already in Dingus' in t, t); await shot(p, 'oddfiles_p'); await layout(p, 'the import, phone'); await add(p); T = await p.evaluate(TX)
     want = sorted([['2026-12-01', 'out', 840, 'Tesco'], ['2026-12-04', 'out', 175, 'TfL'], ['2026-12-04', 'out', 175, 'TfL'], ['2026-12-09', 'out', 2990, 'Uniqlo'], ['2026-12-11', 'in', 2990, 'Uniqlo']]); ok('every finished pound payment is there once', T == want, T)
     L2 = L1[2:-1] + [row('2026-12-23 20:00:00', 'Odeon', -9, 79.1), row('2026-12-24 09:00:00', 'Greggs', -2.1, 77)]; t = await give(p, csv(L2, sep=';')); ok('a later, overlapping file: only the two new ones', '2 new payments' in t, t); await add(p); T = await p.evaluate(TX); ok('the one that was waiting is added once, when it’s finished', T == sorted(want + [['2026-12-23', 'out', 900, 'Odeon'], ['2026-12-24', 'out', 210, 'Greggs']]), T)
     before = await data(p)

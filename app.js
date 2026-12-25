@@ -1235,7 +1235,7 @@ const TRAITS = ['eye3', 'horns', 'antenna', 'wings', 'tentacles', 'mane', 'spots
 const TAILS = ['tentacles', 'fishtail'], EYES = ['eye3', 'eyes4', 'stalks'];
 const NAME1 = ['Sir', 'Lord', 'Big', 'Little', 'Professor', 'Captain', 'Baron', 'Duchess', 'Mega', 'Saint', 'Doctor', 'Auntie'];
 const NAME2 = ['Chonk', 'Biscuit', 'Gerald', 'Noodle', 'Meatball', 'Waffle', 'Pudding', 'Gremlin', 'Loaf', 'Bean', 'Nugget', 'Dumpling', 'Kevin', 'Mochi', 'Crumpet', 'Brian'];
-const NAME3 = ['the Yawning', 'of Reading', 'the Eternal', 'Jr.', 'the Unbothered', 'III', 'the Round', 'of the Void', 'the Sleepy', 'the Magnificent', 'the Damp', 'of Many Snacks'];
+const NAME3 = ['the Yawning', 'of Nowhere', 'the Eternal', 'Jr.', 'the Unbothered', 'III', 'the Round', 'of the Void', 'the Sleepy', 'the Magnificent', 'the Damp', 'of Many Snacks'];
 function beastOf(seed) {
   const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
   let x = r() * FUR.reduce((a, f) => a + f[4], 0), fur = FUR[0];
@@ -2543,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612251048'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251104'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -5349,7 +5349,7 @@ function calImpHTML() {
   return `<div class="sh-h"><h2 id="shTitle">Add a calendar</h2>${xBtn}</div>` +
     `<div class="fld"><span class="lb">Which one</span><div class="seg">${[['g', 'Google Calendar'], ['uni', 'Uni timetable'], ['o', 'Other']].map(([k, l]) => `<button data-act="cal-kind" data-v="${k}" aria-pressed="${C.k === k}">${l}</button>`).join('')}</div></div>` +
     (C.k === 'g' ? '<ol class="steps"><li>On your laptop, open <b translate="no">calendar.google.com</b> and sign in.</li><li>On the left, point at your calendar, tap the <b translate="no">three dots</b>, then <b translate="no">Settings and sharing</b>.</li><li>Scroll down to <b translate="no">Integrate calendar</b> and copy <b translate="no">Secret address in iCal format</b> (it ends in .ics).</li><li>Paste it below. Keep it private: anyone with the link can see your calendar.</li></ol>'
-      : C.k === 'uni' ? '<ol class="steps"><li>Your Reading timetable is in your uni <b translate="no">Outlook calendar</b>. Open <b translate="no">outlook.office.com</b> on your laptop and sign in with your uni account.</li><li>Tap the <b translate="no">cog</b> (Settings), then <b translate="no">Calendar</b>, then <b translate="no">Shared calendars</b>.</li><li>Under <b translate="no">Publish a calendar</b>, choose <b translate="no">Calendar</b> and <b translate="no">Can view all details</b>, then <b translate="no">Publish</b>.</li><li>Copy the <b translate="no">ICS</b> link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from the Uni of Reading app.</li></ol>'
+      : C.k === 'uni' ? '<ol class="steps"><li>Your timetable is most likely in your uni <b translate="no">Outlook calendar</b>. Open <b translate="no">outlook.office.com</b> on your laptop and sign in with your uni account.</li><li>Tap the <b translate="no">cog</b> (Settings), then <b translate="no">Calendar</b>, then <b translate="no">Shared calendars</b>.</li><li>Under <b translate="no">Publish a calendar</b>, choose <b translate="no">Calendar</b> and <b translate="no">Can view all details</b>, then <b translate="no">Publish</b>.</li><li>Copy the <b translate="no">ICS</b> link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from your university’s app.</li></ol>'
       : '<p class="sub">Paste any calendar link that ends in .ics (it may start with webcal://).</p>') +
     `<div class="fld"><label for="cal-n">Name</label><input id="cal-n" class="tin tsm" maxlength="30" value="${esc(C.n)}"></div>` +
     `<div class="fld"><label for="cal-u">Calendar link</label><input id="cal-u" class="tin tsm" inputmode="url" autocomplete="off" placeholder="https://… .ics" value="${esc(C.u)}"></div>` +
@@ -6550,7 +6550,7 @@ Scroll down to|Пролистай до раздела
 and copy|и скопируй
 (it ends in .ics).|(заканчивается на .ics).
 Paste it below. Keep it private: anyone with the link can see your calendar.|Вставь её ниже. Никому не показывай: по ссылке виден весь календарь.
-Your Reading timetable is in your uni|Твоё расписание Reading есть в университетском
+Your timetable is most likely in your uni|Твоё расписание, скорее всего, есть в университетском
 . Open|. Открой
 on your laptop and sign in with your uni account.|на ноутбуке и войди через университетский аккаунт.
 Tap the|Нажми
@@ -6559,7 +6559,7 @@ cog|шестерёнку
 , choose|, выбери
 Under|В разделе
 Copy the|Скопируй ссылку
-link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from the Uni of Reading app.|и вставь её ниже. Если студентам публикация недоступна, обратись в IT Service Desk или экспортируй расписание из приложения Uni of Reading.
+link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from your university’s app.|и вставь её ниже. Если студентам публикация недоступна, обратись в IT Service Desk или экспортируй расписание из приложения университета.
 · one tap logs it for today|· одно нажатие — и записано на сегодня
 · picked from what you typed|· выбрано по тому, что ты написал
 Week|Неделя
@@ -8393,8 +8393,8 @@ function ppAct(act, v) {
 
 /* =====================================================================================================
    DATE AND TIME BOXES: always DD/MM/YYYY and 24-hour, whatever language the browser or the phone is set to
-   A browser draws its own date box in its own language, so an English (US) browser shows 01/11/2027 and AM/PM. Each box here is two
-   on top of each other: the browser's box, which holds the value (2027-01-11, 07:30) and keeps the id, and a text box that shows it.
+   A browser draws its own date box in its own language, so an English (US) browser shows 02/08/2027 and AM/PM. Each box here is two
+   on top of each other: the browser's box, which holds the value (2027-02-08, 07:30) and keeps the id, and a text box that shows it.
      laptop: you type in the text box, or pick a day from Dingus's own calendar (Monday first). The browser's box is only storage.
      phone: the browser's box is on top and see-through, so a tap still opens the phone's own calendar or clock.
    New date or time box: dateBox(id, value, { min, max, label, cls }) or timeBox(...). Read it as before, by its id, in the input and
@@ -8409,7 +8409,7 @@ function dtBox(k, id, v, o) {
     (k === 'date' ? DTYPE ? `<button type="button" class="dt-i" data-dt="cal" aria-label="${T2('Pick a day', 'Выбрать день')}">${I.cal}</button>` : `<span class="dt-i" aria-hidden="true">${I.cal}</span>` : '') + '</span>';
 }
 const dateBox = (id, v, o = {}) => dtBox('date', id, v, o), timeBox = (id, v, o = {}) => dtBox('time', id, v, o);
-function dtParse(k, s, min, max) { // what was typed as 2027-01-11 or 07:30; '' when it's empty, null when it makes no sense
+function dtParse(k, s, min, max) { // what was typed as 2027-02-08 or 07:30; '' when it's empty, null when it makes no sense
   s = s.trim().toLowerCase(); if (!s) return ''; let m;
   if (k === 'time') {
     m = /^(\d{1,2})(?:[:. ]?(\d\d))?\s*(am|pm)?$/.exec(s); if (!m) return null; let h = +m[1]; const n = +(m[2] || 0);
@@ -10674,8 +10674,8 @@ function billAct(act, v) {
 }
 
 /* =====================================================================================================
-   A REVOLUT STATEMENT, READ ON THIS DEVICE
-   Revolut gives a statement as Excel (or CSV) with ten columns: Type, Product, Started Date, Completed Date,
+   A BANK STATEMENT, READ ON THIS DEVICE
+   The bank gives a statement as Excel (or CSV) with ten columns: Type, Product, Started Date, Completed Date,
    Description, Amount, Fee, Currency, State, Balance. Dingus opens the file here, shows what it would add, and
    adds it only when you say so. The file itself is never saved or sent, and account numbers are taken out of names.
    - Nothing twice: every line has a fingerprint (time, amount, words) kept inside its entry as rv. The same line in
@@ -10857,18 +10857,18 @@ async function stFile(f) {
   } catch (e) { if (S.stm !== Z) return; if (!e.st) console.warn('Dingus statement', e); Z.step = 'pick'; Z.err = e.st || 'file'; }
   renderSheet();
 }
-const stMsg = c => ({ pdf: T2('That’s the PDF. In Revolut, choose Excel and download it again.', 'Это PDF. Выбери в Revolut формат Excel и скачай ещё раз.'), old: T2('That’s an older kind of Excel file. Open it in Excel and save it as .xlsx or .csv.', 'Это старый формат Excel. Открой файл в Excel и сохрани как .xlsx или .csv.'),
-  kind: T2('This doesn’t look like a Revolut account statement. Choose the one called Statement, for your pounds account.', 'Это не похоже на выписку по счёту Revolut. Нужна выписка (Statement) по счёту в фунтах.'), big: T2('That file is too big. Pick a shorter time.', 'Файл слишком большой. Выбери период короче.'),
-  cur: T2('This statement isn’t in pounds. Choose your pounds account in Revolut.', 'Эта выписка не в фунтах. Выбери в Revolut счёт в фунтах.'), empty: T2('There are no finished payments in this statement.', 'В этой выписке нет завершённых платежей.'), wait: T2('Money is still loading. Try again in a moment.', '«Деньги» ещё загружаются. Попробуй чуть позже.') }[c]
+const stMsg = c => ({ pdf: T2('That’s the PDF. In your bank’s app, choose Excel and download it again.', 'Это PDF. Выбери в приложении банка формат Excel и скачай ещё раз.'), old: T2('That’s an older kind of Excel file. Open it in Excel and save it as .xlsx or .csv.', 'Это старый формат Excel. Открой файл в Excel и сохрани как .xlsx или .csv.'),
+  kind: T2('This doesn’t look like an account statement Dingus can read. Choose the one called Statement, for your pounds account.', 'Это не похоже на выписку, которую Dingus умеет читать. Нужна выписка (Statement) по счёту в фунтах.'), big: T2('That file is too big. Pick a shorter time.', 'Файл слишком большой. Выбери период короче.'),
+  cur: T2('This statement isn’t in pounds. Choose your pounds account in your bank’s app.', 'Эта выписка не в фунтах. Выбери в приложении банка счёт в фунтах.'), empty: T2('There are no finished payments in this statement.', 'В этой выписке нет завершённых платежей.'), wait: T2('Money is still loading. Try again in a moment.', '«Деньги» ещё загружаются. Попробуй чуть позже.') }[c]
   || T2('Dingus couldn’t open that file. Download it again and try once more.', 'Не удалось открыть файл. Скачай его ещё раз и попробуй снова.'));
 const stRange = L => { const a = L[0].d, b = L[L.length - 1].d; return a === b ? V.ddmm(a) : V.ddmm(a) + '–' + V.ddmm(b); };
 function stmtHTML() {
   const Z = S.stm; if (!Z) return '';
-  const head = `<div class="sh-h"><h2 id="shTitle">${T2('Revolut statement', 'Выписка Revolut')}</h2>${xBtn}</div>`;
+  const head = `<div class="sh-h"><h2 id="shTitle">${T2('Bank statement', 'Выписка из банка')}</h2>${xBtn}</div>`;
   if (Z.step === 'read') return head + `<p class="muted ldrow">${LOADER}${T2('Reading the file…', 'Читаю файл…')}</p>`;
   if (Z.step === 'pick') {
     const P = stPast();
-    return head + `<ol class="steps lks"><li>${T2('In Revolut, open', 'В Revolut открой')} <b translate="no">Home</b>, ${T2('tap', 'нажми')} <b translate="no">Accounts</b> ${T2('under your balance, and choose your pounds account.', 'под балансом и выбери счёт в фунтах.')}</li><li>${T2('Tap', 'Нажми')} <b translate="no">More (…)</b>, ${T2('then', 'потом')} <b translate="no">Statement</b>.</li><li>${T2('Choose', 'Выбери')} <b translate="no">Excel</b> ${T2('and the dates, then tap', 'и даты, потом нажми')} <b translate="no">Generate</b>.</li><li>${T2('Save the file, then choose it here.', 'Сохрани файл и выбери его здесь.')}</li></ol>` +
+    return head + `<ol class="steps lks"><li>${T2('In your bank’s app, open', 'В приложении банка открой')} <b translate="no">Home</b>, ${T2('tap', 'нажми')} <b translate="no">Accounts</b> ${T2('under your balance, and choose your pounds account.', 'под балансом и выбери счёт в фунтах.')}</li><li>${T2('Tap', 'Нажми')} <b translate="no">More (…)</b>, ${T2('then', 'потом')} <b translate="no">Statement</b>.</li><li>${T2('Choose', 'Выбери')} <b translate="no">Excel</b> ${T2('and the dates, then tap', 'и даты, потом нажми')} <b translate="no">Generate</b>.</li><li>${T2('Save the file, then choose it here.', 'Сохрани файл и выбери его здесь.')}</li></ol>` +
       (Z.err ? `<p class="lkerr" role="alert">${esc(stMsg(Z.err))}</p>` : '') +
       `<p class="note-s">${T2('Dingus reads the file on this device and doesn’t keep it. You see everything before it’s added, and account numbers are left out.', 'Dingus читает файл на этом устройстве и не хранит его. Сначала ты всё увидишь, а номера счетов не попадут в записи.')}</p>` +
       (P.length ? `<div class="fld"><span class="lb">${T2('Earlier imports', 'Прошлые импорты')}</span>${P.map(g => `<div class="rxrow"><span class="rt"><b>${plural(g.n, 'payment')}</b><small class="num">${V.ddmm(g.a)}–${V.ddmm(g.b)} · ${T2('added', 'добавлено')} ${V.ddmm(V.ymd(new Date(parseInt(g.im.slice(1), 36))))}</small></span><button class="btn" data-act="rx-undo" data-v="${esc(g.im)}">${T2('Undo', 'Отменить')}</button></div>`).join('')}</div>` : '') +
@@ -10887,7 +10887,7 @@ function stmtHTML() {
     `<div class="sh-f"><button class="btn" data-act="rx-back">${T2('Another file', 'Другой файл')}</button><span class="sp"></span><button class="btn pri" data-act="${n || (Z.setBal && Z.bal) || had.length ? 'rx-add' : 'close'}"${Z.busy ? ' disabled' : ''}>${Z.busy ? T2('Adding…', 'Добавляю…') : n ? T2('Add ' + n, 'Добавить ' + n) : T2('Done', 'Готово')}</button></div>`;
 }
 LP.imp = 'M12 3v11M7.500 9.500L12 14l4.500-4.500M4 15v5h16v-5';
-const stBtn = cls => `<button class="btn${cls || ''}" data-act="rx-open">${lico('imp')}${T2('Import a Revolut statement', 'Загрузить выписку Revolut')}</button>`;
+const stBtn = cls => `<button class="btn${cls || ''}" data-act="rx-open">${lico('imp')}${T2('Import a bank statement', 'Загрузить выписку из банка')}</button>`;
 function stAct(act, v) {
   const Z = S.stm;
   switch (act) {
@@ -11836,7 +11836,7 @@ const DR = (() => {
         if (+a < 1 || +a > 12 || +b < 1 || +b > 12) return m; const h = n => n % 12 * 60, y = x.toLowerCase() === 'p' ? 720 : 0, end = h(+b) + +(bm || ':0').slice(1) + y; let st = h(+a) + +(am || ':0').slice(1) + y; if (st >= end) st -= 720;
         return st < 0 ? m : `${pad(Math.floor(st / 60))}:${pad(st % 60)} - ${pad(Math.floor(end / 60))}:${pad(end % 60)}`; })
       .replace(new RegExp(`\\b(${MON})\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b(?![:.]\\d|\\d)`, 'gi'), (m, mo, d) => +d >= 1 && +d <= 31 ? d + ' ' + mo : m) // "Dec 25" is a day, not December 2025
-      .replace(/(\d{4}|\d) ?[(|,•·] ?(?=\d{1,2}[:.]\d\d)/g, m => m[0] === '(' ? m : m.replace(/[(|,•·]/, ' ')); // "15 Jan 2027 (23:59)"
+      .replace(/(\d{4}|\d) ?[(|,•·] ?(?=\d{1,2}[:.]\d\d)/g, m => m[0] === '(' ? m : m.replace(/[(|,•·]/, ' ')); // "12 Feb 2027 (23:59)"
   }
   const QUOTE = /^\s*(?:>|(?:sent|received|отправлено|получено)\s*:|on .{6,80} wrote:|\d.{6,80} пишет:)/i;
   const DUEW = /\b(?:due|deadline|submit|submission|hand[- ]?in|closes|closing date)\b|дедлайн|срок сдачи|сдать|сдач/i;
@@ -11857,7 +11857,7 @@ const DR = (() => {
       L.push(o);
     }
     L.sort((a, b) => a.i - b.i);
-    const out = []; for (const o of L) { // a time on its own belongs to the day just before it, or just after: "Date: 15 January, Time: 14:00"
+    const out = []; for (const o of L) { // a time on its own belongs to the day just before it, or just after: "Date: 12 February, Time: 14:00"
       const p = out[out.length - 1], gap = p ? text.slice(p.i + p.n, o.i) : '';
       if (p && gap.length <= 24 && (gap.match(/\n/g) || []).length < 2 && ((p.day && !p.st && !o.day) || (!p.day && o.day && !o.st))) { const T = o.day ? p : o, D = o.day ? o : p; p.also = o; Object.assign(p, { day: true, d: D.d, st: T.st, du: T.du }); } else out.push(o);
     }
@@ -12035,7 +12035,7 @@ function draftRow(x) {
 function draftsHTML() {
   const L = draftList();
   return `<div class="sh-h"><h2 id="shTitle">${T2('Draft inbox', 'Черновики')}</h2>${xBtn}</div><p class="sub">${T2('Paste an email or a deadline and Dingus finds the dates. Nothing goes in your calendar until you add it.', 'Вставь письмо или дедлайн, и Dingus найдёт даты. В календарь ничего не попадёт, пока ты не добавишь.')}</p>` +
-    `<div class="fld drin"><label for="dr-in">${T2('Text to look through', 'Текст для разбора')}</label><textarea class="tin" id="dr-in" rows="3" maxlength="${DR.MAX.paste}" placeholder="${T2('Coursework 2 due 14/01/2027 23:59', 'Сдать курсовую до 14.01.2027 23:59')}">${esc(S.drin || '')}</textarea><button class="btn${L.length ? '' : ' pri'}" data-act="dr-read">${T2('Find dates', 'Найти даты')}</button><p class="drm" role="status">${S.drmsg || ''}</p></div>` +
+    `<div class="fld drin"><label for="dr-in">${T2('Text to look through', 'Текст для разбора')}</label><textarea class="tin" id="dr-in" rows="3" maxlength="${DR.MAX.paste}" placeholder="${T2('Coursework 2 due 11/02/2027 23:59', 'Сдать курсовую до 11.02.2027 23:59')}">${esc(S.drin || '')}</textarea><button class="btn${L.length ? '' : ' pri'}" data-act="dr-read">${T2('Find dates', 'Найти даты')}</button><p class="drm" role="status">${S.drmsg || ''}</p></div>` +
     (L.length ? `<ul class="drl">${L.map(draftRow).join('')}</ul><div class="sh-f"><button class="btn del" data-act="dr-purge">${T2(`Delete all ${plural(L.length, 'draft')}`, `Удалить все: ${L.length} ${ruD(L.length)}`)}</button></div>` : `<p class="hc-e dre">${T2('Nothing waiting. You can also share text to Dingus from any app.', 'Пока пусто. Текст можно отправить в Dingus и из других приложений через «Поделиться».')}</p>`) +
     `<button class="lnk" data-act="dr-set">${T2('Where drafts come from', 'Откуда берутся черновики')}</button>`;
 }
@@ -12522,7 +12522,7 @@ const XP = (() => {
 /* =====================================================================================================
    LIVE BUSES AND TRAINS, THE RULES (no page, no internet, so test/transit.test.js can run it on its own)
    Three services, each read into the same short list { line, to, at: the timetable, ex: expected or null, st, plat, why }:
-     rbus  Reading Buses open data, one stop (SIRI-SM, XML or JSON): real predictions
+     rbus  the local bus company's open data, one stop (SIRI-SM, XML or JSON): real predictions
      rail  Rail Data Marketplace, Live Departure Board, one station (JSON)
      bods  the Department for Transport's Bus Open Data Service (SIRI-VM). It says where buses ARE, not when they'll come,
            so it has its own list (where) and never changes a time.
@@ -12711,14 +12711,14 @@ function expAct(act, b) {
    says so. The evening before there's nothing live to show yet, so the evening check only says when it will start.
    - Your keys are kept in this browser only (localStorage "vasek.tp"): never in your account, a backup or this project.
    - It asks only while the card is on screen, once a minute at most, and less often after a refusal.
-   - The rail service and Reading Buses let a website ask. BODS doesn't, so it only works in the phone app, through the phone itself.
-   - Reading Buses answers a wrong key by sending you to its login page, so that counts as a refused key.
+   - The rail service and the local bus one let a website ask. BODS doesn't, so it only works in the phone app, through the phone itself.
+   - The local bus service answers a wrong key by sending you to its login page, so that counts as a refused key.
    Data: settings.lab.stops[key] = { src, stop, line, to, op, walk, ride }, key as in the evening check ('p:place' or 'c:calendar').
    ===================================================================================================== */
 const TPS = { key: {}, c: {}, busy: {} }; // c[key] = { at, L, V, bad, n, next }
 try { const j = JSON.parse(localStorage.getItem('vasek.tp') || '{}'); for (const k of ['rbus', 'rail', 'bods']) if (typeof j[k] === 'string') TPS.key[k] = j[k].slice(0, 300); } catch (_) {}
 const tpKeep = () => { try { localStorage.setItem('vasek.tp', JSON.stringify(TPS.key)); } catch (_) {} };
-const TPN = { rbus: () => T2('Reading bus', 'Автобус Рединга'), rail: () => T2('Train', 'Поезд'), bods: () => T2('Other buses', 'Другие автобусы') };
+const TPN = { rbus: () => T2('Local bus', 'Местный автобус'), rail: () => T2('Train', 'Поезд'), bods: () => T2('Other buses', 'Другие автобусы') };
 const TPEARLY = 150; // minutes before
 const tpStops = () => { const s = (S.settings.lab || {}).stops; return isObj(s) ? s : {}; };
 const tpFor = f => { const s = tpStops(), c = s[tripKey(f)] || (f.cal ? s['c:' + f.cal] : null); const m = (v, d) => typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(180, Math.round(v))) : d;
@@ -12779,15 +12779,15 @@ function tpLinkHTML() {
   const T = S.tpl; if (!T) return ''; const { f } = T, step = (k, v, L) => `<div class="tsteps"><button class="ib" data-act="tp-step" data-k="${k}" data-v="-1" aria-label="${T2('1 minute less', 'На минуту меньше')}"${v <= 0 ? ' disabled' : ''}>−</button><b class="num" aria-live="polite">${hm(v)}</b><button class="ib" data-act="tp-step" data-k="${k}" data-v="1" aria-label="${T2('1 minute more', 'На минуту больше')}">+</button></div><div class="tpick">${L.map(m => `<button class="pill" data-act="tp-put" data-k="${k}" data-v="${m}" aria-pressed="${m === v}">${hm(m)}</button>`).join('')}</div>`;
   const inp = (k, l, ph, max, hint) => `<div class="fld"><label for="tpl-${k}">${l}</label><input class="tin tsm" id="tpl-${k}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="${max}" placeholder="${ph}" value="${esc(T[k] || '')}">${hint ? `<p class="note-s">${hint}</p>` : ''}</div>`;
   return `<div class="sh-h"><h2 id="shTitle">${T2('Live times', 'Живые данные')}</h2>${xBtn}</div><p class="sub"><span translate="no">${esc(f.l || f.n)}</span></p><div class="fld"><div class="seg sm" role="group">${Object.keys(TPN).map(k => `<button data-act="tp-src" data-v="${k}" aria-pressed="${T.src === k}">${TPN[k]()}</button>`).join('')}</div>${T.src === 'bods' ? `<p class="note-s">${T2('This one only shows whether buses are running. “Leave by” stays on your own travel time.', 'Здесь видно только, ходят ли автобусы. «Выйти до» останется по твоему времени в пути.')}</p>` : ''}</div>` +
-    (T.src === 'rbus' ? inp('stop', T2('Stop code', 'Код остановки'), '0390…', 16, T2('The long number for your stop. Find the stop on <span translate="no">bustimes.org</span>: it’s the number at the end of the page’s address.', 'Длинный номер остановки. Найди её на <span translate="no">bustimes.org</span>: это число в конце адреса страницы.')) + inp('line', T2('Line, or empty for any', 'Маршрут, пусто — любой'), '21', 8)
-      : T.src === 'rail' ? inp('stop', T2('Your station, 3 letters', 'Твоя станция, 3 буквы'), 'RDG', 3, T2('RDG is Reading, PAD is London Paddington. The letters are on the National Rail page for each station.', '<span translate="no">RDG</span> — Рединг, <span translate="no">PAD</span> — Лондон Паддингтон. Буквы есть на странице станции на сайте <span translate="no">National Rail</span>.')) + inp('to', T2('Going to, 3 letters, or empty', 'Куда, 3 буквы, или пусто'), 'PAD', 3) : inp('op', T2('Bus company code', 'Код автобусной компании'), 'RBUS', 8) + inp('line', T2('Line', 'Маршрут'), '21', 8)) +
+    (T.src === 'rbus' ? inp('stop', T2('Stop code', 'Код остановки'), '0123…', 16, T2('The long number for your stop. Find the stop on <span translate="no">bustimes.org</span>: it’s the number at the end of the page’s address.', 'Длинный номер остановки. Найди её на <span translate="no">bustimes.org</span>: это число в конце адреса страницы.')) + inp('line', T2('Line, or empty for any', 'Маршрут, пусто — любой'), '21', 8)
+      : T.src === 'rail' ? inp('stop', T2('Your station, 3 letters', 'Твоя станция, 3 буквы'), 'LDS', 3, T2('LDS is Leeds, KGX is London King’s Cross. The letters are on the National Rail page for each station.', '<span translate="no">LDS</span> — Лидс, <span translate="no">KGX</span> — Лондон Кингс-Кросс. Буквы есть на странице станции на сайте <span translate="no">National Rail</span>.')) + inp('to', T2('Going to, 3 letters, or empty', 'Куда, 3 буквы, или пусто'), 'KGX', 3) : inp('op', T2('Bus company code', 'Код автобусной компании'), 'ABUS', 8) + inp('line', T2('Line', 'Маршрут'), '21', 8)) +
     (T.src === 'bods' ? '' : `<div class="fld"><span class="lb">${T2('Walk to the stop', 'Пешком до остановки')}</span>${step('walk', T.walk, [3, 5, 10, 15])}</div><div class="fld"><span class="lb">${T2('From getting on to being there', 'От посадки до места')}</span>${step('ride', T.ride, [10, 20, 30, 45, 60])}</div>`) +
     (f.cal ? `<label class="tog"><input type="checkbox" id="tpl-all"${T.all ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${T2('Use it for the whole calendar', 'Для всего календаря')}</b><small><span translate="no">${esc(f.cn)}</span></small></span></label>` : '') +
     `<div class="sh-f">${tpFor(f) ? `<button class="btn del" data-act="tp-unlink">${T2('Remove', 'Убрать')}</button>` : ''}<span class="sp"></span><button class="btn pri" data-act="tp-save">${T2('Save', 'Сохранить')}</button></div>`;
 }
 
 /* ---------- keys, and an example ---------- */
-const TPGET = { rbus: ['Reading Buses', 'https://reading-opendata.r2p.com/'], rail: ['Rail Data Marketplace', 'https://raildata.org.uk/'], bods: ['Bus Open Data Service', 'https://data.bus-data.dft.gov.uk/'] };
+const TPGET = { rbus: ['r2p open data', 'https://reading-opendata.r2p.com/'], rail: ['Rail Data Marketplace', 'https://raildata.org.uk/'], bods: ['Bus Open Data Service', 'https://data.bus-data.dft.gov.uk/'] };
 function tpKeysHTML() {
   return `<div class="sh-h"><h2 id="shTitle">${T2('Live buses and trains', 'Автобусы и поезда вживую')}</h2>${xBtn}</div><p class="sub">${T2('Each service gives you a free key when you sign up. You only need the ones you use.', 'Каждый сервис даёт бесплатный ключ после регистрации. Нужны только те, которыми пользуешься.')}</p>` +
     Object.keys(TPN).map(k => `<div class="fld"><label for="tpk-${k}">${TPN[k]()}: <a href="${TPGET[k][1]}" target="_blank" rel="noopener noreferrer" translate="no">${TPGET[k][0]}</a></label><input class="tin tsm" type="password" id="tpk-${k}" autocomplete="off" spellcheck="false" maxlength="300" placeholder="${T2('Paste your key', 'Вставь ключ')}" value="${esc(TPS.key[k] || '')}"></div>`).join('') +
@@ -12795,8 +12795,8 @@ function tpKeysHTML() {
     `<label class="tog"><input type="checkbox" id="tp-demo"${S.tpDemo ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>${T2('Show an example', 'Показать пример')}</b><small>${T2('Made-up trains, to see how the card looks', 'Выдуманные поезда, чтобы увидеть карточку')}</small></span></label>${S.tpDemo ? tpDemo() : ''}<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">${T2('Done', 'Готово')}</button></div>`;
 }
 function tpDemo() { // the same card on made-up answers, always at 08:01
-  const d = todayStr(), m = (h, i) => atMin(d, h * 60 + i), x = (at, ex, st, plat, why = '') => ({ line: '', to: 'London Paddington', at, ex, st, plat, why });
-  return `<p class="xp-made">${T2('Made up, as if it were 08:01', 'Выдумано, как будто сейчас 08:01')}</p>` + tpHTML({ s: 540, n: T2('Lecture', 'Лекция'), l: 'Room 2', cal: '' }, { src: 'rail', stop: 'RDG', to: 'PAD', walk: 10, ride: 25, demo: true }, { at: m(8, 1), L: [x(m(8, 10), m(8, 10), 'live', '9'), x(m(8, 16), m(8, 24), 'live', '10'), x(m(8, 30), null, 'off', '9', 'This train has been cancelled because of a shortage of train crew')] }, m(8, 1), d, true);
+  const d = todayStr(), m = (h, i) => atMin(d, h * 60 + i), x = (at, ex, st, plat, why = '') => ({ line: '', to: 'London King’s Cross', at, ex, st, plat, why });
+  return `<p class="xp-made">${T2('Made up, as if it were 08:01', 'Выдумано, как будто сейчас 08:01')}</p>` + tpHTML({ s: 540, n: T2('Lecture', 'Лекция'), l: 'Room 2', cal: '' }, { src: 'rail', stop: 'LDS', to: 'KGX', walk: 10, ride: 25, demo: true }, { at: m(8, 1), L: [x(m(8, 10), m(8, 10), 'live', '9'), x(m(8, 16), m(8, 24), 'live', '10'), x(m(8, 30), null, 'off', '9', 'This train has been cancelled because of a shortage of train crew')] }, m(8, 1), d, true);
 }
 const tpSheet = k => k === 'tplink' ? tpLinkHTML() : k === 'tpkeys' ? tpKeysHTML() : undefined;
 function tpInput(t) {
@@ -12815,7 +12815,7 @@ function tpAct(act, b) {
     case 'tp-put': T[b.dataset.k] = +v; renderSheet(); break;
     case 'tp-save': {
       const c = { src: T.src, walk: T.walk, ride: T.ride }; for (const k of T.src === 'rbus' ? ['stop', 'line'] : T.src === 'rail' ? ['stop', 'to'] : ['op', 'line']) c[k] = String(T[k] || '').slice(0, 16); if (T.src === 'rail') { c.stop = c.stop.toUpperCase(); c.to = c.to.toUpperCase(); }
-      if (!TP.OK[c.src](c)) { toast(T.src === 'rail' ? T2('A station is 3 letters, like RDG', 'Станция — это 3 буквы, например RDG') : T.src === 'rbus' ? T2('Type the stop code', 'Введи код остановки') : T2('Type the company code and the line', 'Введи код компании и маршрут')); break; }
+      if (!TP.OK[c.src](c)) { toast(T.src === 'rail' ? T2('A station is 3 letters, like LDS', 'Станция — это 3 буквы, например LDS') : T.src === 'rbus' ? T2('Type the stop code', 'Введи код остановки') : T2('Type the company code and the line', 'Введи код компании и маршрут')); break; }
       const old = tpStops(), o = Object.assign({}, old); delete o[tripKey(T.f)]; o[T.all && T.f.cal ? 'c:' + T.f.cal : tripKey(T.f)] = c; S.tpl = null; closeSheet(); put(o); toast(TPS.key[c.src] ? T2('Stop linked', 'Остановка привязана') : T2('Stop linked. It needs a key: Settings, Try-outs.', 'Остановка привязана. Нужен ключ: Настройки, На пробу.'), () => put(old)); break; }
     case 'tp-unlink': { const old = tpStops(), o = Object.assign({}, old), k = tripKey(T.f); delete o[o[k] ? k : 'c:' + T.f.cal]; S.tpl = null; closeSheet(); put(o); toast(T2('Live times removed', 'Живые данные убраны'), () => put(old)); break; }
     case 'tp-rem': { const x = tpNext(), d = todayStr(), old = meDay(d).lv || null, redo = () => { remindSync(); render(); }; if (!x) break; saveMe({ days: { [d]: { lv: { n: x.f.n, s: x.f.s, t: +v } } } }); redo(); toast(T2('Your phone will remind you at ', 'Телефон напомнит в ') + V.fromMin(+v - 10), () => { saveMe({ days: { [d]: { lv: old } } }); redo(); }); break; }

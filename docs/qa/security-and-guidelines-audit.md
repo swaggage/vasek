@@ -53,7 +53,7 @@ Firebase 10.14.1 the first account stayed signed in and the link was ignored. It
 | Money encryption | Sound. AES-256-GCM, each entry tied to its place, checked before saving, no quiet fall back to readable. Read, with PR 30's tests |
 | Money lock | Hides the screen only, as documented. It turns itself off if the phone has no screen lock (`source/src/lock.js:278`) |
 | Money export | Asks for an unlock first since pull request 34 |
-| Revolut statement | Amounts, dates and columns are checked and names are escaped. Damaged files are fixed in PR 30 |
+| Bank statement | Amounts, dates and columns are checked and names are escaped. Damaged files are fixed in PR 30 |
 | Bank notifications | Only listed bank apps, off by default, sealed with a phone key. S3 is the one fault, and pull request 33 fixes it |
 | Outlook and Gmail | Off by default, only those two apps, capped at 240 characters |
 | Health Connect (in no build) | Reads steps only. The reason screen and the Android 14 entry are in the manifest. Not tried on a phone |

@@ -1,7 +1,7 @@
 /* =====================================================================================================
    LIVE BUSES AND TRAINS, THE RULES (no page, no internet, so test/transit.test.js can run it on its own)
    Three services, each read into the same short list { line, to, at: the timetable, ex: expected or null, st, plat, why }:
-     rbus  Reading Buses open data, one stop (SIRI-SM, XML or JSON): real predictions
+     rbus  the local bus company's open data, one stop (SIRI-SM, XML or JSON): real predictions
      rail  Rail Data Marketplace, Live Departure Board, one station (JSON)
      bods  the Department for Transport's Bus Open Data Service (SIRI-VM). It says where buses ARE, not when they'll come,
            so it has its own list (where) and never changes a time.

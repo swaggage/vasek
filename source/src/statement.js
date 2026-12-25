@@ -1,6 +1,6 @@
 /* =====================================================================================================
-   A REVOLUT STATEMENT, READ ON THIS DEVICE
-   Revolut gives a statement as Excel (or CSV) with ten columns: Type, Product, Started Date, Completed Date,
+   A BANK STATEMENT, READ ON THIS DEVICE
+   The bank gives a statement as Excel (or CSV) with ten columns: Type, Product, Started Date, Completed Date,
    Description, Amount, Fee, Currency, State, Balance. Dingus opens the file here, shows what it would add, and
    adds it only when you say so. The file itself is never saved or sent, and account numbers are taken out of names.
    - Nothing twice: every line has a fingerprint (time, amount, words) kept inside its entry as rv. The same line in
@@ -182,18 +182,18 @@ async function stFile(f) {
   } catch (e) { if (S.stm !== Z) return; if (!e.st) console.warn('Dingus statement', e); Z.step = 'pick'; Z.err = e.st || 'file'; }
   renderSheet();
 }
-const stMsg = c => ({ pdf: T2('That’s the PDF. In Revolut, choose Excel and download it again.', 'Это PDF. Выбери в Revolut формат Excel и скачай ещё раз.'), old: T2('That’s an older kind of Excel file. Open it in Excel and save it as .xlsx or .csv.', 'Это старый формат Excel. Открой файл в Excel и сохрани как .xlsx или .csv.'),
-  kind: T2('This doesn’t look like a Revolut account statement. Choose the one called Statement, for your pounds account.', 'Это не похоже на выписку по счёту Revolut. Нужна выписка (Statement) по счёту в фунтах.'), big: T2('That file is too big. Pick a shorter time.', 'Файл слишком большой. Выбери период короче.'),
-  cur: T2('This statement isn’t in pounds. Choose your pounds account in Revolut.', 'Эта выписка не в фунтах. Выбери в Revolut счёт в фунтах.'), empty: T2('There are no finished payments in this statement.', 'В этой выписке нет завершённых платежей.'), wait: T2('Money is still loading. Try again in a moment.', '«Деньги» ещё загружаются. Попробуй чуть позже.') }[c]
+const stMsg = c => ({ pdf: T2('That’s the PDF. In your bank’s app, choose Excel and download it again.', 'Это PDF. Выбери в приложении банка формат Excel и скачай ещё раз.'), old: T2('That’s an older kind of Excel file. Open it in Excel and save it as .xlsx or .csv.', 'Это старый формат Excel. Открой файл в Excel и сохрани как .xlsx или .csv.'),
+  kind: T2('This doesn’t look like an account statement Dingus can read. Choose the one called Statement, for your pounds account.', 'Это не похоже на выписку, которую Dingus умеет читать. Нужна выписка (Statement) по счёту в фунтах.'), big: T2('That file is too big. Pick a shorter time.', 'Файл слишком большой. Выбери период короче.'),
+  cur: T2('This statement isn’t in pounds. Choose your pounds account in your bank’s app.', 'Эта выписка не в фунтах. Выбери в приложении банка счёт в фунтах.'), empty: T2('There are no finished payments in this statement.', 'В этой выписке нет завершённых платежей.'), wait: T2('Money is still loading. Try again in a moment.', '«Деньги» ещё загружаются. Попробуй чуть позже.') }[c]
   || T2('Dingus couldn’t open that file. Download it again and try once more.', 'Не удалось открыть файл. Скачай его ещё раз и попробуй снова.'));
 const stRange = L => { const a = L[0].d, b = L[L.length - 1].d; return a === b ? V.ddmm(a) : V.ddmm(a) + '–' + V.ddmm(b); };
 function stmtHTML() {
   const Z = S.stm; if (!Z) return '';
-  const head = `<div class="sh-h"><h2 id="shTitle">${T2('Revolut statement', 'Выписка Revolut')}</h2>${xBtn}</div>`;
+  const head = `<div class="sh-h"><h2 id="shTitle">${T2('Bank statement', 'Выписка из банка')}</h2>${xBtn}</div>`;
   if (Z.step === 'read') return head + `<p class="muted ldrow">${LOADER}${T2('Reading the file…', 'Читаю файл…')}</p>`;
   if (Z.step === 'pick') {
     const P = stPast();
-    return head + `<ol class="steps lks"><li>${T2('In Revolut, open', 'В Revolut открой')} <b translate="no">Home</b>, ${T2('tap', 'нажми')} <b translate="no">Accounts</b> ${T2('under your balance, and choose your pounds account.', 'под балансом и выбери счёт в фунтах.')}</li><li>${T2('Tap', 'Нажми')} <b translate="no">More (…)</b>, ${T2('then', 'потом')} <b translate="no">Statement</b>.</li><li>${T2('Choose', 'Выбери')} <b translate="no">Excel</b> ${T2('and the dates, then tap', 'и даты, потом нажми')} <b translate="no">Generate</b>.</li><li>${T2('Save the file, then choose it here.', 'Сохрани файл и выбери его здесь.')}</li></ol>` +
+    return head + `<ol class="steps lks"><li>${T2('In your bank’s app, open', 'В приложении банка открой')} <b translate="no">Home</b>, ${T2('tap', 'нажми')} <b translate="no">Accounts</b> ${T2('under your balance, and choose your pounds account.', 'под балансом и выбери счёт в фунтах.')}</li><li>${T2('Tap', 'Нажми')} <b translate="no">More (…)</b>, ${T2('then', 'потом')} <b translate="no">Statement</b>.</li><li>${T2('Choose', 'Выбери')} <b translate="no">Excel</b> ${T2('and the dates, then tap', 'и даты, потом нажми')} <b translate="no">Generate</b>.</li><li>${T2('Save the file, then choose it here.', 'Сохрани файл и выбери его здесь.')}</li></ol>` +
       (Z.err ? `<p class="lkerr" role="alert">${esc(stMsg(Z.err))}</p>` : '') +
       `<p class="note-s">${T2('Dingus reads the file on this device and doesn’t keep it. You see everything before it’s added, and account numbers are left out.', 'Dingus читает файл на этом устройстве и не хранит его. Сначала ты всё увидишь, а номера счетов не попадут в записи.')}</p>` +
       (P.length ? `<div class="fld"><span class="lb">${T2('Earlier imports', 'Прошлые импорты')}</span>${P.map(g => `<div class="rxrow"><span class="rt"><b>${plural(g.n, 'payment')}</b><small class="num">${V.ddmm(g.a)}–${V.ddmm(g.b)} · ${T2('added', 'добавлено')} ${V.ddmm(V.ymd(new Date(parseInt(g.im.slice(1), 36))))}</small></span><button class="btn" data-act="rx-undo" data-v="${esc(g.im)}">${T2('Undo', 'Отменить')}</button></div>`).join('')}</div>` : '') +
@@ -212,7 +212,7 @@ function stmtHTML() {
     `<div class="sh-f"><button class="btn" data-act="rx-back">${T2('Another file', 'Другой файл')}</button><span class="sp"></span><button class="btn pri" data-act="${n || (Z.setBal && Z.bal) || had.length ? 'rx-add' : 'close'}"${Z.busy ? ' disabled' : ''}>${Z.busy ? T2('Adding…', 'Добавляю…') : n ? T2('Add ' + n, 'Добавить ' + n) : T2('Done', 'Готово')}</button></div>`;
 }
 LP.imp = 'M12 3v11M7.500 9.500L12 14l4.500-4.500M4 15v5h16v-5';
-const stBtn = cls => `<button class="btn${cls || ''}" data-act="rx-open">${lico('imp')}${T2('Import a Revolut statement', 'Загрузить выписку Revolut')}</button>`;
+const stBtn = cls => `<button class="btn${cls || ''}" data-act="rx-open">${lico('imp')}${T2('Import a bank statement', 'Загрузить выписку из банка')}</button>`;
 function stAct(act, v) {
   const Z = S.stm;
   switch (act) {
