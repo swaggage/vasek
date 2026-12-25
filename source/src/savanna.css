@@ -21,7 +21,6 @@ html[data-look=savanna][data-land=canyon]{--bg:#0E262B;--s1:#1A3F45;--s2:#28565D
 
 html[data-look=savanna]{
   body{background:var(--bg);font-weight:450}
-  ::selection{background:var(--acc);color:var(--on)}
 
   /* ---------- letters ---------- */
   .ttl h1{font-weight:850;font-size:clamp(23px,7vw,30px);letter-spacing:-.015em;line-height:1.02;padding-bottom:.16em;margin-bottom:-.12em}

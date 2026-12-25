@@ -3035,7 +3035,6 @@ html[data-look=savanna][data-land=canyon]{--bg:#0E262B;--s1:#1A3F45;--s2:#28565D
 
 html[data-look=savanna]{
   body{background:var(--bg);font-weight:450}
-  ::selection{background:var(--acc);color:var(--on)}
 
   /* ---------- letters ---------- */
   .ttl h1{font-weight:850;font-size:clamp(23px,7vw,30px);letter-spacing:-.015em;line-height:1.02;padding-bottom:.16em;margin-bottom:-.12em}
@@ -3287,7 +3286,7 @@ html[data-look=savanna]{
 @keyframes sv-rise{from{transform:translateY(var(--y))}}
 @keyframes sv-in{from{opacity:0}}
 
-:root{--build:"202612250401"}
+:root{--build:"202612250450"}
 
 /* stand-alone: sign-in on the start-up screen */
 #auth{display:flex;flex-direction:column;align-items:center;gap:var(--f3);margin-top:var(--f4);padding:0 var(--f4);text-align:center}
@@ -3352,6 +3351,6 @@ try { const d = document.documentElement.dataset; d.look = localStorage.getItem(
 <div class="remind" id="remind" role="alert" hidden></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script type="module" src="shell.js?v=202612250401"></script>
+<script type="module" src="shell.js?v=202612250450"></script>
 </body>
 </html>
