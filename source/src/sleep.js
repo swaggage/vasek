@@ -240,7 +240,7 @@ function goSleepHTML() {
     : `<b>No alarm for ${tm === todayStr() ? 'this morning' : 'tomorrow'}</b><small>Get up at the same time each day, even after a bad night</small></div><button class="btn sm" data-act="gs-alarm">Set ${esc(s.wake)}</button>`) + '</div>';
   h += `<div class="fld"><label for="gs-todo">Anything on your mind for tomorrow?</label><textarea id="gs-todo" class="tin" rows="3" placeholder="One per line. They go on tomorrow’s list, so you can stop holding them in your head.">${esc(G.todo)}</textarea>` +
     '<p class="note-s">Writing tomorrow’s to-do list at bedtime helped people fall asleep faster in a sleep-lab study.</p></div>';
-  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : ' · keep Dingus open'}</small></span></label>`;
+  h += `<label class="tog"><input type="checkbox" id="gs-sound"${G.sound ? ' checked' : ''}><span class="tg"></span><span class="tl"><b>Play ${esc(soundLabel(s.sound).toLowerCase())}</b><small>${s.timer ? 'Fades out after ' + hm(s.timer) : 'Until you stop it'}${NATIVE ? '' : T2(' · keep Dingus open', ' · не закрывай Dingus')}</small></span></label>`;
   return h + `<div class="sh-f"><span class="sp"></span><button class="btn pri big" data-act="gs-go">${I.moon}Good night</button></div>`;
 }
 function goSleep() {
@@ -320,7 +320,7 @@ function tonightCard() {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
   }
   return `<div class="card slhero${windState() !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
+    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText().replace(/\.?$/, '.'))}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
     `<div class="row2"><button class="btn pri" data-act="gs-open">${I.moon}Going to sleep</button><button class="btn" data-act="sl-set">Change times</button></div>` +
     (morning && !(ln && ln.d === todayStr()) ? '<button class="lnk hlnk" data-act="sl-up">Just woke up? Log it</button>' : '') + '</div>';
 }

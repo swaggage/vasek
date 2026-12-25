@@ -111,11 +111,13 @@ const DGL = { bell: 'M-3.6 2.4h7.2M-2.8 2.2V-.6a2.8 2.8 0 0 1 5.6 0v2.8M-.8 4.2h
   moon: 'M4.4 1.3A4.6 4.6 0 0 1-1.3-4.4a4.6 4.6 0 1 0 5.7 5.7z' };
 const dlDot = (m, r, size, cls, g) => { const [x, y] = dlPt(m, r); return `<g class="${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${size}"/><path d="${DGL[g]}"/></g>`; };
 function dialSVG(D, o = {}) {
-  const { t, E, sun } = D, id = o.id || 'h', slept = dlLen(t.lo, t.w), mid = t.lo + slept / 2, asleep = dialAsleep(D);
+  const { t, E, sun } = D, id = o.id || 'h', slept = dlLen(t.lo, t.w), mid = t.lo + slept / 2, asleep = dialAsleep(D), watch = !o.night && svOn(); // Paper savanna gives it a watch's face (savanna.js)
   let h = `<svg class="dl-svg" viewBox="0 0 320 320" aria-hidden="true"><defs><radialGradient id="dlg-${id}" gradientUnits="userSpaceOnUse" cx="160" cy="160" r="${DL.E0 + DL.E1}"><stop offset="${(DL.E0 / (DL.E0 + DL.E1)).toFixed(2)}" stop-color="#5CE1C0" stop-opacity=".06"/><stop offset="1" stop-color="#5CE1C0" stop-opacity=".62"/></radialGradient></defs>`;
   // daylight
-  h += `<circle class="dl-dark" cx="160" cy="160" r="${DL.SUN}"/>`;
-  if (sun && sun.up) h += `<circle class="dl-day" cx="160" cy="160" r="${DL.SUN}"/>`;
+  if (watch) h += svBezel(D);
+  else h += `<circle class="dl-dark" cx="160" cy="160" r="${DL.SUN}"/>`;
+  if (watch) ;
+  else if (sun && sun.up) h += `<circle class="dl-day" cx="160" cy="160" r="${DL.SUN}"/>`;
   else if (sun && !sun.down) {
     if (sun.dawn != null) h += `<path class="dl-twi" d="${dlArc(sun.dawn, sun.rise, DL.SUN)}"/><path class="dl-twi" d="${dlArc(sun.set, sun.dusk, DL.SUN)}"/>`;
     h += `<path class="dl-day" d="${dlArc(sun.rise, sun.set, DL.SUN)}"/>`;
@@ -128,13 +130,13 @@ function dialSVG(D, o = {}) {
   if (o.night && asleep) h += `<path class="dl-left" d="${dlCap(D.n, t.w, DL.BAND, DL.BW)}" stroke-width="${DL.BW}"/>`; // how much of the night is left
   // 0, 6, 12 and 18 are engraved on the band, unless something sits there
   const busy = (o.night ? [] : [D.caf]).concat(o.grab ? [t.lo, t.w, mid] : [mid]), near = (a, b, d) => Math.min(dlLen(a, b), dlLen(b, a)) < d;
-  for (const m of [0, 360, 720, 1080]) {
+  if (!watch) for (const m of [0, 360, 720, 1080]) {
     if (busy.some(x => near(m, x, 62)) || near(m, t.lo, 34) || near(m, t.w, 34)) continue;
     const [x, y] = dlPt(m, DL.BAND); h += `<text class="dl-num${within(m, t.lo, t.w) ? ' on' : ''}" x="${x.toFixed(1)}" y="${(y + 4.2).toFixed(1)}" text-anchor="middle">${V.pad(m / 60)}</text>`;
   }
   if (!o.grab) h += dlDot(mid, DL.BAND, 0, 'dl-moon', 'moon');
   let tk = ''; for (let k = 0; k < 24; k++) { if (!o.night && D.last && within(k * 60, D.last[0] - 20, D.last[1] + 20)) continue; tk += `M${dlXY(k * 60, 104)}L${dlXY(k * 60, k % 6 ? 101 : 98)}`; }
-  h += `<path class="dl-ticks" d="${tk}"/>`;
+  h += watch ? svBatons(D) : `<path class="dl-ticks" d="${tk}"/>`;
   if (!o.night) {
     if (D.last) h += `<path class="dl-last" d="${dlArc(D.last[0], D.last[1], DL.LAST)}"/>`;
     // energy: how far the curve stands off the inner circle
@@ -142,11 +144,11 @@ function dialSVG(D, o = {}) {
       top += (i ? 'L' : 'M') + dlXY(m, DL.E0 + DL.E1 * energyAt(E, m)); }
     h += `<path d="${top}L${dlXY(end, DL.E0)}A${DL.E0} ${DL.E0} 0 ${span > 720 ? 1 : 0} 0 ${dlXY(E.W, DL.E0)}Z" fill="url(#dlg-${id})"/><path class="dl-energy" d="${top}"/>`;
     const nn = arcNow(E); if (nn >= E.W && nn <= end) { const [x, y] = dlPt(nn, DL.E0 + DL.E1 * energyAt(E, nn)); h += `<circle class="dl-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4"/>`; }
-    for (const k of D.marks) h += `<path class="dl-mk${k.done ? ' dn' : ''}" d="M${dlXY(k.m, DL.MK - 3)}L${dlXY(k.m, DL.MK + 3)}" stroke="${k.c}"/>`;
+    if (watch) h += svGems(D.marks); else for (const k of D.marks) h += `<path class="dl-mk${k.done ? ' dn' : ''}" d="M${dlXY(k.m, DL.MK - 3)}L${dlXY(k.m, DL.MK + 3)}" stroke="${k.c}"/>`;
     h += dlDot(D.caf, DL.BAND, 8.5, 'dl-caf', 'cup');
   }
   for (const a of D.alarms.slice(0, 4).reverse()) h += a === D.alarms[0] ? dlDot(a.m, DL.SUN, 9.5, 'dl-bell', 'bell') : `<circle class="dl-bell2" cx="${dlPt(a.m, DL.SUN)[0].toFixed(1)}" cy="${dlPt(a.m, DL.SUN)[1].toFixed(1)}" r="4"/>`;
-  return h + `<path class="dl-now" d="M${dlXY(D.n, DL.BAND - DL.BW / 2 - 3)}L${dlXY(D.n, DL.SUN - 6)}"/></svg>`;
+  return h + (watch ? svHand(D.n) : `<path class="dl-now" d="M${dlXY(D.n, DL.BAND - DL.BW / 2 - 3)}L${dlXY(D.n, DL.SUN - 6)}"/>`) + '</svg>';
 }
 /* The lion and the cat, asleep on each other. The cat is your own companion's colours; the lion keeps the tongue
    from its photo. */

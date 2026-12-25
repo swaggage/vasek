@@ -250,12 +250,12 @@ function bootCat() {
 }
 function petCard() {
   const P = petInfo(); petKeep();
-  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
+  return `<button class="hc hpet${petBgCls()}" data-act="life-go" data-v="pet">${svDen()}${petSVG(P)}<span class="pt"><b translate="no">${esc(petName())}</b><small>Level ${P.lvl} · ${P.stage}</small>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><small>${P.today >= 100 ? 'Full of energy today' : 'Energy today: ' + P.today + ' of 100'}</small></span></button>`;
 }
 function petHTML() {
   const P = petInfo(), X = xpDays(), td = todayStr(), o = X[td] || {}, rules = XPR.filter(r => !r[4] || areaOn(r[4]));
-  let h = `<div class="card pethero${petBgCls()}">${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
+  let h = `<div class="card pethero${petBgCls()}${svOn() && !petWorn('bg') ? ' room' : ''}">${svDen(true)}${petSVG(P, true)}<div class="ph-t"><h2 translate="no" style="--wl:${Math.max(...petName().split(/\s+/).map(w => w.length))}">${esc(petName())}</h2><p class="muted">Level ${P.lvl} · ${P.stage}</p>` +
     `<span class="pbar" aria-hidden="true"><i style="width:${Math.min(100, P.today)}%"></i></span><p>${T2('Energy today:', 'Энергия сегодня:')} <b class="num">${P.today}</b> ${T2('of 100.', 'из 100.')} <span>${energyText(P.today)}</span></p><p class="note-s ph-hint">Stroke ${esc(petName())} or give them a tap to pet them.</p></div></div>`;
   h += petShopHTML();
   h += `<div class="card"><h2 class="ch">Growing up<span class="cn">${P.tot.toLocaleString('en-GB')} energy so far</span></h2><div class="pstages">${STAGES.map(([, l], i) => `<span class="${i < P.s ? 'dn' : i === P.s ? 'on' : ''}">${l}</span>`).join('')}</div>` +
@@ -328,7 +328,7 @@ const GLANCE = {
   tasks: { n: 'Tasks left today', get() { const L = itemsOn(todayStr()), k = L.filter(o => !o.done).length; return { v: k, l: !L.length ? 'tasks today' : k === 1 ? 'task left today' : k ? 'tasks left today' : 'all done today', go: 'day' }; } },
   habits: { n: 'Habits', get() { const td = todayStr(), H = habitsOn(td); return H.length ? { v: H.filter(x => hDone(x, td)).length + '/' + H.length, l: 'habits ticked', go: 'habits', c: COLORS.sage } : null; } },
   focus: { n: 'Focus today', get() { return { v: hm(focusStats().mins), l: 'focus today', go: 'focus', c: COLORS.rose }; } },
-  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : 'over today', go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
+  left: { n: 'Money left today', area: 'money', get() { if (mHid()) return mGl(); const s = safe(); return s && s.pay ? { v: gbp(Math.abs(s.left), true), l: s.left >= 0 ? 'left to spend today' : T2('over today', 'сверх нормы сегодня'), go: 'money', c: COLORS.mint } : { v: gbp(weekSpent(), true), l: 'spent this week', go: 'money', c: COLORS.mint }; } },
   spent: { n: 'Spent today', area: 'money', get() { if (mHid()) return mGl(); const td = todayStr(); return { v: gbp(allTx().filter(t => t.d === td && t.k === 'out').reduce((a, t) => a + t.p, 0), true), l: 'spent today', go: 'money', c: COLORS.mint }; } },
   gym: { n: 'Workouts this week', area: 'gym', get() { const g = gymWeek(); return { v: g.n, l: g.n === 1 ? 'workout this week' : 'workouts this week', go: 'gym', c: COLORS.sky }; } },
   shop: { n: 'Shopping list', area: 'shop', get() { return { v: shopItems().filter(i => !i.done).length, l: 'to buy', go: 'shop', c: COLORS.peach }; } },
@@ -406,7 +406,8 @@ function homeCard(k) {
 const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
-  let h = '<section class="home" data-keep><div class="hx">' + remCheckHTML() + hfixCard() + labHome();
+  const pic = svScene(svHome);
+  let h = `<section class="home${pic ? ' has-sv' : ''}" data-keep>${pic}<div class="hx">` + (pic ? svFront(parts) : '') + remCheckHTML() + hfixCard() + labHome();
   if (!isWide()) {
     const half = k => ['focus', 'gym', 'money', 'shop', 'sleep', 'food', 'phone', 'steps'].includes(k);
     let run = 0;

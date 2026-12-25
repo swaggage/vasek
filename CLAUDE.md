@@ -41,7 +41,7 @@ on a Samsung phone and a Windows laptop. It was called Vasek: keep "vasek" in th
 | Sleep, alarms, reminders | `sleep.js`, `sleep2.js`, `stop.js`, `remind.js`, `dial.js` in `source/src/` |
 | Food and barcodes | `source/src/food.js`, `source/src/scan.js` |
 | Russian | `source/src/ru.js`, or `T2('English', 'Русский')` next to the text |
-| Look | `source/src/style.css` |
+| Look | `source/src/savanna.css` and `savanna.js` (Paper savanna), `source/src/style.css` (shared, and the look before) |
 | Sign-in and database wrapper | `source/pwa_src/shell.js` |
 | Offline | `source/pwa_src/sw.js` |
 | Phone app | `android-app/native/` |

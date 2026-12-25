@@ -22,10 +22,15 @@ def task(title, date=None, **k):
     t = {'title': title, 'notes': '', 'date': date, 'week': None, 'start': None, 'duration': None, 'repeat': None, 'priority': 'medium', 'subtasks': [], 'done': False, 'doneAt': None, 'doneDates': {}, 'overrides': {}, 'createdAt': ms(2026, 12, 20), 'updatedAt': ms(2026, 12, 20)}
     t.update(k); return t
 PERM_OK = {'notifications': 'granted', 'exact': True, 'fullScreen': True, 'battery': True, 'bank': True, 'usage': True}
-async def open_app(b, size, seed, now, native=False, perm=None, ru=False, start='home', scale=1, extra='', tz='Europe/London', still=False):
+def fonts_css():  # the real letters, from the copies kept with the prototypes, so what's measured is what boss sees
+    import base64
+    d = ROOT.parent / 'docs' / 'prototypes' / 'src' / 'fonts'; R = {'latin': 'U+0000-02FF,U+2000-20CF,U+2100-22FF', 'cyrillic': 'U+0301,U+0400-052F,U+2116'}
+    return ''.join(f"@font-face{{font-family:'{n}';font-weight:400 1000;font-display:block;src:url(data:font/woff2;base64,{base64.b64encode((d / (f + '-' + k + '.woff2')).read_bytes()).decode()}) format('woff2');unicode-range:{r}}}" for n, f in (('Piazzolla', 'piazzolla'), ('Golos Text', 'golos-text'), ('Nunito', 'nunito'), ('Unbounded', 'unbounded')) for k, r in R.items())
+async def open_app(b, size, seed, now, native=False, perm=None, ru=False, start='home', scale=1, extra='', tz='Europe/London', still=False, fonts=False):
     mobile = size[0] < 900
     ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, has_touch=mobile, is_mobile=mobile, device_scale_factor=scale, timezone_id=tz, reduced_motion='reduce' if still else 'no-preference')
     page = await ctx.new_page(); page.set_default_timeout(5000)
+    if fonts: await ctx.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(content_type='text/css', body=fonts_css()))
     page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     await page.clock.install(time=now)
     if ru: seed = json.loads(json.dumps(seed)); seed.setdefault(U + '/planner', planner())['settings']['lang'] = 'ru'
@@ -57,7 +62,7 @@ async def small(page, sel, name, least=40):
     r = await page.evaluate("([s, n]) => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => [e.innerText.slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < n)", [sel, least])
     ok('big enough to tap: ' + name, not r, r)
 LATIN = r"""(sel) => { const out = new Set(), skip = '.ti,[translate=no],script,style,textarea,.num'; for (const r of document.querySelectorAll(sel)) { const w = document.createTreeWalker(r, 4); let n;
-  while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest(skip) || !p.getClientRects().length) continue; if (/[A-Za-z]{3,}/.test(n.nodeValue.replace(/Dingus|Open Food Facts|Samsung|Google|Android|Revolut|Garnet|Tesco|English|PIN|Windows Hello|\.ics|RMIT|Outlook|Gmail|Spotify|TikTok|Instagram|Reels|YouTube|Shorts/g, ''))) out.add(n.nodeValue.trim()); } } return [...out]; }"""
+  while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest(skip) || !p.getClientRects().length) continue; if (/[A-Za-z]{3,}/.test(n.nodeValue.replace(/Dingus|Open Food Facts|Samsung|Google|Android|Revolut|Garnet|Tesco|English|PIN|Windows Hello|\.ics|RMIT|Outlook|Gmail|Spotify|TikTok|Instagram|Reels|YouTube|Shorts|NHS|Sleepio/g, ''))) out.add(n.nodeValue.trim()); } } return [...out]; }"""
 async def russian(page, sel, name):
     r = await page.evaluate(LATIN, sel); ok('all in Russian: ' + name, not r, r)
 def finish():

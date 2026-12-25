@@ -7,7 +7,7 @@ b64 = lambda p, mime: f'data:{mime};base64,' + base64.b64encode(p.read_bytes()).
 focus = b64(root / 'assets' / 'focus.jpg', 'image/jpeg'); lion = b64(root / 'assets' / 'lion.jpg', 'image/jpeg')
 core = re.sub(r"\nif \(typeof module.*\n", "\n", (src / 'core.js').read_text())
 app = join(src).replace('__FOCUS_ICON__', focus).replace("'__BUILD__'", repr(VERSION))
-css = (src / 'style.css').read_text() + '\n:root{--build:"' + VERSION + '"}\n'
+css = (src / 'style.css').read_text() + (src / 'savanna.css').read_text() + '\n:root{--build:"' + VERSION + '"}\n'
 body = (src / 'body.html').read_text().replace('__FOCUS_ICON__', focus).replace('__LION__', lion)
 body = body.replace('<p class="bt2">Dingus</p></div>', '<p class="bt2">Dingus</p><div id="auth"></div></div>', 1)
 assert 'id="auth"' in body
@@ -33,10 +33,13 @@ html = f"""<!DOCTYPE html>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..1000&family=Unbounded:wght@500..900&family=Piazzolla:wght@700..900&family=Golos+Text:wght@400..900&display=swap" rel="stylesheet">
 <style>
 {css}{extra}
 </style>
+<script>/* the start-up and sign-in screens show before the app has loaded, so the saved look goes on here first */
+try {{ const d = document.documentElement.dataset; d.look = localStorage.getItem('vasek.look') === 'today' ? 'today' : 'savanna'; d.theme = localStorage.getItem('vasek.theme') || 'garnet'; if (d.look === 'savanna') document.querySelector('meta[name=theme-color]').content = '#10231F'; }} catch (e) {{ document.documentElement.dataset.look = 'savanna'; }}
+</script>
 </head>
 <body>
 {body}
