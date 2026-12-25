@@ -1,6 +1,6 @@
 """Builds the stand-alone Dingus (for GitHub Pages) into pwa/ and vasek-app.zip, from the same source as the Claude version."""
 import pathlib, re, base64, json, shutil, time, zipfile
-from parts import join
+from parts import join, DEMO
 root = pathlib.Path(__file__).parent; src = root / 'src'; ps = root / 'pwa_src'; out = root / 'pwa'
 VERSION = time.strftime('%Y%m%d%H%M')
 b64 = lambda p, mime: f'data:{mime};base64,' + base64.b64encode(p.read_bytes()).decode()
@@ -38,12 +38,14 @@ html = f"""<!DOCTYPE html>
 {css}{extra}
 </style>
 <script>/* the start-up and sign-in screens show before the app has loaded, so the saved look goes on here first */
-try {{ const d = document.documentElement.dataset; d.look = localStorage.getItem('vasek.look') === 'today' ? 'today' : 'savanna'; d.theme = localStorage.getItem('vasek.theme') || 'garnet'; if (d.look === 'savanna') document.querySelector('meta[name=theme-color]').content = '#10231F'; }} catch (e) {{ document.documentElement.dataset.look = 'savanna'; }}
+try {{ const d = document.documentElement.dataset, q = new URLSearchParams(location.search); d.look = (q.has('demo') && q.get('look') || localStorage.getItem('vasek.look')) === 'today' ? 'today' : 'savanna'; d.theme = localStorage.getItem('vasek.theme') || 'garnet'; if (d.look === 'savanna') document.querySelector('meta[name=theme-color]').content = '#10231F'; }} catch (e) {{ document.documentElement.dataset.look = 'savanna'; }}
 </script>
 </head>
 <body>
 {body}
-<script type="module" src="shell.js?v={VERSION}"></script>
+<script>/* the sign-in and the real app, or the demo: never both on one page. The demo is only ever fetched for ?demo= */
+{{ const s = document.createElement('script'); if (new URLSearchParams(location.search).has('demo')) {{ s.src = 'demo.js?v={VERSION}'; s.onerror = () => location.replace(location.pathname); }} else {{ s.type = 'module'; s.src = 'shell.js?v={VERSION}'; }} document.body.appendChild(s); }}
+</script>
 </body>
 </html>
 """
@@ -53,6 +55,7 @@ out.mkdir()
 (out / 'app.js').write_text('{\n' + core + '\n' + app + '\n}\n')
 (out / 'shell.js').write_text((ps / 'shell.js').read_text().replace('__VERSION__', VERSION))
 (out / 'sw.js').write_text((ps / 'sw.js').read_text().replace('__VERSION__', VERSION))
+(out / 'demo.js').write_text(join(root / 'demo_src', DEMO).replace('__VERSION__', VERSION))
 shutil.copy(ps / 'firebase-config.js', out)
 for f in ['icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png', 'sc-add.png', 'sc-focus.png', 'sc-week.png', 'sc-spend.png', 'sc-shop.png']: shutil.copy(ps / f, out)
 # install preview (Chrome shows these before you install, like an app store page): made by test/preview.py

@@ -36,7 +36,7 @@ async function swGo(id) {
   const v = swRand(), state = 'dsp.' + swRand(), chal = swB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id, who: store.uid })); swLeave(HB.spAsk(id, back.uri, chal, state));
 }
-function swLeave(u) { location.assign(u); }
+function swLeave(u) { if (inDemo()) window.DINGUS_DEMO.say(); else location.assign(u); }
 async function swToken(body) {
   let r, j = null; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (_) { throw hbErr('net'); } try { j = await r.json(); } catch (_) {}
   if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : r.status >= 500 ? 'down' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');

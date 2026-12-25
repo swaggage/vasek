@@ -117,7 +117,7 @@ if (NATIVE) {
   } catch (_) {}
 }
 function showSignIn(msg) {
-  const b = box(); if (!b) return;
+  const b = box(); if (!b) return; if (!HANDOFF) setTimeout(() => { if (!started && !document.getElementById('gdemo')) demoButton(b); });
   if (NATIVE) {
     b.innerHTML = '<button class="gbtn" id="gsign" type="button">' + GICON + 'Sign in with Google</button>' +
       `<p class="authp">${msg || 'Sign-in opens in Chrome. When it’s done, tap “Open the Dingus app” to come back.'}</p>`;
@@ -148,12 +148,23 @@ function loadApp() {
   };
   document.body.appendChild(s);
 }
+/* Demo mode: the same page with ?demo=<number> on it, where demo.js runs instead of this file. It's fetched here first, so without a
+   connection you stay where you are. The sign-in isn't touched. */
+async function tryDemo() {
+  const r = await fetch('demo.js?v=' + APP_VERSION); if (!r.ok) throw new Error('demo ' + r.status); await r.text();
+  location.assign(SELF + '?demo=' + (1 + Math.floor(Math.random() * 999998)));
+}
+const inRu = () => { let l = ''; try { l = localStorage.getItem('vasek.lang') || ''; } catch (_) {} return (l || navigator.language || '').startsWith('ru'); };
+function demoButton(b) { // on the sign-in screen
+  const ru = inRu(), x = document.createElement('button'); x.className = 'lnkb'; x.id = 'gdemo'; x.type = 'button'; x.textContent = ru ? 'Демо-режим' : 'Try demo'; if (ru) x.lang = 'ru'; b.appendChild(x);
+  x.onclick = () => tryDemo().catch(() => showSignIn(ru ? 'Не удалось загрузить демо. Проверь подключение.' : 'The demo couldn’t be loaded. Check your connection and try again.'));
+}
 let started = false;
 function start(user) {
   if (started) return; started = true;
   const b = box(); if (b) b.innerHTML = '';
   window.VASEK_HOST = {
-    version: APP_VERSION,
+    version: APP_VERSION, demo: tryDemo,
     email: user.email || '', syncText: 'Saved to your own Firebase database. Your phone and laptop show the same tasks, and it works offline.',
     signOut: () => signOut(auth).then(() => location.reload()),
     signin: () => ({ uid: user.uid, refresh: user.refreshToken, key: firebaseConfig.apiKey, project: firebaseConfig.projectId }), // for steps while Dingus is closed (steps.js), only if that's switched on
