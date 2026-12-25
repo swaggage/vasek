@@ -1,0 +1,10 @@
+# What GitHub Pages leaves off the website: everything except the app's own files. It all stays in the repo.
+# A new folder or note at the top level needs a line here, or it goes public on the website.
+exclude:
+  - source
+  - docs
+  - android-app
+  - design-system
+  - CLAUDE.md
+  - README.md
+  - vasek-app.zip
