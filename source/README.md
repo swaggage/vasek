@@ -134,7 +134,7 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   `hbCard`, `swCard` and `awCard` (Review), `hobbyInsights` (Patterns), `awFocusHTML` (Focus) and `hobbySetHTML` (Settings).
   Never save or count what `spotify.js` shows: Spotify's rules forbid it.
 - Phone time (`extra.js`) is `phone/months/<yyyy-mm>.d[day]`. `phoneTime` on the phone names only today's apps, so `phonePast()` asks `focusApps` for each
-  of the 6 days before, once, and saves the list as `a` with `af: 1` (it covers the whole day). That call only answers while Honest focus is on, so without
+  of the 6 days before, once, and saves the list as `a` (`{ n, m }`, name and minutes) with `af: 1` (it covers the whole day). That call only answers while Honest focus is on, so without
   it a past day offers a button that switches it on. An answer much smaller than the saved list is ignored: Android had started to forget. `test/phonedays.py`.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
   phone app with the step counter writes them. See "Steps" below.

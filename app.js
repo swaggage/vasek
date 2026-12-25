@@ -2522,7 +2522,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612250012'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612250047'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -8002,16 +8002,20 @@ function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMon
    The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
    so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
      data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
-       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at, af: 1 when a covers the whole day } } }
-   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast(). */
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[{ n: app, m: minutes }…], at, af: 1 when a covers the whole day } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast().
+   The database refuses a list inside a list, so apps are saved as { n, m } and turned into [app, minutes] pairs for use here. */
 Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
 const PH = { months: null, busy: false, none: new Set() }; // none: days Android had no apps for, asked again when Dingus comes back
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
+const phPack = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? { n: x[0], m: x[1] } : x) }) : d[k]; return o; };
+const phOpen = d => { const o = {}; for (const k in d) o[k] = d[k] && Array.isArray(d[k].a) ? Object.assign({}, d[k], { a: d[k].a.map(x => Array.isArray(x) ? x : [x && x.n, x && x.m]).filter(x => x[0] && x[1] > 0) }) : d[k]; return o; };
+const phPut = byM => { for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: phPack(byM[ym]) }); };
 function phoneConnect(db, uid) {
   try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
   listen(PH.months, s => {
     if (notHere(s)) return;
-    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
+    const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, phOpen((x && x.d) || {})); }
     S.phist = m; S.phLoaded = true;
     if (S.view === 'home' || S.view === 'life') scheduleRender();
     if (S.ptime && S.ptime.allowed) { phoneSave(S.ptime); phonePast(); }
@@ -8050,7 +8054,7 @@ function phoneSave(r) {
   if (!had || had.m !== now.m || had.p !== now.p || JSON.stringify(had.a) !== JSON.stringify(now.a) && Date.now() - (had.at || 0) > 600000) out[td] = Object.assign(now, { at: Date.now() });
   const byM = {};
   for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
-  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  phPut(byM);
 }
 /* The apps for days that are over. phoneTime only names today's apps, so a day Dingus wasn't opened had none and other days stopped at
    the last look. focusApps (phone build 26) answers for any stretch of up to 24 hours while Honest focus is on, for as long as Android
@@ -8078,7 +8082,7 @@ async function phonePast() {
       S.phist[d] = Object.assign({}, S.phist[d], now); (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = now;
     }
   } finally { PH.busy = false; }
-  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  phPut(byM);
   if (S.life === 'phone') scheduleRender();
 }
 function phonePastOn() {
@@ -9148,7 +9152,7 @@ async function bkRestore(d) {
   await copyKeep('before'); // if there's no room for a safety copy, go ahead anyway: importing only ever adds
   toast('Importing…');
   for (const p of P) {
-    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
