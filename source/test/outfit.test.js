@@ -1,11 +1,11 @@
 /* The weather rules without a page:  node test/outfit.test.js */
 const WX = require('../src/outfit.js'); let bad = 0, n = 0;
 const eq = (what, got, want) => { n++; const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) { bad++; console.log('✗', what, '\n   got ', a, '\n   want', b); } };
-const H = 3600000, T0 = Date.UTC(2026, 11, 24, 16), R = { lat: 51.4543, lon: -0.9781 }, hr = (o = {}, i = 0) => ({ t: T0 + i * H, c: 10, f: 10, p: 0, mm: 0, w: 3, v: 5, g: 8, day: true, ...o }), W = (...L) => WX.wear(L.map(hr));
+const H = 3600000, T0 = Date.UTC(2026, 11, 24, 16), R = { lat: 53.8043, lon: -1.5481 }, hr = (o = {}, i = 0) => ({ t: T0 + i * H, c: 10, f: 10, p: 0, mm: 0, w: 3, v: 5, g: 8, day: true, ...o }), W = (...L) => WX.wear(L.map(hr));
 
 // asking
 const u = new URL(WX.url(R)), q = u.searchParams;
-eq('host', u.host, 'api.open-meteo.com'); eq('rounded', [q.get('latitude'), q.get('longitude')], ['51.45', '-0.98']); eq('UK time zone', q.get('timezone'), 'Europe/London'); eq('Met Office', q.get('models'), 'ukmo_seamless');
+eq('host', u.host, 'api.open-meteo.com'); eq('rounded', [q.get('latitude'), q.get('longitude')], ['53.8', '-1.55']); eq('UK time zone', q.get('timezone'), 'Europe/London'); eq('Met Office', q.get('models'), 'ukmo_seamless');
 eq('10 or fewer things', q.get('hourly').split(',').length <= 10, true); eq('no fake 15 minutes', u.href.includes('minutely'), false); eq('no key', /key|token/i.test(u.href), false); eq('wind name', q.get('hourly').includes('wind_speed_10m'), true);
 const a = new URL(WX.url({ lat: 55.75, lon: 37.62 })).searchParams; eq('Moscow: its own time', [a.get('timezone'), a.get('models')], ['auto', null]);
 eq('where the UK is', [[51.5, -.12], [57.1, -2.1], [54.6, -5.9], [60.15, -1.15], [53.35, -6.26], [50.95, 1.85], [48.85, 2.35]].map(([lat, lon]) => WX.inUK({ lat, lon })), [true, true, true, true, false, false, false]);
@@ -19,7 +19,7 @@ eq('not a forecast', [null, {}, { error: true, reason: 'x' }, { hourly: { time: 
 const c = { at: T0, w: S }; eq('fresh at 44 min', WX.state(c, T0 + 44 * 60000), 'fresh'); eq('old at 46 min', WX.state(c, T0 + 46 * 60000), 'old'); eq('TTL is 30 to 60 min', WX.FRESH >= 30 * 60000 && WX.FRESH <= H, true);
 eq('nothing left to show', WX.state(c, T0 + 3 * H), 'none'); eq('nothing kept', WX.state(null, T0), 'none'); eq('clock moved back', WX.state(c, T0 - H), 'old');
 eq('fresh: don\'t ask', WX.due(c, T0 + 60000), false); eq('old: ask', WX.due(c, T0 + H), true); eq('just failed: wait', WX.due(c, T0 + H, T0 + H - 60000), false); eq('failed a while ago: ask', WX.due(c, T0 + H, T0 + H - 6 * 60000), true);
-eq('one place for all of town', WX.key(R), WX.key({ lat: 51.4549, lon: -.9779 }));
+eq('one place for all of town', WX.key(R), WX.key({ lat: 53.8049, lon: -1.5479 }));
 eq('from this hour', WX.ahead(S, T0 + 59 * 60000)[0].t, T0); eq('then the next', WX.ahead(S, T0 + H)[0].t, T0 + H);
 
 // what to wear

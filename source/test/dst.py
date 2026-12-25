@@ -33,14 +33,14 @@ async def alarms(b):
         await p.evaluate("lifeGo('sleep')"); await tick(p); (await p.locator('[data-act=ev-al]').count()) and await p.click('[data-act=ev-al]'); await tick(p); nx = await p.evaluate("nextAlarm().at"); ok(f'{d}: and that’s when it rings', nx == lms(d, '08:45'), say(nx))
         n = await p.evaluate("([b, w]) => nightCalc({ bed: b, wake: w }).tst", [lms(eve, '23:30'), lms(d, '07:30')]); ok(f'{d}: 23:30 to 07:30 is {h} hours asleep', n == h * 60, n); await p.context.close()
 
-    print('Leaving before midnight'); p = await open_app(b, PHONE, {P: planner(trips={'prep': 45, 'm': {'p:airport': 240}}), **ext([lms('2027-01-15', '03:30'), lms('2027-01-15', '05:00'), 'Flight', 'Airport', 0])}, at('2027-01-14', '20:00'), native=True)
-    await p.evaluate("lifeGo('sleep')"); await tick(p); t = await p.inner_text('.evc'); ok('a 03:30 flight four hours away: leave by 23:30', 'Leave by 23:30' in t, t); await p.click('[data-act=ev-lv]'); await tick(p); r = await p.evaluate("leaveRems(Date.now()).map(r => r.at)"); ok('and the reminder comes at 23:20 the evening before', r == [lms('2027-01-14', '23:20')], [say(x) for x in r]); await p.context.close()
+    print('Leaving before midnight'); p = await open_app(b, PHONE, {P: planner(trips={'prep': 45, 'm': {'p:airport': 240}}), **ext([lms('2027-02-12', '03:30'), lms('2027-02-12', '05:00'), 'Flight', 'Airport', 0])}, at('2027-02-11', '20:00'), native=True)
+    await p.evaluate("lifeGo('sleep')"); await tick(p); t = await p.inner_text('.evc'); ok('a 03:30 flight four hours away: leave by 23:30', 'Leave by 23:30' in t, t); await p.click('[data-act=ev-lv]'); await tick(p); r = await p.evaluate("leaveRems(Date.now()).map(r => r.at)"); ok('and the reminder comes at 23:20 the evening before', r == [lms('2027-02-11', '23:20')], [say(x) for x in r]); await p.context.close()
 
 async def repeats(b):
     print('Repeating tasks and their reminders')
     for d, eve, off in ((SPRING, '2027-03-27', (0, 1)), (AUTUMN, '2027-10-30', (1, 0))):
         T = {P + '/tasks/d': task('Daily', '2027-01-01', start='09:00', duration=30, repeat={'type': 'daily'}), P + '/tasks/w': task('Weekly', '2027-01-03', start='10:00', duration=30, repeat={'type': 'weekly'}), P + '/tasks/k': task('Mon and Sun', '2027-01-01', start='18:00', repeat={'type': 'weekdays', 'days': [1, 7]}),
-             P + '/tasks/m': task('Monthly', '2027-01-31', repeat={'type': 'monthly', 'day': 31}), P + '/tasks/e': task('Early', d, start='07:45')}
+             P + '/tasks/m': task('Monthly', '2027-02-28', repeat={'type': 'monthly', 'day': 31}), P + '/tasks/e': task('Early', d, start='07:45')}
         p = await open_app(b, PHONE, {P: planner(), **T}, at(eve, '06:00'), native=True); near = [str(datetime.date.fromisoformat(d) + datetime.timedelta(i)) for i in range(-1, 4)]
         got = await p.evaluate("L => L.map(d => ['d', 'w', 'k', 'm'].map(k => +V.occursOn(S.tasks.get(k), d)).join(''))", near); D = [datetime.date.fromisoformat(x) for x in near]; want = [f"1{+(x.weekday() == 6)}{+(x.weekday() in (0, 6))}{+(x.day == 31)}" for x in D]; ok(f'{d}: each lands on its own days', got == want, (got, want))
         R = await p.evaluate("taskRems().filter(r => /^t[de]/.test(r.id)).map(r => [r.id, r.at])"); w = sorted([['td' + x, lms(x, '08:50')] for x in near] + [['te' + d, lms(d, '07:35')]]); ok(f'{d}: reminders come 10 minutes before by the clock on the wall', [r for r in sorted(R) if r[0] in {x[0] for x in w}] == w, [(a, say(t)) for a, t in R])

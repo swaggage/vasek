@@ -52,7 +52,7 @@ const DR = (() => {
         if (+a < 1 || +a > 12 || +b < 1 || +b > 12) return m; const h = n => n % 12 * 60, y = x.toLowerCase() === 'p' ? 720 : 0, end = h(+b) + +(bm || ':0').slice(1) + y; let st = h(+a) + +(am || ':0').slice(1) + y; if (st >= end) st -= 720;
         return st < 0 ? m : `${pad(Math.floor(st / 60))}:${pad(st % 60)} - ${pad(Math.floor(end / 60))}:${pad(end % 60)}`; })
       .replace(new RegExp(`\\b(${MON})\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b(?![:.]\\d|\\d)`, 'gi'), (m, mo, d) => +d >= 1 && +d <= 31 ? d + ' ' + mo : m) // "Dec 25" is a day, not December 2025
-      .replace(/(\d{4}|\d) ?[(|,•·] ?(?=\d{1,2}[:.]\d\d)/g, m => m[0] === '(' ? m : m.replace(/[(|,•·]/, ' ')); // "15 Jan 2027 (23:59)"
+      .replace(/(\d{4}|\d) ?[(|,•·] ?(?=\d{1,2}[:.]\d\d)/g, m => m[0] === '(' ? m : m.replace(/[(|,•·]/, ' ')); // "12 Feb 2027 (23:59)"
   }
   const QUOTE = /^\s*(?:>|(?:sent|received|отправлено|получено)\s*:|on .{6,80} wrote:|\d.{6,80} пишет:)/i;
   const DUEW = /\b(?:due|deadline|submit|submission|hand[- ]?in|closes|closing date)\b|дедлайн|срок сдачи|сдать|сдач/i;
@@ -73,7 +73,7 @@ const DR = (() => {
       L.push(o);
     }
     L.sort((a, b) => a.i - b.i);
-    const out = []; for (const o of L) { // a time on its own belongs to the day just before it, or just after: "Date: 15 January, Time: 14:00"
+    const out = []; for (const o of L) { // a time on its own belongs to the day just before it, or just after: "Date: 12 February, Time: 14:00"
       const p = out[out.length - 1], gap = p ? text.slice(p.i + p.n, o.i) : '';
       if (p && gap.length <= 24 && (gap.match(/\n/g) || []).length < 2 && ((p.day && !p.st && !o.day) || (!p.day && o.day && !o.st))) { const T = o.day ? p : o, D = o.day ? o : p; p.also = o; Object.assign(p, { day: true, d: D.d, st: T.st, du: T.du }); } else out.push(o);
     }
