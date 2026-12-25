@@ -48,7 +48,7 @@ async function bkRestore(d) {
   await copyKeep('before'); // if there's no room for a safety copy, go ahead anyway: importing only ever adds
   toast('Importing…');
   for (const p of P) {
-    const x = p === 'money' ? bare(d.docs[p], 'lock') : d.docs[p], ref = bkRef(p);
+    const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
       if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
       else {
