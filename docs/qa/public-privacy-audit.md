@@ -3,6 +3,15 @@
 25/12/2026, `main` at `8e069f7`, extended the same night with the GitHub Pro checks. Read only: nothing in the app, tests, workflow or history was changed.
 **Personal values are never written here, only the kind and the place.** Line numbers for `app.js` move with every build.
 
+**Update, later on 25/12/2026.** Three drafts now carry out parts of this report. Merge order:
+
+1. **#44**, the one publishing file. Checked on `main` at `490f0e7`: 426 files on the website become 24.
+2. **#47**, invented examples instead of the real details in part 1.
+3. **#45**, fewer phone builds. After Build 28 is out.
+4. **This report, #40, last.** Not before #44 is live: `docs/THREAT_MODEL.html` on the website must say 404 first.
+
+The lists below show how things were at `8e069f7`, before those drafts.
+
 ## In short
 
 1. **Going private does not hide the docs.** GitHub Pages publishes the whole repo, not just the app: 423 files, including
@@ -179,7 +188,8 @@ The released `vasek.apk` files are downloads, not kept files, and aren't in this
 
 ### Trims, best first
 
-Each touches `android.yml`, which itself starts a build, so make them together with the next planned one.
+**Draft #45 does trims 1, 2 (the stricter half) and 3.** It also takes `android.yml` off its own list, so merging it starts no build.
+With about 4 emulator checks a month by hand, that comes to about $1.40.
 
 | # | Change | Saves |
 | --- | --- | --- |
@@ -211,28 +221,41 @@ Each touches `android.yml`, which itself starts a build, so make them together w
    - The newest `vasek.apk` from **Releases**.
    - `phrase.txt` from the draft release "Private: app signing key". Put it in a password manager and never send it to anyone. Without it,
      updates can't install over the current app. Don't delete or publish that draft.
-5. **Merge `_config.yml`** (part 2). After two minutes, `docs/THREAT_MODEL.html` on the site must say 404, and Dingus must still open.
-6. **Check nothing can be charged.** On the billing page:
-   - No card saved: usage stops when the included amount runs out. Nothing to do.
-   - Card saved: **Budgets and alerts**, **New budget**, **Product-level budget**, **Actions**, amount **0**, tick **Stop usage when budget limit is
-     reached**, **Create budget**.
-   - The $18 is included, not a bill. The $0 budget is for anything **beyond** it: machine time, storage over 1 GB ($0.25 a GB a month) or cache over 10 GB.
-   - GitHub's pages don't say whether $0 also blocks the included minutes, and some people report that it did. The next planned phone build is the test. If it says
-     "blocked", raise the budget to $1.
+5. **Merge #44** (`_config.yml`, part 2). After two minutes, `docs/THREAT_MODEL.html` on the site must say 404, and Dingus must still open. Then merge the others in the order at the top.
+6. **Check the Actions budget. Don't set it to $0.00 without looking.** On the billing page, open **Budgets and alerts**.
+   - In October to December 2026 some people with a hand-made `$0.00` Actions budget and no card saw **"Usage blocked"** on the billing page, even with most of their
+     included allowance unused. They were on Free accounts, nobody from GitHub answered, and none said whether a run really failed. So the only proof is a run (step 9).
+   - **No card saved:** you don't need a budget. GitHub stops by itself when the $18 allowance runs out.
+   - **Card saved:** **New budget**, **Product-level budget**, **Actions**, amount **1**, tick **Stop usage when budget limit is reached**, **Create budget**. The most it can cost is $1.
+   - **A $0.00 Actions budget is already there:** leave it for now, and let step 9 show whether it blocks. If it does, open the menu beside it, **Edit**, and make it $1.
    - If the allowance ever runs out, phone builds wait until next month. By GitHub's price page, the website isn't affected.
+7. **Check what the Firebase web key can open.** The key is meant to be public, so this list is what limits it. Going Private doesn't hide it: it is part of the website.
+   1. Open <https://console.cloud.google.com/apis/credentials?project=vasek-97255> with the Google account that owns the Firebase project.
+   2. Under **API keys**, open the one called something like **Browser key (auto created by Firebase)**. If there are several, do this for each.
+   3. Under **API restrictions**, **Restrict key** must be chosen, not **Don't restrict key**. Look at the list of selected APIs.
+   4. **Must be there,** or sign-in and saving stop: **Identity Toolkit API**, **Token Service API**, **Cloud Firestore API**.
+   5. **Fine to leave:** the others Firebase adds itself, such as Firebase Installations, Firebase Management, Firebase Rules, Cloud Datastore and Cloud Logging.
+   6. **Must not be there:** **Generative Language API** (Gemini, which costs money), Maps, or anything else that isn't Firebase. Untick it, then **Save**.
+   7. If you changed anything, wait five minutes, then sign out of Dingus on the laptop, sign in again and tick something. If that fails, put back what you removed.
+   - Leave **Application restrictions** on **None**. The phone app and the Gmail script use this key too, and a website-only rule could stop them.
 
 ### Switch
 
-7. Two last looks: the plan still says **GitHub Pro**, and the $0 Actions budget (or no card) is in place. Then: repo, **Settings**, bottom of the page, **Danger Zone**, **Change visibility**, **Make private**, and confirm.
+8. One last look: the plan still says **GitHub Pro**. Then: repo, **Settings**, bottom of the page, **Danger Zone**, **Change visibility**, **Make private**, and confirm.
 
 ### Straight after
 
-8. **Settings**, **Pages**: the address should still be there. If not: **Deploy from a branch**, `main`, `/ (root)`, **Save**.
-9. Open Dingus on the laptop and the phone. Tick something on one and see it on the other. Sign-in uses the web address, not the repo, so it shouldn't change.
-10. Site gone and step 8 didn't help? **Change visibility** back to public, then look for the cause.
-11. **Phone downloads.** In Chrome on the phone, sign in to GitHub once. Signed out, the `releases/latest/download/vasek.apk` link will say "Not found". That
+9. **Prove that Actions still runs.** With #45 merged: **Actions**, **Phone app**, **Run workflow**, **untick both boxes**, **Run workflow**. It builds the app in about 3 minutes,
+   costs about 2 cents of the allowance and releases nothing. Without #45, don't: a run by hand releases a new phone app.
+   - **Green tick:** done.
+   - **Stops at once, with a message about billing, a spending limit or "Usage blocked":** go back to step 6 and raise or delete the $0.00 budget, then run it again.
+   - Still blocked: <https://support.github.com>. The installed app keeps working meanwhile. Only new phone builds wait.
+10. **Settings**, **Pages**: the address should still be there. If not: **Deploy from a branch**, `main`, `/ (root)`, **Save**.
+11. Open Dingus on the laptop and the phone. Tick something on one and see it on the other. Sign-in uses the web address, not the repo, so it shouldn't change.
+12. Site gone and step 10 didn't help? **Change visibility** back to public, then look for the cause.
+13. **Phone downloads.** In Chrome on the phone, sign in to GitHub once. Signed out, the `releases/latest/download/vasek.apk` link will say "Not found". That
     includes the update button in Dingus (`source/src/stop.js:66`). No new phone build is needed: the installed app opens the website, not the repo.
-12. Expect one harmless line in the emulator report: `android-app/scripts/smoke.py:157` reads a public copy of `README.md`, which will be gone.
+14. Expect one harmless line in the emulator report: `android-app/scripts/smoke.py:157` reads a public copy of `README.md`, which will be gone.
 
 ### Security features that switch off
 
@@ -394,5 +417,6 @@ GitHub's own pages, read on 25/12/2026 from copies saved between 21/10 and 24/12
 [rewriting history](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository),
 [email privacy](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/blocking-command-line-pushes-that-expose-your-personal-email-address),
 [student terms](https://docs.github.com/en/education/about-github-education/github-education-for-students/github-terms-and-conditions-for-the-student-developer-pack).
+[Firebase key limits](https://firebase.google.com/docs/projects/api-keys).
 From users, not GitHub: [private downloads](https://github.com/orgs/community/discussions/47453) and the $0 budget
-([1](https://github.com/orgs/community/discussions/213219), [2](https://github.com/orgs/community/discussions/215411)).
+([1](https://github.com/orgs/community/discussions/213219), [2](https://github.com/orgs/community/discussions/215411), [3](https://github.com/orgs/community/discussions/210874), [4](https://github.com/orgs/community/discussions/210649)).
