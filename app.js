@@ -2543,7 +2543,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612250450'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251048'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -3823,7 +3823,7 @@ const inApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform ===
 const areaHere = k => k !== 'phone' || inApp() || phoneHasData(); // phone time is read by the phone app; the laptop shows what it saved
 const areaOn = k => areaHere(k) && (S.settings.areas || {})[k] !== false;
 const HCARDS = [['arc', 'Day arc and energy'], ['wx', 'Weather and what to wear'], ['inbox', 'Draft inbox'], ['mode', 'Morning and evening'], ['glance', 'At a glance'], ['pet', 'Companion'], ['today', 'Today'], ['habits', 'Habits'], ['focus', 'Focus'],
-  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['steps', 'Steps'], ['week', 'This week'], ['insight', 'Insight']];
+  ['gym', 'Gym', 'gym'], ['money', 'Money', 'money'], ['shop', 'Shopping', 'shop'], ['sleep', 'Sleep', 'sleep'], ['food', 'Food', 'food'], ['phone', 'Phone time', 'phone'], ['steps', 'Steps'], ['music', 'Music'], ['week', 'This week'], ['insight', 'Insight']];
 const DEFCHIPS = ['next', 'tasks', 'habits', 'focus', 'left', 'alarm'];
 function homeCfg() {
   const h = S.settings.home || {}, all = HCARDS.map(c => c[0]), order = (Array.isArray(h.order) ? h.order : []).filter(k => all.includes(k));
@@ -4145,6 +4145,7 @@ function homeCard(k) {
     case 'wx': return wxCard();
     case 'inbox': return draftsCard();
     case 'steps': return stepsTile();
+    case 'music': return mscCard('hc');
     case 'ready': return readyCard();
     case 'mode': { const m = modeNow(); return m === 'morn' ? mornHTML() : m === 'eve' ? eveHTML() + eveningCard() : ''; }
     case 'glance': return glanceHTML();
@@ -4159,7 +4160,7 @@ function homeCard(k) {
   }
   return '';
 }
-const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
+const EST = { arc: 2, wx: 2.4, inbox: 1.6, steps: 2, music: 2.6, pet: 1.3, today: 2.6, habits: 1.4, focus: 2, gym: 2, money: 2, shop: 2, sleep: 2, food: 2, phone: 2, week: 2.4, insight: 2.2 };
 function homeHTML() {
   const C = homeCfg(), parts = C.order.filter(k => cardOn(k, C)).map(k => [k, homeCard(k)]).filter(x => x[1]);
   const pic = svScene(svHome);
@@ -4651,7 +4652,7 @@ function weekReviewHTML() {
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
-  h += '</div>' + scarfCard() + hbCard() + swCard() + awCard();
+  h += '</div>' + scarfCard() + hbCard() + mscCard('card') + awCard();
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
@@ -5534,6 +5535,7 @@ Sessions before a long break|Сеансов до длинного перерыв
 =No goal|Без цели
 Phone time is turned off above|Время в телефоне выключено выше
 Weather and what to wear|Погода и что надеть
+=Music|Музыка
 =Weather|Погода
 Draft inbox|Черновики
 =Steps|Шаги
@@ -8280,7 +8282,7 @@ const PPAPPS = [['tiktok', 'TikTok'], ['reels', 'Reels'], ['shorts', 'Shorts']];
 function ppTake(r) {
   const sig = JSON.stringify(r); if (!r || !r.focus || sig === S.ppSig) return;
   S.pp = r; S.ppSig = sig; phonePast(); // Phone time's past days wait for the Honest focus switch
-  if (S.sheet === 'settings') renderSheet();
+  if (S.sheet === 'settings') renderSheet(); if (swOn()) mscDrawn(); // the song on the Music card
 }
 async function ppRead() {
   if (!natHas('extras')) return;
@@ -13089,13 +13091,43 @@ const HB = (() => {
     query: [`afk = flood(query_bucket("${P.afk}"));`, `win = flood(query_bucket("${P.win}"));`, 'win = filter_period_intersect(win, filter_keyvals(afk, "status", ["not-afk"]));', `win = merge_events_by_keys(win, ["app"${titles ? ', "title"' : ''}]);`, 'RETURN = sort_by_duration(win);'] });
   const awApps = (j, titles) => !Array.isArray(j) ? null : j.map(L => { const apps = list(L).map(e => { const d = obj(e) && obj(e.data) ? e.data : {}, s = len(obj(e) && e.duration); return s ? [text(d.app, 60).replace(/\.exe$/i, '') || '?', s, titles ? text(d.title) : ''] : null; }).filter(x => x && !/^(LockApp|LogonUI|ScreenSaver)$/i.test(x[0])); return { sec: apps.reduce((a, x) => a + x[1], 0), apps }; });
 
-  /* ---------- Spotify's web service: a list of recent songs to look at, and nothing else (its rules forbid working anything out from it) ---------- */
-  const spRecent = (j, now) => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.map(x => { const k = obj(x) && obj(x.track) ? x.track : {}, t = obj(x) ? secs(x.played_at) : 0, u = obj(k.external_urls) ? k.external_urls.spotify : ''; return okT(t, now) && text(k.name) ? { t, a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '' } : null; }).filter(Boolean); };
-  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played', code_challenge_method: 'S256', code_challenge: chal, state });
+  /* ---------- Spotify's web service: lists to look at, never to count (its rules forbid working anything out from them) ---------- */
+  const spUrl = u => typeof u === 'string' && /^https:\/\/open\.spotify\.com\/[\w/-]+$/.test(u) ? u : '', spImg = u => typeof u === 'string' && /^https:\/\/[a-z\d-]+\.(scdn\.co|spotifycdn\.com)\/[\w./-]+$/.test(u) ? u : '';
+  function spSong(k) { // only what's shown. Every other field may be missing: Spotify has been removing them
+    k = obj(k) ? k : {}; const im = list(obj(k.album) && k.album.images).filter(x => obj(x) && spImg(x.url)).sort((a, b) => (a.width || 0) - (b.width || 0)), i = im.find(x => x.width >= 200) || im[im.length - 1];
+    return text(k.name) ? { a: list(k.artists).map(a => text(obj(a) && a.name)).filter(Boolean).slice(0, 4).join(', '), n: text(k.name), u: spUrl(obj(k.external_urls) && k.external_urls.spotify), i: i ? i.url : '' } : null;
+  }
+  const spItems = j => { if (!obj(j) || !Array.isArray(j.items)) throw oops('odd'); return j.items.slice(0, 50); };
+  const spRecent = (j, now) => spItems(j).map(x => { const k = obj(x) && spSong(x.track), t = obj(x) ? secs(x.played_at) : 0; return k && okT(t, now) ? { t, ...k } : null; }).filter(Boolean);
+  const spTop = j => spItems(j).map(spSong).filter(Boolean);
+  const spWhy = (status, j) => { // what a refusal means
+    const e = obj(j) && obj(j.error) ? j.error : {}, m = text(e.message);
+    if (status === 429) return e.reason === 'QUOTA_EXCEEDED' ? 'quota' : 'slow';
+    if (status === 403) return /scope/i.test(m) ? 'scope' : /not registered/i.test(m) ? 'who' : 'prem';
+    return status >= 500 ? 'down' : 'odd';
+  };
+  function spBack(loc) { // the address Spotify sends you back to: https, or http on 127.0.0.1 or [::1] with a port. It refuses "localhost"
+    const path = loc.pathname.replace(/index\.html$/, ''), at = h => `${loc.protocol}//${h}${path}`;
+    if (loc.protocol === 'https:') return { ok: true, uri: at(loc.host) };
+    if (loc.protocol !== 'http:' || !loc.port) return { ok: false, uri: '' };
+    return /^(127\.0\.0\.1|\[::1\])$/.test(loc.hostname) ? { ok: true, uri: at(loc.host) } : { ok: false, uri: loc.hostname === 'localhost' ? at('127.0.0.1:' + loc.port) : '' };
+  }
+  const SPL = ['recent', 'short_term', 'medium_term', 'long_term'];
+  function spSnap(txt, who, now) { // the last lists, as kept in this browser. Checked again, like anything that comes in
+    let x; try { x = JSON.parse(txt); } catch (_) {} if (!obj(x) || !who || x.who !== who || !obj(x.d)) return {};
+    const out = {}; for (const k of SPL) { const e = x.d[k]; if (!obj(e) || !Number.isInteger(e.at) || e.at < 1.6e12 || e.at > now + 6e4) continue;
+      out[k] = { at: e.at, L: list(e.L).slice(0, 50).map(s => obj(s) && text(s.n) && (k !== 'recent' || okT(s.t, now)) ? { ...(k === 'recent' ? { t: s.t } : {}), a: text(s.a, 500), n: text(s.n), u: spUrl(s.u), i: spImg(s.i) } : null).filter(Boolean) }; }
+    return out;
+  }
+  function songs(L, n) { // the most played songs in your own history (a file or ListenBrainz, never Spotify's web service)
+    const m = new Map(); for (const x of L) { const k = x.a + '\n' + x.n, e = m.get(k) || { a: x.a, n: x.n, k: 0 }; e.k++; m.set(k, e); } return [...m.values()].sort((a, b) => b.k - a.k).slice(0, n);
+  }
+  const spAsk = (id, back, chal, state) => 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: back, scope: 'user-read-recently-played user-top-read', code_challenge_method: 'S256', code_challenge: chal, state });
   const spId = v => { v = String(v || '').trim().toLowerCase(); return /^[\da-f]{32}$/.test(v) ? v : ''; };
   const spEnds = t => t + 180 * 864e5; // a sign-in stops working 180 days after you gave it, however often it's used
+  const spSoon = (t, now) => t > 0 && spEnds(t) - now < 14 * 864e5;
 
-  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spAsk, spId, spEnds, text, okD };
+  return { user, url, ua, gate, lb, lbNow, sp, yt, runs, cc, od, cf, cfr, lx, pack, unpack, join, life, meta, byMonth, top, blend, late, lateDays, awPick, awAsk, awApps, spRecent, spTop, spWhy, spBack, spSnap, spSoon, SPL, songs, spAsk, spId, spEnds, text, okD };
 })();
 
 /* =====================================================================================================
@@ -13396,7 +13428,7 @@ for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev
 });
 
 /* ---------- clicks and typing ---------- */
-const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : undefined;
+const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : k === 'music' ? mscHTML() : undefined;
 function hobbyAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined;
   switch (act) {
@@ -13407,7 +13439,7 @@ function hobbyAct(act, b) {
     case 'hob-imp': hbImpOpen(v); break;
     case 'hob-add': hbAdd(); break;
     case 'hob-wipe': hbWipe(v); break;
-    default: return awAct(act, v) || swAct(act, v);
+    default: return awAct(act, v) || swAct(act, v) || mscAct(act, v);
   }
   return true;
 }
@@ -13523,73 +13555,240 @@ function awChange(t) {
 }
 
 /* =====================================================================================================
-   SPOTIFY'S WEB SERVICE: "Recently played", a private list to look at. Off until it's switched on, in a browser only.
-   It needs Premium and a free Spotify developer app of your own (docs/integrations-wave2.md has the steps).
-   - Spotify's rules don't let an app work anything out from what this service says, or keep it. So the songs are only held while
-     this page is open, are never saved or mixed into the numbers, and always link back to Spotify. Your history file is the way
-     to have statistics.
-   - The sign-in stays in this browser (dingus.sp). It isn't in your account or in backups. It can only read recent songs.
+   SPOTIFY'S WEB SERVICE: your last songs and your top tracks, as lists to look at (music.js draws them). Off until it's switched
+   on, and in a browser only: its sign-in can't come back to the phone app. It needs Premium and a free Spotify developer app of
+   your own (docs/integrations-wave2.md has the steps, and what Spotify's rules say).
+   - Nothing is ever worked out from these lists, and they're never mixed into the numbers. Your history file is for that.
+   - The sign-in (dingus.sp) stays in this browser. It isn't in your account or in backups, and can only read those two lists.
+   - The lists are only held while the page is open. One copy of the last answer (dingus.sp.last) is kept only if `keep` is true. It's off
+     unless the owner switches it on, because Spotify's terms allow only short-lived copies. Once Premium ends, your history file takes over.
+   - Asks only when somebody is here: when a screen with music opens or is touched, and never on a timer.
+   dingus.sp = { on, id, who: account, re, ac, exp, at: when you signed in, dead: the sign-in ran out, keep,
+                 until + why: Spotify said to wait, hold: { why, at }: it said no, so it's asked once a day }
    ===================================================================================================== */
-const SW = { c: {}, L: null, at: 0, st: '', busy: false }, SPTOK = 'https://accounts.spotify.com/api/token';
+const SW = { c: {}, d: {}, who: null, tried: {}, st: '', top: '', busy: false, next: '', bad: false }, SPTOK = 'https://accounts.spotify.com/api/token', SPLAST = 'dingus.sp.last';
+const SPGAP = { recent: 5 * 60000, top: 6 * 36e5 }; // top tracks change about once a day
 function swRead() { try { const c = JSON.parse(localStorage.getItem('dingus.sp') || '{}'); SW.c = isObj(c) ? c : {}; } catch (_) { SW.c = {}; } return SW.c; } swRead();
 function swSave(p) { SW.c = Object.assign({}, swRead(), p); try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} }
-const swOn = () => !NATIVE && SW.c.on === true, swIn = () => swOn() && !!SW.c.re, swBack = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const swMine = () => !SW.c.who || SW.c.who === store.uid; // someone else signed in to Dingus in this browser
+const swOn = () => SW.c.on === true && swMine(), swIn = () => !NATIVE && swOn() && !!SW.c.re, swBack = () => HB.spBack(location);
 const swB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), swRand = () => swB64(crypto.getRandomValues(new Uint8Array(48)));
-async function swGo(id) { // off to Spotify's own sign-in page, and back here with a code only this browser can use
+
+/* ---------- the lists, and the copy of them ---------- */
+function swLists() { // { recent, short_term, medium_term, long_term }, each { at, L }
+  if (SW.who !== store.uid) { SW.who = store.uid; let t = null; try { t = SW.c.keep === true ? localStorage.getItem(SPLAST) : null; } catch (_) {} SW.d = HB.spSnap(t, store.uid, Date.now()); }
+  return SW.d;
+}
+const swKept = () => { try { return Object.keys(HB.spSnap(localStorage.getItem(SPLAST), store.uid, Date.now())).length > 0; } catch (_) { return false; } };
+function swKeep() { if (SW.c.keep !== true || !store.uid) return; try { localStorage.setItem(SPLAST, JSON.stringify({ v: 1, who: store.uid, d: SW.d })); } catch (_) {} }
+function swDrop() { try { localStorage.removeItem(SPLAST); } catch (_) {} }
+function swForget() { // the sign-in and everything it brought in
+  const { on, id, keep } = swRead(); SW.c = { on, id, keep }; try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} swDrop(); Object.assign(SW, { d: {}, tried: {}, st: '', top: '', next: '' });
+}
+
+/* ---------- signing in: a code only this browser can use (PKCE), so there's no secret anywhere ---------- */
+async function swGo(id) {
+  const back = swBack(); if (!back.ok) { renderSheet(); return; }
   const v = swRand(), state = 'dsp.' + swRand(), chal = swB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-  sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id })); swLeave(HB.spAsk(id, swBack(), chal, state));
+  sessionStorage.setItem('dingus.spv', JSON.stringify({ v, state, id, who: store.uid })); swLeave(HB.spAsk(id, back.uri, chal, state));
 }
 function swLeave(u) { location.assign(u); }
 async function swToken(body) {
-  let r, j; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); j = await r.json(); } catch (_) { throw hbErr('net'); }
-  if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');
-  return Object.assign({ ac: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 60000 }, typeof j.refresh_token === 'string' ? { re: j.refresh_token } : {});
+  let r, j = null; try { r = await fetch(SPTOK, { method: 'POST', body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (_) { throw hbErr('net'); } try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw hbErr(isObj(j) && j.error === 'invalid_grant' ? 'again' : r.status === 429 ? 'slow' : r.status >= 500 ? 'down' : 'no'); if (!isObj(j) || typeof j.access_token !== 'string') throw hbErr('odd');
+  return Object.assign({ ac: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 60000 }, typeof j.refresh_token === 'string' && j.refresh_token ? { re: j.refresh_token } : {}); // none sent: the old one goes on working
 }
 (async () => { // back from Spotify?
   const q = new URLSearchParams(location.search), state = q.get('state') || ''; if (!state.startsWith('dsp.')) return;
   let w = null; try { w = JSON.parse(sessionStorage.getItem('dingus.spv')); sessionStorage.removeItem('dingus.spv'); } catch (_) {} try { history.replaceState(null, '', location.pathname); } catch (_) {}
-  if (!w || w.state !== state || !SW.c.on) return; const code = q.get('code');
-  if (!code) SW.st = 'no'; else try { const t = await swToken({ grant_type: 'authorization_code', code, redirect_uri: swBack(), client_id: w.id, code_verifier: w.v }); swSave(Object.assign(t, { id: w.id, at: Date.now() })); SW.st = ''; } catch (e) { SW.st = e.hb || 'odd'; }
-  setTimeout(() => openSheet('hob'), 1500);
+  if (!w || w.state !== state || !SW.c.on) return; const code = q.get('code'); let ok = false;
+  if (!code) SW.st = 'no'; else try { // `at` is when you signed in: renewing the pass never moves it, and neither does Spotify's 180 days
+    swSave(Object.assign({ dead: false, hold: null, until: 0 }, await swToken({ grant_type: 'authorization_code', code, redirect_uri: swBack().uri, client_id: w.id, code_verifier: w.v }), { id: w.id, who: w.who, at: Date.now() })); Object.assign(SW, { st: '', top: '', tried: {} }); ok = true;
+  } catch (e) { SW.st = e.hb || 'odd'; }
+  setTimeout(() => ok ? mscOpen() : openSheet('hob'), 1500);
 })();
 async function swKey() { // a working pass, renewed when it runs out. One tab at a time: each renewal can replace the one before
   const go = async () => {
     const c = swRead(); if (!c.re) throw hbErr('again'); if (c.ac && c.exp > Date.now()) return c.ac;
-    try { const t = await swToken({ grant_type: 'refresh_token', refresh_token: c.re, client_id: c.id }); if (swRead().re !== c.re) throw hbErr('again'); swSave(t); return t.ac; } // disconnected while waiting
-    catch (e) { if (e.hb === 'again') swSave({ ac: '', re: '' }); throw e; }
+    try { const t = await swToken({ grant_type: 'refresh_token', refresh_token: c.re, client_id: c.id }); if (swRead().re !== c.re) throw hbErr('off'); swSave(t); return t.ac; } // disconnected while waiting
+    catch (e) { if (e.hb === 'again') swSave({ ac: '', re: '', dead: true }); throw e; } // run out or taken back: trying again can't help
   };
   return navigator.locks ? navigator.locks.request('dingus-spotify', go) : go();
 }
-async function swLook() { // only while Review is open, at most every five minutes
-  if (!swIn() || SW.busy || document.hidden || navigator.onLine === false || Date.now() - SW.at < Math.max(SW.wait || 0, 5 * 60000)) return; SW.busy = true; SW.at = Date.now();
-  try {
-    const ask = async () => { try { return await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=50', { headers: { Authorization: 'Bearer ' + await swKey() }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); } catch (e) { throw e.hb ? e : hbErr('net'); } };
-    let r = await ask(); if (r.status === 401) { swSave({ exp: 0 }); r = await ask(); }
-    SW.wait = 0; if (r.status === 429) { SW.wait = Math.min(864e5, Math.max(36e5, (+r.headers.get('Retry-After') || 0) * 1000)); throw hbErr('slow'); } if (!r.ok) throw hbErr(r.status === 403 ? 'no' : 'odd');
-    const L = HB.spRecent(await r.json(), Date.now()); if (swIn()) { SW.L = L; SW.st = 'ok'; }
-  } catch (e) { SW.st = e.hb || 'odd'; if (e.hb !== 'net') SW.L = null; }
-  finally { SW.busy = false; if (S.view === 'life') scheduleRender(); if (S.sheet === 'hob') renderSheet(); }
+
+/* ---------- asking ---------- */
+async function swAsk(path) {
+  for (let slow = 0, fresh = false; ;) {
+    const key = await swKey(); let r, j = null;
+    try { r = await fetch('https://api.spotify.com/v1/me/' + path, { headers: { Authorization: 'Bearer ' + key }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); } catch (_) { throw hbErr('net'); }
+    try { j = await r.json(); } catch (_) {}
+    if (r.ok) return j; if (r.status === 401 && !fresh) { fresh = true; swSave({ exp: 0 }); continue; }
+    const why = HB.spWhy(r.status, j), left = Math.max(0, +r.headers.get('Retry-After') || 0);
+    if (why === 'slow' && left > 0 && left <= 10 && slow++ < 2) { await sleep(left * 1000 + 250); if (!swIn() || document.hidden) throw hbErr('off'); continue; } // a short wait: three goes at most
+    if (why === 'slow' || why === 'quota') swSave({ why, until: Date.now() + (left ? Math.min(left, 30 * 86400) : why === 'quota' ? 12 * 3600 : 3600) * 1000 }); // browsers may hide how long it asked for
+    if (why === 'prem' || why === 'who') { swSave({ hold: { why, at: Date.now() } }); if (SW.c.keep !== true) SW.d = {}; } throw hbErr(why);
+  }
 }
-function swCard() {
-  if (!swIn()) return ''; setTimeout(swLook, 0); const L = SW.L; if (!L || !L.length) return '';
-  return `<section class="card swc"><h2 class="ch">${T2('Recently played', 'Недавно играло')}<span class="cn" translate="no">Spotify</span></h2><ul class="swl">${L.slice(0, 8).map(x => { const t = `<b>${esc(x.n)}</b><small>${esc(x.a)}</small>`; return `<li translate="no">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<span>${t}</span>`}<span class="num">${hbDay(x.t) === todayStr() ? '' : V.ddmm(hbDay(x.t)) + ' '}${hhmm(x.t * 1000)}</span></li>`; }).join('')}</ul>` +
-    `<p class="note-s">${T2('Tap a song to open it in Spotify. This list isn’t saved.', 'Нажми на песню, чтобы открыть её в <span translate="no">Spotify</span>. Список не сохраняется.')}</p></section>`;
+function swIssue() { // what's in the way, or ''
+  const c = SW.c; if (NATIVE) return ''; if (c.dead) return 'again'; if (!c.re) return SW.st || 'setup';
+  return c.until > Date.now() ? (c.why === 'quota' ? 'quota' : 'slow') : isObj(c.hold) ? c.hold.why : SW.st;
+}
+async function swLook(which, force) { // which: the lists being looked at. force: somebody pressed Refresh
+  if (!swIn() || document.hidden || navigator.onLine === false) return; if (SW.busy) { SW.next = which; return; }
+  const c = swRead(), now = Date.now(), D = swLists(); if (!swIn() || c.until > now) return;
+  if (!force && (now - USED > 60000 || (isObj(c.hold) && now - c.hold.at < 864e5))) return; // nobody has touched Dingus for a minute, or it said no today
+  const L = which.filter(k => force || (now - ((D[k] || {}).at || 0) >= (k === 'recent' ? SPGAP.recent : SPGAP.top) && now - (SW.tried[k] || 0) >= SPGAP.recent && !(k !== 'recent' && SW.top))); if (!L.length) return;
+  SW.busy = true; if (S.sheet === 'music') renderSheet();
+  for (const k of L) try {
+    SW.tried[k] = Date.now(); const j = await swAsk(k === 'recent' ? 'player/recently-played?limit=50' : 'top/tracks?limit=50&time_range=' + k), got = k === 'recent' ? HB.spRecent(j, Date.now()) : HB.spTop(j);
+    if (!swIn()) break; SW.d = Object.assign({}, swLists(), { [k]: { at: Date.now(), L: got } }); swKeep(); if (SW.c.hold || SW.c.until) swSave({ hold: null, until: 0 }); SW.st = ''; if (k !== 'recent') SW.top = '';
+  } catch (e) { if (!e.hb) console.warn('Dingus music', e); if (e.hb === 'scope' && k !== 'recent') SW.top = 'scope'; else { SW.st = e.hb === 'off' ? '' : e.hb || 'odd'; break; } }
+  SW.busy = false; mscDrawn(); const n = SW.next; SW.next = ''; if (n) swLook(n);
+}
+
+/* ---------- Settings ---------- */
+const SWDAY = t => { const d = V.ymd(new Date(t)); return V.ddmm(d) + '/' + d.slice(0, 4); };
+function swSay(code) { // one plain sentence for each thing that can be in the way
+  const t = SW.c.until ? clockAt(SW.c.until) : '';
+  return ({ no: T2('Spotify said no. Check that you pressed Agree and that the Client ID and Redirect URI are right.', '<span translate="no">Spotify</span> отказал. Проверь, что доступ разрешён и что <span translate="no">Client ID</span> и <span translate="no">Redirect URI</span> верные.'),
+    again: T2('Your Spotify sign-in has run out. They last six months.', 'Вход в <span translate="no">Spotify</span> больше не действует. Его хватает на полгода.'),
+    slow: T2(`Spotify asked Dingus to wait. It can try again after ${t}.`, `<span translate="no">Spotify</span> просит подождать. Можно будет спросить снова после ${t}.`),
+    quota: T2(`You’ve reached Spotify’s limit for your app, so Dingus has stopped asking until ${t}.`, `Лимит <span translate="no">Spotify</span> для твоего приложения исчерпан. Dingus не будет спрашивать до ${t}.`),
+    who: T2('Spotify doesn’t have this account on your app’s list. In the developer dashboard, open your app, then User Management, and add it.', '<span translate="no">Spotify</span> не видит этот аккаунт в списке твоего приложения. Открой его в панели разработчика, затем <span translate="no">User Management</span>, и добавь.'),
+    prem: T2('Spotify Premium required for live sync', 'Для обновления нужен <span translate="no">Spotify Premium</span>'),
+    scope: T2('Sign in again to let Dingus see your top tracks.', 'Войди ещё раз, чтобы Dingus видел твои любимые песни.'),
+    net: T2('Couldn’t reach Spotify.', '<span translate="no">Spotify</span> не отвечает.'), down: T2('Spotify is having trouble. Try again later.', 'У <span translate="no">Spotify</span> неполадки. Попробуй позже.'), odd: T2('Spotify sent something Dingus doesn’t understand.', '<span translate="no">Spotify</span> прислал непонятный ответ.') })[code] || '';
 }
 function swSetHTML() {
-  if (NATIVE) return ''; const on = swOn(), id = SW.c.id || '', d = SW.c.at ? V.ymd(new Date(HB.spEnds(SW.c.at))) : '', back = swBack();
-  const say = ({ no: T2('Spotify said no. Check that you pressed Agree, that the Client ID is right and that you have Premium.', '<span translate="no">Spotify</span> отказал. Проверь, что ты согласился(ась), что <span translate="no">Client ID</span> верный и что есть <span translate="no">Premium</span>.'), again: T2('That sign-in has run out. Sign in again.', 'Вход больше не действует. Войди ещё раз.'), slow: T2('Spotify is asking Dingus to slow down. It will try again later.', '<span translate="no">Spotify</span> просит спрашивать реже. Dingus попробует позже.'), net: T2('Couldn’t reach Spotify. Dingus will try again.', '<span translate="no">Spotify</span> не отвечает. Dingus попробует ещё раз.'), odd: T2('It sent something Dingus doesn’t understand.', 'Пришёл непонятный ответ.') })[SW.st] || '';
-  return hbTog('sw-on', on, T2('Recently played, from Spotify', 'Недавно играло в <span translate="no">Spotify</span>'), T2('Your last songs, privately. Needs Premium and about 5 minutes to set up.', 'Последние песни, приватно. Нужен <span translate="no">Premium</span> и около 5 минут на настройку.')) + (!on ? '' : `<div class="ppb"><p class="note-s">${T2('Spotify’s rules only let Dingus show this list, not keep it or count it. For statistics, use your history file above.', 'Правила <span translate="no">Spotify</span> разрешают только показывать этот список, а не хранить и считать. Для статистики используй файл с историей выше.')}</p>` +
-    (swIn() ? `<p class="note-s" role="status">${T2('Signed in. Spotify will ask you to sign in again by ', 'Вход выполнен. Войти снова нужно будет до ')}<span class="num">${V.ddmm(d)}/${d.slice(0, 4)}</span>.</p><button class="btn" data-act="sw-off">${T2('Disconnect and delete the sign-in', 'Отключить и удалить вход')}</button>`
-      : hbOl([T2('Open ', 'Открой ') + hbLink('https://developer.spotify.com/dashboard', 'developer.spotify.com/dashboard') + T2(', sign in and press <b>Create app</b>. Any name will do.', ', войди и нажми <b translate="no">Create app</b>. Название любое.'), T2('For Redirect URI, paste exactly:', 'В поле <span translate="no">Redirect URI</span> вставь точно:') + `<br><code translate="no">${esc(back)}</code>`, T2('Tick <b>Web API</b> and save.', 'Отметь <b translate="no">Web API</b> и сохрани.'), T2('Copy the <b>Client ID</b> and paste it here. Leave the Client secret where it is: Dingus never needs it.', 'Скопируй <b translate="no">Client ID</b> и вставь сюда. <span translate="no">Client secret</span> никому не нужен, и Dingus тоже.')]) +
-        `<label class="lb" for="sw-id" translate="no">Client ID</label><div class="hobu"><input class="tin tsm" id="sw-id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="${esc(id)}"><button class="btn pri" data-act="sw-go">${T2('Sign in', 'Войти')}</button></div>${SW.bad ? `<p class="lkerr" role="alert">${T2('A Client ID is 32 letters and numbers. Copy it again.', '<span translate="no">Client ID</span> состоит из 32 букв и цифр. Скопируй его ещё раз.')}</p>` : ''}`) + (say ? `<p class="note-s" role="status">${say}</p>` : '') + '</div>');
+  const on = swOn(), tog = hbTog('sw-on', on, T2('Music card', 'Карточка с музыкой'), NATIVE ? T2('On Home and in Review: what’s playing on this phone, and songs from your own history.', 'На главной и в обзоре: что играет на этом телефоне и песни из твоей истории.') : T2('On Home and in Review: your last songs and top tracks from Spotify. Private. Needs Premium and about 5 minutes to set up.', 'На главной и в обзоре: последние и любимые песни из <span translate="no">Spotify</span>. Приватно. Нужен <span translate="no">Premium</span> и около 5 минут на настройку.'));
+  if (!on) return tog;
+  if (NATIVE) return tog + `<div class="ppb"><p class="note-s">${T2('Spotify’s sign-in can’t come back to the phone app yet, so its own lists only show in a browser. Here the card can show these:', 'Вход в <span translate="no">Spotify</span> пока не умеет возвращаться в приложение, поэтому списки самого сервиса видны только в браузере. Здесь карточка может показать это:')}</p>${mscWays()}</div>`;
+  const id = SW.c.id || '', back = swBack(), say = swIssue() === 'setup' ? '' : swSay(swIssue());
+  const keep = hbTog('sw-keep', SW.c.keep === true, T2('Keep a copy of the last lists', 'Хранить копию последних списков'), T2('Off is best: Spotify’s terms allow only short-lived copies. If you switch it on, one copy stays in this browser for when Spotify stops answering.', 'Лучше не включать: правила <span translate="no">Spotify</span> разрешают только недолгие копии. Если включить, одна копия останется в этом браузере на случай, если <span translate="no">Spotify</span> перестанет отвечать.')) + (swKept() ? `<button class="lnk" data-act="sw-clear">${T2('Delete the saved copy', 'Удалить копию')}</button>` : '');
+  return tog + `<div class="ppb"><p class="note-s">${T2('Dingus shows these lists but never counts them, because Spotify’s rules don’t allow it. For statistics, use your history file above.', 'Dingus показывает эти списки, но не считает: правила <span translate="no">Spotify</span> это запрещают. Для статистики используй файл с историей выше.')}</p>` +
+    (swIn() ? `<p class="note-s" role="status">${T2('Signed in. Spotify will ask you to sign in again by ', 'Вход выполнен. Войти снова нужно будет до ')}<span class="num">${SWDAY(HB.spEnds(SW.c.at))}</span>.</p>` + (say ? `<p class="note-s" role="status">${say}</p>` : '') + `<div class="row2"><button class="btn" data-act="sw-re">${T2('Sign in again', 'Войти ещё раз')}</button><button class="btn" data-act="sw-off">${T2('Disconnect and delete', 'Отключить и удалить')}</button></div>`
+      : !back.ok ? `<div class="ptrs"><b>${T2('Spotify can’t send you back to this address', '<span translate="no">Spotify</span> не сможет вернуть тебя на этот адрес')}</b><p>${back.uri ? T2('It refuses “localhost”. Open Dingus here instead: ', 'Он не принимает <span translate="no">localhost</span>. Открой Dingus здесь: ') + hbLink(esc(back.uri), esc(back.uri)) : T2('Open Dingus here instead: ', 'Открой Dingus здесь: ') + hbLink('https://swaggage.github.io/vasek/', 'swaggage.github.io/vasek')}</p></div>`
+      : (say ? `<p class="note-s" role="status">${say}</p>` : '') + hbOl([T2('Open ', 'Открой ') + hbLink('https://developer.spotify.com/dashboard', 'developer.spotify.com/dashboard') + T2(', sign in and press <b>Create app</b>. Any name will do.', ', войди и нажми <b translate="no">Create app</b>. Название любое.'), T2('For <b>Redirect URI</b>, paste exactly this, with the / at the end, and press Add:', 'В поле <b translate="no">Redirect URI</b> вставь точно это, с / на конце, и нажми <span translate="no">Add</span>:') + `<br><code translate="no">${esc(back.uri)}</code>`, T2('Tick <b>Web API</b> and save.', 'Отметь <b translate="no">Web API</b> и сохрани.'), T2('Copy the <b>Client ID</b> and paste it here. Leave the Client secret where it is: Dingus never needs it.', 'Скопируй <b translate="no">Client ID</b> и вставь сюда. <span translate="no">Client secret</span> никому не нужен, и Dingus тоже.')]) +
+        `<label class="lb" for="sw-id" translate="no">Client ID</label><div class="hobu"><input class="tin tsm" id="sw-id" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="${esc(id)}"><button class="btn pri" data-act="sw-go">${T2('Sign in', 'Войти')}</button></div>${SW.bad ? `<p class="lkerr" role="alert">${T2('A Client ID is 32 letters and numbers. Copy it again.', '<span translate="no">Client ID</span> состоит из 32 букв и цифр. Скопируй его ещё раз.')}</p>` : ''}`) +
+    keep + `<p class="note-s">${T2('When your Premium ends, Spotify stops answering. The card then says so and shows songs from your history file, which works without Premium. The file can take up to 30 days to arrive, so ask for it early.', 'Когда <span translate="no">Premium</span> закончится, <span translate="no">Spotify</span> перестанет отвечать. Карточка скажет об этом и покажет песни из файла с историей: он работает и без <span translate="no">Premium</span>. Файл может идти до 30 дней, поэтому запроси его заранее.')}</p>` +
+    `<p class="note-s">${T2('Spotify’s “Personal” tier is for your own, non-commercial use: you and up to 5 people you add. Its new ', 'Уровень <span translate="no">Personal</span> только для личного, некоммерческого использования: ты и до 5 добавленных людей. Новые ')}${hbLink('https://developer.spotify.com/terms', T2('terms', 'условия'))}${T2(' and ', ' и ')}${hbLink('https://developer.spotify.com/policy', T2('policy', 'правила'))}${T2(' apply from 07/01/2027.', ' действуют с 07/01/2027.')}</p></div>`;
 }
+const swFail = () => toast(T2('This browser can’t do that', 'Этот браузер так не умеет'));
 function swAct(act) {
-  if (act === 'sw-go') { const id = HB.spId(($('#sw-id') || {}).value); SW.bad = !id; if (!id) renderSheet(); else { swSave({ id }); swGo(id).catch(() => toast(T2('This browser can’t do that', 'Этот браузер так не умеет'))); } }
-  else if (act === 'sw-off') { swForget(); renderSheet(); if (S.view === 'life') scheduleRender(); toast(T2('Disconnected and deleted from this browser', 'Отключено и удалено из браузера')); }
+  if (act === 'sw-go') { const id = HB.spId(($('#sw-id') || {}).value); SW.bad = !id; if (!id) renderSheet(); else { swSave({ id }); swGo(id).catch(swFail); } }
+  else if (act === 'sw-re') { if (HB.spId(SW.c.id) && swBack().ok) swGo(SW.c.id).catch(swFail); else openSheet('hob'); }
+  else if (act === 'sw-off') { swForget(); renderSheet(); mscDrawn(); toast(T2('Disconnected and deleted from this browser', 'Отключено и удалено из браузера')); }
+  else if (act === 'sw-clear') { swDrop(); if (swIssue()) SW.d = {}; renderSheet(); mscDrawn(); toast(T2('Saved copy deleted', 'Копия удалена')); }
   else return false; return true;
 }
-function swForget() { const { on, id } = swRead(); SW.c = { on, id }; try { localStorage.setItem('dingus.sp', JSON.stringify(SW.c)); } catch (_) {} Object.assign(SW, { L: null, at: 0, wait: 0, st: '' }); }
-function swChange(t) { if (t.id !== 'sw-on') return false; if (!t.checked) swForget(); swSave({ on: t.checked }); SW.bad = false; renderSheet(); if (S.view === 'life') scheduleRender(); return true; }
+function swChange(t) {
+  if (t.id === 'sw-keep') { swSave({ keep: t.checked }); if (t.checked) { if (Object.keys(swLists()).length) swKeep(); } else swDrop(); renderSheet(); return true; }
+  if (t.id !== 'sw-on') return false; if (!t.checked) swForget(); swSave({ on: t.checked, who: store.uid }); SW.bad = false; renderSheet(); mscDrawn(); return true;
+}
+
+/* =====================================================================================================
+   THE MUSIC CARD, on Home and in Review, and its screen: Recent and Top tracks. Off until it's switched on (spotify.js, swOn).
+   Where the songs come from, best first:
+     live   Spotify's web service, in a browser
+     saved  its last answer, when it can't be asked just now. It's gone when the page closes or Premium ends, unless `keep` is on (spotify.js)
+     own    your own history: Spotify's file or ListenBrainz (hobby.js). It works without Premium, and on the phone
+     and in the phone app, what's playing now (phoneplus.js).
+   The two kinds are never mixed in one list. Spotify's rules: say where it came from, link every song back to Spotify, show covers
+   whole with nothing on top, and count nothing. Names come from outside, so they're only ever drawn as text.
+   ===================================================================================================== */
+S.msc = { tab: 'recent', p: 'medium_term' };
+const MSCP = { short_term: ['4 weeks', '4 недели', 'the last 4 weeks or so', 'примерно за 4 недели'], medium_term: ['6 months', '6 месяцев', 'the last 6 months or so', 'примерно за полгода'], long_term: ['1 year', '1 год', 'about the last year', 'примерно за год'] };
+const mscBad = new Set(); // covers that didn't load, so they aren't tried again on every redraw
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest('.msart')) { mscBad.add(t.getAttribute('src')); t.remove(); } }, true);
+const mscNow = () => { const M = NATIVE && S.pp && S.pp.spotify; return M && M.on && M.now && M.now.track ? M.now : null; };
+const mscOwn = () => hbOn('lb') || hbOn('sp') ? hbMusic() : [];
+function mscFrom(k) { // { L, src, at } for one list, or null when there's nothing to show
+  const d = NATIVE ? null : swLists()[k], has = d && d.L.length; if (d && !swIssue()) return Object.assign({ src: 'live' }, d);
+  if (k !== 'recent') { if (has) return Object.assign({ src: 'saved' }, d); const L = HB.songs(mscOwn(), 50); return L.length ? { L, src: 'own' } : null; }
+  const L = mscOwn().slice(-50).reverse(); // newer than the saved copy, once Spotify has stopped answering? Then that's more useful
+  return has && !(L.length && L[0].t > d.L[0].t) ? Object.assign({ src: 'saved' }, d) : L.length ? { L, src: 'own' } : null;
+}
+function mscAgo(t) {
+  const m = Math.max(0, Math.floor(Date.now() / 60000 - t / 60)), d = hbDay(t), td = todayStr();
+  return m < 1 ? T2('just now', 'только что') : m < 60 ? T2(`${m} min ago`, `${m} мин назад`) : m < 720 || d === td ? T2(`${Math.floor(m / 60)} h ago`, `${Math.floor(m / 60)} ч назад`) : d === V.addDays(td, -1) ? T2('yesterday', 'вчера') : SWDAY(t * 1000);
+}
+const mscArt = (x, big) => `<span class="msart${big ? ' big' : ''}" aria-hidden="true">${ico('music')}${x.i && !mscBad.has(x.i) ? `<img src="${esc(x.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+const mscName = x => `<b>${esc(x.n)}</b>${x.a ? `<small>${esc(x.a)}</small>` : ''}`;
+const OUTI = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/></svg>';
+const mscOut = x => x.u ? `<a class="ib" data-act="msc-out" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" aria-label="${T2('Open in Spotify: ', 'Открыть в Spotify: ')}${esc(x.n)}">${OUTI}</a>` : '';
+const mscSrc = f => f.src === 'own' ? T2('Your history', 'Твоя история') : '<span translate="no">Spotify</span>';
+
+/* ---------- what's in the way, and what still works ---------- */
+const mscBtn = (act, t, pri, v) => `<button class="btn${pri ? ' pri' : ''}" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${t}</button>`;
+function mscWays() { // songs without Spotify's web service, each only while it isn't on yet
+  const file = !hbMeta('sp').to || !hbOn('sp'), ext = natHas('extras'), now = ext && !(S.pp && S.pp.spotify && S.pp.spotify.on);
+  return (file ? mscBtn('msc-file', T2('Add your Spotify history file', 'Добавить файл с историей')) : `<p class="note-s">${T2('Your history file is added.', 'Файл с историей добавлен.')}</p>`) +
+    (now ? mscBtn('msc-phone', T2('Show what’s playing on this phone', 'Показывать, что играет на телефоне')) : ext ? `<p class="note-s">${T2('What’s playing on this phone is on.', 'Песня с этого телефона показывается.')}</p>` : '');
+}
+function mscNote(k, f) { // { t: one line, b: its button, more: the rest, on the screen only }
+  const c = NATIVE ? '' : k !== 'recent' && !swIssue() && SW.top ? SW.top : swIssue(), saved = f && f.src === 'saved', re = mscBtn('sw-re', T2('Reconnect Spotify', 'Подключить <span translate="no">Spotify</span> снова'), true);
+  if (c === 'prem') return { t: saved ? T2('Spotify Premium required for live sync — showing saved tracks', 'Для обновления нужен <span translate="no">Spotify Premium</span>. Показываю сохранённые песни') : swSay('prem'),
+    more: `<p>${T2('Spotify only answers apps whose owner has Premium. These still work without it:', '<span translate="no">Spotify</span> отвечает только приложениям, у владельца которых есть <span translate="no">Premium</span>. Без него работает вот что:')}</p>${mscWays()}${natHas('extras') ? '' : `<p>${T2('In the phone app, the card can also show what’s playing on the phone.', 'В приложении на телефоне карточка может показывать и то, что на нём играет.')}</p>`}<p>${T2('Dingus looks again once a day. Have you still got Premium? Press Refresh, or check that your app in Spotify’s dashboard belongs to that account.', 'Dingus проверяет раз в день. <span translate="no">Premium</span> ещё есть? Нажми «Обновить» или проверь, что приложение в панели <span translate="no">Spotify</span> создано с этого аккаунта.')}</p>` };
+  if (c === 'again' || c === 'scope') return { t: swSay(c), b: re };
+  if (c === 'setup') return f ? null : { t: T2('Connect Spotify to see your songs here.', 'Подключи <span translate="no">Spotify</span>, чтобы увидеть здесь свои песни.'), b: mscBtn('hob-open', T2('Set it up', 'Настроить'), true) };
+  if (c) return { t: swSay(c) + (saved ? ' ' + T2('Showing saved tracks.', 'Показываю сохранённые песни.') : ''), b: c === 'no' ? mscBtn('hob-open', T2('Check the settings', 'Проверить настройки')) : '' };
+  if (swIn() && HB.spSoon(SW.c.at, Date.now())) return { t: T2(`Spotify will ask you to sign in again by ${SWDAY(HB.spEnds(SW.c.at))}. Doing it now takes a moment.`, `До ${SWDAY(HB.spEnds(SW.c.at))} нужно будет снова войти в <span translate="no">Spotify</span>. Это недолго.`), b: mscBtn('sw-re', T2('Sign in again', 'Войти ещё раз')) };
+  if (swIn() && !f && navigator.onLine === false) return { t: T2('You’re offline. Your songs show up once you’re connected.', 'Нет интернета. Песни появятся, когда он будет.') };
+  if (NATIVE && !f && !mscNow()) return { t: T2('Nothing to show on this phone yet.', 'На этом телефоне пока нечего показать.'), b: mscWays() };
+  return null;
+}
+
+/* ---------- the card ---------- */
+function mscCard(cls) {
+  if (!swOn()) return ''; setTimeout(() => swLook(['recent', 'medium_term']), 0);
+  const f = mscFrom('recent'), t = mscFrom('medium_term'), now = mscNow(), x = now ? { n: now.track, a: now.artist || now.album || '' } : f && f.L[0], N = mscNote('recent', f), T = t ? t.L.slice(0, 3) : [];
+  const when = now ? (now.playing ? T2('Playing on this phone', 'Играет на телефоне') : now.playing === false ? T2('Paused on this phone', 'На паузе на телефоне') : T2('Last heard on this phone', 'Последнее на телефоне')) : x ? T2('Played ', 'Играло ') + mscAgo(x.t) : '';
+  return `<section class="${cls} msc" data-act="msc-open"><div class="hc-h"><h2>${T2('Music', 'Музыка')}</h2><span class="cn">${f || t ? mscSrc(f || t) : ''}</span><button class="lnk" data-act="msc-open">${T2('Open', 'Открыть')}</button></div>` +
+    (x ? `<div class="msh"><button class="msb" data-act="msc-open" data-v="recent">${mscArt(x, true)}<span class="mst"><em>${when}</em><span translate="no">${mscName(x)}</span></span></button>${mscOut(x)}</div>` : N ? '' : `<p class="hc-e">${SW.busy || !f ? T2('Asking Spotify for your songs…', 'Спрашиваю <span translate="no">Spotify</span> о твоих песнях…') : T2('Nothing played yet. Your songs show up here.', 'Пока ничего не играло. Песни появятся здесь.')}</p>`) +
+    (T.length ? `<h3>${t.src === 'own' ? T2('Most played lately', 'Чаще всего в последнее время') : T2('Top tracks, 6 months', 'Любимые песни за полгода')}</h3><ol class="swl">${T.map((x, i) => `<li><button class="msb" data-act="msc-open" data-v="top"><span class="msn num">${i + 1}</span>${mscArt(x)}<span class="mst" translate="no">${mscName(x)}</span></button>${mscOut(x)}</li>`).join('')}</ol>` : '') +
+    (N ? `<div class="msnote" role="status"><p>${N.t}</p>${N.b || ''}</div>` : '') + '</section>';
+}
+function mscDrawn() { if (S.view === 'home' || S.view === 'life') scheduleRender(); if (S.sheet === 'music') renderSheet(); }
+
+/* ---------- its screen ---------- */
+function mscOpen(tab) { if (tab === 'top' || tab === 'recent') S.msc.tab = tab; openSheet('music'); }
+const mscKey = () => S.msc.tab === 'top' ? S.msc.p : 'recent';
+function mscRow(x, i, top) {
+  const own = x.k ? `<small class="num">${T2(x.k + '×', x.k + '×')}</small>` : '', body = (top ? `<span class="msn num">${i + 1}</span>` : '') + mscArt(x) + `<span class="mst" translate="no">${mscName(x)}</span>` + (top ? own : `<span class="num mstm">${hhmm(x.t * 1000)}</span>`);
+  return `<li>${x.u ? `<a class="msb" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${body}${OUTI}</a>` : `<span class="msb">${body}</span>`}</li>`;
+}
+function mscHTML() {
+  setTimeout(() => swLook([mscKey()]), 0);
+  const M = S.msc, top = M.tab === 'top', k = mscKey(), f = mscFrom(k), N = mscNote(k, f), now = !top && mscNow(), L = f ? f.L : [], seg = (act, v, l, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  let h = `<div class="sh-h"><h2 id="shTitle">${T2('Music', 'Музыка')}</h2>${xBtn}</div><div class="seg mstab" role="group" aria-label="${T2('What to show', 'Что показать')}">${seg('msc-tab', 'recent', T2('Recent', 'Недавние'), !top)}${seg('msc-tab', 'top', T2('Top tracks', 'Любимые'), top)}</div>`;
+  if (top && !(f && f.src === 'own') && !NATIVE) h += `<div class="seg msper" role="group" aria-label="${T2('Over how long', 'За какое время')}">${Object.keys(MSCP).map(p => seg('msc-per', p, T2(MSCP[p][0], MSCP[p][1]), p === M.p)).join('')}</div>`;
+  if (N) h += `<div class="ptrs msnote" role="status"><b>${N.t}</b>${N.more || ''}${N.b || ''}</div>`;
+  if (now) h += `<div class="ppnow"><small>${now.playing ? T2('Playing on this phone', 'Играет на телефоне') : now.playing === false ? T2('Paused on this phone', 'На паузе на телефоне') : T2('Last heard on this phone', 'Последнее на телефоне')}</small><b translate="no">${esc(now.track)}</b>${now.artist || now.album ? `<span translate="no">${esc(now.artist || now.album)}</span>` : ''}</div>`;
+  const what = !f ? '' : f.src === 'own' ? (top ? T2('Your most played songs in the last four months, from your own history.', 'Самые частые песни за последние четыре месяца, из твоей истории.') : T2('From your own history.', 'Из твоей истории.'))
+    : (top ? T2(`Spotify’s own list for ${MSCP[k][2]}.`, `Список самого <span translate="no">Spotify</span> ${MSCP[k][3]}.`) : T2('From Spotify.', 'Из <span translate="no">Spotify</span>.')) + ' ' + (f.src === 'saved' ? T2('Saved ', 'Сохранено ') : T2('Checked ', 'Проверено ')) + `<span class="num">${clockAt(f.at)}</span>.`;
+  if (what || swIn()) h += `<div class="msbar"><p class="note-s">${what}</p>${swIn() ? `<button class="btn" data-act="msc-now"${SW.busy ? ' disabled' : ''}>${SW.busy ? T2('Asking…', 'Спрашиваю…') : T2('Refresh', 'Обновить')}</button>` : ''}</div>`;
+  if (L.length && top) h += `<ol class="swl">${L.map((x, i) => mscRow(x, i, true)).join('')}</ol>`;
+  else if (L.length) { let d = ''; const td = todayStr(); h += L.map((x, i) => { const y = hbDay(x.t), head = y === d ? '' : `${d ? '</ul>' : ''}<h3 class="sh-3">${y === td ? T2('Today', 'Сегодня') : y === V.addDays(td, -1) ? T2('Yesterday', 'Вчера') : V.DAY_LONG[V.weekday(y)] + ' <span class="num">' + SWDAY(x.t * 1000) + '</span>'}</h3><ul class="swl">`; d = y; return head + mscRow(x, i); }).join('') + '</ul>'; }
+  else if (SW.busy) h += `<p class="muted ldrow">${LOADER}${T2('Asking Spotify…', 'Спрашиваю <span translate="no">Spotify</span>…')}</p>`;
+  else if (NATIVE && !N) h += `<p class="note-s">${T2('With your own history here too, this becomes a list.', 'Добавь свою историю, и здесь появится список.')}</p>${hbMeta('sp').to && hbOn('sp') ? '' : `<div class="row2">${mscWays()}</div>`}`;
+  else if (!N || f) h += `<div class="msnone"><span class="mscat" aria-hidden="true">${mscCat()}</span><b>${T2('Nothing here yet', 'Пока пусто')}</b><p>${top ? T2('Spotify makes this list once you’ve listened for a while.', '<span translate="no">Spotify</span> составит этот список, когда ты послушаешь побольше.') : T2('Play a song, then come back and press Refresh.', 'Включи песню, вернись и нажми «Обновить».')}</p></div>`;
+  if (f && f.src !== 'own' && L.length) h += `<p class="note-s">${top ? T2('Tap a song to open it in Spotify.', 'Нажми на песню, чтобы открыть её в <span translate="no">Spotify</span>.') : (L.length < 50 ? T2(`That’s everything Spotify gave: ${plural(L.length, 'song')}. It never gives more than the last 50.`, `Это всё, что дал <span translate="no">Spotify</span>: ${ruN(L.length, ...HBWORD.song)}. Больше 50 последних он не показывает.`) : T2('Spotify only gives the last 50 songs.', '<span translate="no">Spotify</span> показывает только 50 последних песен.')) + ' ' + T2('Podcasts aren’t included.', 'Подкасты сюда не входят.')}</p>`;
+  return h + `<div class="sh-f"><button class="btn" data-act="hob-open">${T2('Music settings', 'Настройки музыки')}</button></div>`;
+}
+const mscCat = () => beastSVG(petBeast()).replace(/<\/g><\/svg>$/, HBPHONES + '</g></svg>'); // wearing headphones, as in Review
+function mscAct(act, v) {
+  switch (act) {
+    case 'msc-open': mscOpen(v); break;
+    case 'msc-out': break; // a link on the card: it opens Spotify and nothing else
+    case 'msc-tab': S.msc.tab = v === 'top' ? 'top' : 'recent'; renderSheet(); $('#sheet').scrollTop = 0; break;
+    case 'msc-per': if (MSCP[v]) S.msc.p = v; renderSheet(); break;
+    case 'msc-now': if (navigator.onLine === false) toast(T2('You need to be online for that', 'Для этого нужен интернет')); else if (SW.c.until > Date.now()) toast(T2('Spotify asked Dingus to wait until ', 'Spotify просит подождать до ') + clockAt(SW.c.until)); else swLook([mscKey()], true); break;
+    case 'msc-file': if (!hbOn('sp')) hbSet('sp', { on: true }); hobbyWake(); hbImpOpen('sp'); break;
+    case 'msc-phone': openSheet('settings'); setTimeout(() => { const e = $('#sheet .ppx'); if (e) e.scrollIntoView({ block: 'start' }); }, 80); break;
+    default: return false;
+  }
+  return true;
+}
 
 /* =====================================================================================================
    PAPER SAVANNA: the landscapes, the front sheet on Home, the watch dial, and Settings, Look
