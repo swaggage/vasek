@@ -1,0 +1,115 @@
+/* =====================================================================================================
+   CUT PAPER: the material. Tokens start with --cp-, classes with cp-, so nothing here meets a name Dingus already uses.
+   - Put cp-lit on whatever stands in the light. lighting.js writes the base values there; the rest is mixed from them below.
+   - Rectangles get box-shadow. drop-shadow is only for torn strips and cut-out shapes that stay still.
+   - Grain is one small picture (textures.js), repeated. There is no turbulence filter anywhere.
+   ===================================================================================================== */
+:root{
+  /* base values, morning. lighting.js replaces them on .cp-lit */
+  --cp-sky1:#1B566C;--cp-sky2:#4C9A9C;--cp-sky3:#A9D3AE;--cp-sky4:#FBE7B2;--cp-land:#2F6B52;--cp-paper:#1D4139;--cp-ink:#F8F0DC;--cp-acc:#FFB25E;--cp-glow:#FFE9B8;--cp-shade:#05221C;
+  --cp-sx:.6;--cp-sy:.8;--cp-len:1.2;--cp-star:0;--cp-lamp:0;
+  --cp-grain:none;
+  --cp-sage:#A9D498;--cp-lilac:#C9BAF5;--cp-river:#6CC5DA;--cp-coral:#F58E6C;--cp-card:#FFF3D6;--cp-card-ink:#33211A;--cp-wax:#C9432F;
+  --cp-title:Piazzolla,Georgia,"Noto Serif","DejaVu Serif","Times New Roman",serif;--cp-text:"Golos Text",system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  /* movement: arrive, cross over, spring. The spring is a real one where linear() is known and a bezier where it isn't */
+  --cp-out:cubic-bezier(.23,1,.32,1);--cp-inout:cubic-bezier(.77,0,.175,1);--cp-spring:cubic-bezier(.34,1.56,.64,1);--cp-press:cubic-bezier(.3,1.7,.5,1);
+  /* corners inside corners: outer = inner + the space between */
+  --cp-r:5px;--cp-pad:6px;--cp-r-out:calc(var(--cp-r) + var(--cp-pad));
+  --cp-cut:polygon(0 6px,34% 1px,72% 5px,100% 0,calc(100% - 3px) 58%,100% calc(100% - 5px),61% 100%,22% calc(100% - 5px),3px 100%,1px 44%);
+  --cp-cut2:polygon(0 1px,48% 5px,100% 2px,100% 47%,calc(100% - 3px) 100%,55% calc(100% - 5px),0 calc(100% - 1px),3px 52%);
+  --cp-cutb:polygon(0 3px,60% 0,100% 2px,calc(100% - 2px) 100%,42% calc(100% - 2px),2px 100%);
+}
+@supports (transition-timing-function:linear(0,1)){:root{
+  --cp-spring:linear(0,.42 9%,.86 18%,1.12 28%,1.17 34%,1.1 45%,.99 58%,.97 68%,1);
+  --cp-press:linear(0,.55 10%,1.08 20%,1.24 27%,1.12 38%,.95 52%,.98 64%,1.01 78%,1)}}
+
+/* ---------- the light: everything mixed from the base values. Plain colours first, for a browser that can't mix ---------- */
+:where(:root,.cp-lit){--cp-paper2:#2A5048;--cp-paper3:#36635A;--cp-ground:#10231F;--cp-mut:#DDE3D2;--cp-acct:#F7D09B;--cp-line:rgba(248,240,220,.17);--cp-contact:rgba(5,20,16,.55);--cp-cast:rgba(5,20,16,.36);--cp-rim:rgba(255,233,184,.34);--cp-far:#8FBFA0;--cp-mid:#5E9576;--cp-fore:#275A48}
+@supports (color:oklch(from red l c h / .5)) and (color:color-mix(in oklab,red 50%,blue)){
+  :where(:root,.cp-lit){
+    --cp-paper2:oklch(from var(--cp-paper) calc(l + .07) c h);--cp-paper3:oklch(from var(--cp-paper) calc(l + .135) c h);--cp-ground:oklch(from var(--cp-paper) calc(l - .075) c h);
+    --cp-mut:color-mix(in oklab,var(--cp-ink) 89%,var(--cp-paper));--cp-acct:color-mix(in oklab,var(--cp-acc) 60%,var(--cp-ink));--cp-line:oklch(from var(--cp-ink) l c h / .17);
+    --cp-contact:oklch(from var(--cp-shade) l c h / .55);--cp-cast:oklch(from var(--cp-shade) l c h / .36);--cp-rim:oklch(from var(--cp-glow) l c h / .34);
+    --cp-far:color-mix(in oklab,var(--cp-sky3) 66%,var(--cp-land));--cp-mid:color-mix(in oklab,var(--cp-sky3) 32%,var(--cp-land));--cp-fore:color-mix(in oklab,var(--cp-land) 40%,var(--cp-paper))}
+}
+.cp-lit{
+  --cp-dx:calc(var(--cp-sx)*var(--cp-len)*1px);--cp-dy:calc(var(--cp-sy)*var(--cp-len)*1px);
+  /* three heights: lying flat, a sheet, a sheet held up. Each is a tight shadow where it touches and a soft one it throws */
+  --cp-lift1:0 1px 1px var(--cp-contact),calc(var(--cp-dx)*2) calc(var(--cp-dy)*2) 4px var(--cp-cast);
+  --cp-lift2:0 1px 2px var(--cp-contact),calc(var(--cp-dx)*7) calc(var(--cp-dy)*7) 13px var(--cp-cast);
+  --cp-lift3:0 2px 3px var(--cp-contact),calc(var(--cp-dx)*15) calc(var(--cp-dy)*15) 24px var(--cp-cast);
+  color:var(--cp-ink);font-family:var(--cp-text)}
+
+/* ---------- sheets ---------- */
+.cp-sheet{position:relative;isolation:isolate;padding:18px;--lift:var(--cp-lift2)}
+.cp-sheet::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--cp-grain),var(--sheet,var(--cp-paper));background-size:160px,auto;clip-path:var(--cp-cut);box-shadow:inset 0 7px 0 -5px var(--cp-rim),inset 4px 0 0 -3px var(--cp-rim);pointer-events:none}
+.cp-sheet::after{content:"";position:absolute;inset:7px 5px 6px;z-index:-2;box-shadow:var(--lift);pointer-events:none}
+.cp-sheet.alt::before{clip-path:var(--cp-cut2)}
+.cp-sheet.flat{--lift:var(--cp-lift1)}.cp-sheet.front{--sheet:var(--cp-paper2);--lift:var(--cp-lift3)}
+.cp-sheet.card{--sheet:var(--cp-card);color:var(--cp-card-ink);--cp-mut:#6B5140;--cp-line:rgba(51,33,26,.2)}
+/* lifting a corner: the sheet comes towards you, away from its shadow, and the shadow gets longer */
+.cp-peel{transition:transform .22s var(--cp-out);cursor:pointer}
+.cp-peel::after{transition:transform .22s var(--cp-out),opacity .22s}
+@media (hover:hover) and (pointer:fine){.cp-peel:hover{transform:translate(calc(var(--cp-dx)*-1.6),calc(var(--cp-dy)*-2.6)) rotate(-.35deg)}.cp-peel:hover::after{transform:translate(calc(var(--cp-dx)*5),calc(var(--cp-dy)*5)) scale(.985);opacity:.8}}
+.cp-peel:active{transform:translate(calc(var(--cp-dx)*.6),calc(var(--cp-dy)*.6)) scale(.985)}.cp-peel:active::after{transform:none}
+
+/* ---------- buttons, snipped with the same scissors ---------- */
+.cp-btn{appearance:none;border:0;min-height:46px;padding:10px 18px;font:650 15px/1.25 var(--cp-text);color:var(--cp-ink);background:var(--cp-paper3);clip-path:var(--cp-cutb);cursor:pointer;transition:transform .16s var(--cp-out);display:inline-flex;gap:9px;align-items:center;justify-content:center;text-align:center}
+.cp-btn.pri{background:var(--cp-acc);color:var(--cp-shade)}
+.cp-btn:active{transform:scale(.97)}
+.cp-btn:focus-visible{outline:3px solid var(--cp-ink);outline-offset:-6px}.cp-btn.pri:focus-visible{outline-color:var(--cp-shade)}
+@media (hover:hover) and (pointer:fine){.cp-btn:hover{background:color-mix(in srgb,var(--cp-ink) 12%,var(--cp-paper3))}.cp-btn.pri:hover{background:color-mix(in srgb,#fff 18%,var(--cp-acc))}}
+.cp-btn[disabled]{background:var(--cp-paper2);color:var(--cp-mut);cursor:default}
+
+/* ---------- icons: a hole in the card with a lighter sheet under it. Three copies of one shape, no filter ---------- */
+.cp-ic{width:24px;height:24px;flex:none;display:block;overflow:visible}
+.cp-ic .hi{color:var(--cp-rim);transform:translateY(.9px)}.cp-ic .lo{color:var(--cp-shade);transform:translateY(-.8px);opacity:.75}
+.cp-btn.pri .cp-ic .hi{color:rgba(255,255,255,.5)}.cp-btn.pri .cp-ic .lo{opacity:.35}
+
+/* ---------- thread, tape, torn edges ---------- */
+.cp-stitch{outline:1.6px dashed color-mix(in srgb,var(--cp-ink) 46%,transparent);outline-offset:-9px;border-radius:var(--cp-r)}
+.cp-seam{height:0;border:0;border-top:1.6px dashed color-mix(in srgb,var(--cp-ink) 46%,transparent);margin:14px 0}
+.cp-tape{position:absolute;width:78px;height:25px;top:-10px;left:50%;margin-left:-39px;rotate:-3deg;pointer-events:none;z-index:2}
+.cp-torn{position:relative;height:60px;filter:drop-shadow(var(--cp-dx) calc(var(--cp-dy)*3) 3px var(--cp-cast))}
+.cp-torn::before,.cp-torn::after{content:"";position:absolute;inset:0}
+.cp-torn::before{background:color-mix(in srgb,var(--cp-card) 82%,var(--torn,var(--cp-paper)));clip-path:url(#cp-torn-core)}
+.cp-torn::after{background:var(--cp-grain),var(--torn,var(--cp-paper));background-size:160px,auto;clip-path:url(#cp-torn)}
+.cp-deckle{clip-path:url(#cp-deckle)}
+@supports (clip-path:shape(from 0 0,line to 1px 1px)){
+  .cp-torn::before{clip-path:shape(from 0 0,line to 100% 0,line to 100% calc(100% - 0.2px),line to 98.6% calc(100% - 0px),line to 97.2% calc(100% - 1.5px),line to 95.8% calc(100% - 4.2px),line to 94.4% calc(100% - 5px),line to 93.1% calc(100% - 4.7px),line to 91.7% calc(100% - 5.3px),line to 90.3% calc(100% - 8.8px),line to 88.9% calc(100% - 6.1px),line to 87.5% calc(100% - 1px),line to 86.1% calc(100% - 2.9px),line to 84.7% calc(100% - 6.4px),line to 83.3% calc(100% - 8px),line to 81.9% calc(100% - 3.1px),line to 80.6% calc(100% - 6.5px),line to 79.2% calc(100% - 7.3px),line to 77.8% calc(100% - 4.4px),line to 76.4% calc(100% - 5.8px),line to 75% calc(100% - 5.3px),line to 73.6% calc(100% - 0.8px),line to 72.2% calc(100% - 3.3px),line to 70.8% calc(100% - 6.3px),line to 69.4% calc(100% - 3.3px),line to 68.1% calc(100% - 2.5px),line to 66.7% calc(100% - 1.7px),line to 65.3% calc(100% - 0px),line to 63.9% calc(100% - 1.1px),line to 62.5% calc(100% - 4.2px),line to 61.1% calc(100% - 7.2px),line to 59.7% calc(100% - 3.7px),line to 58.3% calc(100% - 5.1px),line to 56.9% calc(100% - 1.8px),line to 55.6% calc(100% - 3.8px),line to 54.2% calc(100% - 6px),line to 52.8% calc(100% - 2.3px),line to 51.4% calc(100% - 1.1px),line to 50% calc(100% - 0px),line to 48.6% calc(100% - 0px),line to 47.2% calc(100% - 0px),line to 45.8% calc(100% - 1.8px),line to 44.4% calc(100% - 0px),line to 43.1% calc(100% - 0px),line to 41.7% calc(100% - 0px),line to 40.3% calc(100% - 0px),line to 38.9% calc(100% - 0px),line to 37.5% calc(100% - 0.8px),line to 36.1% calc(100% - 2.9px),line to 34.7% calc(100% - 3.8px),line to 33.3% calc(100% - 8.1px),line to 31.9% calc(100% - 7.2px),line to 30.6% calc(100% - 4.4px),line to 29.2% calc(100% - 2.9px),line to 27.8% calc(100% - 3.1px),line to 26.4% calc(100% - 4.2px),line to 25% calc(100% - 3.9px),line to 23.6% calc(100% - 2.8px),line to 22.2% calc(100% - 2.1px),line to 20.8% calc(100% - 2.5px),line to 19.4% calc(100% - 5.1px),line to 18.1% calc(100% - 5.8px),line to 16.7% calc(100% - 1px),line to 15.3% calc(100% - 0px),line to 13.9% calc(100% - 0px),line to 12.5% calc(100% - 0px),line to 11.1% calc(100% - 0px),line to 9.7% calc(100% - 2.5px),line to 8.3% calc(100% - 0px),line to 6.9% calc(100% - 0px),line to 5.6% calc(100% - 0.9px),line to 4.2% calc(100% - 3px),line to 2.8% calc(100% - 8.1px),line to 1.4% calc(100% - 1.4px),line to 0% calc(100% - 0px),close)}
+  .cp-torn::after{clip-path:shape(from 0 0,line to 100% 0,line to 100% calc(100% - 5.5px),line to 98.6% calc(100% - 1.3px),line to 97.2% calc(100% - 6.3px),line to 95.8% calc(100% - 7.9px),line to 94.4% calc(100% - 8.5px),line to 93.1% calc(100% - 9.1px),line to 91.7% calc(100% - 8px),line to 90.3% calc(100% - 12px),line to 88.9% calc(100% - 8.1px),line to 87.5% calc(100% - 4.3px),line to 86.1% calc(100% - 5.7px),line to 84.7% calc(100% - 9.1px),line to 83.3% calc(100% - 11.9px),line to 81.9% calc(100% - 9.7px),line to 80.6% calc(100% - 13.2px),line to 79.2% calc(100% - 12.3px),line to 77.8% calc(100% - 10.1px),line to 76.4% calc(100% - 10.1px),line to 75% calc(100% - 8.3px),line to 73.6% calc(100% - 5.1px),line to 72.2% calc(100% - 6.7px),line to 70.8% calc(100% - 9.5px),line to 69.4% calc(100% - 7.2px),line to 68.1% calc(100% - 6.6px),line to 66.7% calc(100% - 6.6px),line to 65.3% calc(100% - 5.1px),line to 63.9% calc(100% - 6.5px),line to 62.5% calc(100% - 9.8px),line to 61.1% calc(100% - 14px),line to 59.7% calc(100% - 10.7px),line to 58.3% calc(100% - 10.3px),line to 56.9% calc(100% - 5.9px),line to 55.6% calc(100% - 8.5px),line to 54.2% calc(100% - 12.1px),line to 52.8% calc(100% - 7.3px),line to 51.4% calc(100% - 6.5px),line to 50% calc(100% - 4.5px),line to 48.6% calc(100% - 5.5px),line to 47.2% calc(100% - 6.2px),line to 45.8% calc(100% - 6.6px),line to 44.4% calc(100% - 6px),line to 43.1% calc(100% - 4.6px),line to 41.7% calc(100% - 2.1px),line to 40.3% calc(100% - 3.6px),line to 38.9% calc(100% - 4.4px),line to 37.5% calc(100% - 7px),line to 36.1% calc(100% - 9px),line to 34.7% calc(100% - 11.3px),line to 33.3% calc(100% - 13.3px),line to 31.9% calc(100% - 13.9px),line to 30.6% calc(100% - 11.7px),line to 29.2% calc(100% - 9.2px),line to 27.8% calc(100% - 9.4px),line to 26.4% calc(100% - 9.5px),line to 25% calc(100% - 8.2px),line to 23.6% calc(100% - 7.2px),line to 22.2% calc(100% - 4.1px),line to 20.8% calc(100% - 6.9px),line to 19.4% calc(100% - 7.2px),line to 18.1% calc(100% - 7.5px),line to 16.7% calc(100% - 4.3px),line to 15.3% calc(100% - 1.9px),line to 13.9% calc(100% - 2.8px),line to 12.5% calc(100% - 2.4px),line to 11.1% calc(100% - 0.3px),line to 9.7% calc(100% - 4.4px),line to 8.3% calc(100% - 2.7px),line to 6.9% calc(100% - 4.3px),line to 5.6% calc(100% - 3.7px),line to 4.2% calc(100% - 5.6px),line to 2.8% calc(100% - 9.6px),line to 1.4% calc(100% - 3.9px),line to 0% calc(100% - 1.7px),close)}
+  .cp-deckle{clip-path:shape(from 0 0,line to 0% 0.7px,line to 5% 0.4px,line to 10% 1px,line to 15% 0px,line to 20% 0.9px,line to 25% 0.6px,line to 30% 0.1px,line to 35% 0.7px,line to 40% 0px,line to 45% 0.2px,line to 50% 0.1px,line to 55% 1.5px,line to 60% 1.4px,line to 65% 1.3px,line to 70% 0.1px,line to 75% 0.9px,line to 80% 1.4px,line to 85% 1.6px,line to 90% 1.7px,line to 95% 2.6px,line to 100% 3.9px,line to calc(100% - 1px) 0%,line to calc(100% - 1.3px) 8.3%,line to calc(100% - 1.4px) 16.7%,line to calc(100% - 1.1px) 25%,line to calc(100% - 1.2px) 33.3%,line to calc(100% - 2.1px) 41.7%,line to calc(100% - 0.8px) 50%,line to calc(100% - 0.8px) 58.3%,line to calc(100% - 0px) 66.7%,line to calc(100% - 1.3px) 75%,line to calc(100% - 0.5px) 83.3%,line to calc(100% - 1.8px) 91.7%,line to calc(100% - 1.1px) 100%,line to 100% calc(100% - 3px),line to 95% calc(100% - 2px),line to 90% calc(100% - 0.1px),line to 85% calc(100% - 1.6px),line to 80% calc(100% - 0.4px),line to 75% calc(100% - 0.9px),line to 70% calc(100% - 1.9px),line to 65% calc(100% - 1.9px),line to 60% calc(100% - 1.3px),line to 55% calc(100% - 1px),line to 50% calc(100% - 0.6px),line to 45% calc(100% - 0.6px),line to 40% calc(100% - 0.1px),line to 35% calc(100% - 0.4px),line to 30% calc(100% - 0.7px),line to 25% calc(100% - 0.2px),line to 20% calc(100% - 0.5px),line to 15% calc(100% - 0.5px),line to 10% calc(100% - 0.8px),line to 5% calc(100% - 0.7px),line to 0% calc(100% - 0.3px),line to 0.9px 100%,line to 0.4px 91.7%,line to 0.8px 83.3%,line to 0.8px 75%,line to 0.1px 66.7%,line to 1.1px 58.3%,line to 0.4px 50%,line to 1px 41.7%,line to 1.1px 33.3%,line to 1.4px 25%,line to 1.3px 16.7%,line to 0.1px 8.3%,line to 0.8px 0%,close)}
+}
+
+/* ---------- three verbs ---------- */
+/* press a seal: the dashed ring says where, the wax drops on it */
+.cp-seal{appearance:none;border:0;background:none;padding:0;width:52px;height:52px;position:relative;cursor:pointer;color:var(--cp-ink);flex:none;border-radius:50%}
+.cp-seal svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cp-seal .wax{opacity:0;transform:scale(1.7) rotate(-14deg)}
+.cp-seal[aria-pressed=true] .wax{opacity:1;transform:rotate(var(--turn,-6deg))}
+.cp-seal:focus-visible{outline:3px solid var(--cp-ink);outline-offset:2px}
+/* a sewn switch: a button on a stitched track */
+.cp-switch{appearance:none;border:0;width:66px;height:44px;flex:none;position:relative;background:none;cursor:pointer;padding:0;border-radius:18px}
+.cp-switch::before{content:"";position:absolute;inset:5px 0;border-radius:17px;background:var(--cp-ground);box-shadow:inset 0 2px 3px var(--cp-contact);transition:background-color .2s}
+.cp-switch::after{content:"";position:absolute;left:12px;right:12px;top:21px;border-top:2px dashed color-mix(in srgb,var(--cp-ink) 50%,transparent)}
+.cp-switch svg{position:absolute;left:3px;top:8px;width:28px;height:28px;z-index:1;transition:transform .42s var(--cp-spring);overflow:visible}
+.cp-switch[aria-checked=true] svg{transform:translateX(32px) rotate(180deg)}
+.cp-switch[aria-checked=true]::before{background:color-mix(in oklab,var(--cp-sage) 62%,var(--cp-ground))}
+.cp-switch:focus-visible{outline:3px solid var(--cp-ink);outline-offset:1px}
+/* fold it shut: the flap comes down over the pocket and the seal holds it */
+.cp-fold{position:relative;perspective:700px}
+.cp-fold .flap{transform-origin:50% 0;transition:transform .55s var(--cp-inout);transform:rotateX(0);backface-visibility:visible}
+.cp-fold[data-open=true] .flap{transform:rotateX(172deg)}
+
+/* ---------- frost: a bright, uneven rim on every sheet when it is windy and cold ---------- */
+.cp-frost .cp-sheet::before{box-shadow:inset 0 0 0 1.5px rgba(236,247,255,.6),inset 0 5px 9px -2px rgba(226,242,255,.5),inset 5px 0 9px -4px rgba(226,242,255,.4),inset 0 -4px 7px -3px rgba(226,242,255,.28)}
+
+.cp-num{font-variant-numeric:tabular-nums}
+.cp-later{content-visibility:auto;contain-intrinsic-size:auto 1px auto 420px}
+
+/* ---------- calm: no slides, zooms or overshoot. Fades stay, and anything under a finger still follows it ---------- */
+.cp-calm{--cp-spring:ease-out;--cp-press:ease-out;
+  & .cp-peel,& .cp-peel::after,& .cp-btn,& .cp-switch svg,& .cp-fold .flap{transition:none}
+  & .cp-peel:hover,& .cp-peel:active,& .cp-btn:active{transform:none}
+  & .cp-seal .wax{transform:none;transition:opacity .2s}}
+@media (prefers-reduced-motion:reduce){:root{--cp-spring:ease-out;--cp-press:ease-out}.cp-peel,.cp-peel::after,.cp-btn,.cp-switch svg,.cp-fold .flap{transition:none}.cp-peel:hover,.cp-peel:active,.cp-btn:active{transform:none}.cp-seal .wax{transform:none;transition:opacity .2s}}
