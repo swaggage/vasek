@@ -41,7 +41,7 @@ async def money(b):
     page = await op(b, PHONE, seed, NOW); D = await data(page); ok('a due bill and a payday that came are written down', len(D[U + '/money/months/2026-12']['tx']) == 2 and D[U + '/money']['pay'] is None, D[U + '/money']); ok('the balance has both', await page.evaluate("balanceNow()") == 349000); await page.context.close()
     page = await op(b, PHONE, dict(seed, **{U + '/money': dict(seed[U + '/money'], pay=None, subs={})}), NOW); await page.evaluate("window.asked = 0; const f = store.db.atomic; store.db.atomic = g => { window.asked++; return f(g); }; 0")
     await page.evaluate("moneyCatchUp()"); ok('nothing due: the database isn’t asked', await page.evaluate("window.asked") == 0)
-    await page.evaluate("store.db.atomic = async g => g({ get: async () => ({ pay: { d: '2027-01-14', p: 1 } }) }); S.money = Object.assign({}, S.money, { pay: { d: '2026-12-22', p: 5 } }); moneyCatchUp()"); await tick(page)
+    await page.evaluate("store.db.atomic = async g => g({ get: async () => ({ pay: { d: '2027-02-11', p: 1 } }) }); S.money = Object.assign({}, S.money, { pay: { d: '2026-12-22', p: 5 } }); moneyCatchUp()"); await tick(page)
     ok('the database has something newer: nothing is written', (await data(page))[U + '/money']['pay'] is None and not (await data(page))[U + '/money/months/2026-12']['tx'], (await data(page))[U + '/money']); await page.context.close()
 async def part(name, go):
     try: await go

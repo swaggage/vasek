@@ -260,7 +260,7 @@ async def _(p):
 # ---------- drafts, backups ----------
 @case('draft inbox: the same draft confirmed on both devices', 'S10')
 async def _(p):
-    await p.laptop.js("draftsFrom('Coursework 2 due 14/01/2027 23:59', { s: 'paste' })"); await p.laptop.sent(); await p.same("S.drafts.size === 1")
+    await p.laptop.js("draftsFrom('Coursework 2 due 11/02/2027 23:59', { s: 'paste' })"); await p.laptop.sent(); await p.same("S.drafts.size === 1")
     yes = "draftYes([...S.drafts.keys()][0])"; await p.apart(yes, yes); d = [t['title'] for t in p.db('planner/tasks').values()]; return len(d) == 1, d
 @case('backup: an old file with no bills in it is imported', 'S11')
 async def _(p):
