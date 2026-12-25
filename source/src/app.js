@@ -700,7 +700,7 @@ function logFocus(f, mins) {
   const old = flogNow(), now = clone(old), sid = focusId(f), day = focusDay(sid) || V.ymd(new Date(f.began || f.startedAt)), far = V.addDays(todayStr(), -1100);
   now.days[day] = Object.assign({}, now.days[day], { [sid]: Math.round(mins) });
   if (f.label) now.tags[sid] = f.label.slice(0, 60);
-  now.at[sid] = f.startedAt; // when it started, for the cat's scarf (scarf.js)
+  now.at[sid] = f.startedAt; // when it started, for Saint Gerald's scarf (scarf.js)
   for (const k in now.days) if (k < far) { for (const id in now.days[k]) delete now.tags[id]; delete now.days[k]; } // about 3 years, and their labels with them
   for (const k in now.at) if (now.at[k] < Date.now() - 35 * 864e5) delete now.at[k];
   S.flog = now; const L = leavesIn(old, now, []); // only this session and what was cleared out: the rest may not have loaded yet
@@ -802,6 +802,7 @@ function soundPlay(kind, vol = FSET().focusVol) {
   }
 }
 function soundSync() { // plays during the focus part only, never during breaks or pauses
+  dskSync(); // the Focus desk (mixer.js)
   const f = S.focus, st = fstate(f), want = f && st && st.phase === 'work' && !f.pausedAt ? FSET().focusSound : 'off';
   if (S.fpreview || S.ssnd) return;
   if ((want || 'off') !== (SND.kind || 'off')) soundPlay(want);
@@ -979,6 +980,7 @@ function focusViewHTML() {
   // ambient sound
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
+  h += dskHTML();
   const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
   h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b translate="no">${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
@@ -1436,6 +1438,7 @@ function renderSheet() {
   sh.scrollTop = top;
 }
 function sheetHTML() {
+  if (S.sheet === 'postcard') return wpcHTML();
   return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
@@ -1846,6 +1849,9 @@ document.addEventListener('click', e => {
       render(); break;
     }
     case 'jump': go(S.view, todayStr()); break;
+    case 'xray': xryToggle(); break;
+    case 'dsk-on': dskAct(); break;
+    case 'wpc-open': case 'wpc-save': wpcAct(act); break;
     case 'openday': go('day', b.dataset.d); break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
@@ -1943,6 +1949,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
+  if (dskInput(t)) return;
   if (labInput(t) || draftsInput(t) || weatherInput(t) || hobbyInput(t) || lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
@@ -1954,6 +1961,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (wpcChange(t)) return;
   if (labChange(t) || draftsChange(t) || stepsChange(t) || weatherChange(t) || hobbyChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
