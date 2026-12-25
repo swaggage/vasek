@@ -296,7 +296,7 @@ for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev
 });
 
 /* ---------- clicks and typing ---------- */
-const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : undefined;
+const hobbySheet = k => k === 'hob' ? hobHTML() : k === 'hobimp' ? hobImpHTML() : k === 'music' ? mscHTML() : undefined;
 function hobbyAct(act, b) {
   const v = b && b.dataset ? b.dataset.v : undefined;
   switch (act) {
@@ -307,7 +307,7 @@ function hobbyAct(act, b) {
     case 'hob-imp': hbImpOpen(v); break;
     case 'hob-add': hbAdd(); break;
     case 'hob-wipe': hbWipe(v); break;
-    default: return awAct(act, v) || swAct(act, v);
+    default: return awAct(act, v) || swAct(act, v) || mscAct(act, v);
   }
   return true;
 }

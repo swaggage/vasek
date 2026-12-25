@@ -2988,13 +2988,48 @@ body.zen .focusv .hfoc{display:none}
 .awl li{display:flex;justify-content:space-between;gap:12px}
 .awl b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .awl span{flex:none;color:var(--mut)}
+/* the Music card and its screen (music.js). Covers are shown whole with nothing on top: Spotify asks for that. Only colours from the tokens */
+.msc{cursor:pointer}
+.msc h3{margin:var(--f3) 0 2px;font-size:14px;font-weight:600;color:var(--mut)}
+.msh,.swl li{display:flex;align-items:center;gap:4px}
+.msb{flex:1;min-width:0;min-height:52px;padding:4px 0;display:flex;align-items:center;gap:12px;color:inherit;text-align:left;text-decoration:none}
+.msh .msb{gap:34px}
+.msart{position:relative;flex:none;width:44px;height:44px;border-radius:4px;display:grid;place-items:center;background:var(--s3);color:var(--dim)}
+.msart img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:inherit;background:var(--s3)}
+.msart.big{width:88px;height:88px;border-radius:6px}
+.msart.big .i{width:34px;height:34px}
+.msart.big::before{content:"";position:absolute;z-index:-1;top:4px;right:-24px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,var(--s1) 0 4px,var(--acc) 5px 17px,var(--bg) 18px 25px,var(--mut) 25.5px 26px,var(--bg) 27px 32px,var(--mut) 32.5px 33px,var(--bg) 34px)}
+.msh{isolation:isolate}
+.mst{flex:1;min-width:0;display:flex;flex-direction:column}
+.mst b,.mst small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sheet .mst b,#sheet .mst small{white-space:normal;overflow-wrap:anywhere}
+.mst small,.mst em,.mstm{color:var(--mut);font-size:14px;font-style:normal}
+.mst>span{display:flex;flex-direction:column;min-width:0}
+.msh .mst b{font:800 19px/1.2 var(--disp);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.msn{flex:none;min-width:20px;text-align:right;color:var(--dim);font-size:14px;font-weight:700}
+.msb>svg.i{width:18px;height:18px;color:var(--dim)}
+.msb>small{flex:none;color:var(--mut)}
+.mstm{flex:none}
+.msh .ib svg.i,.swl .ib svg.i{width:20px;height:20px}
 .swl{list-style:none;margin:0;padding:0}
-.swl li{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
-.swl li:first-child{border-top:0}
-.swl a,.swl li>span:first-child{flex:1;min-width:0;padding:9px 0;min-height:44px;color:inherit;text-decoration:none;display:flex;flex-direction:column}
-.swl b,.swl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.swl small,.swl .num{color:var(--mut);font-size:14px}
-.swl .num{flex:none}
+.swl li+li{border-top:1px solid var(--line)}
+.msnote{margin-top:var(--f3)}
+.msc .msnote{padding-top:var(--f3);border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.msc .msnote p{margin:0;font-size:14px;color:var(--mut)}
+#sheet .ptrs.msnote{margin:0 0 var(--f3)}
+#sheet .msper+.msnote{margin-top:var(--f2)}
+#sheet .msnote .btn{background:var(--s1)}
+#sheet .msnote .btn.pri{background:var(--acc)}
+.mstab{margin-bottom:var(--f2)}
+.mstab button{flex:1}
+.msper button{flex:1;font-size:15px;padding:0 6px}
+.msbar{display:flex;align-items:center;justify-content:space-between;gap:var(--f3);margin:var(--f2) 0}
+.msbar .note-s{margin:0}
+.msbar .btn{flex:none}
+.msnone{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:var(--f4) 0}
+.msnone p{margin:0;color:var(--mut);font-size:15px;max-width:34ch}
+.mscat{width:96px;height:99px}
+.mscat svg{width:100%;height:100%}
 @media (hover:hover) and (pointer:fine){ .hobdrop:hover{border-color:var(--acc)} .swl a:hover b{text-decoration:underline} }
 /* set by underSync() on the page's own box; not handed down, so a change touches one element */
 @property --under{syntax:'<length>';inherits:false;initial-value:0px}
