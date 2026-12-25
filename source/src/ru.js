@@ -1057,7 +1057,7 @@ Scroll down to|Пролистай до раздела
 and copy|и скопируй
 (it ends in .ics).|(заканчивается на .ics).
 Paste it below. Keep it private: anyone with the link can see your calendar.|Вставь её ниже. Никому не показывай: по ссылке виден весь календарь.
-Your Reading timetable is in your uni|Твоё расписание Reading есть в университетском
+Your timetable is most likely in your uni|Твоё расписание, скорее всего, есть в университетском
 . Open|. Открой
 on your laptop and sign in with your uni account.|на ноутбуке и войди через университетский аккаунт.
 Tap the|Нажми
@@ -1066,7 +1066,7 @@ cog|шестерёнку
 , choose|, выбери
 Under|В разделе
 Copy the|Скопируй ссылку
-link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from the Uni of Reading app.|и вставь её ниже. Если студентам публикация недоступна, обратись в IT Service Desk или экспортируй расписание из приложения Uni of Reading.
+link and paste it below. If publishing is turned off for students, ask the IT Service Desk, or export the timetable from your university’s app.|и вставь её ниже. Если студентам публикация недоступна, обратись в IT Service Desk или экспортируй расписание из приложения университета.
 · one tap logs it for today|· одно нажатие — и записано на сегодня
 · picked from what you typed|· выбрано по тому, что ты написал
 Week|Неделя

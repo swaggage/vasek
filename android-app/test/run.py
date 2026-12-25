@@ -25,8 +25,13 @@ early = re.search(r'EARLY = new HashSet<>\(Arrays.asList\((.*?)\)\)', code('Alar
 restart = [
     ('Android wakes Dingus after a restart, before the first unlock', 'android.intent.action.LOCKED_BOOT_COMPLETED' in part('receiver', 'AlarmReceiver')),
     ('and the alarm, its sound and its screen may run then', all('android:directBootAware="true"' in part(t, n) for t, n in (('receiver', 'AlarmReceiver'), ('service', 'AlarmService'), ('activity', 'RingActivity')))),
-    ('what an alarm needs is stored where it can be read then', all('"%s"' % k in early for k in ('alarms', 'due', 'snoozed', 'check', 'events'))),
+    ('what an alarm needs is stored where it can be read then', all('"%s"' % k in early for k in ('alarms', 'due', 'snoozed', 'check', 'events', 'ringing'))),
     ('the names of your tasks are not', 'remind' not in early and 'rshown' not in early and 'rsnooze' not in early),
+]
+ring = code('AlarmService')
+restart += [
+    ('a ringing alarm is written down before its sound starts, so Android closing Dingus can\'t silence it for good', 0 < ring.find('AlarmStore.ringing(') < ring.find('play(a);')),
+    ('and crossed out when it is stopped', 'AlarmStore.rangOut(c)' in ring.split('static void stop(')[1].split('static void quiet')[0]),
 ]
 alias = re.search(r'<activity-alias.*?</activity-alias>', manifest, re.S); alias = alias.group(0) if alias else ''
 why = part('activity', 'StepsPrivacyActivity') if '.StepsPrivacyActivity"' in manifest else ''

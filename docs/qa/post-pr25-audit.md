@@ -4,7 +4,7 @@
 
 **In short:** nine bugs fixed, four of which could lose Money entries (4, 5, 7 and 8 below). The eight new screens hold up on the phone and laptop in both languages. Nothing keeps running when Dingus is left alone. Four privacy points are listed for a decision and were not changed.
 
-Everything here was checked in a test browser (Chromium) with a stand-in for the phone app and for Firebase. It was **not** checked on a real phone, with a real Revolut file, or against the real database. No phone build was started and nothing in `android-app/` or `.github/` changed.
+Everything here was checked in a test browser (Chromium) with a stand-in for the phone app and for Firebase. It was **not** checked on a real phone, with a real bank file, or against the real database. No phone build was started and nothing in `android-app/` or `.github/` changed.
 
 ## 1. Fixed on this branch
 
@@ -52,12 +52,12 @@ Break-ui report:
 
 An empty Money page appeared in one picture. In 468 more under heavy load, three pages came out empty; in each, everything was in place and it was drawn when the next picture was taken 300 ms later. That is the test browser's drawing lagging behind its camera, not a fault found in Dingus, but it's worth a word if an empty page ever shows on the phone.
 
-## 4. Clock changes, Revolut files, Money and price rises
+## 4. Clock changes, bank files, Money and price rises
 
 | Test | What it covers | Result after the fixes |
 | --- | --- | --- |
 | `dst.py` | 28/03/2027 and 31/10/2027: alarms, evening check, repeating tasks and reminders, calendar links, exam runway, bills, scarf, night sky | Passes. Alarms, repeats and the runway plan were right all along |
-| `revolut.py` | Refunds, other currencies, duplicates, pending rows, missing and odd headings, damaged files, messages in Russian | Passes |
+| `oddfiles.py` | Refunds, other currencies, duplicates, pending rows, missing and odd headings, damaged files, messages in Russian | Passes |
 | `lockround.py` | Every kind of Money entry sealed, saved, brought back into an empty, readable, locked and differently locked Money; damaged and tampered files; no sum on 27 screens while locked | Passes |
 | `risebounds.py` | 50p, 5% and 10% for foreign money, and every price from £1 to £150 a penny either side | Passes. The limits were right, nothing changed there |
 
@@ -132,7 +132,7 @@ Bytes; compressed with `gzip -9`.
 ```
 cd source
 python3 build.py && python3 build_pwa.py
-for t in dst revolut risebounds lockround newscreens; do python3 test/$t.py; done
+for t in dst oddfiles risebounds lockround newscreens; do python3 test/$t.py; done
 python3 test/quiet.py hours         # only the five times of day
 python3 test/newscreens.py shots    # also saves the pictures in shots/new_*.png
 ```

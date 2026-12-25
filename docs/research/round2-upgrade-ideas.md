@@ -28,7 +28,7 @@ Effort: S is about one small update, M is a normal feature, L is several updates
 | 6 | Swap this exercise | Gym, recovery map | Medium | S–M | By itself |
 | 7 | Two-week experiments | Review, Sleep, Food, Gym | Medium | M | By itself |
 
-**1. Exam and deadline runway.** You say "Micro exam, 14/01, 20 hours". Dingus fills free gaps between lectures, prefers your morning peak, and spreads missed hours over the days left. It warns early if the hours no longer fit.
+**1. Exam and deadline runway.** You say "Example exam, 01/06, 20 hours". Dingus fills free gaps between lectures, prefers your morning peak, and spreads missed hours over the days left. It warns early if the hours no longer fit.
 - *Why:* Dingus counts down to a date, but doesn't help you get there. Shovel, a student planner, is built around comparing study time available with each deadline [1]. One planner user complained that a ranked list "still leaves every task mentally active for me" [2].
 - *Already there to build on:* free gaps, countdowns, the energy curve and the focus timer.
 
@@ -63,7 +63,7 @@ Effort: S is about one small update, M is a normal feature, L is several updates
 | 14. Laptop items reach a closed phone app | Not built | Leave it. Instant delivery needs a paid Google plan; the free version would be slow |
 | 15. Barcode scanner | Built and shipped | Nothing left to build. Only needs trying on your phone |
 | 16. Watch sleep stages | Dropped | No Galaxy Watch |
-| 17. Automatic Revolut link | Not built | Leave it. UK support is unconfirmed and it needs a server |
+| 17. Automatic bank link | Not built | Leave it. UK support is unconfirmed and it needs a server |
 
 ---
 

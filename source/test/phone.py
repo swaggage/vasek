@@ -11,7 +11,7 @@ EXTRA = """window.__log = %s; window.__caps = %s; window.__bankOn = true; { cons
 MONEY = {'bal': {'p': 84000, 'd': '2026-12-20', 'at': 1}, 'pay': {'d': '2027-01-10', 'p': 0}, 'subs': {}}
 LIVE = {'id': 'g1', 'n': 'Push', 'plan': None, 's': ms(2026, 12, 23, 16, 50), 're': None, 'rt': 0, 'ex': [{'x': 'bench', 'rest': 60, 'sets': [{'w': 60, 'r': 5, 'ok': False, 'pr': False} for _ in range(3)]}]}
 def seed(**s): return {U + '/planner': planner(**dict({'bank': True}, **s)), U + '/money': MONEY, U + '/gym': {'plans': {}, 'custom': {}, 'live': LIVE}}
-cap = lambda i, p, who: {'id': i, 'p': p, 'who': who, 'at': T0, 'app': 'com.revolut.revolut'}
+cap = lambda i, p, who: {'id': i, 'p': p, 'who': who, 'at': T0, 'app': 'co.uk.getmondo'}
 async def txs(page): return (await data(page)).get(U + '/money/months/2026-12', {}).get('tx', {})
 async def main():
     async with async_playwright() as p:

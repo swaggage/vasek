@@ -2461,7 +2461,7 @@ html[lang=ru] .stp button{font-size:12.5px}
   .wgrid .blrow .xr-t{padding-left:0;min-width:0}
 }
 
-/* a Revolut statement, before it's added */
+/* a bank statement, before it's added */
 .rxsum{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin:0}
 .rxsum b{font-size:20px;font-weight:800}
 .rxsum span,.rxg small{color:var(--mut)}

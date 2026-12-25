@@ -1,7 +1,7 @@
 /* =====================================================================================================
    DATE AND TIME BOXES: always DD/MM/YYYY and 24-hour, whatever language the browser or the phone is set to
-   A browser draws its own date box in its own language, so an English (US) browser shows 01/11/2027 and AM/PM. Each box here is two
-   on top of each other: the browser's box, which holds the value (2027-01-11, 07:30) and keeps the id, and a text box that shows it.
+   A browser draws its own date box in its own language, so an English (US) browser shows 02/08/2027 and AM/PM. Each box here is two
+   on top of each other: the browser's box, which holds the value (2027-02-08, 07:30) and keeps the id, and a text box that shows it.
      laptop: you type in the text box, or pick a day from Dingus's own calendar (Monday first). The browser's box is only storage.
      phone: the browser's box is on top and see-through, so a tap still opens the phone's own calendar or clock.
    New date or time box: dateBox(id, value, { min, max, label, cls }) or timeBox(...). Read it as before, by its id, in the input and
@@ -16,7 +16,7 @@ function dtBox(k, id, v, o) {
     (k === 'date' ? DTYPE ? `<button type="button" class="dt-i" data-dt="cal" aria-label="${T2('Pick a day', 'Выбрать день')}">${I.cal}</button>` : `<span class="dt-i" aria-hidden="true">${I.cal}</span>` : '') + '</span>';
 }
 const dateBox = (id, v, o = {}) => dtBox('date', id, v, o), timeBox = (id, v, o = {}) => dtBox('time', id, v, o);
-function dtParse(k, s, min, max) { // what was typed as 2027-01-11 or 07:30; '' when it's empty, null when it makes no sense
+function dtParse(k, s, min, max) { // what was typed as 2027-02-08 or 07:30; '' when it's empty, null when it makes no sense
   s = s.trim().toLowerCase(); if (!s) return ''; let m;
   if (k === 'time') {
     m = /^(\d{1,2})(?:[:. ]?(\d\d))?\s*(am|pm)?$/.exec(s); if (!m) return null; let h = +m[1]; const n = +(m[2] || 0);

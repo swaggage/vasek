@@ -66,7 +66,7 @@ script. None ran on 28 screens, at phone and laptop size in English and at phone
 | Open-Meteo | A place rounded to about a kilometre: a town, or where you are if you switched that on | When the weather is on screen, at most every 45 minutes |
 | Open Food Facts | The food you typed or the barcode number | When you look up food |
 | `api.frankfurter.dev` | A currency name, never an amount | When a bill is in euros or dollars |
-| Reading Buses (`reading-opendata.r2p.com`) | A stop code and your key, in the address | Only when live transit is on: once a minute at most while Home is open, from 2½ hours before something at a linked place |
+| Local buses (`reading-opendata.r2p.com`) | A stop code and your key, in the address | Only when live transit is on: once a minute at most while Home is open, from 2½ hours before something at a linked place |
 | Rail Data Marketplace (`api1.raildata.org.uk`) | Two station codes and your key, in a header | The same |
 | Bus Open Data Service (`data.bus-data.dft.gov.uk`) | A bus company, a line and your key, in the address | The same |
 | ListenBrainz, Chess.com, OpenDota, Codeforces, Letterboxd | The name typed there, and a contact if one was typed (phone app only) | Only when switched on, every few hours while Dingus is open |

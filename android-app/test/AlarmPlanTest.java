@@ -57,6 +57,12 @@ final class AlarmPlanTest {
         same("a broken saved day rings rather than staying silent", true, AlarmPlan.rings(due("oops", 7, 0), t("2026-12-25T07:00"), UK));
         same("and is planned again", "2026-12-25T07:00", say(step(7, 0, ONCE, "", due("oops", 7, 0), "2026-12-24T20:00")));
 
+        group("Alarms: one that Android cuts off while it rings");
+        same("goes on for what was left of its 10 minutes", 9 * 60000L, AlarmPlan.left(t("2026-12-25T07:00"), t("2026-12-25T07:01"), 600000));
+        same("not after them", 0L, AlarmPlan.left(t("2026-12-25T07:00"), t("2026-12-25T07:10"), 600000));
+        same("nor the next day", 0L, AlarmPlan.left(t("2026-12-25T07:00"), t("2026-12-26T07:00"), 600000));
+        same("a clock put back meanwhile doesn't make it ring for an hour", 600000L, AlarmPlan.left(t("2026-12-25T07:00"), t("2026-12-25T06:01"), 600000));
+
         group("A snooze, or an “Are you up?”, that ran out while the phone was off");
         long at = t("2026-12-25T07:10");
         same("still to come: as it was", "2026-12-25T07:10", say(AlarmPlan.soon(at, t("2026-12-25T07:05"), 0)));

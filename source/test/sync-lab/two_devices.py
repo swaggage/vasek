@@ -118,7 +118,7 @@ async def _(p):
     await p.apart(tick('a'), tick('b')); d = p.db('planner/tasks/t1')['subtasks']; return all(x['done'] for x in d), d
 @case('task: the form is open on the laptop while the phone changes the task', 'S4')
 async def _(p):
-    await p.seed({'planner/tasks/t1': T('Dentist', date='2027-01-11', start='10:00')}); await p.same("S.tasks.get('t1')")
+    await p.seed({'planner/tasks/t1': T('Dentist', date='2027-02-08', start='10:00')}); await p.same("S.tasks.get('t1')")
     await p.laptop.js("openForm(S.tasks.get('t1'))"); await p.phone.js("putTask(Object.assign(clone(S.tasks.get('t1')), { start: '15:30' }))"); await p.phone.sent()
     await p.same("S.tasks.get('t1').start === '15:30'"); await p.laptop.js("F.priority = 'high'; saveForm()"); await p.laptop.sent()
     t = p.db('planner/tasks/t1'); return t['start'] == '15:30', {k: t[k] for k in ('start', 'priority')}

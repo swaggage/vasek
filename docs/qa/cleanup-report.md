@@ -77,7 +77,6 @@ Judged from the code, not tried on the Samsung. The checks and their wording are
 
 ## Left alone, worth a decision
 
-- `vasek-app.zip` at the repo root (1.9 MB) isn't made or used by the publish steps any more.
 - Old test scripts not in the README list: `p2`, `p3`, `dbg`, `crawl`, `boot`, `round12`, `round13`, `delight`, `delight2`, `ru_shots`. `preview` makes the install pictures, so keep it.
 - Values that are written but never read: `S.reviewDue`, `S.fdLoaded`, `S.restWarned`, `S.extLoaded`. Harmless.
 - Old branches on GitHub: `ci-test`, `claude/project-thread-wkmrva`, `claude/project-thread-xkkai6`.

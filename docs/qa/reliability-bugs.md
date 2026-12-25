@@ -118,8 +118,7 @@ A21 was tried; the rest were read.
 
 ## Part B: phone app: fixed, in the next phone build
 
-B1 to B5 are fixed in the code and tested with `python3 android-app/test/run.py`. They reach the phone with the first build made after
-that change is merged. None has been tried on a real phone yet: the steps are in `android-app/test/PHONE-GAPS.md`.
+B1 to B6 are fixed in the code and tested with `python3 android-app/test/run.py`. B1 to B5 are in phone build 27, B6 comes with build 28. None has been tried on a real phone yet: the steps are in `android-app/test/PHONE-GAPS.md`.
 
 | | What was wrong | What happens now |
 | --- | --- | --- |
@@ -128,6 +127,11 @@ that change is merged. None has been tried on a real phone yet: the steps are in
 | **B3** | A one-time alarm missed while the phone was off rang a day late | Under an hour late it rings 30 seconds after the phone is on. Later than that it doesn't ring, and a notification says it was missed |
 | **B4** | A second alarm replaced one that was ringing, without a word | The new one rings, and a notification says the first was cut off |
 | **B5** | If saved card payments couldn't be read once, the next one replaced them all | Only a key that is really gone counts as empty. Otherwise nothing is overwritten and the payment is tried again. The draft inbox had the same fault and the same fix |
+| **B6** | Android can close Dingus while an alarm rings, and the alarm then stayed silent (found 25/12/2026, also in builds 26 and 27) | The ringing alarm is written down, and an alarm clock is always set for 20 seconds ahead. If the ringing dies, that brings it back, for what is left of its 10 minutes |
+
+What was seen for B6: Google Play services restarted while Dingus was using its font service (Android's web view asks for fonts), and Android
+closes every app that is. It lasts about the first 15 to 20 seconds after a web page opens, and the alarm screen is one. On the test phone the alarm
+went silent 4 times out of 4 when this was forced, and with the fix it rang again after about 19 seconds, 4 out of 4. `smoke.py` now ends Dingus in the middle of an alarm in every check.
 
 ## Noticed, not a reliability bug
 

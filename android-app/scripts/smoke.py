@@ -372,6 +372,7 @@ def check_lock():
     adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('21_recents.png'); adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(3)
     log('locked:', ev('github.io', "(render(), new Promise(r => setTimeout(r, 600))).then(() => document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 200))")); time.sleep(1); shot('22_locked.png')
     log(ev('github.io', "(document.querySelector('[data-act=lk-unlock]').click(), 'tapped Open Money')")); time.sleep(4); adb('shell', 'input', 'text', '2468'); time.sleep(1); adb('shell', 'input', 'keyevent', '66'); time.sleep(3)
+    ev('github.io', "(applyLook('today'), render(), 'the look before, whose green balance the pictures are checked for')"); time.sleep(2)
     log('opened with the PIN:', ev('github.io', "/842/.test(document.querySelector('main').innerText)")); shot('23_opened.png')
     # With Money open, recent apps must show a cover instead of the amounts; a list of choices inside Dingus must not
     adb('shell', 'input', 'keyevent', '187'); time.sleep(3); shot('24_recents_open.png'); log('amounts hidden in recent apps while Money is open:', not green('24_recents_open.png'), '(the check sees them on the page:', str(green('23_opened.png')) + ')')
@@ -383,7 +384,24 @@ def check_lock():
 try: check_lock()
 except Exception as e: log("  this part of the test stopped early:", repr(e)[:300]); adb('shell', 'locksettings', 'clear', '--old', '2468')
 
+def check_cut_off():
+    section('an alarm that Android cuts off starts ringing again, and Stop still ends it')
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(4)
+    log(ev('github.io', "Capacitor.nativePromise('VasekAlarm','testRing',{inSeconds:6, alarm:{label:'Cut off', task:'none', snz:5, snzMax:2, ramp:false, vib:true}}).then(() => 'scheduled')"))
+    adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); time.sleep(14)
+    log('ringing:', alarm_running()); adb('shell', 'run-as', PKG, 'kill', '-9', *adb('shell', 'pidof', PKG).split()); time.sleep(1)
+    log('ended Dingus, still ringing:', alarm_running())
+    for i in range(45):
+        if alarm_running(): break
+        time.sleep(1)
+    log('rings again:', alarm_running(), 'after about', i + 1, 's'); time.sleep(4); shot('3d_again.png'); log('on screen:', top())
+    log('stop:', ev('ring.html', "document.getElementById('stop').click(), 'tapped Stop'")); time.sleep(32)
+    log('ringing half a minute after Stop:', alarm_running())
+try: check_cut_off()
+except Exception as e: log('  this part of the test stopped early:', repr(e)[:300])
+
 section('crashes')
+log('why Android closed Dingus, newest first:', ' / '.join(re.findall(r'process=com\.vasek\.app reason=[^\n]*?(?= status)|description=[^\n]*?(?= state)', adb('shell', 'dumpsys', 'activity', 'exit-info', PKG)))[:1500] or 'never')
 crash = adb('logcat', '-d', '-b', 'crash')
 log('crash log:', crash.strip()[:3000] or 'none')
 errs = [l for l in adb('logcat', '-d').split('\n') if PKG in l and (' E ' in l or 'FATAL' in l)]

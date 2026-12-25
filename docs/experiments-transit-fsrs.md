@@ -34,7 +34,7 @@ live times don't exist yet, so the evening check keeps the travel time you set a
 
 | Service | What it gives | Changes "Leave by"? | Key |
 | --- | --- | --- | --- |
-| Reading Buses open data | Predictions for one stop | Yes | Free, from reading-opendata.r2p.com |
+| Local bus open data | Predictions for one stop | Yes | Free, from reading-opendata.r2p.com |
 | Rail Data Marketplace, Live Departure Board | Departures, platforms, cancellations | Yes | Free, from raildata.org.uk |
 | DfT Bus Open Data Service (BODS) | Where buses are now | **No** | Free, from data.bus-data.dft.gov.uk |
 
@@ -45,7 +45,7 @@ been seen moving in the last 10 minutes.
 - **When something goes wrong** (no key, no internet, key refused, too many requests, nonsense, or times over 10 minutes old) it says so and falls back to your own travel time.
 - **It asks** once a minute at most and only while Home is open, then waits 10 minutes after "too many requests" and an hour after a refused key.
 - **Not tried for real.** All three addresses were checked on 24/12/2026 and they answer, but only to refuse a missing or wrong key. What's inside a real answer comes from other people's published code, and the tests use made-up answers (`source/test/fixtures/transit.json`).
-- **In a laptop browser** Reading Buses and the rail service allow a website to ask (checked on 24/12/2026). BODS doesn't, so it only works in the phone app, which asks through the phone itself.
+- **In a laptop browser** The local bus service and the rail service allow a website to ask (checked on 24/12/2026). BODS doesn't, so it only works in the phone app, which asks through the phone itself.
 
 Data: `settings.lab.stops[place or calendar] = { src, stop, line, to, op, walk, ride }`.
 
@@ -71,7 +71,7 @@ opened there. The test set for it: an item added on the laptop reminds a closed 
 - Instant delivery needs a server (Firebase functions), and that needs a Firebase plan with a payment card on it.
 - **Recommendation: keep skipping the instant version.** A free, slower one is worth another look when a phone build is planned anyway: the phone checks every so often in the background. Android decides when, so it could be late by 15 minutes or much more, and it isn't right for anything urgent.
 
-**17. Enable Banking, an automatic Revolut link.** Transactions would arrive from the bank instead of from notifications and statements.
+**17. Enable Banking, an automatic bank link.** Transactions would arrive from the bank instead of from notifications and statements.
 The test set for it: the UK account links in a free trial.
 
 - UK support is unconfirmed, it needs a server to hold a secret, access has to be renewed about every 180 days, and bank data would pass through a third company.
