@@ -89,7 +89,7 @@ function wpcHTML() {
 async function wpcSave() {
   const c = WPC.cv; if (!c || NATIVE) return; const blob = await new Promise(y => c.toBlob(y, 'image/png')), name = `dingus-${V.mondayOf(todayStr())}.png`;
   try { if (!blob || !store.dl) throw new Error('no download'); await store.dl.save({ filename: name, data: blob }); toast(T2('Postcard downloaded', 'Открытка скачана')); }
-  catch (_) { toast(T2('Couldn’t download it. Try again in a moment.', 'Не получилось скачать. Попробуй ещё раз чуть позже.')); }
+  catch (e) { if (e && e.code === 'declined') return; toast(T2('Couldn’t download it. Try again in a moment.', 'Не получилось скачать. Попробуй ещё раз чуть позже.')); }
 }
 function wpcAct(act) { if (act === 'wpc-open') { WPC.hide = true; openSheet('postcard'); } else wpcSave(); }
 function wpcChange(t) { if (t.id !== 'wpc-hide') return false; WPC.hide = t.checked; WPC.cv = null; const b = $('#wpc-save'); if (b) b.disabled = true; wpcShow(); return true; }

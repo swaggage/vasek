@@ -28,6 +28,7 @@ There is no server of our own and no framework: plain JavaScript that draws HTML
 | --- | --- | --- |
 | App | `source/src/*.js`, `style.css`, `body.html` | Everything you see. Joined into one block in the order in `source/parts.py` |
 | Shell | `source/pwa_src/shell.js` | Signs in, wraps Firestore as `window.claude.use('db')`, then adds `app.js` to the page |
+| Demo mode | `source/demo_src/` | `demo.js`, loaded instead of `shell.js` for `?demo=<number>`: hides real storage, network and phone, makes 180 days in memory, then adds `app.js`. [How it works](../source/README.md#demo-mode) |
 | Service worker | `source/pwa_src/sw.js` | Offline copies of the page, code, fonts and Firebase files |
 | Phone app | `android-app/native/` | What a website can't do. Java, and Kotlin for steps. Called through `nat('name', …)` in `sleep.js`; the draft inbox, steps and location have plugins of their own |
 | Alarm screen | `android-app/www/ring.html` | Bundled in the phone app, so it works without a connection |
