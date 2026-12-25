@@ -43,6 +43,7 @@ on a Samsung phone and a Windows laptop. It was called Vasek: keep "vasek" in th
 | Russian | `source/src/ru.js`, or `T2('English', 'Русский')` next to the text |
 | Look | `source/src/savanna.css` and `savanna.js` (Paper savanna), `source/src/style.css` (shared, and the look before) |
 | Sign-in and database wrapper | `source/pwa_src/shell.js` |
+| Demo mode (`?demo=`) | `source/demo_src/`, `source/src/demo.js`; a new kind of data goes into `demo_src/seed.js` too |
 | Offline | `source/pwa_src/sw.js` |
 | Phone app | `android-app/native/` |
 

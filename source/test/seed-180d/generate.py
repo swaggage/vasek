@@ -8,6 +8,7 @@ and a seeded random generator, so the output can sit in a public repo.
 One 180-day stretch can't hold both 2027 clock changes (28/03 and 31/10 are 217 days apart), so there are two. Each is built to
 hold the untidy parts too: missing nights, a week with nothing at all, a night over the clock change, one very long day list,
 very long English and Russian names, damaged-looking but valid values (null for deleted), and a huge shopping list.
+Demo mode has a tidy version of this in demo_src/seed.js: a new kind of data goes into both (test/demo.test.js checks).
 From a test:  sys.path.insert(0, …/seed-180d); from generate import build; docs, now = build('spring')"""
 import datetime, json, random, sys
 from zoneinfo import ZoneInfo

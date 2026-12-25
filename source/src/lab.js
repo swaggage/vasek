@@ -10,7 +10,7 @@ const labOn = k => (S.settings.lab || {})[k] === true;
 const labSave = part => { S.settings.lab = Object.assign({}, S.settings.lab, part); saveSettings(); };
 function labConnect(db, uid) { recConnect(db, uid); }
 const labSheet = k => expSheet(k) ?? tpSheet(k) ?? recSheet(k);
-const labAct = (act, b) => expAct(act, b) || tpAct(act, b) || recAct(act, b);
+const labAct = (act, b) => expAct(act, b) || tpAct(act, b) || recAct(act, b) || demoAct(act);
 const labInput = t => tpInput(t) || recInput(t);
 const labHome = () => { const L = [tpCard(), expAsk()].filter(Boolean); return L.length ? `<div class="labh">${L.join('')}</div>` : ''; }; // only when there's something to do right now
 function labChange(t) {
@@ -22,5 +22,5 @@ function labSetHTML() {
   return `<div class="fld labs" id="lab-set"><span class="lb">${T2('Try-outs', 'На пробу')}</span><p class="note-s">${T2('Off until you switch them on. Switching one off again hides it and deletes nothing.', 'Выключено, пока ты не включишь. Если выключить снова, всё спрячется, но ничего не удалится.')}</p>` +
     row('exp', T2('Two-week experiments', 'Эксперименты на две недели'), T2('Change one habit and see whether your nights go with it.', 'Меняешь одну привычку и смотришь, меняется ли с ней сон.'), `<button class="btn" data-act="xp-open">${T2('Open experiments', 'Открыть эксперименты')}</button>`) +
     row('tp', T2('Live buses and trains', 'Автобусы и поезда вживую'), T2('“Leave by” follows the real bus or train. Needs a free key of your own.', '«Выйти до» подстраивается под настоящий автобус или поезд. Нужен твой бесплатный ключ.'), `<button class="btn" data-act="tp-keys">${T2('Keys and an example', 'Ключи и пример')}</button>`) +
-    row('srs', T2('Questions for an exam', 'Вопросы к экзамену'), T2('In a countdown with study hours: add questions, and Dingus brings each one back just before you’d forget it.', 'В обратном отсчёте с часами подготовки: добавь вопросы, и Dingus вернёт каждый незадолго до того, как ты его забудешь.')) + '</div>';
+    row('srs', T2('Questions for an exam', 'Вопросы к экзамену'), T2('In a countdown with study hours: add questions, and Dingus brings each one back just before you’d forget it.', 'В обратном отсчёте с часами подготовки: добавь вопросы, и Dingus вернёт каждый незадолго до того, как ты его забудешь.')) + '</div>' + demoSetHTML();
 }

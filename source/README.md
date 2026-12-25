@@ -11,6 +11,7 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 | --- | --- |
 | `source/src/` | The app itself. `core.js` (dates and the text parser, English and Russian), `app.js` (tasks, calendar, focus, settings), `life.js` (money, shopping, gym, older sleep parts), `savanna.js` and `savanna.css` (the Paper savanna look), `home.js` (Home, search, insights, weekly review, companion), `plus.js` (bottom bar, Review, tags, countdowns, planning warning, weekly habits, morning summary), `plus2.js` (money, shopping and gym upgrades, widget, card payments), `cal.js` (Google Calendar / uni timetable from .ics links), `sleep2.js` (sleep day, debt, log, alarm melody), `ru.js` (Russian menus, pop-ups and notifications), `dial.js` (the Day Dial on Home and Sleep, sunrise and sunset, the bedside clock), `lock.js` (Money: encryption, recovery code, fingerprint lock), `bills.js` (subscriptions typed as tasks, and bills in the calendar), `statement.js` (importing a bank statement), `ready.js` (morning readiness, the lion’s mane), `evening.js` (the evening check: tomorrow’s alarm, when to leave, paying back sleep), `nightsky.js` (the night sky on Sleep), `scarf.js` (Saint Gerald’s scarf in Review), `postcard.js` (the weekly postcard), `mixer.js` (the Focus desk’s four sounds), `xray.js` (the button on Home that pulls the landscape’s layers apart), `datebox.js` (every date and time box), `runway.js` (study time for an exam, and the lion’s trail), `body.js` (the gym recovery map), `swap.js` (swapping an exercise in a workout), `river.js` (the money river), `afford.js` (Can I afford it?: planned buys), `pricerise.js` (bills that went up), `scan.js` (food barcodes), `outfit.js` (weather rules and what to wear, no screen), `weather.js` (the weather card), `drafts-core.js` (what may become a draft: cleaning, refusing codes, finding the date), `drafts.js` (the draft inbox), `steps.js` (steps), `vendor/chrono.js` (the date reader, see `vendor/README.md`), `delight.js` (the energy forecast, tick bursts, the day-complete moment, tab slides, the bottom bar's sliding highlight, haptics), `delight2.js` (sounds, hold-to-tick, rolling numbers, wavy progress and the shape loader, the sky tint, liquid glass), `delight3.js` (Day list and pinch, colours and emoji, range charts, Day Arc widget data), `phoneplus.js` (extras on the phone: honest focus, the short-video counter, what's playing in Spotify), `spotify.js` (Spotify’s web service: signing in, asking, the optional saved copy), `music.js` (the Music card and its screen), `sheet.js` (panels that slide away and can be pulled down), `sleep.js` (sleep, alarms, reminders; it starts the app, so it is joined last), `style.css`, `body.html` Also `remind.js` (tasks, events and habits kept apart, reminders, overdue review, reminder check), `backup.js` (full backup and the copies kept on the device), `stop.js` (how alarms stop) |
 | `source/pwa_src/` | Extra files for the website: service worker, sign-in shell, icons, install screenshots |
+| `source/demo_src/` | Demo mode, built into a file of its own, `demo.js`, that is only fetched for `?demo=`: `isolate.js` (the wall), `seed.js` (the made-up life), `start.js` (opening it, and the bar). See Demo mode below |
 | `source/assets/` | Lion and focus images |
 | `source/build_pwa.py` | Builds the website into `source/pwa/`. Copy everything in `source/pwa/` to the repo root to publish it |
 | `source/parts.py` | The order the app’s files are joined in, used by both builds. Add a new file here |
@@ -26,7 +27,8 @@ New here? Start with `CLAUDE.md`, then `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.
 cd source
 python3 build.py && python3 build_pwa.py
 node test/parse.test.js
-TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js
+TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js && node test/demo.test.js
+for p in real signin phone laptop; do python3 test/demo.py $p; done   # demo mode
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
 for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox savanna offline dst oddfiles risebounds lockround newscreens phoneplus phonedays phonegaps reliable hobby music keep keys flaky craft; do python3 test/$t.py; done
@@ -230,6 +232,20 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
 - Shadows are wide faint lines, not filters, because a large filter is slow on a phone.
 - The money pictures only show numbers from `safe()`. They never work one out.
 - `test/savanna.py` checks both looks, every page at 360, 390 and 1366 px in both languages, that text is easy to read, and that nothing keeps moving.
+
+## Demo mode
+
+Settings, Try demo (without signing out), or Try demo on the sign-in screen. It's the real app on made-up data, on a page of its own:
+
+- The address gets `?demo=<number>`. `index.html` then loads `demo.js` **instead of** `shell.js`, so Firebase and the sign-in never start. A normal
+  start never asks for `demo.js`; the offline part doesn't keep it either, so the demo needs a connection.
+- `isolate.js` goes first. On that page `localStorage` and `sessionStorage` are lists in memory, IndexedDB, caches, the service worker and
+  the phone app aren't there, and nothing can be sent anywhere (`fetch` is answered from made-up data, and a page rule blocks the rest). If any part of the wall can't go up, the real app opens instead.
+- `seed.js` makes 180 days ending today from the number, in the language you're using. It covers what `test/seed-180d/generate.py` covers, but tidy
+  and with invented names. A new part of Dingus goes into both: `test/demo.test.js` fails when it's only in the first.
+- Refresh brings the same life back. Shuffle is another number. Exit opens the plain address. Look, colours and language chosen in the demo are kept in the address only.
+- The app's side is `src/demo.js`. `inDemo()` is for things that would lead out of the page, such as Spotify's sign-in. A new way out needs the same guard.
+- `test/demo.py` compares this browser's storage and the stand-in database before, during and after, to the letter.
 
 ## House rules for changes
 
