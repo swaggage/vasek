@@ -22,8 +22,8 @@ on a Samsung phone and a Windows laptop. It was called Vasek: keep "vasek" in th
 
 ## Don't
 
-- **Don't start a phone build** unless the owner says so. A push to `main` that touches `android-app/**` or
-  `.github/workflows/android.yml` builds and releases one.
+- **Don't start a phone build** unless the owner says so. A push to `main` that touches `android-app/**` builds and releases one,
+  except its tests, `.md` files and `scripts/smoke.py`.
 - Don't edit the files at the repo root (`app.js`, `shell.js`, `sw.js`, `index.html`, pictures). They are build output.
 - Don't write to `LS.money` or `LS.months` directly.
 - Don't ask for the Money recovery code or a real bank statement.
