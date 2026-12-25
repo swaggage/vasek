@@ -19,7 +19,7 @@ Everything is under `data/users/<uid>/`, where `<uid>` is the signed-in Google a
 | `money` | `bal`, `pay`, `subs`, `learn`, `goals`, `buys`, `subNo`; or `lock` and `e` when encrypted | `saveMoney` (life.js) | merge |
 | `money/months/<yyyy-mm>` | `tx`; or `e` when encrypted | `putTx`, `dropTx`, `txMove` (life.js) | merge |
 | `shop` | `items`, `hist`, `cat`, `cards`, `usual` | `saveShop` (life.js) | merge |
-| `gym` | `plans`, `custom`, `live` (workout in progress; `u` is when it last changed) | `saveGym`, `saveLive` (life.js) | merge |
+| `gym` | `plans`, `custom`, `live` (workout in progress; `u` is when it last changed, `st` the sets changed since it started), `gone` (the one discarded last) | `saveGym`, `saveLive` (life.js) | merge |
 | `gym/months/<yyyy-mm>` | `w`: finished workouts | `gSave` (life.js) | merge |
 | `sleep` | `alarms`, `nights`, `cur`, `pay` | `saveSleep` (sleep.js) | merge |
 | `ext` | `cals` (names and .ics links; `at` last success, `err`, `tr`, `fn` last failure). Old copies also have `ev` | `calRefresh` (cal.js) | merge |

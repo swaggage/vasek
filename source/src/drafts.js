@@ -93,7 +93,7 @@ function draftYes(id) {
   const t = newTask(draftTask(x)); putTask(t); draftDrop(id); draftGone(id, true); buzz(10); renderSheet(); draftsDraw();
   toast(T2('Added to ', 'Добавлено: ') + dmy(x.d), () => { removeTask(t.id); draftGone(id, false); draftPut(Object.assign(x, { at: Date.now() })); renderSheet(); draftsDraw(); });
 }
-function draftEdit(id) { const x = S.drafts.get(id); if (!x) return; openForm(draftTask(x)); if (F) { F.draft = id; if (!x.st) F.timed = false; renderSheet(); SHF0 = JSON.stringify(F); } }
+function draftEdit(id) { const x = S.drafts.get(id); if (!x) return; openForm(draftTask(x)); if (F) { F.draft = id; if (!x.st) F.timed = false; renderSheet(); shKeep('form'); } }
 function draftSaved(id) { if (S.drafts.has(id)) { draftDrop(id); draftGone(id, true); draftsDraw(); } } // from saveForm
 function draftNo(id) {
   const x = S.drafts.get(id); if (!x) return; draftDrop(id); draftGone(id, true); renderSheet(); draftsDraw();

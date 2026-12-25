@@ -178,7 +178,8 @@ function cdSuggest() {
   for (const t of S.tasks.values()) if (t.deadline && t.deadline >= td && !t.done && !have.has(t.title + t.deadline)) out.push({ n: t.title, d: t.deadline, t: '' });
   const seen = new Set(); return out.filter(x => { const k = x.n + x.d; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
 }
-function openCd(id) { const c = id && S.me.cd && S.me.cd[id]; S.pcd = c ? { id, n: c.n, d: c.d, t: c.t || '', h: c.h ? String(Math.round(c.h / 6) / 10) : '', len: c.len, max: c.max, from: c.from } : { n: '', d: '', t: '', h: '' }; openSheet('cd'); if (!c) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
+const cdOf = id => { const c = id && S.me.cd && S.me.cd[id]; return c ? { id, n: c.n, d: c.d, t: c.t || '', h: c.h ? String(Math.round(c.h / 6) / 10) : '', len: c.len, max: c.max, from: c.from } : null; };
+function openCd(id) { S.pcd = cdOf(id) || { n: '', d: '', t: '', h: '' }; openSheet('cd'); if (!S.pcd.id) setTimeout(() => { const el = $('#cd-n'); if (el && !isTouch) el.focus(); }, 80); }
 function cdHTML() {
   const C = S.pcd, sg = C.id ? [] : cdSuggest();
   return `<div class="sh-h"><h2 id="shTitle">${C.id ? 'Countdown' : 'Add a countdown'}</h2>${xBtn}</div>` +
@@ -273,6 +274,7 @@ function plusAct(act, b) {
     case 'cd-edit': openCd(v); break;
     case 'cd-sg': { const x = cdSuggest()[+v]; if (x) { Object.assign(S.pcd, x); renderSheet(); } break; }
     case 'cd-save': { const C = S.pcd; if (!C.n.trim()) { toast('Give it a name'); break; } if (!/^\d{4}-\d\d-\d\d$/.test(C.d)) { toast('Pick a date'); break; }
+      const was = C.id && shWas(), cur = was && cdOf(C.id); if (cur) for (const k in cur) if (sameAs(was[k], C[k])) C[k] = cur[k]; // only what you changed here
       closeSheet(); rwSave(C.id || newId(), { n: C.n.trim().slice(0, 60), d: C.d, t: C.t || '' }); break; }
     case 'cd-del': { const id = S.pcd.id, old = S.me.cd[id], r = rwSpread(id, { n: old.n, d: old.d, h: 0 }, true); saveMe({ cd: { [id]: null } }); closeSheet(); toast('Countdown deleted', () => { saveMe({ cd: { [id]: old } }); r.undo(); }); break; }
     case 'hrem-add': { const id = b.dataset.hid, R = hRem(S.habits.get(id)), n = R.length; if (n >= 3) break;

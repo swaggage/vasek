@@ -36,7 +36,8 @@ def app_js():  # the app is one block; the extra line lets page.evaluate reach c
 APP = app_js()
 CONFIG = 'export const firebaseConfig = { apiKey: "demo", authDomain: "demo.invalid", projectId: "demo-dingus", appId: "demo" };'
 STORE = ("export * from './real-firestore.js'; import { initializeFirestore as go } from './real-firestore.js';"
-         f"export const initializeFirestore = (app, o) => go(app, Object.assign({{}}, o, {{ host: '{EMU}', ssl: false }}));")
+         f"export const initializeFirestore = (app, o) => go(app, Object.assign({{}}, o, {{ host: '{EMU}', ssl: false }}));"
+         "import { where as w0 } from './real-firestore.js'; export const where = (k, ...a) => { if (k === 'done' || k === 'updatedAt') window.__part = (window.__part || 0) + 1; return w0(k, ...a); };")  # counts the small listeners of light() in shell.js
 
 async def serve(route):
     u = route.request.url; js = {'content_type': 'application/javascript', 'headers': {'Access-Control-Allow-Origin': '*'}}
@@ -116,7 +117,7 @@ async def _(p):
     await p.seed({'planner/tasks/t1': T('Pack', subtasks=STEPS)}); await p.same("S.tasks.get('t1')")
     tick = lambda i: f"const t = clone(S.tasks.get('t1')); t.subtasks.find(x => x.id === '{i}').done = true; putTask(t)"
     await p.apart(tick('a'), tick('b')); d = p.db('planner/tasks/t1')['subtasks']; return all(x['done'] for x in d), d
-@case('task: the form is open on the laptop while the phone changes the task', 'S4')
+@case('task: the form is open on the laptop while the phone changes the task')
 async def _(p):
     await p.seed({'planner/tasks/t1': T('Dentist', date='2027-02-08', start='10:00')}); await p.same("S.tasks.get('t1')")
     await p.laptop.js("openForm(S.tasks.get('t1'))"); await p.phone.js("putTask(Object.assign(clone(S.tasks.get('t1')), { start: '15:30' }))"); await p.phone.sent()
@@ -127,7 +128,7 @@ async def _(p):
     await p.seed({'planner/tasks/t1': T('Old')}); await p.same("S.tasks.get('t1')"); await p.phone.js("window.__said = []; const o = toast; window.addEventListener('dingus-refused', e => window.__said.push(e.detail.code))")
     await p.apart("removeTask('t1')", "putTask(Object.assign(clone(S.tasks.get('t1')), { notes: 'an hour of notes' }))")
     said = await p.phone.js("return window.__said"); return p.db('planner/tasks/t1') is not None or bool(said), {'saved': p.db('planner/tasks/t1'), 'told': said}
-@case('tasks: "Move all" on the phone while the laptop deletes one of them', 'S3')
+@case('tasks: "Move all" on the phone while the laptop deletes one of them')
 async def _(p):
     await p.seed({f'planner/tasks/t{i}': T(f'Task {i}', date='2026-01-05') for i in range(6)}); await p.same("S.tasks.size === 6")
     await p.apart("removeTask('t3')", "putTasks([...S.tasks.values()].map(t => Object.assign(clone(t), { date: '2027-02-01' })))")
@@ -163,7 +164,7 @@ async def _(p):
     await p.seed({'sleep': {'alarms': {'a1': {'t': '07:30', 'days': [1, 2, 3, 4, 5], 'on': True, 'at': 1}}, 'nights': {}}}); await p.same("S.sleep.alarms.a1")
     flip = lambda on: f"sleepChange({{ target: {{ dataset: {{ alarm: 'a1' }}, checked: {on} }} }});"  # the switch itself
     await p.apart("const a = alarmList()[0]; a.t = '05:45'; saveAlarm(a, true)", flip('false') + flip('true')); a = p.db('sleep')['alarms']['a1']; return a['t'] == '05:45', a
-@case('night: check-in on the laptop, then the phone opens with an old copy and the alarm’s wake-up time', 'S2')
+@case('night: check-in on the laptop, then the phone opens with an old copy and the alarm’s wake-up time')
 async def _(p):
     await p.seed({'sleep': {'alarms': {}, 'nights': {'2026-01-01': {'bed': 1, 'wake': 2}}}}); await p.same("S.sleep.nights['2026-01-01']"); await p.phone.shut()
     await p.laptop.js("const w = atMin(todayStr(), 450); saveSleep({ nights: { [todayStr()]: { bed: w - 8 * 36e5, wake: w, q: 4, lat: 5, awn: 0, awm: 0, chk: true, src: 'manual', at: Date.now() } } })"); await p.laptop.sent()
@@ -180,16 +181,48 @@ async def _(p):
 
 # ---------- gym ----------
 LIVE = "S.glive = { id: 'w1', n: 'Push', plan: null, s: Date.now() - 6e5, ex: [{ x: 'bench', rest: 90, sets: [0, 1, 2].map(() => ({ w: '', r: '', ok: false, pr: false })) }], re: null, rt: 0 }; saveLive();"
-@case('workout: one workout, sets ticked on both devices', 'S5')
+@case('workout: one workout, sets ticked on both devices')
 async def _(p):
     await p.laptop.js(LIVE); await p.laptop.sent(); await p.same("S.glive"); s = lambda i: f"Object.assign(S.glive.ex[0].sets[{i}], {{ w: 60, r: 8, ok: true }}); saveLive()"
-    await p.apart(s(0), s(1)); d = p.db('gym')['live']['ex'][0]['sets']; return sum(x['ok'] for x in d) == 2, d
-@case('workout: forgotten on the laptop and discarded there, while the phone is doing it offline', 'S5')
+    await p.apart(s(0), s(1)); await p.same('S.glive && S.glive.ex[0].sets[0].ok && S.glive.ex[0].sets[1].ok'); d = [await x.js('return S.glive && S.glive.ex[0].sets.map(z => z.ok)') for x in (p.laptop, p.phone)]
+    await p.laptop.shut(); await p.laptop.open(); d.append(await p.laptop.js('return S.glive && S.glive.ex[0].sets.map(z => z.ok)')); return d == [[True, True, False]] * 3, d
+@case('workout: forgotten on the laptop and discarded there, while the phone is doing it offline')
 async def _(p):
     await p.laptop.js(LIVE); await p.laptop.sent(); await p.same("S.glive"); await p.phone.net(False)
-    await p.phone.js("Object.assign(S.glive.ex[0].sets[0], { w: 60, r: 8, ok: true }); saveLive()"); await p.laptop.net(False); await p.laptop.js("S.glive = null; saveLive()")
+    await p.phone.js("Object.assign(S.glive.ex[0].sets[0], { w: 60, r: 8, ok: true }); saveLive()"); await p.laptop.net(False); await p.laptop.js("lifeAct('g-discard', { dataset: {} })")
     await p.phone.net(True); await p.phone.sent(); await asyncio.sleep(4.2); await p.laptop.net(True); await p.laptop.sent(); await asyncio.sleep(.8)
-    here = await p.phone.js("return S.glive"); return here is not None, {'on the phone': here, 'finished workouts': p.db('gym/months')}
+    here, there = [await x.js("return S.glive && S.glive.ex[0].sets[0].ok") for x in (p.phone, p.laptop)]; return here and there, {'on the phone': here, 'on the laptop': there}
+@case('workout: discarded on the laptop while the phone only has it open')
+async def _(p):
+    await p.laptop.js(LIVE); await p.laptop.sent(); await p.same("S.glive"); await asyncio.sleep(4.2)
+    await p.laptop.js("lifeAct('g-discard', { dataset: {} })"); await p.laptop.sent(); await asyncio.sleep(.8); d = [await x.js("return S.glive") for x in (p.laptop, p.phone)]; return d == [None, None] and p.db('gym')['live'] is None, d
+@case('workout: an exercise added on the laptop, a set ticked and one taken out on the phone')
+async def _(p):
+    await p.laptop.js(LIVE); await p.laptop.sent(); await p.same("S.glive")
+    await p.apart("S.glive.ex.push({ x: 'squat', rest: 180, sets: [blankSet()] }); saveLive()", "Object.assign(S.glive.ex[0].sets[0], { w: 60, r: 8, ok: true }); saveLive()"); await p.same("S.glive.ex.length === 2 && S.glive.ex[0].sets[0].ok")
+    await p.phone.js("S.glive.ex[0].sets.pop(); saveLive()"); await p.same("S.glive.ex[0].sets.length === 2"); await p.laptop.js("S.glive.ex[0].sets.push(blankSet()); saveLive()"); await p.same("S.glive.ex[0].sets.length === 3")
+    d = [await x.js("return JSON.stringify(S.glive.ex.map(e => [e.x, e.sets.map(z => z.ok)]))") for x in (p.laptop, p.phone)]; return d[0] == d[1] == '[["bench",[true,false,false]],["squat",[false]]]', d
+@case('spending, bill and alarm: a form is open on the laptop while the phone changes the same thing')
+async def _(p):
+    td = await p.laptop.js("return todayStr()"); a = {'t': '07:30', 'days': [1], 'on': True, 'at': 1}
+    await p.seed({'money': {'bal': None, 'subs': {'s1': dict(SUB, next=V1(td, 9), day=int(V1(td, 9)[8:]))}}, 'money/months/' + td[:7]: {'tx': {'x1': {'k': 'out', 'p': 450, 'c': 'eat', 'n': 'Lunch', 'd': td, 'at': 1}}}, 'sleep': {'alarms': {'a1': a}, 'nights': {}}})
+    await p.same("allTx().length && M().subs.s1 && S.sleep.alarms.a1")
+    async def both(open_, elsewhere, seen, save): await p.laptop.js(open_); await p.phone.js(elsewhere); await p.phone.sent(); await p.laptop.page.wait_for_function('c => window.__e(c)', arg=seen); await p.laptop.js(save); await p.laptop.sent()
+    await both("openSpend(allTx()[0])", "const t = clone(allTx()[0]); delete t.id; delete t.m; putTx('x1', { ...t, p: 990 })", "allTx()[0].p === 990", "S.lsh.note = 'Dinner'; spendSave()")
+    await both("openSub(subList()[0])", "saveMoney({ subs: { s1: { p: 1300 } } })", "M().subs.s1.p === 1300", "S.lsh.n = 'Films'; subSave()")
+    await both("openAlarm(alarmList()[0])", "const a = alarmList()[0]; a.t = '05:45'; saveAlarm(a, true)", "S.sleep.alarms.a1.t === '05:45'", "S.aed.label = 'Gym'; sleepAct('al-save', { dataset: {} })")
+    x = p.db('money/months/' + td[:7])['tx']['x1']; s1 = p.db('money')['subs']['s1']; al = p.db('sleep')['alarms']['a1']
+    return [x['p'], x['n'], s1['p'], s1['n'], al['t'], al['label'], al['days']] == [990, 'Dinner', 1300, 'Films', '05:45', 'Gym', [1]], [x, s1, al]
+@case('tasks: two weeks of ordinary openings, each device hears about new, changed, ticked and deleted ones')
+async def _(p):
+    old = {f'planner/tasks/o{i}': T(f'Old {i}', done=True, doneAt=1, updatedAt=1) for i in range(40)}; await p.seed({**old, 'planner/tasks/a': T('A'), 'planner/tasks/b': T('B'), 'planner/tasks/c': T('C'), 'planner/tasks/d': T('D')}); await p.same("S.tasks.size === 44")
+    await asyncio.sleep(.5); await p.phone.shut()
+    await p.laptop.js("removeTask('a'); toggleDone('b', null); putTask(Object.assign(clone(S.tasks.get('c')), { title: 'C2' })); putTask(newTask({ id: 'n', title: 'New' })); putTask(Object.assign(clone(S.tasks.get('o1')), { title: 'Old, renamed' }))"); await p.laptop.sent()
+    read = "return { n: S.tasks.size, a: !!S.tasks.get('a'), b: S.tasks.get('b').done, c: S.tasks.get('c').title, n2: !!S.tasks.get('n'), o1: S.tasks.get('o1').title, o39: !!S.tasks.get('o39'), full: Object.keys(localStorage).filter(k => k.startsWith('vasek.full')).length, asked: window.__part || 0 }"
+    good = {'n': 44, 'a': False, 'b': True, 'c': 'C2', 'n2': True, 'o1': 'Old, renamed', 'o39': True, 'full': 1, 'asked': 2}
+    await p.phone.open(); await asyncio.sleep(1); one = await p.phone.js(read); await p.laptop.js("removeTask('d'); removeTask('o2')"); await p.laptop.sent(); await asyncio.sleep(.5); two = await p.phone.js("return [S.tasks.size, !!S.tasks.get('d')]"); await p.phone.shut()
+    await p.phone.ctx.add_init_script(LATER(8)); await p.phone.open(); await asyncio.sleep(1); three = await p.phone.js("return [S.tasks.size, !!S.tasks.get('o2'), S.confirmed]")  # eight days later the whole list is asked for again
+    return one == good and two == [43, False] and three == [42, False, True], [one, two, three]
 @case('workouts: a different one finished on each device')
 async def _(p):
     w = lambda i: f"mergeTo(LS.gmonths.doc('2026-12'), 'gm2026-12', {{ w: {{ w{i}: {{ n: 'W{i}', s: {i}, e: {i + 9}, ex: [] }} }} }})"
@@ -284,7 +317,7 @@ def LATER(days): return "{ const D = Date, by = %d * 864e5; class L extends D { 
 async def _(p):
     await p.phone.js("S.phLoaded = true; window.__toast = ''; phoneSave({ allowed: true, days: [], today: { ms: 36e5, pickups: 20, first: Date.now() - 36e5, longest: 9e5, longFrom: Date.now() - 36e5, longTo: Date.now() - 27e5, hours: Array(24).fill(0), apps: [{ n: 'Browser', pkg: 'b', ms: 18e5 }, { n: 'Video', pkg: 'v', ms: 9e5 }] } })"); await p.phone.sent()
     d = p.db('phone/months'); said = await p.phone.page.inner_text('#toastMsg'); return bool(d), {'saved': d, 'the screen says': said}
-@case('settings: back to English, which reloads the page at once')
+@case('settings: back to English, which reloads the page at once', 'S13, about every other time')
 async def _(p):
     await p.laptop.js("setLang('ru')"); await p.laptop.sent(); await p.laptop.page.wait_for_timeout(300)
     try: await p.laptop.js("setLang('en')")

@@ -302,10 +302,10 @@ function faddHTML() {
   if (A.quick) return `<div class="sh-h"><button class="ib" data-act="fa-back" aria-label="Back">${I.left}</button><h2 id="shTitle">Quick add</h2>${xBtn}</div>${seg}` +
     `<div class="fld"><label for="fq-n">What was it? <span class="muted">Optional</span></label><input id="fq-n" class="tin tsm" maxlength="60" placeholder="e.g. Mum’s curry" value="${esc(A.qn)}"></div>` +
     `<div class="fld"><label for="fq-k">Calories</label><div class="amt-in"><input id="fq-k" class="tin" inputmode="numeric" placeholder="0" value="${esc(A.qk)}"><span>kcal</span></div></div>` +
-    `<div class="fld"><span class="lb">Protein, carbs and fat <span class="muted">Optional, in grams</span></span><div class="fq-m"><input id="fq-p" class="tin tsm" inputmode="decimal" placeholder="Protein" value="${esc(A.qp)}"><input id="fq-c" class="tin tsm" inputmode="decimal" placeholder="Carbs" value="${esc(A.qc)}"><input id="fq-f" class="tin tsm" inputmode="decimal" placeholder="Fat" value="${esc(A.qf)}"></div></div>` +
+    `<div class="fld"><span class="lb">Protein, carbs and fat <span class="muted">Optional, in grams</span></span><div class="fq-m"><input id="fq-p" aria-label="${T2('Protein, grams', 'Белки, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Protein" value="${esc(A.qp)}"><input id="fq-c" aria-label="${T2('Carbs, grams', 'Углеводы, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Carbs" value="${esc(A.qc)}"><input id="fq-f" aria-label="${T2('Fat, grams', 'Жиры, граммы')}" class="tin tsm" inputmode="decimal" placeholder="Fat" value="${esc(A.qf)}"></div></div>` +
     `<div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="fq-save">${addTo(A.m)}</button></div>`;
   return `<div class="sh-h"><h2 id="shTitle">Add food</h2>${xBtn}</div>${seg}` +
-    `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
+    `<div class="fa-s">${I.search.replace('class="i"', 'class="i fa-si"')}<input id="fa-q" aria-label="${T2('Search foods', 'Поиск продуктов')}" class="tin tsm" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search foods, or type a barcode number" value="${esc(A.q)}"></div>` +
     scBar(A) + `<button class="lnk fa-qk" data-act="fa-quickform">Quick add calories</button><div id="fa-res" class="fa-res">${fResultsHTML()}</div>`;
 }
 function fPickHTML(seg) {

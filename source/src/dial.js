@@ -239,9 +239,10 @@ function arcTick() {
 }
 // The sun or moon glides to its new place with a transform, so nothing is laid out again on the way
 function orbMove(f, orb, left, top) {
-  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)], w = f.clientWidth, h = f.clientHeight;
-  orb.style.left = left; orb.style.top = top;
-  if (DLG || reduceMo() || !w || (a[0] === b[0] && a[1] === b[1])) return;
+  const a = [parseFloat(orb.style.left), parseFloat(orb.style.top)], b = [parseFloat(left), parseFloat(top)];
+  if (DLG || reduceMo()) { orb.style.left = left; orb.style.top = top; return; }
+  const w = f.clientWidth, h = f.clientHeight; orb.style.left = left; orb.style.top = top;
+  if (!w || (a[0] === b[0] && a[1] === b[1])) return;
   orb.animate([{ transform: `translate(${(a[0] - b[0]) / 100 * w}px,${(a[1] - b[1]) / 100 * h}px)` }, { transform: 'none' }], { duration: 600, easing: EASE.out });
 }
 function dialRedraw(f, D, plan) {
@@ -260,7 +261,8 @@ function dialPlan(k, w, need, by) { // by: minutes to move, in steps of 5
   const n = Math.max(SLMIN, Math.min(SLMAX, need + (k === 'lo' ? -by : by)));
   return { wake: V.fromMin(((w + (k === 'w' ? n - need : 0)) % 1440 + 1440) % 1440), need: n };
 }
-function dialAt(f, e) { const r = f.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; return ((a - 90 + 360) % 360) * 4; }
+// While you drag, the dial is measured once, not on every step: measuring makes the browser lay the page out at once
+function dialAt(f, e) { const r = DLG ? DLG.r || (DLG.r = f.getBoundingClientRect()) : f.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; return ((a - 90 + 360) % 360) * 4; }
 document.addEventListener('pointerdown', e => {
   const f = !e.button && e.target.closest && e.target.closest('.dl-fig.grab'); if (!f || DLG) return;
   const h = e.target.closest('.dl-h'), k = h ? h.dataset.k : e.pointerType === 'mouse' && e.target.closest('.dl-grab') ? 'both' : null; if (!k) return;
@@ -276,6 +278,7 @@ document.addEventListener('pointermove', e => {
   if (G.p && G.p.wake === p.wake && G.p.need === p.need) return;
   if (G.p) haptic('light'); G.p = p; dialRedraw(G.f, dialNow(p), p);
 }, true);
+document.addEventListener('scroll', () => { if (DLG) DLG.r = null; }, { capture: true, passive: true });
 function dialEnd(save) {
   const G = DLG; if (!G) return; DLG = null; S.dragging = false; S.noClick = Date.now() + 250; G.f.classList.remove('drag');
   if (save && G.p) dialSave(G.p, G); else if (G.f.isConnected) dialRedraw(G.f, dialNow());

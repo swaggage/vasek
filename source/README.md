@@ -29,7 +29,7 @@ node test/parse.test.js
 TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox savanna offline dst oddfiles risebounds lockround newscreens phoneplus phonedays phonegaps reliable hobby music keep flaky; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox savanna offline dst oddfiles risebounds lockround newscreens phoneplus phonedays phonegaps reliable hobby music keep keys flaky; do python3 test/$t.py; done
 python3 test/sync-lab/two_devices.py   # two devices and the real database code; needs a small set-up, written at the top of the file
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
@@ -44,6 +44,7 @@ back; no sum on screen while locked) and `newscreens.py` (the eight features of 
 A day is 23 or 25 hours long when the clocks change: make a moment with `atMin(day, minutes)`, never by adding 86,400,000.
 `reliable.py` checks every website fix from `docs/qa/reliability-bugs.md`; give it part names to run only some: `saving focus damaged phone bank
 cals gym small_ website`.
+`keys.py` is the keyboard: names of every pop-up, Tab staying inside, focus kept across redraws, "Go back" for every form, on both sizes and in both languages.
 `run`, `views`, `compact`, `audit`, `focus2`, `v3`, `routines`, `p2b`, `life`, `pwa_test`, `pwa_life`, `home`, `handoff`, `russian` and
 `plus` only print what they see: they end well even if something is wrong, so read what they say.
 
@@ -56,6 +57,8 @@ the signed-in owner can read or write `data/users/<uid>/**`, and everything else
 subscriptions, goals; spending in `money/months/<yyyy-mm>`), `shop` (items, hist, cards, usual), `gym` (plans, custom exercises;
 workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, `sleep` (alarms, nights), `focuslog`, `ext` (other calendars and their events), `food` (and `food/months`), `phone/months`, `hobby` (and `hobby/months`).
 
+- `gym.live` is the workout in progress as it started; `live.st[key][set]` holds each set changed since, so two devices can tick at once. `gym.gone`
+  `{ id, u }` is the workout that was discarded last, and how new that copy was. Use `saveLive()`, never write them directly.
 - `planner/tasks`: `kind: 'event'` is an event (it can't be ticked off or overdue); `nq: 'ring' | 'wake'` is the answer for a reminder
   that falls in your sleep hours. `planner/habits`: `days: [1..7]` for a habit on chosen days.
 - `settings`: `remDay` ('09:00', or 'off') is when things with no time remind you; `hkeep` marks habits already sorted out;

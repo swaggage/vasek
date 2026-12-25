@@ -77,10 +77,12 @@ function lifeConnect(db, uid) {
   listen(LS.shop, s => { if (notHere(s)) return; const x = s.data() || {}; S.shop = { items: x.items || {}, hist: x.hist || {}, cat: x.cat || {}, cards: x.cards || {}, usual: x.usual || {} }; redraw(); });
   listen(LS.gym, s => {
     if (notHere(s)) return;
-    const x = s.data() || {}, R = x.live || null, Lc = S.glive;
+    const x = s.data() || {}, R = gOpen(x.live), Lc = S.glive, off = x.gone;
     S.gym = { plans: x.plans || {}, custom: x.custom || {} };
-    if (R && Lc && Lc.id === R.id) { if ((R.u || 0) > (Lc.u || 0)) S.glive = clone(R); } // the same workout on two devices: whichever changed last
-    else if (Date.now() - S.gliveAt > 4000) S.glive = R ? clone(R) : null; // started or finished on the other device (our own recent edits win)
+    if (R && Lc && Lc.id === R.id) { // the same workout on two devices: every set by itself, and what's typed here but not saved yet stays
+      const mine = GSENT && GSENT.id === R.id ? gDiff(GSENT, Lc) : null, N = mine ? gOpen(Object.assign({}, R, mine)) : R; GSENT = clone(R); if (canon(N) !== canon(Lc)) S.glive = N;
+    } else if (!R && Lc && off && off.id === Lc.id && (Lc.u || 0) > (off.u || 0)) { GSENT = null; saveLive(); } // thrown away on the other device, which didn't know you were still doing it here
+    else if (Date.now() - S.gliveAt > 4000) { S.glive = R; GSENT = R && clone(R); } // started or finished on the other device (our own recent edits win)
     redraw();
   });
   listen(LS.gmonths, s => { if (notHere(s)) return; const m = {}; for (const d of s.docs) { const x = d.data(); m[d.id] = (x && x.w) || {}; } S.gwk = m; redraw(); });
@@ -391,15 +393,16 @@ function spendHTML() {
 }
 function spendSave() {
   if (vlStop()) return;
-  const L = S.lsh, p = pence(L.amt);
+  const L = S.lsh, p = pence(L.amt), now = L.id && allTx().find(t => t.id === L.id); if (now) L.m = now.m; // your other device may have moved it to another month
   if (!p || p < 0) { toast('Type an amount, like 4.50'); const el = $('#m-amt'); if (el) el.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(L.d || '')) L.d = todayStr();
   const c = L.k === 'in' ? 'in' : (L.c || guessCat(L.note)), id = L.id || newId();
   const old = L.id && S.mtx[L.m] && S.mtx[L.m][L.id];
   const t = { k: L.k, p, c, n: cap(L.note.trim()).slice(0, 80), d: L.d, at: old ? old.at : Date.now() };
   if (L.s) t.s = L.s;
+  const w0 = old && shWas(); if (w0) for (const [k, f] of [['k', 'k'], ['p', 'amt'], ['c', 'c'], ['n', 'note'], ['d', 'd']]) if (sameAs(w0[f], L[f]) && (k !== 'c' || w0.k === L.k)) t[k] = old[k]; // only what you changed here
   if (old) for (const k of ['rv', 'im', 'rm', 'sp']) if (old[k]) t[k] = old[k]; // still the same line of the statement
-  if (old && L.m !== ymOf(L.d)) txMove([[L.m, L.id, null], [ymOf(L.d), id, t]]); else putTx(id, t);
+  if (old && L.m !== ymOf(t.d)) txMove([[L.m, L.id, null], [ymOf(t.d), id, t]]); else putTx(id, t);
   const w = noteWords(L.note)[0];
   if (L.k === 'out' && L.c && w && L.c !== guessCat(L.note)) saveMoney({ learn: { [w]: L.c } }); // remember "pret" = Eating out
   closeSheet();
@@ -453,7 +456,9 @@ function subSave() {
   if (!p || p < 0) { toast(T2('Type about how much that is in pounds', 'Укажи, сколько это примерно в фунтах')); return; }
   if (!L.next || L.next < td) { toast(L.trial ? 'Pick the day the trial ends' : 'Pick the next payment date (today or later)'); return; }
   const id = L.id || newId(), old = L.id && M().subs[L.id];
-  saveMoney({ subs: { [id]: { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() } } });
+  const now = { n: L.n.trim(), p, cyc: L.cyc, day: +L.next.slice(8), next: L.next, trial: !!L.trial, c: old && old.c || 'subs', warn: Number.isInteger(L.warn) ? L.warn : null, cur, cp: cur ? cp : null, at: old ? old.at || Date.now() : Date.now() };
+  const was = old && shWas(); if (was) for (const [f, k] of [[['n'], ['n']], [['amt', 'cur', 'gbp'], ['p', 'cur', 'cp']], [['cyc'], ['cyc']], [['next'], ['day', 'next']], [['trial'], ['trial']], [['warn'], ['warn']], [[], ['c', 'at']]]) if (f.every(x => sameAs(was[x], L[x]))) for (const x of k) delete now[x]; // only what you changed here
+  if (Object.keys(now).length) saveMoney({ subs: { [id]: now } });
   const t0 = L.task && S.tasks.get(L.task); if (t0) removeTask(t0.id); if (L.from) { clearQA(); S.addCtx = null; qaSync(); }
   closeSheet(); moneyCatchUp();
   if (L.id) toast('Saved');
@@ -615,9 +620,31 @@ function gymWeek() { const mon = atMin(V.mondayOf(todayStr()), 0), L = workouts(
 const gymWeekText = () => { const g = gymWeek(); return g.n ? plural(g.n, 'workout') + ' this week · ' + hm(g.mins) : 'No workouts yet this week'; };
 const planList = () => kept(S.gym && S.gym.plans).map(([id, p]) => Object.assign({}, p, { id })).sort((a, b) => (a.at || 0) - (b.at || 0));
 function saveGym(part) { S.gym = deep(S.gym || { plans: {}, custom: {} }, part); mergeTo(LS.gym, 'gym', part); scheduleRender(); }
-function saveLive(soon) {
+/* A workout in progress is saved set by set, so two devices can tick at once: gym.live holds the workout as it started, and `st` holds
+   { exercise's key: { set: { w, r, ok, pr } } } for every set changed since. The list itself is only sent when exercises or sets are added,
+   taken out or moved. gym.gone { id, u } says which workout was thrown away, and how new the copy was that you threw away. */
+let GSENT = null; // the workout as the account has it
+function gOpen(R) { // from the account
+  if (!R || !R.id || !Array.isArray(R.ex)) return null; // the last sets of a workout that has ended elsewhere
+  const L = clone(R), T = L.st || {}; delete L.st;
+  L.ex = L.ex.map((e, i) => { const k = e.k || e.x + '-' + i, t = T[k] || {}; return Object.assign({}, e, { k, sets: (e.sets || []).map((z, j) => t[j] ? Object.assign({}, z, t[j]) : z) }); });
+  return L;
+}
+function gDiff(a, b) { // what to send, or null when nothing changed
+  const out = {}, form = L => L.ex.map(e => [e.k, e.x, e.rest, e.sets.length]), st = {};
+  for (const k of ['n', 'plan', 's', 're', 'rt', 'u']) if (!sameAs(a[k] ?? null, b[k] ?? null)) out[k] = b[k] ?? null;
+  if (!sameAs(form(a), form(b))) out.ex = clone(b.ex);
+  for (const e of b.ex) { const o = a.ex.find(x => x.k === e.k); if (o) for (let j = 0; j < Math.max(o.sets.length, e.sets.length); j++) if (!sameAs(o.sets[j], e.sets[j])) (st[e.k] = st[e.k] || {})[j] = e.sets[j] ? clone(e.sets[j]) : null; }
+  if (Object.keys(st).length) out.st = st;
+  return Object.keys(out).length ? Object.assign(out, { id: b.id }) : null;
+}
+function saveLive(soon, gone) {
+  if (S.glive) for (const e of S.glive.ex) if (!e.k) e.k = newId();
   S.gliveAt = Date.now(); clearTimeout(S.glT); if (S.glive) S.glive.u = Math.max(Date.now(), (S.glive.u || 0) + 1); // u: when it last changed
-  const go = () => mergeTo(LS.gym, 'glive', { live: S.glive ? clone(S.glive) : null });
+  const go = () => {
+    const now = S.glive && clone(S.glive), was = GSENT; GSENT = now; if (!now) return mergeTo(LS.gym, 'glive', { live: null, gone: gone || null });
+    const part = was && was.id === now.id ? gDiff(was, now) : now; if (part) mergeTo(LS.gym, 'glive', { live: part });
+  };
   if (soon) S.glT = setTimeout(go, 700); else go();
   restSync();
 }
@@ -778,7 +805,7 @@ function pickList() {
 function pickHTML() {
   const P = S.lpick;
   return `<div class="sh-h"><button class="ib" data-act="ex-back" aria-label="Back">${I.left}</button><h2>${P.to === 'swap' ? T2('Swap for', 'Заменить на') : 'Add exercise'}</h2>${xBtn}</div>` +
-    `<input id="ex-q" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
+    `<input id="ex-q" aria-label="${T2('Search exercises', 'Поиск упражнений')}" class="tin tsm" autocomplete="off" placeholder="Search, e.g. bench" value="${esc(P.q)}">` +
     `<div class="seg sm gsel">${['All'].concat(GROUPS).map(g => `<button data-act="ex-g" data-v="${g}" aria-pressed="${(P.g || 'All') === g}">${g}</button>`).join('')}</div>` +
     `<div class="exlist" id="ex-list">${pickList()}</div>`;
 }
@@ -1080,7 +1107,7 @@ function lifeAct(act, b) {
     case 'pl-rm': S.lplan.ex.splice(num(b.dataset.i), 1); renderSheet(); break;
     case 'pl-up': { const i = num(b.dataset.i), E = S.lplan.ex; [E[i - 1], E[i]] = [E[i], E[i - 1]]; renderSheet(); break; }
     case 'pl-add': openPick('plan'); break;
-    case 'pl-save': { const P = S.lplan; if (!P.n.trim()) { toast('Give the workout a name'); const el = $('#pl-n'); if (el) el.focus(); break; } const id = P.id || newId(), old = P.id && S.gym.plans[P.id]; saveGym({ plans: { [id]: { n: P.n.trim(), ex: P.ex, at: old ? old.at || Date.now() : Date.now() } } }); closeSheet(); toast(P.id ? 'Saved' : P.n.trim() + ' saved'); break; }
+    case 'pl-save': { const P = S.lplan; if (!P.n.trim()) { toast('Give the workout a name'); const el = $('#pl-n'); if (el) el.focus(); break; } const id = P.id || newId(), old = P.id && S.gym.plans[P.id]; const was = old && shWas(), part = { n: P.n.trim(), ex: P.ex, at: old ? old.at || Date.now() : Date.now() }; if (was) { if (was.n === P.n) delete part.n; if (sameAs(was.ex, P.ex)) delete part.ex; } saveGym({ plans: { [id]: part } }); closeSheet(); toast(P.id ? 'Saved' : P.n.trim() + ' saved'); break; }
     case 'pl-del': { const id = S.lplan.id, p0 = S.gym.plans[id]; closeSheet(); if (p0) { saveGym({ plans: { [id]: null } }); toast(p0.n + ' deleted', () => saveGym({ plans: { [id]: p0 } })); } break; }
     case 'ex-g': S.lpick.g = v === 'All' ? null : v; renderSheet(); break;
     case 'ex-pick': pickDone(b.dataset.x); break;
@@ -1097,7 +1124,7 @@ function lifeAct(act, b) {
     case 'g-rest': { const G = S.glive; if (!G) break; if (v === 'skip') G.re = null; else if (G.re) { G.re = Math.max(Date.now() + 1000, G.re + num(v) * 1000); G.rt = Math.max(G.rt, Math.round((G.re - Date.now()) / 1000)); } saveLive(); render(); break; }
     case 'g-finish': S.lsh = { saveAs: !S.glive.plan && S.glive.ex.length > 0, name: S.glive.n && S.glive.n !== 'Workout' ? S.glive.n : '' }; openSheet('gdone'); break;
     case 'gd-save': gSave(); break;
-    case 'g-discard': { const g0 = S.glive; S.glive = null; saveLive(); render(); toast('Workout discarded', () => { S.glive = g0; saveLive(); lifeGo('gym'); }); break; }
+    case 'g-discard': { const g0 = S.glive; S.glive = null; saveLive(false, { id: g0.id, u: g0.u || 0 }); render(); toast('Workout discarded', () => { S.glive = g0; saveLive(); lifeGo('gym'); }); break; }
     case 'g-view': S.lsh = { wid: b.dataset.wid, m: b.dataset.m }; openSheet('wview'); break;
     case 'wv-del': { const { wid, m } = L, w0 = S.gwk[m] && S.gwk[m][wid]; closeSheet(); if (w0) { S.gwk[m] = Object.assign({}, S.gwk[m], { [wid]: null }); mergeTo(LS.gmonths.doc(m), 'gm' + m, { w: { [wid]: null } }); scheduleRender(); toast('Workout deleted', () => { S.gwk[m] = Object.assign({}, S.gwk[m], { [wid]: w0 }); mergeTo(LS.gmonths.doc(m), 'gm' + m, { w: { [wid]: w0 } }); scheduleRender(); }); } break; }
     // sleep

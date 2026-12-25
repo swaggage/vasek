@@ -218,7 +218,7 @@ async function connect() {
   renderPreview();
   const timer = setTimeout(() => { if (!S.confirmed) setStatus(S.loaded ? 'stale' : 'slow'); }, 10000);
   S.conAt = Date.now(); setTimeout(keepStorage, 6000);
-  listen(store.tasks, snap => {
+  listen(store.tasks.light ? store.tasks.light() : store.tasks, snap => {
     const m = new Map();
     const ev = new Map(); // your own events live beside your tasks, but are kept apart here: they are never ticked or overdue
     for (const d of snap.docs) { const x = d.data(); if (x) (x.kind === 'event' ? ev : m).set(d.id, Object.assign(tidyTask(x), { id: d.id })); }
@@ -305,13 +305,14 @@ function queueAll(keys, fn) { // one save that waits its turn behind everything 
   const before = Promise.all(keys.map(k => queues.get(k))), p = queue('all', async () => { await before; await fn(); });
   for (const k of keys) queues.set(k, p);
 }
-// Many tasks at once (Move all, study time): on this device straight away, and saved online together or not at all
+// Many tasks at once (Move all, study time). New and deleted ones are saved together or not at all. A change goes by itself: in one save, a single
+// task that your other device has deleted would make the database refuse all of them
 function putTasks(list, gone = []) {
-  const ops = [], at = store.tasks && store.tasks.path + '/';
+  const ops = [], fresh = [], at = store.tasks && store.tasks.path + '/';
   for (const id of gone) { S.tasks.delete(id); S.evs.delete(id); ops.push([at + id, 'delete']); }
-  for (const t of list) { const b = body(t), was = S.tasks.get(t.id); S.tasks.set(t.id, Object.assign({}, b, { id: t.id })); ops.push(was ? [at + t.id, 'change', changesIn(was, b)] : [at + t.id, 'set', b]); }
+  for (const t of list) { const b = body(t), was = S.tasks.get(t.id); S.tasks.set(t.id, Object.assign({}, b, { id: t.id })); if (!was) { ops.push([at + t.id, 'set', b]); fresh.push(t.id); } else if (store.tasks) queue(t.id, () => saveDiff(store.tasks.doc(t.id), was, b)); }
   scheduleRender(); if (!store.tasks || !ops.length) return;
-  queueAll([...gone, ...list.map(t => t.id)], async () => { for (let i = 0; i < ops.length; i += 400) await store.db.batch(ops.slice(i, i + 400)); }); // the database takes at most 500 in one go
+  queueAll([...gone, ...fresh], async () => { for (let i = 0; i < ops.length; i += 400) await store.db.batch(ops.slice(i, i + 400)); }); // the database takes at most 500 in one go
 }
 function removeTask(id) {
   S.tasks.delete(id); S.evs.delete(id);
@@ -1266,12 +1267,12 @@ function draw() {
   renderHeader();
   const main = $('#main'), key = S.view + (S.view === 'day' ? S.day : S.view === 'week' ? S.week : S.view === 'focus' ? '' : S.view === 'life' ? (S.life || '') : S.view === 'home' ? '' : S.view === 'year' ? S.year + S.ymet : S.month);
   const keep = S.lastKey === key ? [...main.querySelectorAll('[data-keep]')].map(el => el.scrollTop) : null;
-  const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : ''; // keep typing focus across redraws
+  const ae = document.activeElement, fid = ae && ae.id && main.contains(ae) && ae.tagName === 'INPUT' ? ae.id : null, fval = fid ? ae.value : '', fat = !fid && keep ? focusAt(main) : null; // keep focus across redraws
   main.innerHTML = S.view === 'home' ? homeHTML() : S.view === 'day' ? dayHTML() : S.view === 'week' ? weekHTML() : S.view === 'focus' ? focusViewHTML() : S.view === 'life' ? lifeHTML() : S.view === 'year' ? yearHTML() : monthHTML();
   svGround();
   if (S.view === 'day' && fitDay()) main.innerHTML = dayHTML(); // second pass at the measured scale (same frame, no flicker)
   S.drawnAt = Date.now();
-  if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } }
+  if (fid) { const n = document.getElementById(fid); if (n) { n.value = fval; n.focus(); } } else if (fat) focusTo(main, fat);
   const els = [...main.querySelectorAll('[data-keep]')];
   if (keep) els.forEach((el, i) => { if (keep[i] != null) el.scrollTop = keep[i]; });
   else if (S.view === 'day' && $('#tlwrap')) $('#tlwrap').scrollTop = initialScroll();
@@ -1417,23 +1418,23 @@ function newTask(fields) {
 
 /* ---------- sheets ---------- */
 function openSheet(kind) {
-  sheetHi(); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
+  sheetHi(); shEnter(kind); S.sheet = kind; $('#scrim').hidden = false; $('#sheet').scrollTop = 0; renderSheet(); fUpdate();
   if (kind === 'form' && F && !F.title) setTimeout(() => { const el = $('#f-title'); if (el) el.focus(); }, 60);
-  if (kind === 'form') SHF0 = JSON.stringify(F);
 }
 function closeSheet() {
   const was = S.sheet;
   S.sheet = null; F = null; R = null; S.rvPick = null; lifeClose(was);
-  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = '';
+  sheetBye(); $('#scrim').hidden = true; $('#sheet').innerHTML = ''; shLeave();
   fUpdate();
   if (was !== 'review') setTimeout(maybeReview, 300);
   setTimeout(maybeHabits, 350);
 }
 function renderSheet() {
-  const sh = $('#sheet'), top = sh.scrollTop;
+  const sh = $('#sheet'), top = sh.scrollTop, at = focusAt(sh);
   try { homeFresh(); sh.innerHTML = sheetHTML(); }
   catch (e) { oopsLog(e, 'sheet ' + S.sheet); sh.innerHTML = brokenHTML(true); }
-  sh.scrollTop = top;
+  const h = sh.querySelector('.sh-h h2'); if (h && !$('#shTitle')) h.id = 'shTitle'; // the sheet's name, for a screen reader
+  sh.scrollTop = top; if (at && !focusTo(sh, at)) sh.focus({ preventScroll: true });
 }
 function sheetHTML() {
   return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
@@ -1538,24 +1539,28 @@ function addSub() {
 function saveForm() {
   const f = F, title = f.title.trim();
   if (!title) { const el = $('#f-title'); el.focus(); el.placeholder = 'Give the task a name first'; return; }
-  const old = f.id && taskById(f.id), ev = f.kind === 'event';
+  const old = f.id && taskById(f.id);
   const t = old ? clone(old) : newTask({});
   if (f.id) t.id = f.id;
-  let rep = null;
-  rep = formRepeat(f);
-  Object.assign(t, {
-    title, notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks, kind: ev ? 'event' : null, nq: f.nq || null,
-    date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
-    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || (ev && f.timed ? 60 : null), repeat: rep,
-    color: f.color || null, icon: f.icon || null,
-    deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
-  });
-  putTask(t); if (f.draft) draftSaved(f.draft); // it came from the draft inbox
+  const now = formBody(f), was = old && shWas();
+  if (was) { const b = formBody(was); for (const g of FGROUPS) if (g.every(k => sameAs(b[k], now[k]))) for (const k of g) delete now[k]; } // only what you changed here: your other device may have changed the rest while this was open
+  putTask(Object.assign(t, now)); if (f.draft) draftSaved(f.draft); // it came from the draft inbox
   const wasQA = f.fromQA;
   closeSheet();
   if (wasQA) clearQA();
   if (nqAsk(t)) return; // its reminder falls in your sleep hours: ask what to do
   if (old) toast('Saved'); else addedToast(t);
+}
+const FGROUPS = [['title'], ['notes'], ['priority'], ['subtasks'], ['kind'], ['nq'], ['date', 'week'], ['start', 'evening'], ['duration'], ['repeat'], ['color'], ['icon'], ['deadline']]; // what belongs together
+function formBody(f) { // the form as a task
+  const ev = f.kind === 'event';
+  return {
+    title: f.title.trim(), notes: f.notes.trim(), priority: f.priority, subtasks: f.subtasks, kind: ev ? 'event' : null, nq: f.nq || null,
+    date: f.when === 'date' ? f.date : null, week: f.when === 'week' ? f.week : null,
+    start: f.when === 'date' && f.timed ? f.start : null, duration: f.duration || (ev && f.timed ? 60 : null), repeat: formRepeat(f),
+    color: f.color || null, icon: f.icon || null,
+    deadline: ev ? null : f.deadline || null, evening: !!(!ev && f.evening && !f.timed && f.when === 'date'),
+  };
 }
 
 function formRepeat(f) {
@@ -1615,7 +1620,7 @@ function textHTML() {
   const o = S.textOut || {};
   return `<div class="sh-h"><h2 id="shTitle">${esc(o.label || 'Copy')}</h2>${xBtn}</div>` +
     `<p class="sub">This app can't save files here, so here's the content instead. Tap Copy, or open Dingus on your laptop to download ${esc(o.filename || 'it')}.</p>` +
-    `<textarea class="tin mono" id="t-out" rows="10" readonly>${esc(o.data || '')}</textarea>` +
+    `<textarea class="tin mono" id="t-out" aria-label="${T2('Text to copy', 'Текст для копирования')}" rows="10" readonly>${esc(o.data || '')}</textarea>` +
     '<div class="sh-f"><span class="sp"></span><button class="btn" data-act="close">Close</button><button class="btn pri" data-act="t-copy">Copy</button></div>';
 }
 
@@ -1786,7 +1791,7 @@ function settingsHTML() {
     remSetHTML() + plusSetHTML() + labSetHTML() + `<div class="fld"><span class="lb">Your data</span><p style="margin:0 0 13px;font-size:15px">${esc(sync)}</p>` +
     (H.email ? `<div class="line" style="margin-bottom:13px"><span style="color:var(--mut);font-size:var(--t1)">Signed in as ${esc(H.email)}</span><button class="btn" data-act="signout">Sign out</button></div>` : '') +
     '<div class="line"><button class="btn" data-act="export">Export all</button><label class="btn filebtn" for="imp-file">Import<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>' +
-    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
+    '<details class="paste"><summary>Paste backup text instead</summary><textarea class="tin mono" id="imp-text" rows="4" placeholder="Paste the text of a Dingus backup here" aria-label="' + T2('Backup text', 'Текст копии') + '"></textarea><button class="btn" data-act="imp-paste">Import pasted text</button></details>' +
     '<p class="note-s">Export saves everything (tasks, habits, focus, sleep, money, gym, food, shopping, settings) as one file. Anyone with the file can read it, so keep it somewhere private.' + (vlOn() ? T2(' Money stays encrypted in it, and opens with your recovery code.', ' «Деньги» в нём остаются зашифрованными и открываются твоим кодом восстановления.') : '') + '</p>' + copiesHTML() + '</div>' +
     (H.version ? `<p class="note-s" style="text-align:center">Dingus version ${esc(H.version.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$3/$2/$1 $4:$5'))}</p>` : '');
 }

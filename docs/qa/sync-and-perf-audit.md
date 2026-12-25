@@ -1,11 +1,12 @@
 # Sync, database and speed audit
 
-25/12/2026, read against `main` at `8e069f7`. **Nothing in the app was changed.** Line numbers are for that commit, with function names so they
+25/12/2026, read against `main` at `8e069f7`. The audit itself changed nothing in the app. Line numbers are for that commit, with function names so they
 can still be found once Paper savanna moves some lines. Files without a folder are in `source/src/`.
 
 **How it was checked.** Two real browsers (a laptop and a phone) ran the built website with the real Firebase 10.14.1 code against Google's
 Firestore emulator, went offline, edited, and came back: `source/test/sync-lab/two_devices.py`. Of 30 checks, 10 kept everything and 20 lost
-something. "Seen" below means it was seen lost there. **Fixes 1 to 4 were made on 25/12/2026** (marked done), so that S1, the alarm part of S5, C1 and C2 no longer happen. `mock.js` and `fakefb/` can't show these: they never answer from an old copy or refuse a write.
+something. "Seen" below means it was seen lost there. **Fixes 1 to 4 were made on 25/12/2026** (marked done), so that S1, the alarm part of S5, C1 and C2 no longer happen,
+and **fixes 5 to 10 the same day**, so that S2 to S5 don't either. Now 26 of 37 checks keep everything; the 11 that don't are S6 to S11 and S13, none of them in the top 10. `mock.js` and `fakefb/` can't show these: they never answer from an old copy or refuse a write.
 
 ## Top 10 fixes, in order
 
@@ -17,12 +18,26 @@ Impact is what goes wrong for the owner. Effort: S is under 10 lines, M is under
 | 2, done | **A half-arrived update can leave Dingus unable to open.** Don't save the new page into the old version's copy, don't answer a new file's address with an old file, and give up on a hanging file after 8 s | `pwa_src/sw.js:30`, `:37`, `:38` | High | S |
 | 3, done | **Switching an alarm off and on puts back its old time.** Save only `{ on }` | `sleep.js:582` in `sleepChange`, `:107` `saveAlarm` | High: wrong wake-up time | S |
 | 4, done | **Back, Escape and × throw away a half-written task.** Call `shClose()`, which already offers "Go back", instead of `closeSheet()` | `sleep.js:482`, `app.js:1911`, `:1872` | High, easy to do by accident | S |
-| 5 | **The alarm's wake-up time overwrites a morning check-in** made on the other device. Wait for a snapshot that isn't `fromCache`; write only `wake`, `snz`, `src` | `sleep.js:51`, `:152-162` `logWake`, `:163-181` `nativeEvents` | Medium, automatic | S |
-| 6 | **"Move all" moves nothing** if one of the tasks was deleted elsewhere. On `not_found`, retry the tasks one by one | `app.js:309-315` `putTasks` | Medium | S |
-| 7 | **Saving a form puts back details another device changed.** Save only what differs from the form as it opened (`SHF0`) | `app.js:1531-1548` `saveForm`; same in `life.js:366`, `:427` | Medium | M |
-| 8 | **A workout is saved as one block**, so sets ticked on two devices, or Discard on the other device, lose the live one. On discard check `u`; save sets by exercise and set | `life.js:600-606` `saveLive`, `:1082`, `:723-731` `gSave` | Medium | M |
-| 9 | **Keyboard focus escapes and gets lost in pop-ups** | `app.js:1412`, `:1417`, `:1425`; details in [keyboard-a11y-checklist.md](keyboard-a11y-checklist.md) | Medium on the laptop | M |
-| 10 | **Every task ever made is read again** after 30 minutes closed. Listen to open and recent tasks only, fetch older ones when asked | `app.js:221` | Low now, breaks the free limit in about 3 years | L |
+| 5, done | **The alarm's wake-up time overwrites a morning check-in** made on the other device. Wait for a snapshot that isn't `fromCache`; write only `wake`, `snz`, `src` | `sleep.js:51`, `:152-162` `logWake`, `:163-181` `nativeEvents` | Medium, automatic | S |
+| 6, done | **"Move all" moves nothing** if one of the tasks was deleted elsewhere. On `not_found`, retry the tasks one by one | `app.js:309-315` `putTasks` | Medium | S |
+| 7, done | **Saving a form puts back details another device changed.** Save only what differs from the form as it opened (`SHF0`) | `app.js:1531-1548` `saveForm`; same in `life.js:366`, `:427` | Medium | M |
+| 8, done | **A workout is saved as one block**, so sets ticked on two devices, or Discard on the other device, lose the live one. On discard check `u`; save sets by exercise and set | `life.js:600-606` `saveLive`, `:1082`, `:723-731` `gSave` | Medium | M |
+| 9, done | **Keyboard focus escapes and gets lost in pop-ups** | `app.js:1412`, `:1417`, `:1425`; details in [keyboard-a11y-checklist.md](keyboard-a11y-checklist.md) | Medium on the laptop | M |
+| 10, done | **Every task ever made is read again** after 30 minutes closed. Listen to open and recent tasks only, fetch older ones when asked | `app.js:221` | Low now, breaks the free limit in about 3 years | L |
+
+How 5 to 10 were done, where it differs from the table:
+
+- **6.** Each task is saved by itself, so there's nothing to retry. Only new and deleted tasks still go together.
+- **7.** The same for spending, bills, plans, countdowns and alarms: a form sends only what was changed in it (`shWas()` in `sheet.js`).
+- **8.** A workout in progress is saved set by set in `gym.live.st`. Discard leaves `gym.gone`, and a device with newer sets brings the workout back.
+- **10.** The whole list is asked for once a week. In between, it comes from the device's own copy, kept right by two small listeners (`light()` in
+  `shell.js`), so history, search and energy still see every task. One thing waits for the weekly list: a finished task deleted on the other device.
+
+**The drag stutter from the craft lab (pull request 43) isn't in Dingus.** There, dragging the sun changed colours on the whole page, so everything was
+worked out again on every step. The app's sky and landscape can't be dragged. Dragging on the Day Dial touches about 30 elements a step. Measured with
+the computer slowed down, over 60 steps: at 4 times slower no late frames; at 6 times slower on a phone screen, Paper savanna took 28 ms a step, because
+the dial's place on the page was measured again each time. It's now measured once a drag: 20 ms, and none of the frames was later than 34 ms.
+Not measured on the real phone.
 
 Not in the list because it's already fixed: Phone time never reached the account, since Firestore refuses a list inside a list (S12, `extra.js:346`
 and `:374`). Pull request 41 fixes it, and its commit `b297991` was rechecked here: it saves.
@@ -42,6 +57,7 @@ and `:374`). Pull request 41 fixes it, and its commit `b297991` was rechecked he
 | S9 | A focus session replaced by the other device's is never logged. Seen | `app.js:248`, `:359` | Log the old session before replacing it |
 | S10 | The same draft, or the same statement, confirmed on both devices is saved twice. Seen | `drafts.js:93`, `statement.js:144` | An id made from the draft or the statement row, not `newId()` |
 | S11 | Importing a backup with an empty list erases what's there: Firestore treats `{}` in a merge as "replace". Seen | `app.js:1679`, `life.js:1167-1172`, `backup.js:57` | Drop empty objects before saving, as `noNull` drops nulls |
+| S13 | Going back to English reloads the page before the choice is saved, so about every other time it's Russian again. Found 25/12/2026, not new. Seen | `ru.js` `setLang` | Wait for `queues.get('planner')` before `location.reload()` |
 
 Kept, so leave them alone: different details of one task, repeating tasks ticked on different days, habits, settings, focus sessions finished on both
 devices, separate workouts, spending, shopping, closing the app before the connection is back.
@@ -79,6 +95,9 @@ Measured with the real code and 180 made-up days, `source/test/sync-lab/traffic.
 - **Everything twice.** `includeMetadataChanges: true` on every listener, `shell.js:41` and `:50`, hands over the whole list again when a write is
   confirmed. Not billed: 17 ms for tasks on this computer. Keep it on the lists that show "saved", drop it on the rest. Low impact, S.
 - **Weekly backup** reads every document once, `backup.js:16-30`. About 1,100 reads a week, fine.
+
+**After fix 10** (25/12/2026, same data): opening again asks the server for about 448 task documents instead of 898: 224 still to do, and as many changed
+lately. The two overlap, and the number follows how much is open and recent, not how long Dingus has been used. Once a week all tasks are read, as before.
 
 ## 4. Bundle, loading and leaks
 

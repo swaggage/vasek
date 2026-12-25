@@ -24,7 +24,7 @@ async function bkGather() { // { docs, part }: part is true when some of it came
   const docs = {}; let part = false;
   await Promise.all(BK.docs.map(async p => { const s = await bkRef(p).get().catch(e => { if (navigator.onLine === false) { part = true; return { exists: false }; } throw e; }), x = s.exists ? s.data() : null; if (x) docs[p] = x; }));
   await Promise.all(BK.cols.map(async c => { const r = await bkCol(c); part = part || r.part; for (const [id, x] of r.docs) if (x) docs[c + '/' + id] = x; }));
-  if (docs.gym && docs.gym.live) { docs.gym = Object.assign({}, docs.gym); delete docs.gym.live; } // a workout in progress isn't part of a backup
+  if (docs.gym && docs.gym.live) { docs.gym = Object.assign({}, docs.gym); delete docs.gym.live; delete docs.gym.gone; } // a workout in progress isn't part of a backup
   return { docs, part };
 }
 async function exportAll() {
@@ -50,7 +50,7 @@ async function bkRestore(d) {
   for (const p of P) {
     const x = p === 'money' ? bare(d.docs[p], 'lock') : p.startsWith('phone/months/') ? Object.assign({}, d.docs[p], { d: phPack(d.docs[p].d) }) : d.docs[p], ref = bkRef(p);
     try {
-      if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(x);
+      if (/^planner\/(tasks|habits|routines)\//.test(p)) await ref.set(p.startsWith('planner/tasks/') ? Object.assign({}, x, { updatedAt: Date.now() }) : x); // changed now, so your other device looks at it again (light() in shell.js)
       else {
         const cur = await ref.get(), y = p === 'planner' ? { schema: 1, settings: Object.assign({}, x.settings) } : x;
         if (p === 'planner' && y.settings) delete y.settings.habitsPrompted;
