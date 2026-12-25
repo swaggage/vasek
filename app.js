@@ -1061,7 +1061,7 @@ function logFocus(f, mins) {
   const old = flogNow(), now = clone(old), sid = focusId(f), day = focusDay(sid) || V.ymd(new Date(f.began || f.startedAt)), far = V.addDays(todayStr(), -1100);
   now.days[day] = Object.assign({}, now.days[day], { [sid]: Math.round(mins) });
   if (f.label) now.tags[sid] = f.label.slice(0, 60);
-  now.at[sid] = f.startedAt; // when it started, for the cat's scarf (scarf.js)
+  now.at[sid] = f.startedAt; // when it started, for Saint Gerald's scarf (scarf.js)
   for (const k in now.days) if (k < far) { for (const id in now.days[k]) delete now.tags[id]; delete now.days[k]; } // about 3 years, and their labels with them
   for (const k in now.at) if (now.at[k] < Date.now() - 35 * 864e5) delete now.at[k];
   S.flog = now; const L = leavesIn(old, now, []); // only this session and what was cleared out: the rest may not have loaded yet
@@ -1163,6 +1163,7 @@ function soundPlay(kind, vol = FSET().focusVol) {
   }
 }
 function soundSync() { // plays during the focus part only, never during breaks or pauses
+  dskSync(); // the Focus desk (mixer.js)
   const f = S.focus, st = fstate(f), want = f && st && st.phase === 'work' && !f.pausedAt ? FSET().focusSound : 'off';
   if (S.fpreview || S.ssnd) return;
   if ((want || 'off') !== (SND.kind || 'off')) soundPlay(want);
@@ -1340,6 +1341,7 @@ function focusViewHTML() {
   // ambient sound
   h += `<div class="fsnd"><span class="lb">${ico('music')}Sound while focusing</span><div class="seg">${SOUNDS.map(([k, n]) => `<button data-act="fo-sound" data-v="${k}" aria-pressed="${(o.focusSound || 'off') === k}">${n}</button>`).join('')}</div>` +
     (o.focusSound && o.focusSound !== 'off' ? `<input type="range" id="fo-vol" min="0.02" max="1" step="0.02" value="${o.focusVol}" aria-label="Sound volume">` : '') + '</div>';
+  h += dskHTML();
   const bn = beastOf(f ? f.id : d.next), short = !f && !flow && d.work < 10;
   h += `<p class="bname">${f ? (st.phase === 'work' ? 'Growing: ' : 'Raised: ') : 'Up next: '}<b translate="no">${esc(bn.name)}</b>${short ? '<br><span class="muted">Creatures only move into your den after 10+ minutes of focus.</span>' : ''}</p>`;
   const s = focusStats(), goal = o.focusGoal || 0, pct = goal ? Math.min(100, Math.round(s.mins / goal * 100)) : 0;
@@ -1797,6 +1799,7 @@ function renderSheet() {
   sh.scrollTop = top; if (at && !focusTo(sh, at)) sh.focus({ preventScroll: true });
 }
 function sheetHTML() {
+  if (S.sheet === 'postcard') return wpcHTML();
   return S.sheet === 'form' ? formHTML() : S.sheet === 'review' ? reviewHTML() : S.sheet === 'settings' ? settingsHTML()
     : S.sheet === 'habits' ? habitsSheetHTML() : S.sheet === 'habits-today' ? habitsTodayHTML()
     : S.sheet === 'routines' ? routinesHTML() : S.sheet === 'routine' ? routineHTML() : S.sheet === 'search' ? searchHTML() : S.sheet === 'focusopts' ? focusOptsHTML()
@@ -2211,6 +2214,9 @@ document.addEventListener('click', e => {
       render(); break;
     }
     case 'jump': go(S.view, todayStr()); break;
+    case 'xray': xryToggle(); break;
+    case 'dsk-on': dskAct(); break;
+    case 'wpc-open': case 'wpc-save': wpcAct(act); break;
     case 'openday': go('day', b.dataset.d); break;
     case 'ymonth': go('month', v + '-01'); break;
     case 'search': S.q = ''; openSheet('search'); setTimeout(() => { const q = $('#s-q'); if (q) q.focus(); }, 60); break;
@@ -2308,6 +2314,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fo-label') { draft().label = t.value; return; }
+  if (dskInput(t)) return;
   if (labInput(t) || draftsInput(t) || weatherInput(t) || hobbyInput(t) || lockInput(e) || affordInput(t) || runwayInput(t) || homeInput(e) || sleepInput(e) || plusInput(e) || lifeInput(e)) return;
   if (t.id === 'qain') { const v = t.value.trim(); S.qa = v ? parseQA(v) : null; renderPreview(); }
   if (t.id === 'r-name' && R) { R.name = t.value; return; }
@@ -2319,6 +2326,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (wpcChange(t)) return;
   if (labChange(t) || draftsChange(t) || stepsChange(t) || weatherChange(t) || hobbyChange(t) || lockChange(e) || eveningChange(t) || affordChange(t) || runwayInput(t) || stChange(t) || remChange(e) || stopChange(e) || homeChange(e) || sleepChange(e) || plusChange(e) || lifeChange(e)) return;
   if (t.id === 's-rem') { S.settings.remindLead = +t.value; saveSettings(); remindSync(); return; }
   if (t.id === 's-ds' || t.id === 's-de') { S.settings[t.id === 's-ds' ? 'dayStart' : 'dayEnd'] = t.value; saveSettings(); render(); return; }
@@ -2548,7 +2556,7 @@ boot();
    The page's look and this code are built together and share a build number. If a saved copy of the page is older
    than the code (an update only half arrived), clear the saved copies and reload once, so the update shows in full. */
 (function freshen() {
-  const want = '202612251331'; if (!window.VASEK_HOST || want.startsWith('__')) return;
+  const want = '202612251351'; if (!window.VASEK_HOST || want.startsWith('__')) return;
   const have = getComputedStyle(document.documentElement).getPropertyValue('--build').replace(/["'\s]/g, '');
   if (have === want || navigator.onLine === false) return; // offline, the saved copies are all there is
   try { if (sessionStorage.getItem('vasek.fresh') === want) return; sessionStorage.setItem('vasek.fresh', want); } catch (_) { return; }
@@ -4706,7 +4714,7 @@ function weekReviewHTML() {
   let h = `<div class="card"><h2 class="ch">Week ${isoWeek(mon)}<span class="cn">${V.ddmm(mon)} to ${V.ddmm(V.addDays(mon, 6))}</span></h2><div class="rvt">` +
     tiles.map(([v, l, s]) => `<div><b class="num">${esc(String(v))}</b><span>${l}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('') + '</div>';
   if (A.best) h += `<p class="note-s">Your most productive day so far: ${esc(V.DAY_LONG[V.weekday(A.best)])}, ${plural((xpDays()[A.best] || {}).t || 0, 'task')} done.</p>`;
-  h += '</div>' + scarfCard() + hbCard() + mscCard('card') + awCard();
+  h += wpcOpenBtn() + '</div>' + scarfCard() + hbCard() + mscCard('card') + awCard();
   const W = (S.me.weeks || {})[mon] || {}, G = W.goals || [];
   h += `<div class="card"><h2 class="ch">This week’s goals</h2>` + (G.length ? G.map((g, i) => `<div class="row hrow${g.done ? ' done' : ''}"><span class="rt"><span class="ti">${esc(g.t)}</span></span><button class="tick" data-act="rv-goal" data-v="${i}" aria-label="${g.done ? 'Not done' : 'Done'}" style="${tone(COLORS.peri)}"><i>${I.check}</i></button></div>`).join('')
     : '<p class="muted">No goals set for this week. The weekly review asks for up to three, and they sit on Home.</p>');
@@ -10422,7 +10430,7 @@ function mOpened() { VL.open = true; privSync(); homeFresh(); render(); }
 function mLockNow() {
   if (!VL.pref || !VL.open) return;
   VL.open = false; const k = S.sheet;
-  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
+  if (['msetup', 'sub', 'goal', 'buy', 'mlock', 'search', 'wrev', 'stmt', 'postcard'].includes(k) || (k === 'spend' && S.lsh && S.lsh.id)) { closeSheet(); sheetGone(); }
   privSync(); homeFresh(); render();
 }
 setTimeout(privSync, 0);
@@ -11590,7 +11598,7 @@ function swapAct(act, b) {
 }
 
 /* =====================================================================================================
-   THE CAT'S SCARF: the last 14 days, one knitted row each, 24 hours wide
+   SAINT GERALD'S SCARF (Saint Gerald is the cat, Dingus is the lion): the last 14 days, one knitted row each, 24 hours wide
    A stitch is half an hour. Sleep, your calendar, focus and the gym each have their own stitch as well as their own colour, so late
    nights and broken routines show as a crooked edge. Today is on the needles and only knitted up to now. Tap a row to open the day.
    Worked out each time from the sleep log, the calendars, the focus log and saved workouts; the card stores nothing. A focus session
@@ -11631,7 +11639,7 @@ function scarfCard() {
     Object.entries(P).map(([k, d]) => `<path d="${d}" fill="${k === 'focus' ? col(k) : 'none'}" stroke="${k ? col(k) : 'var(--s3)'}" stroke-width="${k === 'cal' ? 1.8 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') +
     `<path d="M-6 -3H${Math.min(W, nx + 40)}" stroke="#E4CFAE" stroke-width="3" stroke-linecap="round"/><circle cx="${Math.min(W - 3, nx + 40)}" cy="-3" r="4" fill="#FF7DB2"/><path d="${hook}" fill="none" stroke="var(--mut)" stroke-width="1.500"/></svg>`;
   const say = r => SCARFK.filter(([k]) => r.min[k] > 0).map(([k, , en, ru]) => T2(en, ru) + ' ' + hm(Math.max(1, Math.round(r.min[k])))).join(', ') || T2('nothing logged', 'ничего не записано');
-  return `<section class="card scf"><h2 class="ch">${T2('The cat’s scarf', 'Шарф кота')}<span class="cn">${T2('Last 14 days', 'Последние 14 дней')}</span></h2>` +
+  return `<section class="card scf"><h2 class="ch">${T2('Saint Gerald’s scarf', 'Шарф Святого Джеральда')}<span class="cn">${T2('Last 14 days', 'Последние 14 дней')}</span></h2>` +
     `<div class="scf-g"><span class="scf-cat">${beastSVG(petBeast())}</span><div class="scf-w">${svg}${D.map((r, i) => `<button data-act="scf-day" data-v="${r.d}" style="top:${((i * SCARF.h + 14) / (H + 30) * 100).toFixed(2)}%;height:${(SCARF.h / (H + 30) * 100).toFixed(2)}%" aria-label="${esc(V.fmtDay(r.d) + ': ' + say(r))}"><span class="num">${i ? V.DAY_SHORT[V.weekday(r.d)] + ' ' + +r.d.slice(8) : T2('Today', 'Сегодня')}</span></button>`).join('')}</div>` +
     `<p class="scf-x num" aria-hidden="true">${['00', '06', '12', '18', '24'].map(x => `<span>${x}</span>`).join('')}</p></div>` +
     `<ul class="scf-k">${K.map(([k, , en, ru]) => `<li><svg viewBox="0 0 18 22" aria-hidden="true"><rect width="18" height="22" rx="5" fill="${col(k)}" fill-opacity=".26"/><path d="${[0, 6, 12].map(x => scarfStitch[k](x, 0)).join('')}" fill="${k === 'focus' ? col(k) : 'none'}" stroke="${col(k)}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${T2(en, ru)} <b class="num">${hm(Math.round(tot[k] / 15) * 15 || 15)}</b></span></li>`).join('')}</ul>` +
@@ -13891,7 +13899,7 @@ function svGround() { // which ground the page stands on. Every colour hangs fro
   const r = document.documentElement, l = svLand(); if (svOn() && r.dataset.land !== l) r.dataset.land = l;
 }
 function svDress(arrived) { // called when a page has been drawn: the strip at the top takes the colour of the sky under it
-  if (!svOn()) return; svGround();
+  xryDrawn(); if (!svOn()) return; svGround();
   const c = $('#main .sv-scene'), t = c ? c.dataset.top : svTopOf(svLand()); if (SVT !== t) { SVT = t; for (const e of document.querySelectorAll('.top,#note,.qa')) e.style.setProperty('--top', t); } barTint();
   if (c && arrived && !SVSEEN[c.dataset.sv] && !reduceMo() && !document.hidden) { SVSEEN[c.dataset.sv] = 1; const left = (window.BOOTEND || 0) - Date.now(); c.style.setProperty('--sd', Math.max(0, left > 0 && left < 9000 ? left - 250 : 0) + 'ms'); c.classList.add('intro'); }
 }
@@ -13953,7 +13961,7 @@ function svHome() {
   b += svLay(w, h, svCut(w, ridge, wide ? 24 : 14), '#1D4038', 3, out ? svNap(n < E.W ? pad : w - pad - nw, Math.max(ridge(n < E.W ? pad + nw / 2 : w - pad - nw / 2), 0) - nw * .56, nw) : svCat(lx - 74 * s, ridge(lx - 74 * s) + 4, s) + svLion(lx, ridge(lx) + 4, s));
   b += svLay(w, h, svCut(w, x => h - (wide ? 86 : 56) - 4 * Math.sin(x / 41), 31), 'var(--bg)', 4);
   // the flags: the next three things say when, what's done has a small tick. No flag stands across another, its pole or a face; with no room left there's only a pennant
-  const T = D.marks.filter(k => k.m >= E.W - 5 && k.m <= end).sort((p, q) => p.m - q.m), R = [], poles = [], FH = wide ? 33 : 31, soon = T.filter(k => !k.done && k.m > n - 1440 && k.m + 60 > n).slice(0, 3);
+  const T = D.marks.filter(k => k.m >= E.W - 5 && k.m <= end).sort((p, q) => p.m - q.m), R = [[w - 56, 0, w, 56]] /* the layers button */, poles = [], FH = wide ? 33 : 31, soon = T.filter(k => !k.done && k.m > n - 1440 && k.m + 60 > n).slice(0, 3);
   const zoo = out ? (n < E.W ? [pad, pad + nw] : [w - pad - nw, w - pad]) : [lx - 112 * s, lx + 56 * s], zh = out ? nw * .58 : 92 * s, F = [];
   for (const k of [...soon, ...T.filter(k => k.done).reverse(), ...T.filter(k => !k.done && !soon.includes(k))]) {
     const x = X(k.m), top = Y(k.m) + 5, says = k.done || soon.includes(k), fw = !says ? 14 : k.done ? 36 : wide ? 76 : 68, fh = says ? FH : 11;
@@ -13969,7 +13977,7 @@ function svHome() {
   const fl = F.sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(q => q[2]).join('');
   let hrs = ''; for (let m = Math.ceil((E.W + 30) / 180) * 180; m <= end - 20; m += 180) hrs += `<i style="left:${n1(X(m))}px">${V.pad(Math.floor(m / 60) % 24)}</i>`;
   const left = T.filter(k => !k.done).length, now = energyNow(E);
-  return svPic('home', z, svSky(...P.slice(0, 4)), b, fl + `<span class="sv-hrs num">${hrs}</span>`, T2(`Your day as a landscape. The hill is your energy: ${now.name}. ${left} still to come with a time.`, `Твой день как пейзаж. Холм — это энергия: ${trS(now.name)}. Впереди дел со временем: ${left}.`), P[0][1]);
+  return svPic('home', z, svSky(...P.slice(0, 4)), b, fl + `<span class="sv-hrs num">${hrs}</span>`, T2(`Your day as a landscape. The hill is your energy: ${now.name}. ${left} still to come with a time.`, `Твой день как пейзаж. Холм — это энергия: ${trS(now.name)}. Впереди дел со временем: ${left}.`), P[0][1]) + xryBtn(h);
 }
 /* The front sheet: the one thing to look at now */
 function svNext() {
@@ -14092,6 +14100,207 @@ function nsMore(n, med) {
 }
 
 const svScene = f => { try { return svOn() ? f() : ''; } catch (e) { oopsLog(e, 'savanna'); return ''; } }; // a picture that can't be drawn never takes the page with it
+
+/* =====================================================================================================
+   LAYERS: a small button on Home's landscape pulls the paper apart, so you can see the sheets it's made of
+   Paper savanna only. The sheets are copies of what the picture is made of, put in front of it when you press the button and thrown
+   away when you press it again: with it off there is nothing extra on the page. Kept only while you stay on Home, and never saved.
+   "Reduce motion" gets the same sheets laid out in steps, with a fade and no turning.
+   ===================================================================================================== */
+const XRY = { on: false, el: null };
+const XRYN = [['Sky', 'Небо'], ['Far', 'Дальние'], ['Middle', 'Средние'], ['Near', 'Ближние'], ['Your energy', 'Твоя энергия'], ['Ground', 'Земля']];
+const xrySay = () => T2('Pull the layers apart', 'Разобрать на слои'); // the name stays, and aria-pressed says whether it's on
+const xryBtn = h => `<div class="xry-w"><button class="xry-b" data-act="xray" style="bottom:${h - 52}px" aria-pressed="${XRY.on}" aria-label="${xrySay()}" title="${xrySay()}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l8.500 4.500-8.500 4.500L3.500 8zM4 12.300l8 4.200 8-4.200M4 16.300l8 4.200 8-4.200"/></svg></button></div>`; // beside the picture, not in it: the picture is read out as one image
+function xryMount() { // the same picture again, one sheet for each layer, lying flat
+  const box = $('#main .sv-scene.s-home'), svg = box && box.querySelector(':scope>svg'); if (!svg) return null;
+  const kids = [...svg.children], defs = kids.filter(e => e.tagName === 'defs'), hills = kids.filter(e => e.classList.contains('pp')), sky = kids.filter(e => !defs.includes(e) && !hills.includes(e));
+  const el = document.createElement('span'), cam = document.createElement('span'); el.className = 'xry'; cam.className = 'xry-c'; el.setAttribute('aria-hidden', 'true'); box.classList.remove('intro');
+  [[...defs, ...sky], ...hills.map(e => [e])].forEach((L, i, all) => {
+    const s = document.createElement('span'), pic = svg.cloneNode(false), lab = document.createElement('b'); s.className = 'xry-s'; s.style.setProperty('--i', i); s.style.setProperty('--of', all.length - 1);
+    pic.append(...L.map(e => e.cloneNode(true))); s.append(pic); const over = i === 4 && box.querySelector(':scope>.sv-over'); if (over) s.append(over.cloneNode(true)); // the flags stand on the hill of your energy
+    lab.textContent = T2(...XRYN[i]); s.append(lab); cam.append(s);
+  });
+  el.append(cam); box.append(el); return el;
+}
+function xryToggle() {
+  XRY.on = !XRY.on; haptic('light'); const b = $('#main .xry-b'); if (b) b.setAttribute('aria-pressed', XRY.on);
+  if (XRY.on) { const el = XRY.el && XRY.el.isConnected ? XRY.el : XRY.el = xryMount(); if (!el) { XRY.on = false; return; } el.offsetWidth; el.classList.add('on'); return; } // pressed again on the way back: it turns round where it is
+  const el = XRY.el; if (!el) return; el.classList.remove('on'); setTimeout(() => { if (XRY.on && XRY.el === el) return; el.remove(); if (XRY.el === el) XRY.el = null; }, 640);
+}
+function xryDrawn() { // Home was drawn again: put it back as it was. Any other page, or the look before, ends it
+  XRY.el = null; if (!XRY.on) return; const el = svOn() ? xryMount() : null; if (!el) { XRY.on = false; return; } el.classList.add('on', 'still'); XRY.el = el;
+}
+
+/* =====================================================================================================
+   FOCUS DESK: four quiet sounds you mix yourself (rain on a tent, pages, crickets, a desk lamp), on the Focus page
+   Made on the spot, no audio files. Always off when Dingus opens. The sound engine is made by your tap on Play and not before, and is
+   put to sleep with nothing connected to it whenever nothing plays, so being muted costs nothing.
+   It has an engine of its own: putting the timer's one (audio() in app.js) to sleep would hold up the bell at the end of a session.
+   It only reads the timer and never changes it. During a session it plays while you focus, also on other pages; a pause, a break,
+   the end of the session or sleep sounds fade it out. With no session it plays while you're looking at the Focus page.
+   ===================================================================================================== */
+const DSKK = [['rain', 'Rain on tent', 'Дождь по палатке'], ['pages', 'Turning pages', 'Шелест страниц'], ['crickets', 'Night crickets', 'Ночные сверчки'], ['hum', 'Warm desk lamp hum', 'Гул настольной лампы']];
+const DSK = { on: false, ctx: null, run: null, buf: {}, lv: { rain: .6, pages: .35, crickets: 0, hum: .2 } }, DSK0 = .0001, DSKR = 24000, DSKM = .3 /* about as loud as the sounds above it */; // run: what's playing now
+try { const j = JSON.parse(localStorage.getItem('vasek.desk') || '{}'); for (const k in DSK.lv) if (isFinite(j[k]) && j[k] !== null) DSK.lv[k] = clamp01(+j[k]); } catch (_) {}
+const dskR = (a, b) => a + Math.random() * (b - a);
+function dskRamp(p, v, s) { const t = DSK.ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(Math.max(DSK0, p.value), t); p.exponentialRampToValueAtTime(Math.max(DSK0, v), t + s); } // never a jump, so never a click
+const DSKF = { // each fills one long loop: [seconds, fill(samples, how many), filter, its frequency, loudness, slow breathing of the filter]
+  rain: [7, (d, n) => { // the steady wash and single drops on the canvas. The end is folded into the start
+    fillPink(d); for (let i = 0; i < n; i++) d[i] *= .11;
+    for (let i = 0; i < 220; i++) { const p = Math.floor(Math.random() * n), f = dskR(650, 2400), a = dskR(.05, .3); for (let j = 0; j < DSKR * .03; j++) d[(p + j) % n] += a * Math.sin(2 * Math.PI * f * j / DSKR) * Math.exp(-j / DSKR * 190); }
+    const m = Math.floor(DSKR * .3); for (let i = 0; i < m; i++) { const k = i / m; d[i] = d[i] * Math.sqrt(k) + d[n - m + i] * Math.sqrt(1 - k); } return n - m; }, 'lowpass', 3400, .6, [.13, .08]],
+  pages: [31, (d, n) => { for (const at of [1.4, 8.3, 13.1, 21.6, 27.2]) { const L = Math.floor(DSKR * dskR(.5, .85)), s = Math.floor(at * DSKR), w0 = dskR(14, 20); let lp = 0; for (let j = 0; j < L; j++) { const k = j / L, w = Math.random() * 2 - 1; lp += (w - lp) * (.25 + .4 * k); d[s + j] += (w - lp) * Math.sin(Math.PI * k) ** 1.6 * (.5 + .5 * Math.abs(Math.sin(k * w0 + at))) * dskR(.45, .55); } } return n; }, 'bandpass', 2600, 1.1],
+  crickets: [11, (d, n) => { for (const [f, off, gap, a] of [[4150, .2, 1.05, .22], [4620, .55, 1.45, .13], [3880, .9, 2.1, .08]]) for (let t = off; t < 10.6; t += gap * dskR(.93, 1.07)) for (let q = 0; q < 4; q++) { const s = Math.floor((t + q * .048) * DSKR), L = Math.floor(.034 * DSKR); for (let j = 0; j < L && s + j < n; j++) d[s + j] += a * Math.sin(Math.PI * j / L) ** 2 * Math.sin(2 * Math.PI * f * j / DSKR); } return n; }, 'highpass', 2400, .7],
+  hum: [2, (d, n) => { for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / DSKR; d[i] = .34 * Math.sin(100 * t) + .16 * Math.sin(200 * t + .4) + .07 * Math.sin(300 * t) + .02 * Math.sin(50 * t); } return n; }, 'lowpass', 420, .4, [.22, .12]], // whole waves only, so the loop has no seam
+};
+function dskBuf(k) { // made the first time it's wanted, then kept
+  if (DSK.buf[k]) return DSK.buf[k]; const [sec, fill] = DSKF[k], n = sec * DSKR, b = DSK.ctx.createBuffer(1, n, DSKR), end = fill(b.getChannelData(0), n) / DSKR; return (DSK.buf[k] = { b, end });
+}
+const dskVol = k => DSK.lv[k] ** 2 * DSKF[k][4];
+function dskCh(k) { // start, change or stop one sound in what's playing
+  const R = DSK.run, N = R && R.n[k]; if (!R) return;
+  if (!DSK.lv[k]) { if (N) { delete R.n[k]; dskEnd(N, .3); } return; }
+  if (N) return dskRamp(N.g.gain, dskVol(k), .1);
+  const c = DSK.ctx, [, , type, f, , lfo] = DSKF[k], B = dskBuf(k), s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(), src = [s], all = [s, q, g];
+  s.buffer = B.b; s.loop = true; s.loopEnd = B.end; q.type = type; q.frequency.value = f; g.gain.value = DSK0;
+  if (lfo) { const l = c.createOscillator(), a = c.createGain(); l.frequency.value = lfo[0]; a.gain.value = f * lfo[1]; l.connect(a).connect(q.frequency); l.start(); src.push(l); all.push(l, a); }
+  s.connect(q).connect(g).connect(R.out); s.start(0, k === 'pages' ? 0 : Math.random() * B.end); R.n[k] = { g, src, all }; dskRamp(g.gain, dskVol(k), .5);
+}
+function dskEnd(N, s, done) { // fades one sound and lets go of it. The sound engine itself times the stop and says when it's over, so nothing is cut off and no timer is needed
+  let left = N.src.length; dskRamp(N.g.gain, DSK0, s);
+  for (const x of N.src) { x.onended = () => { if (--left) return; N.all.forEach(y => y.disconnect()); if (done) done(); }; x.stop(DSK.ctx.currentTime + s + .05); }
+}
+function dskPlay() {
+  if (!DSK.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; DSK.ctx = new A({ latencyHint: 'playback' }); }
+  const c = DSK.ctx; if (c.state !== 'running') c.resume().catch(() => {});
+  const out = c.createGain(), lim = c.createDynamicsCompressor(); out.gain.value = DSK0; lim.threshold.value = -14; lim.ratio.value = 6; out.connect(lim).connect(c.destination);
+  DSK.run = { out, lim, n: {} }; for (const k in DSK.lv) dskCh(k); dskRamp(out.gain, DSKM, .4);
+}
+function dskStop(s = .35) {
+  const R = DSK.run; if (!R) return; DSK.run = null; dskRamp(R.out.gain, DSK0, s); const L = Object.values(R.n); let left = L.length;
+  for (const N of L) dskEnd(N, s, () => { if (--left) return; R.out.disconnect(); R.lim.disconnect(); if (!DSK.run) DSK.ctx.suspend().catch(() => {}); });
+}
+function dskWant() {
+  if (!DSK.on || S.ssnd || !Object.values(DSK.lv).some(v => v)) return false;
+  const f = S.focus, st = fstate(f); return f && st.phase !== 'done' ? st.phase === 'work' && !f.pausedAt : S.view === 'focus' && !document.hidden;
+}
+function dskSync() { const w = dskWant(); if (w && !DSK.run) dskPlay(); else if (!w && DSK.run) dskStop(); } // called with soundSync(): after each tap on the timer, each page change, and by the timer's own beat
+document.addEventListener('visibilitychange', () => dskSync());
+addEventListener('pagehide', () => { DSK.on = false; dskStop(.15); }); // leaving Dingus. If the browser brings the page back, it's off, like a fresh start
+addEventListener('pageshow', e => { if (e.persisted && S.view === 'focus') scheduleRender(); });
+
+function dskHTML() {
+  const pc = v => Math.round(v * 100);
+  return `<div class="fsnd dsk" role="group" aria-label="${T2('Focus desk', 'Звуки у стола')}"><div class="dsk-h"><b>${T2('Focus desk', 'Звуки у стола')}</b><button class="btn${DSK.on ? '' : ' pri'}" data-act="dsk-on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z${DSK.on ? 'M16 9.500l5 5M21 9.500l-5 5' : 'M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11'}"/></svg>${DSK.on ? T2('Mute', 'Без звука') : T2('Play', 'Включить')}</button></div>` +
+    DSKK.map(([k, en, ru]) => `<label class="dsk-r"><span>${T2(en, ru)}</span><input type="range" data-dsk="${k}" min="0" max="100" step="1" value="${pc(DSK.lv[k])}" style="--v:${pc(DSK.lv[k])}%"></label>`).join('') +
+    `<p class="note-s">${T2('Mix it how you like, alone or on top of a sound above. It fades out when you pause.', 'Смешивай как хочешь: отдельно или вместе со звуком выше. На паузе всё плавно стихает.')}</p></div>`;
+}
+function dskAct() {
+  DSK.on = !DSK.on; if (DSK.on && S.ssnd) lifeAct('sl-stop');
+  if (DSK.on && !Object.values(DSK.lv).some(v => v)) DSK.lv.rain = .6; // everything was at nought: Play should play something
+  dskSync(); render();
+}
+function dskInput(t) {
+  const k = t.dataset && t.dataset.dsk; if (!k) return false;
+  DSK.lv[k] = clamp01(t.value / 100); t.style.setProperty('--v', t.value + '%'); try { localStorage.setItem('vasek.desk', JSON.stringify(DSK.lv)); } catch (_) {} // loudness belongs to this phone or laptop, so it isn't synced
+  dskSync(); dskCh(k); return true;
+}
+
+/* =====================================================================================================
+   THE WEEKLY POSTCARD: this week as a picture to keep or send, opened from Review
+   Drawn on a canvas on this device from what's already loaded. Nothing is asked for, sent or saved, and the letters are ones the page
+   already has. "Hide money" is on every time it opens, and then the amount is never handed to the canvas at all.
+   What's switched off, locked or empty is simply left out. The song comes from your own history (hobby.js) and only while the Music
+   card is on. It never comes from Spotify's web service, whose rules don't allow counting its songs or keeping them (docs/integrations-wave2.md).
+   ===================================================================================================== */
+const WPC = { hide: true, cv: null, n: 0 }, WPCW = 1500, WPCH = 1000, WPCI = '#33211A', WPCC = '#FFF3D6', WPCM = '#6B5140';
+const WPCS = { dawn: ['Dawn', 'Рассвет'], day: ['Daytime', 'День'], dusk: ['Dusk', 'Закат'], night: ['Night', 'Ночь'] };
+function wpcData() {
+  const td = todayStr(), mon = V.mondayOf(td), sun = V.addDays(mon, 6), A = weekNums(mon, td), F = [], D = Array.from({ length: 7 }, (_, i) => V.addDays(mon, i)).filter(d => d <= td);
+  const st = D.map(d => S.steps[d]).filter(Boolean).reduce((a, x) => a + x.count, 0), s = sunToday(), k = dialSky(nowMin(), s), N = wxNow(), now = N.next && N.next[0], wx = now ? WX.kind(now.w) : '';
+  if (st) F.push([nfmt(st), T2(st === 1 ? 'step' : 'steps', ruN(st, 'шаг', 'шага', 'шагов'))]);
+  if (areaOn('gym') && A.w) F.push(A.pr ? [String(A.pr), T2(A.pr === 1 ? 'gym record' : 'gym records', ruN(A.pr, 'рекорд в зале', 'рекорда в зале', 'рекордов в зале'))] : [String(A.w), T2(A.w === 1 ? 'workout' : 'workouts', ruN(A.w, 'тренировка', 'тренировки', 'тренировок'))]);
+  if (A.f) F.push([hm(Math.round(A.f)), T2('of focus', 'фокуса')]);
+  if (A.t && F.length < 3) F.push([String(A.t), T2(A.t === 1 ? 'task done' : 'tasks done', ruN(A.t, 'дело сделано', 'дела сделано', 'дел сделано'))]);
+  if (!WPC.hide && wpcCan()) F.push([gbp(A.m, true), T2('spent', 'потрачено')]);
+  const own = swOn() && (hbOn('lb') || hbOn('sp')) ? HB.songs(hbMusic().filter(x => { const d = hbDay(x.t); return d >= mon && d <= td; }), 1)[0] : null;
+  return { F, k, wx, up: sunUp(nowMin(), s), sky: T2(...WPCS[k]) + (wx ? ', ' + T2(...WXK[wx]).toLowerCase() : ''), week: isoWeek(mon), dates: T2(`${V.ddmm(mon)} to ${V.ddmm(sun)}/${sun.slice(0, 4)}`, `${V.ddmm(mon)} – ${V.ddmm(sun)}/${sun.slice(0, 4)}`), song: own ? own.n + (own.a ? ', ' + own.a : '') : '' };
+}
+const wpcCan = () => areaOn('money') && !mHid(); // is there an amount this device may show?
+
+/* ---------- the picture, from the same paper as Home ---------- */
+const wpcSvg = (w, h, vb, body) => new Promise((ok, no) => { // given to the browser as a picture of its own, so nothing on the page can leak into it
+  const u = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}">${body}</svg>`], { type: 'image/svg+xml' })), i = new Image();
+  i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error('postcard picture')); }; i.src = u;
+});
+function wpcScene(d) { // half the size it's shown at
+  const w = 708, h = 298, P = SVDAY[d.k], dull = ['cloud', 'rain', 'ice', 'storm', 'snow', 'fog'].includes(d.wx), wet = ['rain', 'ice', 'storm'].includes(d.wx), x0 = d.up ? w * .56 : w * .5;
+  let b = `<defs>${svSky(...P.slice(0, 4))}</defs><rect width="${w}" height="${h}" fill="url(#svsky)"/>`;
+  if (d.k === 'night' && !dull) b += `<g fill="#fff" opacity=".65">${Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197 + 31) % w}" cy="${(i * 71 + 9) % 150}" r="${i % 4 ? .8 : 1.5}"/>`).join('')}</g>`;
+  b += d.up ? `<circle cx="${x0}" cy="116" r="52" fill="#FFE3A4" opacity=".3"/><circle cx="${x0}" cy="116" r="36" fill="#FFE7B0"/>` : svMoon(x0, 104, 26);
+  const cloud = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-46 14L-40-2-24-6-14-20 8-22 20-10 38-8 48 14Z" transform="translate(1 4)" fill="#070A14" opacity=".2"/><path d="M-46 14L-40-2-24-6-14-20 8-22 20-10 38-8 48 14Z" fill="${dull ? '#C9D3D8' : '#FFF6E6'}" opacity="${o}"/></g>`;
+  if (dull || d.wx === 'part') b += cloud(x0 + 44, 116, .95, .97) + (dull ? cloud(x0 - 62, 130, 1.1, .95) + cloud(556, 136, .8, .9) + cloud(120, 136, .85, .9) : cloud(140, 134, .7, .85));
+  const g1 = x => h * .57 + 15 * Math.sin(x / 83) + 8 * Math.sin(x / 31), g2 = x => h * .66 + 15 * Math.sin(x / 97 + 2) + 7 * Math.sin(x / 27), g3 = x => h * .74 + 12 * Math.sin(x / 71 + 4) - 5 * Math.sin(x / 23), g4 = x => h * .9 - 16 * Math.sin(x / 226 + .4) + 3 * Math.sin(x / 37);
+  b += svLay(w, h, svCut(w, g1, 34), P[4], 0) + svLay(w, h, svCut(w, g2, 27), P[5], 1, svTree(92, g2(92) + 6, .62, P[5]) + svTree(560, g2(560) + 6, .54, P[5])) + svLay(w, h, svCut(w, g3, 23), P[6], 2, svTree(640, g3(640) + 8, 1.05, P[6])) +
+    svLay(w, h, svCut(w, g4, 21), '#1D4038', 3, svCat(262, g4(262) + 3, 1.15) + svLion(372, g4(372) + 3, 1.15));
+  if (wet) b += `<g stroke="#CFE6F2" stroke-width="1.300" stroke-linecap="round">${Array.from({ length: 90 }, (_, i) => `<path d="M${(i * 197 + 31) % w} ${(i * i * 37 + i * 113 + 9) % h}l-3 13" opacity="${.35 + i % 5 * .1}"/>`).join('')}</g>`;
+  if (d.wx === 'snow') b += `<g fill="#fff">${Array.from({ length: 80 }, (_, i) => `<circle cx="${(i * 197 + 31) % w}" cy="${(i * i * 37 + i * 113 + 9) % h}" r="${1 + i % 3 * .6}" opacity=".85"/>`).join('')}</g>`;
+  if (d.wx === 'fog') b += [150, 196, 236].map((y, i) => `<rect x="-10" y="${y}" width="${w + 20}" height="26" rx="13" fill="#EDF1EC" opacity="${.2 + i * .06}"/>`).join('');
+  return b;
+}
+function wpcFont(name, w, txt, back) { // only letters that have already arrived: asking for others would go out to the internet
+  try { return [...document.fonts].some(f => f.family.replace(/["']/g, '') === name) && document.fonts.check(`${w} 40px "${name}"`, txt) ? `"${name}",${back}` : back; } catch (_) { return back; }
+}
+async function wpcMake(d) {
+  const c = document.createElement('canvas'), M = 42, PW = WPCW - M * 2, PH = 596; c.width = WPCW; c.height = WPCH;
+  const [pic, face] = await Promise.all([wpcSvg(PW, PH, '0 0 708 298', wpcScene(d)), wpcSvg(150, 162, '-9 -88 66 71', svLion(0, 0, 1))]), x = c.getContext('2d');
+  const title = T2('A week in the savanna', 'Неделя в саванне'), small = `${T2('Week', 'Неделя')} ${d.week}, ${d.dates}`, played = T2('Most played', 'Чаще всего играло'), all = title + small + played + d.sky + d.song + d.F.flat().join('') + 'Dingus';
+  const big = wpcFont('Piazzolla', 800, all, 'Georgia,"Noto Serif","Times New Roman",serif'), sans = wpcFont('Golos Text', 600, all, 'system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif');
+  const fit = (s, w, fam, z, max) => { do x.font = `${w} ${z}px ${fam}`; while (x.measureText(s).width > max && --z > 20); if (x.measureText(s).width > max) { while (s && x.measureText(s + '…').width > max) s = s.slice(0, -1); s += '…'; } return s; };
+  const snip = (l, t, r, b) => { let q = 41; const R = () => ((q = q * 16807 % 2147483647) / 2147483647 - .5) * 5; x.beginPath(); x.moveTo(l, t); for (const [a, e, f, g] of [[l, t, r, t], [r, t, r, b], [r, b, l, b], [l, b, l, t]]) { const n = Math.round(Math.hypot(f - a, g - e) / 46); for (let i = 1; i <= n; i++) x.lineTo(a + (f - a) * i / n + R(), e + (g - e) * i / n + R()); } x.closePath(); };
+  x.fillStyle = WPCC; x.fillRect(0, 0, WPCW, WPCH); x.save(); snip(M, M, WPCW - M, M + PH); x.clip(); x.drawImage(pic, M, M);
+  x.shadowColor = 'rgba(20,8,4,.6)'; x.shadowBlur = 16; x.shadowOffsetX = 3; x.shadowOffsetY = 6; x.lineWidth = 10; x.strokeStyle = WPCC; snip(M - 5, M - 5, WPCW - M + 5, M + PH + 5); x.stroke(); x.restore();
+  x.fillStyle = '#F8F0DC'; x.save(); x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 6; x.shadowOffsetY = 3; const t = fit(title, 850, big, 80, 850); x.fillText(t, M + 40, M + 104); x.font = `600 28px ${sans}`; x.fillText(small, M + 44, M + 154); x.fillText(d.sky, M + 44, M + 194); x.restore();
+  // the stamp: Dingus the lion, with a cut edge, and a postmark with the week's number across its corner
+  x.save(); x.translate(WPCW - M - 142, M + 146); x.rotate(.05); x.shadowColor = 'rgba(20,8,4,.5)'; x.shadowBlur = 9; x.shadowOffsetX = 2; x.shadowOffsetY = 5; x.fillStyle = WPCC; x.beginPath(); const sw = 95, sh = 107, r = 7;
+  for (let i = 0; i < 12; i++) { x.moveTo(-sw + 16 * i + 8 + r, -sh); x.arc(-sw + 16 * i + 8, -sh, r, 0, 7); x.moveTo(-sw + 16 * i + 8 + r, sh); x.arc(-sw + 16 * i + 8, sh, r, 0, 7); } for (let i = 0; i < 13; i++) { const y = -sh + 16.460 * i + 8; x.moveTo(-sw + r, y); x.arc(-sw, y, r, 0, 7); x.moveTo(sw + r, y); x.arc(sw, y, r, 0, 7); }
+  x.rect(-sw, -sh, sw * 2, sh * 2); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = '#C4546F'; x.fillRect(-79, -91, 158, 182); x.drawImage(face, -75, -84); x.restore();
+  x.save(); x.globalAlpha = .9; x.strokeStyle = x.fillStyle = WPCC; const px = WPCW - M - 306, py = M + 200; x.lineWidth = 4; x.beginPath(); x.arc(px, py, 68, 0, 7); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(px, py, 56, 0, 7); x.stroke(); x.textAlign = 'center'; x.font = `800 46px ${big}`; x.fillText(String(d.week), px, py + 6); x.font = `700 17px ${sans}`; x.fillText(T2('WEEK', 'НЕДЕЛЯ'), px, py + 32);
+  x.lineWidth = 4; for (let i = 0; i < 4; i++) { x.beginPath(); for (let j = 0; j <= 26; j++) x.lineTo(px + 76 + j * 6, py - 30 + i * 20 + 5 * Math.sin(j / 2.4)); x.stroke(); } x.restore();
+  // the week in a row
+  const top = M + PH + 40, dash = (a, b, e, f) => { x.strokeStyle = 'rgba(51,33,26,.4)'; x.lineWidth = 3; x.setLineDash([9, 8]); x.beginPath(); x.moveTo(a, b); x.lineTo(e, f); x.stroke(); x.setLineDash([]); }, cw = (WPCW - M * 2 - 40) / Math.max(1, d.F.length);
+  d.F.forEach(([v, l], i) => { const a = M + 34 + i * cw; x.fillStyle = WPCI; x.fillText(fit(v, 850, big, 74, cw - 54), a, top + 72); x.fillStyle = WPCM; x.fillText(fit(l, 600, sans, 28, cw - 54), a + 2, top + 114); if (i) dash(a - 28, top + 6, a - 28, top + 122); });
+  if (!d.F.length) { x.fillStyle = WPCI; x.fillText(fit(T2('A quiet week.', 'Тихая неделя.'), 850, big, 74, WPCW - 200), M + 34, top + 86); }
+  dash(M + 30, top + 158, WPCW - M - 30, top + 158); const ry = top + 226;
+  if (d.song) { // with a little record
+    for (const [r, f] of [[44, '#1B1A20'], [37, '#2A2832'], [31, '#1B1A20'], [25, '#2A2832'], [17, '#C9543C'], [4, WPCC]]) { x.fillStyle = f; x.beginPath(); x.arc(M + 80, ry, r, 0, 7); x.fill(); }
+    x.fillStyle = WPCM; x.font = `600 25px ${sans}`; x.fillText(played, M + 146, ry - 14); x.fillStyle = WPCI; x.fillText(fit(d.song, 800, big, 40, 960), M + 146, ry + 30);
+  }
+  x.textAlign = 'right'; x.fillStyle = WPCM; x.font = `700 26px ${sans}`; x.fillText('Dingus', WPCW - M - 34, ry + 28); return c;
+}
+
+/* ---------- its sheet ---------- */
+const wpcOpenBtn = () => `<button class="btn wide" data-act="wpc-open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h17v12h-17zM16 9h2v2.500h-2zM7 10h5M7 14h9"/></svg>${T2('Make a postcard of this week', 'Сделать открытку этой недели')}</button>`;
+async function wpcShow() { // draws it and puts it in the sheet. If something changed while it was being drawn, only the newest one counts
+  const n = ++WPC.n, d = wpcData(); let c = null; try { c = await wpcMake(d); } catch (e) { oopsLog(e, 'postcard'); }
+  const box = $('#wpc-pic'); if (n !== WPC.n || S.sheet !== 'postcard' || !box) return null;
+  if (c) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', [T2('Postcard', 'Открытка'), d.sky, ...d.F.map(x => x.join(' ')), d.song].filter(Boolean).join(', ')); box.replaceChildren(c); } else box.textContent = T2('The postcard couldn’t be drawn. Close this and try again.', 'Не получилось нарисовать открытку. Закрой и попробуй ещё раз.');
+  WPC.cv = c; const b = $('#wpc-save'); if (b) b.disabled = !c; return c;
+}
+function wpcHTML() {
+  setTimeout(wpcShow, 0); WPC.cv = null; const lock = areaOn('money') && mHid();
+  return `<div class="sh-h"><h2 id="shTitle">${T2('Weekly postcard', 'Открытка недели')}</h2>${xBtn}</div><div id="wpc-pic" class="wpc-p"></div>` +
+    (areaOn('money') ? `<div class="fld"><label class="tog"><input type="checkbox" id="wpc-hide"${WPC.hide || lock ? ' checked' : ''}${lock ? ' disabled' : ''}><span class="tg"></span><span class="tl"><b>${T2('Hide money', 'Скрыть деньги')}</b><small>${lock ? T2('Money is locked, so there’s no amount on it.', '«Деньги» закрыты, поэтому суммы на открытке нет.') : T2('On every time you open this, so it’s safe to send.', 'Включено каждый раз, чтобы открытку можно было спокойно отправить.')}</small></span></label></div>` : '') +
+    (NATIVE ? `<p class="note-s">${T2('The phone app can’t save pictures yet. Take a screenshot, or open Dingus on your laptop to download it.', 'Приложение на телефоне пока не умеет сохранять картинки. Сделай снимок экрана или скачай открытку на ноутбуке.')}</p><div class="sh-f"><span class="sp"></span><button class="btn pri" data-act="close">${T2('Done', 'Готово')}</button></div>`
+      : `<p class="note-s">${T2('It’s made on this device and not sent anywhere.', 'Открытка создаётся на этом устройстве и никуда не отправляется.')}</p><div class="sh-f"><span class="sp"></span><button class="btn pri" id="wpc-save" data-act="wpc-save" disabled>${T2('Download picture', 'Скачать картинку')}</button></div>`);
+}
+async function wpcSave() {
+  const c = WPC.cv; if (!c || NATIVE) return; const blob = await new Promise(y => c.toBlob(y, 'image/png')), name = `dingus-${V.mondayOf(todayStr())}.png`;
+  try { if (!blob || !store.dl) throw new Error('no download'); await store.dl.save({ filename: name, data: blob }); toast(T2('Postcard downloaded', 'Открытка скачана')); }
+  catch (_) { toast(T2('Couldn’t download it. Try again in a moment.', 'Не получилось скачать. Попробуй ещё раз чуть позже.')); }
+}
+function wpcAct(act) { if (act === 'wpc-open') { WPC.hide = true; openSheet('postcard'); } else wpcSave(); }
+function wpcChange(t) { if (t.id !== 'wpc-hide') return false; WPC.hide = t.checked; WPC.cv = null; const b = $('#wpc-save'); if (b) b.disabled = true; wpcShow(); return true; }
 
 /* =====================================================================================================
    SLEEP & ALARMS

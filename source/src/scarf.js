@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   THE CAT'S SCARF: the last 14 days, one knitted row each, 24 hours wide
+   SAINT GERALD'S SCARF (Saint Gerald is the cat, Dingus is the lion): the last 14 days, one knitted row each, 24 hours wide
    A stitch is half an hour. Sleep, your calendar, focus and the gym each have their own stitch as well as their own colour, so late
    nights and broken routines show as a crooked edge. Today is on the needles and only knitted up to now. Tap a row to open the day.
    Worked out each time from the sleep log, the calendars, the focus log and saved workouts; the card stores nothing. A focus session
@@ -40,7 +40,7 @@ function scarfCard() {
     Object.entries(P).map(([k, d]) => `<path d="${d}" fill="${k === 'focus' ? col(k) : 'none'}" stroke="${k ? col(k) : 'var(--s3)'}" stroke-width="${k === 'cal' ? 1.8 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') +
     `<path d="M-6 -3H${Math.min(W, nx + 40)}" stroke="#E4CFAE" stroke-width="3" stroke-linecap="round"/><circle cx="${Math.min(W - 3, nx + 40)}" cy="-3" r="4" fill="#FF7DB2"/><path d="${hook}" fill="none" stroke="var(--mut)" stroke-width="1.500"/></svg>`;
   const say = r => SCARFK.filter(([k]) => r.min[k] > 0).map(([k, , en, ru]) => T2(en, ru) + ' ' + hm(Math.max(1, Math.round(r.min[k])))).join(', ') || T2('nothing logged', 'ничего не записано');
-  return `<section class="card scf"><h2 class="ch">${T2('The cat’s scarf', 'Шарф кота')}<span class="cn">${T2('Last 14 days', 'Последние 14 дней')}</span></h2>` +
+  return `<section class="card scf"><h2 class="ch">${T2('Saint Gerald’s scarf', 'Шарф Святого Джеральда')}<span class="cn">${T2('Last 14 days', 'Последние 14 дней')}</span></h2>` +
     `<div class="scf-g"><span class="scf-cat">${beastSVG(petBeast())}</span><div class="scf-w">${svg}${D.map((r, i) => `<button data-act="scf-day" data-v="${r.d}" style="top:${((i * SCARF.h + 14) / (H + 30) * 100).toFixed(2)}%;height:${(SCARF.h / (H + 30) * 100).toFixed(2)}%" aria-label="${esc(V.fmtDay(r.d) + ': ' + say(r))}"><span class="num">${i ? V.DAY_SHORT[V.weekday(r.d)] + ' ' + +r.d.slice(8) : T2('Today', 'Сегодня')}</span></button>`).join('')}</div>` +
     `<p class="scf-x num" aria-hidden="true">${['00', '06', '12', '18', '24'].map(x => `<span>${x}</span>`).join('')}</p></div>` +
     `<ul class="scf-k">${K.map(([k, , en, ru]) => `<li><svg viewBox="0 0 18 22" aria-hidden="true"><rect width="18" height="22" rx="5" fill="${col(k)}" fill-opacity=".26"/><path d="${[0, 6, 12].map(x => scarfStitch[k](x, 0)).join('')}" fill="${k === 'focus' ? col(k) : 'none'}" stroke="${col(k)}" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${T2(en, ru)} <b class="num">${hm(Math.round(tot[k] / 15) * 15 || 15)}</b></span></li>`).join('')}</ul>` +
