@@ -1,6 +1,6 @@
 # Public and private: what the repo gives away
 
-25/12/2026, `main` at `8e069f7`. Read only: nothing in the app, tests, workflow or history was changed.
+25/12/2026, `main` at `8e069f7`, extended the same night with the GitHub Pro checks. Read only: nothing in the app, tests, workflow or history was changed.
 **Personal values are never written here, only the kind and the place.** Line numbers for `app.js` move with every build.
 
 ## In short
@@ -11,8 +11,10 @@
 2. **A real name and email are public** in 35 commits, and each merge on GitHub adds another. Two switches stop new ones (part 4, step 1).
 3. No passwords, private keys, real calendar links, postcodes, phone numbers or personal Windows paths were found. No source maps.
 4. The town and university are named in the app, so they stay public after the switch until the text is changed.
-5. Cost is small. The heaviest day so far would have used about 5% of a month's allowance. The emulator check is 78% of it.
+5. **Real exam dates are public.** The owner confirmed some in this repo are real. One is in the app's own text, one sits beside a subject in a guide.
 6. **The phone download link stops working without a GitHub sign-in.** The installed app keeps working.
+7. Cost is small: about $4 of the $18 a month at December's pace, and under 10% of the storage. The emulator check is 80% of the cost.
+8. **GitHub's own secret blocking is on today and switches off when the repo goes private.** Pro can't buy it back. A free local check replaces it (part 4).
 
 ## 1. What was found
 
@@ -28,12 +30,26 @@
 | Home town in tests, as a name, station or rounded position | `source/test/drafts.py:95-97`, `source/test/phonegaps.py:20,45,49,52,56`, `source/test/lab.py:34,71,92,122`, `source/test/worst.py:17`, `source/test/outfit.test.js:8`, `source/test/transit.test.js:6,14,15,29,30`, `source/test/fixtures/openmeteo.js:10`, `source/test/fixtures/transit.json:2,5,15` | Yes | Same neutral town |
 | Local bus company in docs | `docs/THREAT_MODEL.md:69`, `docs/experiments-transit-fsrs.md:37,48` | Yes | "a local bus company" |
 | Module codes | `source/test/deny-vectors.json:11`, `source/test/drafts.py:17,27,41,75,77`, `source/test/drafts.test.js:24,31,57`, `source/test/newscreens.py:25`, `source/test/worst.py:38` | Yes | **Owner to check:** if any is real, use `ABC101` |
-| Exam or deadline dates | `source/test/runway.py:12,19`, `source/test/lab.py:27`, `source/test/worst.py:27`, `source/test/newscreens.py:17`, `source/test/datebox.py:18`, `source/test/drafts.test.js:33`, `source/test/dst.py:65`, `docs/research/round2-upgrade-ideas.md:31`. One January date is used over 100 times, also as an example in the app: `source/src/drafts.js:127`, `app.js:11975` | Yes | They look invented. **Owner to check** that January date and the subject beside it |
+| **Real exam dates** (confirmed by the owner) | List below | Yes | Replace with a date years away, such as 10/06/2030. First the guide and the app text |
 | Student finance | `source/src/life.js:400`, `source/src/ru.js:665`, `source/test/statement.py:16`, `source/test/strings.json:1109`, `source/test/strings_ru_left.json:54`; built: `app.js:2960,6134` | Yes | Low. General help text, but says the owner is a student |
 | Bank used | `source/src/statement.js:2,3,185-187,192,196,215`; built: `app.js:10801-10831`; named in `docs/qa/post-pr25-audit.md:7,55,60` | Yes | Low. The feature needs the name in the app |
 | Nickname | `design-system/MASTER.md:3,156`, `docs/prototypes/test/check.py:1`, `source/test/datebox.py:1` | Yes | "the owner" |
 | Phone and laptop | `CLAUDE.md:4`, `docs/ARCHITECTURE.md:10`, `android-app/test/PHONE-GAPS.md:44` (exact model), `android-app/test/BUILD-26.md:33,68` | Yes | Low. Drop the exact model |
 | How the app greets the owner | `source/src/app.js:2140,2154`, `source/src/body.html:1`; built: `app.js:2500,2514`, `index.html:3028` | Yes | Taste, not a leak |
+
+**Where the exam dates are.** The owner confirmed the kind, not each line, so treat them all as real.
+
+- **With a subject and study hours:** `docs/research/round2-upgrade-ideas.md:31`. On the site as a readable page. Fix this first.
+- **In the app, as an example:** `source/src/drafts.js:127`; built: `app.js:11975`. Stays public after the switch until changed.
+- **Beside an exam, subject or coursework in tests:** `source/test/runway.py:19`, `source/test/lab.py:26`, `source/test/worst.py:27`, `source/test/datebox.py:18`,
+  `source/test/fsrs.test.js:12`, `source/test/deny-vectors.json:11,13`, `source/test/drafts.py:17,41,75,77`, `source/test/drafts.test.js:24,31,57`, `android-app/tests/MailRulesTest.java:42,43`.
+- **Same date, nothing beside it that says exam:** `source/test/runway.py:16,20`, `source/test/lab.py:8,99`, `source/test/worst.py:24`, `source/test/datebox.py:25`,
+  `source/test/drafts.py:18,25,30,33,61,64,65,66`, `source/test/drafts.test.js:14,39,49`, `source/test/dst.py:36,37`, `source/test/gmail.test.js:7,8,10,11,14`,
+  `source/test/gmail-dry.test.js:5,11,16`, `source/test/transit.test.js:4,9,16,22`, `source/test/weather-edge.test.js:17-21,24,25,30`, `source/test/strings.json:210`,
+  `source/test/fixtures/transit.json:3,5,15`, `android-app/tests/MailRulesTest.java:39,44-47,49,52,55,56,58-62`.
+- **On github.com only:** the text of pull request 29. Editing it still leaves the old version in its edit history until the repo is private.
+
+Tests that count days from these dates need their other dates moved by the same amount. Changing `android-app/tests/` starts a phone build unless trim 1 in part 3 is in.
 
 ### Accounts, links and pictures
 
@@ -50,8 +66,11 @@
 
 ### Source maps
 
-None: no `.map` file and no `sourceMappingURL` in the repo, its history or a test build of the site. It changes little, because `app.js` is
+None: no `.map` file and no `sourceMappingURL` in the repo, its history, a test build of the site, or the new bundles in pull requests 37 and 39. It changes little, because `app.js` is
 published unshrunk with its comments, and `source/src/` is published beside it.
+
+**Personal presets inside the published `app.js`:** town, university, one exam-time date, student finance text and the bank's name, at the "built" lines above. `index.html`
+has only the greeting. `shell.js`, `sw.js` and `firebase-config.js` have none. Nothing the owner has typed into Dingus is in any of them; that stays in the account.
 
 ### How it was checked
 
@@ -68,6 +87,7 @@ published unshrunk with its comments, and `source/src/` is published beside it.
 | `app.js`, `index.html`, `shell.js`, `sw.js`, `firebase-config.js`, icons, pictures | **Public**, and they must be: the phone app loads them |
 | `docs/`, `source/`, `android-app/`, `design-system/`, `CLAUDE.md`, `README.md`, `vasek-app.zip` | **Still public on the site** until the file below is added |
 | `.github/`, `.claude/` | Hidden. Pages skips names that start with a dot |
+| A website only the owner can open | Not possible on Pro. It needs an organisation on GitHub Enterprise Cloud |
 | Copies already taken | Stay with whoever has them. GitHub counted 396 clones by 168 cloners in its last two weeks. Many are probably Claude's and GitHub's own machines, but the count can't tell |
 
 **Fix, not applied here:** a file called `_config.yml` at the top of the repo.
@@ -107,32 +127,70 @@ This matters while the repo is public. **Once it is private and `_config.yml` is
 | `docs/qa/public-privacy-audit.md` | This report | **Move**, or merge only after `_config.yml`. It is a map of where personal details are |
 | `docs/specs/` | Not on `main` yet | Rule: plans and screens **keep**; open weak spots **move**; names, places, dates and amounts **generic** |
 
-## 3. Automatic jobs and minutes
+## 3. Automatic jobs, dollars and storage
 
-Public repos run free. Private ones on Pro get $18 of machine time a month, about 3,000 Linux minutes at $0.006, each job rounded up to a whole minute.
+Public repos run free. A private one on Pro gets **$18 of machine time a month**. Each job is rounded up to a whole minute. Failed, cancelled and repeated jobs count too.
 
-| Job | Where | Private: counts? | Used so far |
+### Cost by workflow
+
+| Workflow, job | Machine | One run | Used so far (09/12 to 25/12) |
 | --- | --- | --- | --- |
-| Build the phone app | `.github/workflows/android.yml:16` | **Yes** | 2 to 3 min a run |
-| Emulator check | `.github/workflows/android.yml:77` | **Yes** | Usually 5 to 15 min; longest 35, its limit |
-| Website publish | GitHub's own Pages job | No. GitHub lists Pages as free | About 40 s |
-| Playwright and other tests | No workflow runs them | No | None |
-| `ping.yml` | `ci-test` branch only | No, it can't be started from there | None |
+| Phone app, build (`.github/workflows/android.yml:16`) | Linux 2-core, $0.006 | 2 to 3 min, $0.02 | 80 min, $0.48 |
+| Phone app, emulator check (`.github/workflows/android.yml:77`) | Linux 2-core, $0.006 | 5 to 26 min, up to $0.16. Limit 35 | 321 min, $1.93 |
+| Website publish (GitHub's own) | Linux | About 40 s, 3 jobs | 70 runs, **$0**: GitHub lists Pages as free |
+| Tests, Playwright | No workflow runs them | - | $0 |
+| `ping.yml` | `ci-test` branch only, can't be started | - | $0 |
 
-All 28 phone runs, 09/12 to 25/12/2026, came to about 360 minutes, or $2.16 (build 80, emulator 280; Build 27's check was still running).
-The most a single run can use is 80 minutes, so about 37 worst-case runs fit in a month. Pull requests start nothing.
+401 minutes in all, **$2.41**. A second try of Build 27's check was still running. Of that, 62 minutes ($0.37) were a failed build, a check that hit its limit, and repeats.
+Pull requests start nothing.
 
-**Trims, best first.** Each touches `android.yml`, which itself starts a build, so make them together with the next planned build.
+| A month like | Minutes | Cost | Share of $18 |
+| --- | --- | --- | --- |
+| December's pace, about 49 builds | 710 | $4.25 | 24% |
+| The same, if every check takes as long as Build 27's (26 min) | 1,420 | $8.50 | 47% |
+| December's pace with trims 1 and 2 | About 220 | $1.30 | 7% |
+| Everything stuck until its limit | 80 a run | $0.48 a run | 37 runs use it all |
+
+### Would another machine be cheaper?
+
+| Machine | Rate | $18 buys | For Dingus |
+| --- | --- | --- | --- |
+| `ubuntu-slim`, 1 core | $0.002 | 9,000 min | **Not the check:** no low-level system access, which the emulator needs, and it stops at 15 min. The build would save about a cent a run at best and may run short of memory. Good for a small text-only job, if one is ever added |
+| Linux arm64, 2-core | $0.005 | 3,600 min | **No.** The check uses an Intel-type phone image (`android.yml:99`), and I found no official Android build tools for arm64 Linux. Saves a sixth at most |
+| Linux, 2-core (now) | $0.006 | 3,000 min | **Keep** |
+| Windows, 2-core | $0.010 | 1,800 min | Not needed |
+| macOS | $0.062 | 290 min | Avoid. Ten times the price |
+
+None of these was tried. The verdicts come from GitHub's list of what each machine supports.
+
+### Storage
+
+Pro includes 1 GB of kept files, counted by the hour: 1 GB kept all month is 720 GB-hours. **Deleting a file stops the count but doesn't undo the hours already used.**
+
+| Kept file | Size | Kept | A month at December's pace |
+| --- | --- | --- | --- |
+| `test-apk` (`android.yml:58-62`) | 5 to 9 MB | 3 days | 28 GB-hours |
+| `github-pages` (GitHub's own) | 8 to 11 MB | 1 day | 28 GB-hours. GitHub doesn't say whether these count, so they're included |
+| **Total** | | | **56 of 720, about 8%** |
+
+The released `vasek.apk` files are downloads, not kept files, and aren't in this count.
+
+**Cache:** a separate 10 GB for each repo. No step in `android.yml` saves one, so it should be empty. The usage page couldn't be read. Don't add one: the build is only 2 to 3 minutes.
+
+### Trims, best first
+
+Each touches `android.yml`, which itself starts a build, so make them together with the next planned one.
 
 | # | Change | Saves |
 | --- | --- | --- |
 | 1 | Don't build when only tests or notes change. Under `paths`, add `'!android-app/test/**'`, `'!android-app/tests/**'`, `'!android-app/**/*.md'`, `'!android-app/scripts/smoke.py'` | Builds 6, 11, 13, 14, 16 and 17 changed only `smoke.py`, yet each released an app |
-| 2 | Make the emulator check a choice. Add a tick box `check` under `workflow_dispatch`, and `if: github.event_name == 'push' \|\| inputs.check` on the job. Stricter: drop the `push` half | Up to 78% |
-| 3 | Emulator limit from 35 to 25 minutes (`android.yml:80`) | 10 min when it hangs. The longest good run took 19 |
-| 4 | Heavy builds by hand only: remove `push`, keep `workflow_dispatch` | Every accidental build. Costs one extra tap: Actions, Phone app, Run workflow |
-| - | Cancel older runs | Already on, `android.yml:11-13` |
+| 2 | Make the emulator check a choice. Add a tick box `check` under `workflow_dispatch`, and `if: github.event_name == 'push' \|\| inputs.check` on the job. Stricter: drop the `push` half | Up to 80% |
+| 3 | `retention-days: 3` to `1` (`android.yml:62`). Only the check uses the file, minutes later. After a day, a repeat needs a new build | 19 GB-hours a month |
+| 4 | `_config.yml` from part 2 also shrinks the site copy | Most of the other 28 |
+| 5 | Heavy builds by hand only: remove `push`, keep `workflow_dispatch` | Every accidental build. Costs one extra tap: Actions, Phone app, Run workflow |
+| - | `cancel-in-progress` | Already on, `android.yml:11-13`. The minutes before the cancel still count |
 
-Kept files are small: the test app (6 to 9 MB) goes after 3 days and the site copy (11 MB) after 1. Pro includes 1 GB.
+**Leave the 35-minute limit alone.** An earlier version of this report suggested 25. Build 27's first check passed after 25 minutes and 2 seconds, so that would have failed a good run.
 
 ## 4. Switching to Private
 
@@ -146,6 +204,8 @@ Kept files are small: the test app (6 to 9 MB) goes after 3 days and the site co
 2. **Wait** until the open pull requests are merged or closed and no phone build is running (**Actions** has no yellow dot).
 3. **Check the plan.** Open <https://github.com/settings/billing>. It must say **GitHub Pro**. An approved student application alone isn't
    enough. **If it says Free, stop:** GitHub takes the website down on Free, and the phone app with it.
+   Then open <https://github.com/settings/education/benefits> and **write down the date the student status must be checked again** (two years after it was approved). If it's
+   within about two months, renew it first.
 4. **Keep three things safe,** off GitHub:
    - Dingus: Settings, Export.
    - The newest `vasek.apk` from **Releases**.
@@ -156,13 +216,14 @@ Kept files are small: the test app (6 to 9 MB) goes after 3 days and the site co
    - No card saved: usage stops when the included amount runs out. Nothing to do.
    - Card saved: **Budgets and alerts**, **New budget**, **Product-level budget**, **Actions**, amount **0**, tick **Stop usage when budget limit is
      reached**, **Create budget**.
+   - The $18 is included, not a bill. The $0 budget is for anything **beyond** it: machine time, storage over 1 GB ($0.25 a GB a month) or cache over 10 GB.
    - GitHub's pages don't say whether $0 also blocks the included minutes, and some people report that it did. The next planned phone build is the test. If it says
      "blocked", raise the budget to $1.
    - If the allowance ever runs out, phone builds wait until next month. By GitHub's price page, the website isn't affected.
 
 ### Switch
 
-7. Repo, **Settings**, bottom of the page, **Danger Zone**, **Change visibility**, **Make private**, and confirm.
+7. Two last looks: the plan still says **GitHub Pro**, and the $0 Actions budget (or no card) is in place. Then: repo, **Settings**, bottom of the page, **Danger Zone**, **Change visibility**, **Make private**, and confirm.
 
 ### Straight after
 
@@ -172,6 +233,69 @@ Kept files are small: the test app (6 to 9 MB) goes after 3 days and the site co
 11. **Phone downloads.** In Chrome on the phone, sign in to GitHub once. Signed out, the `releases/latest/download/vasek.apk` link will say "Not found". That
     includes the update button in Dingus (`source/src/stop.js:66`). No new phone build is needed: the installed app opens the website, not the repo.
 12. Expect one harmless line in the emulator report: `android-app/scripts/smoke.py:157` reads a public copy of `README.md`, which will be gone.
+
+### Security features that switch off
+
+| Feature | Today | Private on Pro |
+| --- | --- | --- |
+| Secret scanning | On | **Off.** Private repos need Secret Protection, sold only to organisations on Team or Enterprise |
+| Push protection for the repo (blocks a push that holds a known kind of key) | On | **Off**, same reason |
+| Push protection for the account | GitHub's default | Covers public repos only |
+| CodeQL, code scanning | Never set up | Not available on Pro. Nothing in use is lost |
+| Dependabot alerts | Off | Still available and free. Little to watch here |
+| Branch rules | - | Stay available on Pro |
+
+If a secret is ever committed, change the secret first. Deleting the commit isn't enough.
+
+### A free check instead, on the machine that commits
+
+Not applied. It uses no Actions minutes. The owner never commits; Claude does, so it has to run there, not on the owner's laptop.
+[gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 is free. Its author now gives it security fixes only, which is fine for this.
+
+**Checked on 25/12/2026:** every branch's history and all current files. The only thing it finds is the Firebase web key, which is meant to be public.
+
+`.gitleaks.toml`:
+
+```toml
+[extend]
+useDefault = true
+
+# The Firebase web key is public by design
+[[allowlists]]
+paths = ['''(^|/)firebase-config\.js$''']
+
+[[rules]]
+id = "private-calendar-link"
+description = "Private calendar link"
+regex = '''(?i)(?:https?|webcal)://(?:calendar\.google\.com/calendar/ical/[^\s"']+/private-[0-9a-f]+|outlook\.(?:office365|live|office)\.com/owa/(?:calendar|\w+)/[^\s"']+\.ics)'''
+
+[[rules]]
+id = "signing-phrase"
+description = "The app's signing phrase"
+regex = '''(?i)(?:VASEK_PHRASE|signing[_ -]?phrase)\s*[:=]\s*["']?([A-Za-z0-9_-]{40,})'''
+
+[[rules]]
+id = "private-file"
+description = "A file that must never be committed"
+path = '''(^|/)(phrase\.txt|local-defaults\.json|[^/]+\.(p12|jks|keystore)|vasek-backup[^/]*\.json)$'''
+```
+
+`.githooks/pre-commit`, marked as runnable:
+
+```sh
+#!/bin/sh
+# Stops a commit that holds a secret. Shows the place, never the value.
+command -v gitleaks >/dev/null || { echo "gitleaks is missing, so nothing was committed"; exit 1; }
+gitleaks git --pre-commit --staged --redact --no-banner -v .
+```
+
+Tried in a throwaway repo with invented secrets. It stopped a Google and an Outlook calendar link, a signing phrase, `phrase.txt`, `local-defaults.json` and a GitHub token, and
+printed none of the values. It let the Firebase settings and an ordinary file through. With these rules, today's files and history come up clean.
+
+- [ ] Add both files, and to the set-up script: `go install github.com/zricethezav/gitleaks/v8@v8.30.1`, put it on the path, `git config core.hooksPath .githooks`.
+- [ ] One line in `CLAUDE.md`: never commit with `--no-verify`.
+- [ ] Before the switch and once a month: `gitleaks git --redact --log-opts=--all .` and `gitleaks dir --redact .`
+- [ ] Know its limits: it can be skipped, GitHub's couldn't be so easily, and it doesn't know names, towns or dates. The word test in part 5 covers those.
 
 ### Forks, clones and old history
 
@@ -190,7 +314,7 @@ Kept files are small: the test app (6 to 9 MB) goes after 3 days and the site co
 GitHub checks student status again after two years. Its pages don't say what happens to a private repo's website when Pro ends, so assume it goes down.
 The phone's saved alarms should still ring, but Dingus would only open from its offline copy.
 
-- [ ] Find the end date at <https://github.com/settings/education/benefits>. Put two reminders in Dingus: 60 and 14 days before.
+- [ ] Take the date from step 3. Put two reminders in Dingus: 60 and 14 days before.
 - [ ] Still a student: apply again there.
 - [ ] Not a student: pay for Pro (check the price then), or use the split below. Making the repo public again also works, but shows the old history.
 
@@ -231,12 +355,12 @@ the owner's account, and the file is only for tests and examples.
 `local-defaults.example.json`, committed, neutral values only:
 
 ```json
-{ "town": "Leeds", "station": "LDS", "university": "your university", "module": "ABC101", "examDate": "2030-01-15" }
+{ "town": "Leeds", "station": "LDS", "university": "your university", "module": "ABC101", "examDate": "2030-06-10" }
 ```
 
 `local-defaults.json`, real values, never committed: add it to `.gitignore` in the same change.
 
-- [ ] Owner checks the module codes, the January date and the subject beside it (part 1).
+- [ ] Owner checks the module codes (part 1). The exam dates are real, so they go first.
 - [ ] App text, English and Russian: `cal.js:192`, `ru.js:1037,1046`, `transit.js:77,93,112`, the name in `app.js:878`, the example in `drafts.js:127`.
 - [ ] Tests read town, station, module and date from the example file, through `source/test/kit.py`.
 - [ ] Update `strings.json` and `strings_ru_left.json` to match.
@@ -261,6 +385,11 @@ GitHub's own pages, read on 25/12/2026 from copies saved between 21/10 and 24/12
 [budgets](https://docs.github.com/en/billing/how-tos/set-up-budgets),
 [Pages](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/creating-a-github-pages-site),
 [what Pages skips](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/about-github-pages-and-jekyll),
+[machines](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+[security features](https://docs.github.com/en/code-security/getting-started/github-security-features),
+[CodeQL on Pro](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement),
+[push protection](https://docs.github.com/en/code-security/concepts/secret-security/push-protection),
+[private websites](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site),
 [plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans),
 [rewriting history](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository),
 [email privacy](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/blocking-command-line-pushes-that-expose-your-personal-email-address),
