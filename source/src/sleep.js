@@ -320,7 +320,7 @@ function tonightCard() {
     return `<div class="card slhero"><span class="mh-l">Good morning</span><b class="mh-n num">${hhmm(ln.wake)}</b><p>You woke up at ${hhmm(ln.wake)}${ln.snz ? ' after ' + plural(ln.snz, 'snooze') : ''}. How did you sleep?</p><div class="row2"><button class="btn pri" data-act="ck-open" data-v="${ln.d}">Log last night</button></div></div>`;
   }
   return `<div class="card slhero${windState() !== 'day' ? ' on' : ''}"><span class="mh-l">Lights out</span><b class="mh-n num">${V.fromMin(t.lo)}</b>` +
-    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText())}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
+    `<p>Up at <b>${esc(s.wake)}</b> for ${hm(t.need)} of sleep. ${esc(windText().replace(/\.?$/, '.'))}${nx ? ` Next alarm <b>${hhmm(nx.at)}</b>, ${untilText(nx.at)}.` : ''}${nowMin() >= 720 ? clockNote(t.need) : ''}</p>` +
     `<div class="row2"><button class="btn pri" data-act="gs-open">${I.moon}Going to sleep</button><button class="btn" data-act="sl-set">Change times</button></div>` +
     (morning && !(ln && ln.d === todayStr()) ? '<button class="lnk hlnk" data-act="sl-up">Just woke up? Log it</button>' : '') + '</div>';
 }

@@ -223,7 +223,9 @@ html[data-look=savanna]{
   /* ---------- places that had round corners of their own ---------- */
   .hb{border-radius:var(--cutr)}
   .cdr>b,.rwy-w,.gap>span,.nl,.mc,.gd i,.sstat>div,.sday2 li,.brrow,.rvt>div,.stile,.stile .sp,.stile .sw-bg,.coins,.sea,.rdbox,.ns-w,.fm-add,.tl-free{border-radius:var(--cutr)}
-  .sstat>div,.rvt>div{border-radius:4px 8px 3px 6px/7px 4px 8px 3px}
+  .ptstats b{font-size:24px;font-weight:850}
+  @media (max-width:899px){:lang(ru) .ptstats span{font-size:11.5px;letter-spacing:-.03em}:lang(ru) .ptstats>div{padding-inline:8px}}
+  .ptstats>div,.sstat>div,.rvt>div{border-radius:4px 8px 3px 6px/7px 4px 8px 3px}
   .uns{border-radius:0}
   @media (max-width:899px){.uns{position:relative;background:none;isolation:isolate}.uns::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--s1);clip-path:polygon(0 6px,28% 1px,63% 6px,100% 1px,100% 100%,0 100%)}}
   .tog .tg{border-radius:7px 9px 6px 8px}

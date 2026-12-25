@@ -2213,6 +2213,7 @@ main .row.swa>:not(.swx),main .row.swa .swx{transition:transform .24s var(--eo),
 .ptweek .td i{background:#FF7DB2}
 .ptweek span{font-size:12px;color:var(--dim);font-weight:700}
 .ptnote{text-align:center;margin:8px 0 0}
+.ptapps .ptpast{margin:8px 0 0}.ptapps .btn{margin:10px 0 2px}.ptapps .cap{color:#FF9FC6}
 
 /* ---------- Food: calories and water ---------- */
 .fdnav{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px}

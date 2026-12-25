@@ -29,7 +29,7 @@ node test/parse.test.js
 TZ=Europe/London node test/drafts.test.js && node test/outfit.test.js && node test/gmail.test.js && node test/hobby.test.js
 for p in inbox looks share native weather days steps; do python3 test/drafts.py $p; done
 (cd .. && javac -d /tmp/mr android-app/native/MailRules.java android-app/tests/MailRulesTest.java && java -cp /tmp/mr com.vasek.app.MailRulesTest)
-for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox savanna offline dst revolut risebounds lockround newscreens phoneplus phonegaps reliable hobby; do python3 test/$t.py; done
+for t in run views compact audit focus2 v3 routines p2b life pwa_test pwa_life home sleep handoff russian plus quiet remind backup stop phone dial lock bills statement ready body river scan motion worst evening swap afford pricerise runway scarf datebox savanna offline dst revolut risebounds lockround newscreens phoneplus phonedays phonegaps reliable hobby; do python3 test/$t.py; done
 python3 ../android-app/test/run.py   # the phone app's own arithmetic
 cp -a pwa/. ../          # then commit and push: GitHub Pages updates in about a minute
 ```
@@ -133,6 +133,9 @@ workouts in `gym/months/<yyyy-mm>`), `inbox` (and `inbox/items`), `steps/days`, 
   life }` and `hobby/months/<yyyy-mm>` = one packed text for each source: read and write them with `HB.unpack` and `HB.join`. They're drawn by
   `hbCard`, `swCard` and `awCard` (Review), `hobbyInsights` (Patterns), `awFocusHTML` (Focus) and `hobbySetHTML` (Settings).
   Never save or count what `spotify.js` shows: Spotify's rules forbid it.
+- Phone time (`extra.js`) is `phone/months/<yyyy-mm>.d[day]`. `phoneTime` on the phone names only today's apps, so `phonePast()` asks `focusApps` for each
+  of the 6 days before, once, and saves the list as `a` with `af: 1` (it covers the whole day). That call only answers while Honest focus is on, so without
+  it a past day offers a button that switches it on. An answer much smaller than the saved list is ignored: Android had started to forget. `test/phonedays.py`.
 - Steps are `steps/days/<yyyy-mm-dd>` = `{ date, count, source, updatedAt }`. Only the last 7 days are read, with no timer. Only a
   phone app with the step counter writes them. See "Steps" below.
 - Backups: version 2 holds every document under `docs`. A new document or collection must be added to `BK` in `backup.js`.

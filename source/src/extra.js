@@ -295,10 +295,10 @@ function subSpotNo(key) { const x = subSpots().find(s => s.key === key); saveMon
    The phone app reads Android's own usage records ("Usage access"). Each day's totals are saved to your account
    so the laptop shows them too and the history keeps growing past the 7 days Android remembers:
      data/users/<uid>/phone/months/<YYYY-MM> { d:{ 'YYYY-MM-DD': { m: minutes, p: pickups, f:'HH:MM' first pickup,
-       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at } } }
-   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android. */
+       b: longest break (min), bf/bt:'HH:MM', h:[24 × minutes], a:[[app, minutes]…], at, af: 1 when a covers the whole day } } }
+   Today is saved in full whenever Dingus is open; the 6 days before get their final totals from Android, and their apps from phonePast(). */
 Object.assign(S, { ptime: null, ptAt: 0, ptSig: '', phist: {}, phLoaded: false, phDay: null });
-const PH = { months: null };
+const PH = { months: null, busy: false, none: new Set() }; // none: days Android had no apps for, asked again when Dingus comes back
 Object.assign(LP, { phone: 'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2' });
 function phoneConnect(db, uid) {
   try { PH.months = db.doc('data/users/' + uid + '/phone').collection('months'); } catch (_) { return; }
@@ -307,7 +307,7 @@ function phoneConnect(db, uid) {
     const m = {}; for (const d of s.docs) { const x = d.data(); Object.assign(m, (x && x.d) || {}); }
     S.phist = m; S.phLoaded = true;
     if (S.view === 'home' || S.view === 'life') scheduleRender();
-    if (S.ptime && S.ptime.allowed) phoneSave(S.ptime);
+    if (S.ptime && S.ptime.allowed) { phoneSave(S.ptime); phonePast(); }
   });
 }
 const phoneHasData = () => Object.keys(S.phist).some(d => (S.phist[d] || {}).m > 0);
@@ -319,11 +319,11 @@ async function phoneSync(force) {
   try {
     const r = await nat('phoneTime'), T = (r && r.today) || {};
     const sig = JSON.stringify([r.allowed, Math.round((T.ms || 0) / 60000), T.pickups, T.first, (T.apps || []).map(a => a.pkg + Math.round(a.ms / 60000))]);
-    S.ptime = r; if (r.allowed) phoneSave(r);
+    S.ptime = r; if (r.allowed) { phoneSave(r); phonePast(); }
     if (sig !== S.ptSig) { S.ptSig = sig; scheduleRender(); }
   } catch (_) {}
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneSync(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { PH.none.clear(); phoneSync(true); } });
 const ptMin = ms => Math.round((ms || 0) / 60000);
 function phToday(r) { // today's live reading in the saved shape
   const T = (r && r.today) || {}, big = T.longest >= 60000;
@@ -345,6 +345,39 @@ function phoneSave(r) {
   for (const d in out) { (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = out[d]; S.phist[d] = Object.assign({}, S.phist[d], out[d]); }
   for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
 }
+/* The apps for days that are over. phoneTime only names today's apps, so a day Dingus wasn't opened had none and other days stopped at
+   the last look. focusApps (phone build 26) answers for any stretch of up to 24 hours while Honest focus is on, for as long as Android
+   remembers, about a week. Each day is asked for once and then kept in the account. */
+const phPastOn = () => natHas('focusApps') && !!(S.pp && S.pp.focus && S.pp.focus.on);
+const phPastDays = () => S.ptime && S.ptime.allowed ? (S.ptime.days || []).filter(x => x.d && x.d < todayStr() && ptMin(x.ms) > 0).map(x => x.d).reverse() : [];
+const phOwn = a => /^(Dingus|Vasek)$/.test(a[0]); // focusApps leaves Dingus itself out, so its time comes from what was saved that day
+async function phoneApps(d) {
+  const end = atMin(V.addDays(d, 1), 0), sum = {};
+  for (let from = atMin(d, 0); from < end; from += 12 * 36e5) { // in halves: the day the clocks go back has 25 hours
+    const r = await nat('focusApps', { from, to: Math.min(end, from + 12 * 36e5), pauses: [] });
+    for (const x of (r && r.allowed && r.apps) || []) { const o = sum[x.pkg] = sum[x.pkg] || { n: String(x.n).slice(0, 40), ms: 0 }; o.ms += x.ms; }
+  }
+  return Object.values(sum).filter(x => x.ms >= 60000).map(x => [x.n, ptMin(x.ms)]);
+}
+async function phonePast() {
+  if (PH.busy || !PH.months || !S.phLoaded || !phPastOn()) return;
+  PH.busy = true; const all = L => L.reduce((t, x) => t + x[1], 0), byM = {};
+  try {
+    for (const d of phPastDays().filter(k => !(S.phist[k] || {}).af && !PH.none.has(k))) {
+      let L = []; try { L = await phoneApps(d); } catch (_) {}
+      const had = (S.phist[d] || {}).a || [], rest = had.filter(x => !phOwn(x));
+      if (!L.length || all(L) < all(rest) * .8) { PH.none.add(d); continue; } // Android has forgotten some of that day: what was saved is better
+      const now = { a: L.concat(had.filter(phOwn)).sort((x, y) => y[1] - x[1]).slice(0, 10), af: 1 };
+      S.phist[d] = Object.assign({}, S.phist[d], now); (byM[d.slice(0, 7)] = byM[d.slice(0, 7)] || {})[d] = now;
+    }
+  } finally { PH.busy = false; }
+  for (const ym in byM) mergeTo(PH.months.doc(ym), 'ph' + ym, { d: byM[ym] });
+  if (S.life === 'phone') scheduleRender();
+}
+function phonePastOn() {
+  nat('setExtra', { what: 'focus', on: true }).then(r => { PH.none.clear(); ppTake(r); scheduleRender(); })
+    .catch(() => toast(T2('Couldn’t change that. Try again.', 'Не получилось. Попробуй ещё раз.')));
+}
 // Every day we know about: saved days, with this phone's live numbers on top
 function phAll() {
   const H = {}; for (const d in S.phist) H[d] = Object.assign({}, S.phist[d]);
@@ -352,7 +385,7 @@ function phAll() {
   if (P && P.allowed) {
     const td = todayStr();
     for (const d of P.days || []) if (d.d && d.d < td) H[d.d] = Object.assign({}, H[d.d], { m: ptMin(d.ms) }, H[d.d] && H[d.d].f != null ? {} : { p: d.pickups || 0 });
-    H[td] = Object.assign(phToday(P), { live: true, icons: ((P.today || {}).apps || []).map(x => x.icon || '') });
+    H[td] = Object.assign(phToday(P), { live: true });
   }
   return H;
 }
@@ -390,6 +423,25 @@ function phBars(H, days, lab) { // a bar per day; empty days stay as stubs
   return `<div class="ptweek${wide ? ' pt30' : ''}">${days.map(d => { const m = (H[d] || {}).m || 0;
     return `<button class="${d === td ? 'td' : ''}${d === S.phDay ? ' sel' : ''}" data-act="pt-day" data-v="${d}" aria-label="${esc(shortDay(d) + ': ' + (m ? hm(m) : '–'))}">${wide ? '' : `<em class="num">${m ? hm(m) : ''}</em>`}<i style="height:${Math.max(3, Math.round(m / mx * (wide ? 64 : 76)))}px"></i><span>${lab(d, days.indexOf(d))}</span></button>`; }).join('')}</div>`;
 }
+function phAppsHTML(x, d, td) { // which apps took the time on the day you're looking at
+  const past = d < td, A = x.a || [], amx = Math.max(1, ...A.map(a => a[1])), T = (S.ptime && S.ptime.today) || {}, icons = {};
+  for (const a of T.apps || []) if (a.icon) icons[a.n] = a.icon;
+  if (!past && !x.a) return '';
+  let h = `<div class="card ptapps"><h2 class="ch">${past ? T2('Most used', 'Больше всего') : 'Most used today'}</h2>` + A.map(a => { const ic = icons[a[0]];
+    return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('');
+  if (!past) return h + (A.length ? '' : '<p class="muted">No app has had more than a minute yet today.</p>') + '</div>';
+  const note = t => `<p class="note-s ptpast">${t}</p>`;
+  if (x.af) return h + (A.some(phOwn) ? '' : note(T2('Time in Dingus itself isn’t in this list.', 'Времени в самом Dingus в этом списке нет.'))) + '</div>';
+  if (A.length && x.at && x.at < atMin(V.addDays(d, 1), 0) - 600000) h += note(T2(`Counted until ${hhmm(x.at)}, when Dingus was last open that day.`, `Посчитано до ${hhmm(x.at)}: тогда Dingus был открыт в последний раз за день.`));
+  const recent = d >= V.addDays(td, -6), can = inApp() && phPastDays().includes(d);
+  if (can && phPastOn()) h += PH.none.has(d) ? (A.length ? '' : note(T2('Android no longer has the apps for this day.', 'Android уже не помнит приложения за этот день.'))) : `<p class="muted ldrow">${LOADER}${T2('Looking up the apps…', 'Ищу приложения…')}</p>`;
+  else if (can && natHas('focusApps') && S.pp) h += `<p class="ptpast">${T2('Your phone still remembers which apps you used in the last few days. Dingus can look them up and keep them.', 'Телефон ещё помнит, какие приложения были открыты в последние дни. Dingus может их найти и сохранить.')}</p>` +
+    `<button class="btn pri" data-act="pt-past">${T2('Show apps for past days', 'Показать приложения за прошлые дни')}</button>` +
+    note(T2('This switches on <b>Honest focus</b>, which lets Dingus ask your phone. It also shows which other apps were open after a focus session. You can turn it off in Settings.', 'Это включит <b>Честный фокус</b>: с ним Dingus может спросить телефон. После сеанса фокуса он также показывает, какие ещё приложения были открыты. Выключить можно в настройках.'));
+  else if (can && !natHas('focusApps')) h += note(T2('Seeing the apps for past days needs the newest phone app.', 'Чтобы видеть приложения за прошлые дни, нужна новая версия приложения на телефоне.'));
+  else if (!A.length) h += note(recent && !inApp() ? T2('The apps for this day aren’t saved yet. Open Phone time on your phone and it can look them up.', 'Приложения за этот день ещё не сохранены. Открой «Время в телефоне» на телефоне, и Dingus их найдёт.') : T2('The apps for this day weren’t saved, and Android only remembers them for about a week.', 'Приложения за этот день не сохранились, а Android помнит их только около недели.'));
+  return h + '</div>';
+}
 function phoneHTML() {
   const P = S.ptime, H = phAll(), dates = phDates(H), td = todayStr();
   if (inApp() && !P && !dates.length) return `<div class="card"><p class="muted ldrow">${LOADER}Counting your phone time…</p></div>`;
@@ -406,9 +458,7 @@ function phoneHTML() {
   if (x.h && x.h.length) { const mx = Math.max(10, ...x.h), nowH = d === td ? n.getHours() : 24;
     h += `<div class="card"><h2 class="ch">Through the day</h2><div class="pthours" role="img" aria-label="Minutes of phone use in each hour">${x.h.map((v, k) => `<i class="${k === nowH ? 'ph-now' : k > nowH ? 'ph-fut' : ''}" style="height:${Math.max(2, Math.round(v / mx * 64))}px" title="${V.pad(k)}:00 · ${hm(v)}"></i>`).join('')}</div>` +
       '<div class="pth-ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>'; }
-  if (x.a) { const A = x.a, amx = Math.max(1, ...A.map(a => a[1]));
-    h += `<div class="card"><h2 class="ch">${d === td ? 'Most used today' : T2('Most used', 'Больше всего')}</h2>${A.length ? A.map((a, k) => { const ic = x.icons && x.icons[k];
-      return `<div class="ptapp">${ic ? `<img src="${ic}" alt="">` : `<span class="cap pa-l">${esc(String(a[0]).slice(0, 1).toUpperCase())}</span>`}<span class="pa-t"><span class="pa-n"><b translate="no">${esc(a[0])}</b><span class="num">${hm(a[1])}</span></span><i class="pa-bar"><i style="width:${Math.round(a[1] / amx * 100)}%"></i></i></span></div>`; }).join('') : '<p class="muted">No app has had more than a minute yet today.</p>'}</div>`; }
+  h += phAppsHTML(x, d, td);
   const L7 = Array.from({ length: 7 }, (_, k) => V.addDays(td, k - 6)), a7 = phAvg(H, V.addDays(td, 1));
   h += `<div class="card"><h2 class="ch">Last 7 days${a7 != null ? `<span class="cn">${T2(hm(a7) + ' a day on average', 'в среднем ' + hm(a7) + ' в день')}</span>` : ''}</h2>${phBars(H, L7, k => V.DAY_SHORT[V.weekday(k)].slice(0, 2))}</div>`;
   if (dates[0] < L7[0]) { // more than a week saved: the last 30 days, and week by week
@@ -433,6 +483,7 @@ function extraAct(act, b, v) {
     case 'ss-no': subSpotNo(v); break;
     case 'pt-allow': nat('openSettings', { what: 'usage' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-day': if (v) { S.phDay = v; render(); } break;
+    case 'pt-past': phonePastOn(); break;
     case 'pt-info': nat('openSettings', { what: 'app' }).catch(() => {}); S.ptAt = 0; break;
     case 'pt-hide': S.settings.areas = Object.assign({}, S.settings.areas, { phone: false }); saveSettings(); lifeGo(null); break;
     default: return foodAct(act, b, v);
